@@ -1,5 +1,5 @@
 /**
- * routes/readly-reader.js — Readly reader API (feed, library, search, AI)
+ * routes/readly-reader.js — Readly reader API (feed, library, search)
  *
  * GET  /reader/feed
  * GET  /reader/search
@@ -18,8 +18,6 @@
  * POST /reader/searches
  * GET  /reader/prefs
  * PUT  /reader/prefs
- * POST /reader/ai/summary
- * POST /reader/ai/ask
  */
 
 'use strict';
@@ -27,24 +25,10 @@
 const express = require('express');
 const { requireAuth, optionalAuth } = require('../middleware/auth');
 const reader = require('../lib/readlyReader');
-const cloudflareAi = require('../lib/cloudflareAi');
 
 const router = express.Router();
 
-function aiReady() {
-  return cloudflareAi.configured();
-}
-
-async function callAi(system, userMessage, maxTokens) {
-  const out = await cloudflareAi.complete({
-    system: system,
-    messages: [{ role: 'user', content: userMessage }],
-    max_tokens: maxTokens || 800,
-  });
-  return out.text;
-}
-
-router.get('/feed', optionalAuth, async (req, res) => {
+router.get('/feed', optionalAuth, /** Handle GET /feed requests. Writes the HTTP response. */ async (req, res) => {
   try {
     const feed = await reader.getFeed(req.user?.id || null);
     res.json(feed);
@@ -53,7 +37,7 @@ router.get('/feed', optionalAuth, async (req, res) => {
   }
 });
 
-router.get('/brief', optionalAuth, async (req, res) => {
+router.get('/brief', optionalAuth, /** Handle GET /brief requests. Writes the HTTP response. */ async (req, res) => {
   try {
     const feed = await reader.getFeed(req.user?.id || null);
     res.json({ items: feed.brief, date: new Date().toISOString().slice(0, 10) });
@@ -62,7 +46,7 @@ router.get('/brief', optionalAuth, async (req, res) => {
   }
 });
 
-router.get('/recommendations', requireAuth, async (req, res) => {
+router.get('/recommendations', requireAuth, /** Handle GET /recommendations requests. Writes the HTTP response. */ async (req, res) => {
   try {
     const items = await reader.getRecommendations(req.user.id);
     res.json({ recommendations: items });
@@ -71,7 +55,7 @@ router.get('/recommendations', requireAuth, async (req, res) => {
   }
 });
 
-router.get('/search', optionalAuth, async (req, res) => {
+router.get('/search', optionalAuth, /** Handle GET /search requests. Writes the HTTP response. */ async (req, res) => {
   try {
     const opts = {
       query: req.query.q || req.query.query || '',
@@ -93,7 +77,7 @@ router.get('/search', optionalAuth, async (req, res) => {
   }
 });
 
-router.get('/continue', requireAuth, async (req, res) => {
+router.get('/continue', requireAuth, /** Handle GET /continue requests. Writes the HTTP response. */ async (req, res) => {
   try {
     const items = await reader.getContinueReading(req.user.id, parseInt(req.query.limit, 10) || 20);
     res.json({ continue_reading: items });
@@ -102,7 +86,7 @@ router.get('/continue', requireAuth, async (req, res) => {
   }
 });
 
-router.put('/progress', requireAuth, async (req, res) => {
+router.put('/progress', requireAuth, /** Handle PUT /progress requests. Writes the HTTP response. */ async (req, res) => {
   try {
     const body = req.body || {};
     const pub = body.publication_slug || body.pub;
@@ -115,7 +99,7 @@ router.put('/progress', requireAuth, async (req, res) => {
   }
 });
 
-router.get('/history', requireAuth, async (req, res) => {
+router.get('/history', requireAuth, /** Handle GET /history requests. Writes the HTTP response. */ async (req, res) => {
   try {
     const history = await reader.getHistory(req.user.id, parseInt(req.query.limit, 10) || 50);
     res.json({ history });
@@ -124,7 +108,7 @@ router.get('/history', requireAuth, async (req, res) => {
   }
 });
 
-router.get('/saves', requireAuth, async (req, res) => {
+router.get('/saves', requireAuth, /** Handle GET /saves requests. Writes the HTTP response. */ async (req, res) => {
   try {
     const saves = await reader.getSaves(req.user.id);
     res.json({ saves });
@@ -133,7 +117,7 @@ router.get('/saves', requireAuth, async (req, res) => {
   }
 });
 
-router.post('/saves/toggle', requireAuth, async (req, res) => {
+router.post('/saves/toggle', requireAuth, /** Handle POST /saves/toggle requests. Writes the HTTP response. */ async (req, res) => {
   try {
     const body = req.body || {};
     const pub = body.publication_slug || body.pub;
@@ -146,7 +130,7 @@ router.post('/saves/toggle', requireAuth, async (req, res) => {
   }
 });
 
-router.get('/follows', requireAuth, async (req, res) => {
+router.get('/follows', requireAuth, /** Handle GET /follows requests. Writes the HTTP response. */ async (req, res) => {
   try {
     const follows = await reader.getFollows(req.user.id);
     res.json({ follows });
@@ -155,7 +139,7 @@ router.get('/follows', requireAuth, async (req, res) => {
   }
 });
 
-router.post('/follows/toggle', requireAuth, async (req, res) => {
+router.post('/follows/toggle', requireAuth, /** Handle POST /follows/toggle requests. Writes the HTTP response. */ async (req, res) => {
   try {
     const slug = (req.body && req.body.publication_slug) || req.body?.slug;
     if (!slug) return res.status(400).json({ error: 'publication_slug required' });
@@ -166,7 +150,7 @@ router.post('/follows/toggle', requireAuth, async (req, res) => {
   }
 });
 
-router.get('/interests', requireAuth, async (req, res) => {
+router.get('/interests', requireAuth, /** Handle GET /interests requests. Writes the HTTP response. */ async (req, res) => {
   try {
     const topics = await reader.getInterests(req.user.id);
     res.json({ topics });
@@ -175,7 +159,7 @@ router.get('/interests', requireAuth, async (req, res) => {
   }
 });
 
-router.put('/interests', requireAuth, async (req, res) => {
+router.put('/interests', requireAuth, /** Handle PUT /interests requests. Writes the HTTP response. */ async (req, res) => {
   try {
     const topics = await reader.setInterests(req.user.id, req.body?.topics || []);
     res.json({ topics });
@@ -184,7 +168,7 @@ router.put('/interests', requireAuth, async (req, res) => {
   }
 });
 
-router.get('/searches/recent', requireAuth, async (req, res) => {
+router.get('/searches/recent', requireAuth, /** Handle GET /searches/recent requests. Writes the HTTP response. */ async (req, res) => {
   try {
     const searches = await reader.getRecentSearches(req.user.id);
     res.json({ searches });
@@ -193,7 +177,7 @@ router.get('/searches/recent', requireAuth, async (req, res) => {
   }
 });
 
-router.post('/searches', requireAuth, async (req, res) => {
+router.post('/searches', requireAuth, /** Handle POST /searches requests. Writes the HTTP response. */ async (req, res) => {
   try {
     const searches = await reader.addRecentSearch(req.user.id, req.body?.query || '');
     res.json({ searches });
@@ -202,7 +186,7 @@ router.post('/searches', requireAuth, async (req, res) => {
   }
 });
 
-router.get('/prefs', requireAuth, async (req, res) => {
+router.get('/prefs', requireAuth, /** Handle GET /prefs requests. Writes the HTTP response. */ async (req, res) => {
   try {
     res.json({ prefs: await reader.getReaderPrefs(req.user.id) });
   } catch (err) {
@@ -210,7 +194,7 @@ router.get('/prefs', requireAuth, async (req, res) => {
   }
 });
 
-router.put('/prefs', requireAuth, async (req, res) => {
+router.put('/prefs', requireAuth, /** Handle PUT /prefs requests. Writes the HTTP response. */ async (req, res) => {
   try {
     const prefs = await reader.setReaderPrefs(req.user.id, req.body || {});
     res.json({ prefs });
@@ -219,11 +203,11 @@ router.put('/prefs', requireAuth, async (req, res) => {
   }
 });
 
-router.get('/topics', (_req, res) => {
+router.get('/topics', /** Handle GET /topics requests. Writes the HTTP response. */ (_req, res) => {
   res.json({ topics: reader.TOPIC_LABELS });
 });
 
-router.post('/migrate', requireAuth, async (req, res) => {
+router.post('/migrate', requireAuth, /** Handle POST /migrate requests. Writes the HTTP response. */ async (req, res) => {
   try {
     const result = await reader.importLocalData(req.user.id, req.body || {});
     res.json(result);
@@ -232,7 +216,7 @@ router.post('/migrate', requireAuth, async (req, res) => {
   }
 });
 
-router.get('/taste', requireAuth, async (req, res) => {
+router.get('/taste', requireAuth, /** Handle GET /taste requests. Writes the HTTP response. */ async (req, res) => {
   try {
     const profile = await reader.getTasteProfile(req.user.id);
     res.json({ taste: profile });
@@ -241,54 +225,13 @@ router.get('/taste', requireAuth, async (req, res) => {
   }
 });
 
-router.get('/favorites', requireAuth, async (req, res) => {
+router.get('/favorites', requireAuth, /** Handle GET /favorites requests. Writes the HTTP response. */ async (req, res) => {
   try {
     const pubs = await reader.getCatalogPublications();
     const result = await reader.getFavoriteReads(req.user.id, pubs, parseInt(req.query.limit, 10) || 8);
     res.json({ favorites: result.items, taste: result.taste });
   } catch (err) {
     res.status(500).json({ error: err.message });
-  }
-});
-
-router.post('/ai/summary', requireAuth, async (req, res) => {
-  if (!aiReady()) return res.status(503).json({ error: cloudflareAi.missingConfigError() });
-  try {
-    const pub = req.body?.publication_slug;
-    const edition = req.body?.edition_slug;
-    if (!pub || !edition) return res.status(400).json({ error: 'publication_slug and edition_slug required' });
-    const data = await reader.getEditionPlainText(pub, edition);
-    if (!data || !data.text) return res.status(404).json({ error: 'No readable text in this edition' });
-    const summary = await callAi(
-      'You summarize magazine and newspaper editions for busy readers. Write 3-5 bullet points, under 120 words total. Be factual.',
-      'Summarize this edition:\n\n' + data.text.slice(0, 10000),
-      500
-    );
-    res.json({ summary, edition: data.edition });
-  } catch (err) {
-    res.status(502).json({ error: err.message });
-  }
-});
-
-router.post('/ai/ask', requireAuth, async (req, res) => {
-  if (!aiReady()) return res.status(503).json({ error: cloudflareAi.missingConfigError() });
-  try {
-    const pub = req.body?.publication_slug;
-    const edition = req.body?.edition_slug;
-    const question = String(req.body?.question || '').trim();
-    if (!pub || !edition || !question) {
-      return res.status(400).json({ error: 'publication_slug, edition_slug, and question required' });
-    }
-    const data = await reader.getEditionPlainText(pub, edition);
-    if (!data || !data.text) return res.status(404).json({ error: 'No readable text in this edition' });
-    const answer = await callAi(
-      'You help readers understand magazine and newspaper content. Answer clearly and concisely using only the provided text.',
-      'Edition text:\n' + data.text.slice(0, 10000) + '\n\nQuestion: ' + question,
-      900
-    );
-    res.json({ answer, edition: data.edition });
-  } catch (err) {
-    res.status(502).json({ error: err.message });
   }
 });
 

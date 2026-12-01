@@ -5,10 +5,11 @@
   var PHONE_MAX = 700;
   var canvasPages = {
     'app.html': 'design',
-    'megstudio.html': 'megstudio',
+    'megstudio.html': 'studio',
+    'studio.html': 'studio',
     'formbuilder.html': 'forms',
     'present.html': 'present',
-    'flowmap.html': 'megstudio'
+    'flowmap.html': 'studio'
   };
   var nav = [
     ['work', 'Work', 'dashboard.html', 'M3 7h7l2 2h9v11H3z'],

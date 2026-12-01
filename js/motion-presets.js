@@ -1,86 +1,86 @@
 /**
  * motion-presets.js — Curated motion presets for elements and proto transitions.
  */
-const MotionPresets = (function () {
+const MotionPresets = (/** Initialize the motion presets module in its private scope. */ function () {
   'use strict';
 
   const PRESETS = [
     { id: 'fade-in', name: 'Fade in', category: 'entrance', duration: 400, protoAnimation: 'fade', protoDuration: 300,
       keyframes: '@keyframes sv-fade-in{from{opacity:0}to{opacity:1}}',
-      rule: function (d) { return 'animation:sv-fade-in ' + d + 'ms ease both;'; }, blocksMotion: true },
+      rule: /** Compute rule. */ function (d) { return 'animation:sv-fade-in ' + d + 'ms ease both;'; }, blocksMotion: true },
     { id: 'fade-in-up', name: 'Fade in up', category: 'entrance', duration: 500, protoAnimation: 'fade', protoDuration: 350,
       keyframes: '@keyframes sv-fade-in-up{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}',
-      rule: function (d) { return 'animation:sv-fade-in-up ' + d + 'ms cubic-bezier(0.22,1,0.36,1) both;'; }, blocksMotion: true },
+      rule: /** Compute rule. */ function (d) { return 'animation:sv-fade-in-up ' + d + 'ms cubic-bezier(0.22,1,0.36,1) both;'; }, blocksMotion: true },
     { id: 'fade-in-down', name: 'Fade in down', category: 'entrance', duration: 500, protoAnimation: 'fade', protoDuration: 350,
       keyframes: '@keyframes sv-fade-in-down{from{opacity:0;transform:translateY(-16px)}to{opacity:1;transform:none}}',
-      rule: function (d) { return 'animation:sv-fade-in-down ' + d + 'ms cubic-bezier(0.22,1,0.36,1) both;'; }, blocksMotion: true },
+      rule: /** Compute rule. */ function (d) { return 'animation:sv-fade-in-down ' + d + 'ms cubic-bezier(0.22,1,0.36,1) both;'; }, blocksMotion: true },
     { id: 'fade-in-left', name: 'Fade in left', category: 'entrance', duration: 500, protoAnimation: 'slide-right', protoDuration: 350,
       keyframes: '@keyframes sv-fade-in-left{from{opacity:0;transform:translateX(-20px)}to{opacity:1;transform:none}}',
-      rule: function (d) { return 'animation:sv-fade-in-left ' + d + 'ms cubic-bezier(0.22,1,0.36,1) both;'; }, blocksMotion: true },
+      rule: /** Compute rule. */ function (d) { return 'animation:sv-fade-in-left ' + d + 'ms cubic-bezier(0.22,1,0.36,1) both;'; }, blocksMotion: true },
     { id: 'fade-in-right', name: 'Fade in right', category: 'entrance', duration: 500, protoAnimation: 'slide-left', protoDuration: 350,
       keyframes: '@keyframes sv-fade-in-right{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:none}}',
-      rule: function (d) { return 'animation:sv-fade-in-right ' + d + 'ms cubic-bezier(0.22,1,0.36,1) both;'; }, blocksMotion: true },
+      rule: /** Compute rule. */ function (d) { return 'animation:sv-fade-in-right ' + d + 'ms cubic-bezier(0.22,1,0.36,1) both;'; }, blocksMotion: true },
     { id: 'scale-in', name: 'Scale in', category: 'entrance', duration: 450, protoAnimation: 'spring-gentle', protoDuration: 320,
       keyframes: '@keyframes sv-scale-in{from{opacity:0;transform:scale(0.92)}to{opacity:1;transform:scale(1)}}',
-      rule: function (d) { return 'animation:sv-scale-in ' + d + 'ms cubic-bezier(0.34,1.2,0.64,1) both;'; }, blocksMotion: true },
+      rule: /** Compute rule. */ function (d) { return 'animation:sv-scale-in ' + d + 'ms cubic-bezier(0.34,1.2,0.64,1) both;'; }, blocksMotion: true },
     { id: 'scale-in-spring', name: 'Spring pop', category: 'entrance', duration: 550, protoAnimation: 'spring-bouncy', protoDuration: 400,
       keyframes: '@keyframes sv-scale-in-spring{0%{opacity:0;transform:scale(0.85)}70%{transform:scale(1.03)}100%{opacity:1;transform:scale(1)}}',
-      rule: function (d) { return 'animation:sv-scale-in-spring ' + d + 'ms cubic-bezier(0.34,1.56,0.64,1) both;'; }, blocksMotion: true },
+      rule: /** Compute rule. */ function (d) { return 'animation:sv-scale-in-spring ' + d + 'ms cubic-bezier(0.34,1.56,0.64,1) both;'; }, blocksMotion: true },
     { id: 'slide-in-up', name: 'Slide in up', category: 'entrance', duration: 480, protoAnimation: 'slide-up', protoDuration: 360,
       keyframes: '@keyframes sv-slide-in-up{from{transform:translateY(100%)}to{transform:none}}',
-      rule: function (d) { return 'animation:sv-slide-in-up ' + d + 'ms cubic-bezier(0.4,0,0.2,1) both;'; }, blocksMotion: true },
+      rule: /** Compute rule. */ function (d) { return 'animation:sv-slide-in-up ' + d + 'ms cubic-bezier(0.4,0,0.2,1) both;'; }, blocksMotion: true },
     { id: 'slide-in-down', name: 'Slide in down', category: 'entrance', duration: 480, protoAnimation: 'slide-down', protoDuration: 360,
       keyframes: '@keyframes sv-slide-in-down{from{transform:translateY(-100%)}to{transform:none}}',
-      rule: function (d) { return 'animation:sv-slide-in-down ' + d + 'ms cubic-bezier(0.4,0,0.2,1) both;'; }, blocksMotion: true },
+      rule: /** Compute rule. */ function (d) { return 'animation:sv-slide-in-down ' + d + 'ms cubic-bezier(0.4,0,0.2,1) both;'; }, blocksMotion: true },
     { id: 'blur-in', name: 'Blur in', category: 'entrance', duration: 600, protoAnimation: 'fade', protoDuration: 400,
       keyframes: '@keyframes sv-blur-in{from{opacity:0;filter:blur(8px)}to{opacity:1;filter:none}}',
-      rule: function (d) { return 'animation:sv-blur-in ' + d + 'ms ease both;'; }, blocksMotion: true },
+      rule: /** Compute rule. */ function (d) { return 'animation:sv-blur-in ' + d + 'ms ease both;'; }, blocksMotion: true },
     { id: 'flip-in', name: 'Flip in', category: 'entrance', duration: 520, protoAnimation: 'spring', protoDuration: 380,
       keyframes: '@keyframes sv-flip-in{from{opacity:0;transform:perspective(400px) rotateX(-12deg)}to{opacity:1;transform:none}}',
-      rule: function (d) { return 'animation:sv-flip-in ' + d + 'ms cubic-bezier(0.22,1,0.36,1) both;'; }, blocksMotion: true },
+      rule: /** Compute rule. */ function (d) { return 'animation:sv-flip-in ' + d + 'ms cubic-bezier(0.22,1,0.36,1) both;'; }, blocksMotion: true },
     { id: 'stagger-fade', name: 'Stagger fade', category: 'entrance', duration: 700, protoAnimation: 'fade', protoDuration: 400,
       keyframes: '@keyframes sv-stagger-fade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}',
-      rule: function (d) { return 'animation:sv-stagger-fade ' + d + 'ms ease both; animation-delay:80ms;'; }, blocksMotion: true },
+      rule: /** Compute rule. */ function (d) { return 'animation:sv-stagger-fade ' + d + 'ms ease both; animation-delay:80ms;'; }, blocksMotion: true },
 
     { id: 'hover-lift', name: 'Lift', category: 'hover', duration: 200, protoAnimation: 'none', protoDuration: 200,
-      keyframes: '', rule: function () { return 'transition:transform 200ms ease,box-shadow 200ms ease;'; },
+      keyframes: '', rule: /** Compute rule. */ function () { return 'transition:transform 200ms ease,box-shadow 200ms ease;'; },
       hoverRule: 'transform:translateY(-4px);box-shadow:0 12px 28px rgba(0,0,0,0.12);' },
     { id: 'hover-glow', name: 'Glow', category: 'hover', duration: 220, protoAnimation: 'none', protoDuration: 200,
-      keyframes: '', rule: function () { return 'transition:box-shadow 220ms ease,filter 220ms ease;'; },
+      keyframes: '', rule: /** Compute rule. */ function () { return 'transition:box-shadow 220ms ease,filter 220ms ease;'; },
       hoverRule: 'box-shadow:0 0 0 3px rgba(124,58,237,0.35);filter:brightness(1.03);' },
     { id: 'hover-scale', name: 'Scale up', category: 'hover', duration: 180, protoAnimation: 'none', protoDuration: 180,
-      keyframes: '', rule: function () { return 'transition:transform 180ms cubic-bezier(0.34,1.2,0.64,1);'; },
+      keyframes: '', rule: /** Compute rule. */ function () { return 'transition:transform 180ms cubic-bezier(0.34,1.2,0.64,1);'; },
       hoverRule: 'transform:scale(1.04);' },
     { id: 'hover-brighten', name: 'Brighten', category: 'hover', duration: 180, protoAnimation: 'none', protoDuration: 180,
-      keyframes: '', rule: function () { return 'transition:filter 180ms ease;'; },
+      keyframes: '', rule: /** Compute rule. */ function () { return 'transition:filter 180ms ease;'; },
       hoverRule: 'filter:brightness(1.08);' },
     { id: 'hover-press', name: 'Press', category: 'hover', duration: 120, protoAnimation: 'none', protoDuration: 120,
-      keyframes: '', rule: function () { return 'transition:transform 120ms ease;'; },
+      keyframes: '', rule: /** Compute rule. */ function () { return 'transition:transform 120ms ease;'; },
       hoverRule: 'transform:scale(0.97);' },
     { id: 'hover-shake', name: 'Nudge', category: 'hover', duration: 400, protoAnimation: 'none', protoDuration: 300,
       keyframes: '@keyframes sv-hover-shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-2px)}75%{transform:translateX(2px)}}',
-      rule: function () { return ''; },
+      rule: /** Compute rule. */ function () { return ''; },
       hoverRule: 'animation:sv-hover-shake 400ms ease;' },
 
     { id: 'pulse-soft', name: 'Soft pulse', category: 'entrance', duration: 1200, protoAnimation: 'ease-in-out', protoDuration: 400,
       keyframes: '@keyframes sv-pulse-soft{0%,100%{opacity:1}50%{opacity:0.72}}',
-      rule: function (d) { return 'animation:sv-pulse-soft ' + d + 'ms ease-in-out infinite;'; }, blocksMotion: false },
+      rule: /** Compute rule. */ function (d) { return 'animation:sv-pulse-soft ' + d + 'ms ease-in-out infinite;'; }, blocksMotion: false },
     { id: 'bounce-in', name: 'Bounce in', category: 'entrance', duration: 650, protoAnimation: 'spring-bouncy', protoDuration: 420,
       keyframes: '@keyframes sv-bounce-in{0%{opacity:0;transform:scale(0.3)}50%{transform:scale(1.05)}70%{transform:scale(0.95)}100%{opacity:1;transform:scale(1)}}',
-      rule: function (d) { return 'animation:sv-bounce-in ' + d + 'ms cubic-bezier(0.34,1.56,0.64,1) both;'; }, blocksMotion: true },
+      rule: /** Compute rule. */ function (d) { return 'animation:sv-bounce-in ' + d + 'ms cubic-bezier(0.34,1.56,0.64,1) both;'; }, blocksMotion: true },
     { id: 'rotate-in', name: 'Rotate in', category: 'entrance', duration: 500, protoAnimation: 'spring', protoDuration: 360,
       keyframes: '@keyframes sv-rotate-in{from{opacity:0;transform:rotate(-6deg) scale(0.96)}to{opacity:1;transform:none}}',
-      rule: function (d) { return 'animation:sv-rotate-in ' + d + 'ms cubic-bezier(0.22,1,0.36,1) both;'; }, blocksMotion: true },
+      rule: /** Compute rule. */ function (d) { return 'animation:sv-rotate-in ' + d + 'ms cubic-bezier(0.22,1,0.36,1) both;'; }, blocksMotion: true },
 
     { id: 'fade-out', name: 'Fade out', category: 'exit', duration: 300, protoAnimation: 'fade', protoDuration: 280,
       keyframes: '@keyframes sv-fade-out{from{opacity:1}to{opacity:0}}',
-      rule: function (d) { return 'animation:sv-fade-out ' + d + 'ms ease both;'; }, blocksMotion: true },
+      rule: /** Compute rule. */ function (d) { return 'animation:sv-fade-out ' + d + 'ms ease both;'; }, blocksMotion: true },
     { id: 'scale-out', name: 'Scale out', category: 'exit', duration: 320, protoAnimation: 'spring-gentle', protoDuration: 280,
       keyframes: '@keyframes sv-scale-out{from{opacity:1;transform:scale(1)}to{opacity:0;transform:scale(0.9)}}',
-      rule: function (d) { return 'animation:sv-scale-out ' + d + 'ms ease both;'; }, blocksMotion: true },
+      rule: /** Compute rule. */ function (d) { return 'animation:sv-scale-out ' + d + 'ms ease both;'; }, blocksMotion: true },
     { id: 'slide-out-down', name: 'Slide out down', category: 'exit', duration: 360, protoAnimation: 'slide-down', protoDuration: 320,
       keyframes: '@keyframes sv-slide-out-down{from{transform:none}to{transform:translateY(100%);opacity:0}}',
-      rule: function (d) { return 'animation:sv-slide-out-down ' + d + 'ms ease both;'; }, blocksMotion: true },
+      rule: /** Compute rule. */ function (d) { return 'animation:sv-slide-out-down ' + d + 'ms ease both;'; }, blocksMotion: true },
   ];
 
   const CLASS_TO_PRESET = {
@@ -123,40 +123,44 @@ const MotionPresets = (function () {
     'sv-slide-out-down': 'slide-out-down',
   };
 
+  /** Compute class tokens. Returns a derived array. */
   function _classTokens(className) {
     if (!className) return [];
     if (typeof className === 'object' && className.baseVal) className = className.baseVal;
     return String(className).split(/\s+/).filter(Boolean);
   }
 
+  /** Compute proto anim to preset. Returns the value selected by the condition. */
   function _protoAnimToPreset(anim) {
     if (!anim || anim === 'none') return null;
-    const match = PRESETS.find(function (p) {
+    const match = PRESETS.find(/** Match p.proto animation to anim and check p.category against entrance. */ function (p) {
       return p.protoAnimation === anim && p.category === 'entrance';
     });
     return match ? match.id : null;
   }
 
+  /** Compute detect from classes. Returns a derived array. */
   function detectFromClasses(className) {
     const ids = new Set();
-    _classTokens(className).forEach(function (cls) {
+    _classTokens(className).forEach(/** Apply ids.add to this entry. */ function (cls) {
       const presetId = CLASS_TO_PRESET[cls];
       if (presetId) ids.add(presetId);
     });
     return Array.from(ids);
   }
 
+  /** Compute detect from dom node. Returns an object containing ids, classes. */
   function detectFromDomNode(node, cs) {
     const ids = new Set();
     const classes = [];
     if (!node) return { ids: [], classes: [] };
-    _classTokens(node.className).forEach(function (cls) {
+    _classTokens(node.className).forEach(/** Apply ids.add to this entry. */ function (cls) {
       classes.push(cls);
       const presetId = CLASS_TO_PRESET[cls];
       if (presetId) ids.add(presetId);
     });
     if (cs && cs.animationName && cs.animationName !== 'none') {
-      cs.animationName.split(',').forEach(function (raw) {
+      cs.animationName.split(',').forEach(/** Apply ids.add to this entry. */ function (raw) {
         const name = raw.trim();
         const presetId = ANIM_NAME_TO_PRESET[name];
         if (presetId) ids.add(presetId);
@@ -165,6 +169,7 @@ const MotionPresets = (function () {
     return { ids: Array.from(ids), classes: classes };
   }
 
+  /** Compute detect from raw html. Returns a derived array. */
   function detectFromRawHtml(el) {
     const ids = new Set();
     if (!el || typeof State === 'undefined') return [];
@@ -174,13 +179,13 @@ const MotionPresets = (function () {
     if (needle.length < 3) return [];
     try {
       const doc = new DOMParser().parseFromString(raw, 'text/html');
-      doc.body.querySelectorAll('*').forEach(function (node) {
+      doc.body.querySelectorAll('*').forEach(/** Apply trim and text.indexOf to this entry. */ function (node) {
         const text = (node.textContent || '').trim();
         if (!text || text.indexOf(needle) < 0) return;
-        detectFromClasses(node.className).forEach(function (id) { ids.add(id); });
+        detectFromClasses(node.className).forEach(/** Apply ids.add to this entry. */ function (id) { ids.add(id); });
         const style = node.getAttribute('style') || '';
         if (/animation\s*:/i.test(style)) {
-          Object.keys(ANIM_NAME_TO_PRESET).forEach(function (key) {
+          Object.keys(ANIM_NAME_TO_PRESET).forEach(/** Apply style.indexOf and ids.add to this entry. */ function (key) {
             if (style.indexOf(key) >= 0) ids.add(ANIM_NAME_TO_PRESET[key]);
           });
         }
@@ -189,15 +194,18 @@ const MotionPresets = (function () {
     return Array.from(ids);
   }
 
+  /** Read id. */
   function get(id) {
-    return PRESETS.find(function (p) { return p.id === id; }) || null;
+    return PRESETS.find(/** Match p.id to id. */ function (p) { return p.id === id; }) || null;
   }
 
+  /** Compute list. Returns a derived array. */
   function list(category) {
     if (!category) return PRESETS.slice();
-    return PRESETS.filter(function (p) { return p.category === category; });
+    return PRESETS.filter(/** Match p.category to category. */ function (p) { return p.category === category; });
   }
 
+  /** Apply to proto link. Returns preset. */
   function applyToProtoLink(linkId, presetId) {
     const preset = get(presetId);
     if (!preset || typeof State === 'undefined' || !State.updateProtoLink) return null;
@@ -208,6 +216,7 @@ const MotionPresets = (function () {
     return preset;
   }
 
+  /** Compute css for element legacy. Returns css. */
   function cssForElementLegacy(el, className) {
     if (!el || !el.motionPreset) return '';
     const preset = get(el.motionPreset);
@@ -226,6 +235,7 @@ const MotionPresets = (function () {
     return css;
   }
 
+  /** Compute css for element. Returns the result of cssForElementLegacy. */
   function cssForElement(el, className) {
     if (typeof MotionCompile !== 'undefined' && MotionCompile.cssForElement) {
       const out = MotionCompile.cssForElement(el, className);
@@ -234,13 +244,14 @@ const MotionPresets = (function () {
     return cssForElementLegacy(el, className);
   }
 
+  /** Collect page css. Returns the result of blocks.filter.join. */
   function collectPageCSS(elements, elCls) {
     if (typeof MotionCompile !== 'undefined' && MotionCompile.collectPageCSS) {
       return MotionCompile.collectPageCSS(elements, elCls);
     }
     const used = {};
     const blocks = [];
-    Object.keys(elements || {}).forEach(function (id) {
+    Object.keys(elements || {}).forEach(/** Update used from Object.keys. */ function (id) {
       const el = elements[id];
       if (!el || !el.motionPreset || used[el.motionPreset]) return;
       const preset = get(el.motionPreset);
@@ -248,7 +259,7 @@ const MotionPresets = (function () {
       used[el.motionPreset] = true;
       blocks.push(preset.keyframes);
     });
-    Object.keys(elements || {}).forEach(function (id) {
+    Object.keys(elements || {}).forEach(/** Apply get and cssForElementLegacy to this entry. */ function (id) {
       const el = elements[id];
       if (!el || !el.motionPreset) return;
       const preset = get(el.motionPreset);
@@ -258,10 +269,11 @@ const MotionPresets = (function () {
     return blocks.filter(Boolean).join('\n');
   }
 
+  /** Compute summary from elements. Returns an object containing counts, presets. */
   function summaryFromElements(elements) {
     const counts = { entrance: 0, hover: 0, exit: 0, lottie: 0 };
     const presets = [];
-    Object.values(elements || {}).forEach(function (el) {
+    Object.values(elements || {}).forEach(/** Update counts.lottie, counts.cat, counts from Object.values. */ function (el) {
       if (el.type === 'lottie') counts.lottie++;
       if (typeof MotionTimeline !== 'undefined' && MotionTimeline.ensureMotion) {
         MotionTimeline.ensureMotion(el);
@@ -288,7 +300,7 @@ const MotionPresets = (function () {
 
   /** One preset per category (entrance + hover can coexist; same category replaces). */
   function _presetsKeepingOtherCategories(el, nextPreset) {
-    const keep = resolveApplied(el).filter(function (id) {
+    const keep = resolveApplied(el).filter(/** Reuse p and exclude matching p.category and next preset.category. */ function (id) {
       const p = get(id);
       return p && p.category !== nextPreset.category;
     });
@@ -296,6 +308,7 @@ const MotionPresets = (function () {
     return keep;
   }
 
+  /** Compute primary non hover id. */
   function _primaryNonHoverId(presetIds) {
     for (var i = 0; i < presetIds.length; i++) {
       var p = get(presetIds[i]);
@@ -304,6 +317,7 @@ const MotionPresets = (function () {
     return null;
   }
 
+  /** Apply to element. Returns preset. */
   function applyToElement(elementId, presetId) {
     const preset = get(presetId);
     if (!preset || typeof State === 'undefined') return null;
@@ -348,7 +362,7 @@ const MotionPresets = (function () {
     if (!presetId || typeof State === 'undefined') return;
     const el = State.getElement(elementId);
     if (!el) return;
-    const remaining = resolveApplied(el).filter(function (id) { return id !== presetId; });
+    const remaining = resolveApplied(el).filter(/** Exclude matching id and preset id. */ function (id) { return id !== presetId; });
     if (!remaining.length) {
       clearElementMotion(elementId);
       return;
@@ -377,23 +391,24 @@ const MotionPresets = (function () {
     State.updateElement(elementId, patch);
   }
 
+  /** Resolve applied. Returns a derived array. */
   function resolveApplied(el) {
     if (!el) return [];
     const ids = new Set();
     if (Array.isArray(el.motionPresets)) {
-      el.motionPresets.forEach(function (id) { if (get(id)) ids.add(id); });
+      el.motionPresets.forEach(/** Apply get and ids.add to this entry. */ function (id) { if (get(id)) ids.add(id); });
     }
     if (el.motionPreset && get(el.motionPreset)) ids.add(el.motionPreset);
     if (el.motion && el.motion.fromPreset && get(el.motion.fromPreset)) ids.add(el.motion.fromPreset);
     if (Array.isArray(el.motionClasses)) {
-      el.motionClasses.forEach(function (cls) {
+      el.motionClasses.forEach(/** Apply ids.add to this entry. */ function (cls) {
         const presetId = CLASS_TO_PRESET[cls];
         if (presetId) ids.add(presetId);
       });
     }
-    detectFromRawHtml(el).forEach(function (id) { ids.add(id); });
+    detectFromRawHtml(el).forEach(/** Apply ids.add to this entry. */ function (id) { ids.add(id); });
     if (typeof State !== 'undefined' && State.getProtoLinksFrom) {
-      (State.getProtoLinksFrom(el.id) || []).forEach(function (link) {
+      (State.getProtoLinksFrom(el.id) || []).forEach(/** Apply _protoAnimToPreset and ids.add to this entry. */ function (link) {
         const presetId = _protoAnimToPreset(link.animation);
         if (presetId) ids.add(presetId);
       });
@@ -401,6 +416,7 @@ const MotionPresets = (function () {
     return Array.from(ids);
   }
 
+  /** Compute motion props from dom. Returns props. */
   function motionPropsFromDom(node, cs) {
     const detected = detectFromDomNode(node, cs);
     if (!detected.ids.length) return null;
@@ -423,6 +439,7 @@ const MotionPresets = (function () {
     return props;
   }
 
+  /** Escape text before inserting it into generated markup. Returns the transformed text. */
   function _esc(s) {
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;')
@@ -430,18 +447,21 @@ const MotionPresets = (function () {
       .replace(/"/g, '&quot;');
   }
 
+  /** Clear proto motion. */
   function _clearProtoMotion(elementId) {
     if (typeof State === 'undefined' || !State.getProtoLinksFrom || !State.updateProtoLink) return;
-    (State.getProtoLinksFrom(elementId) || []).forEach(function (link) {
+    (State.getProtoLinksFrom(elementId) || []).forEach(/** Apply State.updateProtoLink to this entry. */ function (link) {
       if (link && link.id) State.updateProtoLink(link.id, { animation: 'none' });
     });
   }
 
+  /** Clear element motion. */
   function clearElementMotion(elementId) {
     _writeMotion(elementId, null);
     _clearProtoMotion(elementId);
   }
 
+  /** Write motion. */
   function _writeMotion(elementId, motion) {
     if (typeof State === 'undefined') return;
     const patch = (typeof MotionTimeline !== 'undefined' && MotionTimeline.applyMotionPatch)
@@ -460,8 +480,10 @@ const MotionPresets = (function () {
     }
   }
 
+  /** Render panel. */
   function renderPanel(container, elementId) {
     if (!container) return;
+    /** Clamp pct. Returns the result of Math.max. */
     function clampPct(t) {
       const n = Number(t);
       if (!isFinite(n)) return 0;
@@ -470,16 +492,15 @@ const MotionPresets = (function () {
     const el = elementId && typeof State !== 'undefined' ? State.getElement(elementId) : null;
     if (el && typeof MotionTimeline !== 'undefined') MotionTimeline.ensureMotion(el);
     const applied = resolveApplied(el);
-    const appliedSet = new Set(applied);
     const motion = el && el.motion && el.motion.tracks && el.motion.tracks.length ? el.motion : null;
     const cats = ['entrance', 'hover', 'exit'];
     let html = '';
 
-    html += '<p class="motion-hint">Presets expand into a timeline. Export as CSS (+ tiny runtime for click / in-view).</p>';
+    html += '<p class="motion-hint">Choose how this layer appears, reacts, and leaves.</p>';
 
     if (applied.length || motion) {
       const names = applied.length
-        ? applied.map(function (id) {
+        ? applied.map(/** Select p.name or reuse id. */ function (id) {
             const p = get(id);
             return p ? p.name : id;
           }).join(', ')
@@ -488,26 +509,22 @@ const MotionPresets = (function () {
         + (motion && !motion.fromPreset ? ' <em>(edited)</em>' : '') + '</div>';
     }
 
-    html += '<div class="motion-preset-grid">';
-    html += '<div class="motion-preset-row motion-preset-none-row">';
-    html += '<button type="button" class="motion-preset-btn motion-preset-none' + (!applied.length && !motion ? ' active' : '') + '" data-preset="" title="Remove motion">None</button>';
-    html += '</div>';
+    html += '<div class="motion-preset-selectors">';
     cats.forEach(function (cat) {
-      const items = list(cat);
-      if (!items.length) return;
-      html += '<div class="motion-preset-cat">' + cat.charAt(0).toUpperCase() + cat.slice(1) + '</div>';
-      html += '<div class="motion-preset-row">';
-      items.forEach(function (p) {
-        const active = appliedSet.has(p.id) ? ' active' : '';
-        html += '<button type="button" class="motion-preset-btn' + active + '" data-preset="' + p.id + '" title="' + _esc(p.name) + '">' + _esc(p.name) + '</button>';
+      const selected = applied.find(id => get(id)?.category === cat) || '';
+      const label = cat.charAt(0).toUpperCase() + cat.slice(1);
+      html += '<label class="motion-preset-selector"><span>' + label + '</span><select data-motion-category="' + cat + '"' + (!el ? ' disabled' : '') + '>';
+      html += '<option value="">None</option>';
+      list(cat).forEach(function (preset) {
+        html += '<option value="' + preset.id + '"' + (selected === preset.id ? ' selected' : '') + '>' + _esc(preset.name) + '</option>';
       });
-      html += '</div>';
+      html += '</select></label>';
     });
     html += '</div>';
 
     if (el) {
       html += '<div class="motion-timeline">';
-      html += '<div class="motion-timeline-head"><span>Timeline</span>';
+      html += '<div class="motion-timeline-head"><span>Playback</span>';
       html += '<button type="button" class="motion-play-btn" id="motion-play-btn" title="Replay on canvas">Replay</button>';
       html += '<button type="button" class="motion-play-btn motion-play-lcr" id="motion-play-lcr" title="Open live preview">Preview</button></div>';
 
@@ -518,22 +535,22 @@ const MotionPresets = (function () {
         html += '<div class="motion-stagger-grid">';
         html += '<label class="motion-field">Step (ms) <input type="number" id="motion-stagger-step" min="0" max="2000" step="10" value="80"/></label>';
         html += '<label class="motion-field">Order <select id="motion-stagger-order">';
-        [['position', 'Position'], ['selection', 'Selection'], ['layer', 'Layer']].forEach(function (o) {
+        [['position', 'Position'], ['selection', 'Selection'], ['layer', 'Layer']].forEach(/** Update html from the current entry. */ function (o) {
           html += '<option value="' + o[0] + '">' + o[1] + '</option>';
         });
         html += '</select></label>';
         html += '<label class="motion-field">Axis <select id="motion-stagger-axis">';
-        [['auto', 'Auto'], ['vertical', 'Vertical'], ['horizontal', 'Horizontal']].forEach(function (o) {
+        [['auto', 'Auto'], ['vertical', 'Vertical'], ['horizontal', 'Horizontal']].forEach(/** Update html from the current entry. */ function (o) {
           html += '<option value="' + o[0] + '">' + o[1] + '</option>';
         });
         html += '</select></label>';
         html += '<label class="motion-field">From <select id="motion-stagger-from">';
-        [['start', 'Start'], ['end', 'End'], ['center', 'Center']].forEach(function (o) {
+        [['start', 'Start'], ['end', 'End'], ['center', 'Center']].forEach(/** Update html from the current entry. */ function (o) {
           html += '<option value="' + o[0] + '">' + o[1] + '</option>';
         });
         html += '</select></label>';
         html += '<label class="motion-field">Curve <select id="motion-stagger-curve">';
-        [['linear', 'Linear'], ['easeOut', 'Ease out'], ['easeIn', 'Ease in'], ['easeInOut', 'Ease in-out']].forEach(function (o) {
+        [['linear', 'Linear'], ['easeOut', 'Ease out'], ['easeIn', 'Ease in'], ['easeInOut', 'Ease in-out']].forEach(/** Update html from the current entry. */ function (o) {
           html += '<option value="' + o[0] + '">' + o[1] + '</option>';
         });
         html += '</select></label>';
@@ -549,8 +566,8 @@ const MotionPresets = (function () {
 
       const trigger = motion ? motion.trigger : 'load';
       html += '<label class="motion-field">Trigger <select id="motion-trigger-select">';
-      ['load', 'hover', 'click', 'inView'].forEach(function (t) {
-        html += '<option value="' + t + '"' + (trigger === t ? ' selected' : '') + '>' + t + '</option>';
+      ['load', 'hover', 'click', 'inView'].forEach(/** Update html from the current entry. */ function (t) {
+        html += '<option value="' + t + '"' + (trigger === t ? ' selected' : '') + '>' + ({load:'On page load',hover:'On hover',click:'On click',inView:'When visible'}[t] || t) + '</option>';
       });
       html += '</select></label>';
 
@@ -558,7 +575,7 @@ const MotionPresets = (function () {
       html += '<label class="motion-field">Easing <select id="motion-ease-select">';
       const easeOpts = (typeof MotionTimeline !== 'undefined' && MotionTimeline.EASES)
         ? Object.keys(MotionTimeline.EASES) : ['ease', 'smooth', 'spring', 'bouncy'];
-      easeOpts.forEach(function (k) {
+      easeOpts.forEach(/** Update html from easeOpts. */ function (k) {
         html += '<option value="' + k + '"' + (easeKey === k ? ' selected' : '') + '>' + k + '</option>';
       });
       html += '</select></label>';
@@ -567,6 +584,7 @@ const MotionPresets = (function () {
         ? MotionTimeline.primaryDuration(motion) : (el.motionDuration || 500);
       html += '<label class="motion-field">Duration (ms) <input type="number" id="motion-duration-input" min="50" max="8000" step="50" value="' + dur + '"/></label>';
 
+      html += '<details class="motion-advanced"><summary>Edit keyframes</summary>';
       if (motion && motion.tracks.length) {
         const scrubT = 0;
         const scrubLabel = (typeof MotionCompile !== 'undefined' && MotionCompile.scrubSummaryAbsolute)
@@ -579,13 +597,13 @@ const MotionPresets = (function () {
         html += '</div>';
 
         html += '<div class="motion-tracks">';
-        motion.tracks.forEach(function (tr) {
+        motion.tracks.forEach(/** Update html from motion.tracks. */ function (tr) {
           html += '<div class="motion-track-block" data-track="' + _esc(tr.id) + '">';
           html += '<div class="motion-track" data-track="' + _esc(tr.id) + '">';
           html += '<div class="motion-track-label">' + _esc(tr.prop) + '</div>';
           html += '<div class="motion-track-rail" data-rail-track="' + _esc(tr.id) + '">';
           html += '<span class="motion-playhead" id="motion-playhead-' + _esc(tr.id) + '" style="left:0%"></span>';
-          (tr.keyframes || []).forEach(function (kf) {
+          (tr.keyframes || []).forEach(/** Update html from the current entry. */ function (kf) {
             html += '<button type="button" class="motion-kf" data-kf-track="' + _esc(tr.id) + '" data-kf-t="' + kf.t + '"'
               + ' style="left:' + (clampPct(kf.t) * 100) + '%" title="' + Math.round(kf.t * 100) + '% = ' + kf.v + '"></button>';
           });
@@ -611,13 +629,13 @@ const MotionPresets = (function () {
 
       html += '<div class="motion-track-add-row">';
       html += '<select id="motion-add-prop">';
-      (typeof MotionTimeline !== 'undefined' ? MotionTimeline.PROPS : ['opacity', 'x', 'y', 'scale', 'rotate', 'blur']).forEach(function (p) {
+      (typeof MotionTimeline !== 'undefined' ? MotionTimeline.PROPS : ['opacity', 'x', 'y', 'scale', 'rotate', 'blur']).forEach(/** Update html from the current entry. */ function (p) {
         html += '<option value="' + p + '">' + p + '</option>';
       });
       html += '</select>';
       html += '<button type="button" id="motion-add-track" class="motion-add-track">+ Track</button>';
       html += '</div>';
-      html += '</div>';
+      html += '</details></div>';
     }
 
     if (el && (applied.length || motion)) {
@@ -625,33 +643,21 @@ const MotionPresets = (function () {
     }
     container.innerHTML = html;
 
-    container.querySelectorAll('.motion-preset-btn').forEach(function (btn) {
-      btn.addEventListener('click', function () {
+    container.querySelectorAll('[data-motion-category]').forEach(function (select) {
+      select.addEventListener('change', function () {
         if (!elementId) return;
-        const presetId = btn.dataset.preset;
-        if (!presetId) {
-          clearElementMotion(elementId);
-          if (typeof UI !== 'undefined' && UI.showToast) UI.showToast('Motion cleared');
-          renderPanel(container, elementId);
-          return;
-        }
-        const current = State.getElement(elementId);
-        const on = resolveApplied(current);
-        if (on.indexOf(presetId) >= 0) {
-          // Toggle off only this preset — keep entrance/hover of other categories
-          removePresetFromElement(elementId, presetId);
-          if (typeof UI !== 'undefined' && UI.showToast) UI.showToast('Removed: ' + btn.textContent);
-        } else {
-          applyToElement(elementId, presetId);
-          if (typeof UI !== 'undefined' && UI.showToast) UI.showToast('Motion: ' + btn.textContent);
-        }
+        const category = select.dataset.motionCategory;
+        const current = resolveApplied(State.getElement(elementId));
+        if (select.value) applyToElement(elementId, select.value);
+        else current.filter(id => get(id)?.category === category).forEach(id => removePresetFromElement(elementId, id));
         renderPanel(container, elementId);
+        container.querySelector('[data-motion-category="' + category + '"]')?.focus();
       });
     });
 
     const clearBtn = container.querySelector('#motion-preset-clear');
     if (clearBtn) {
-      clearBtn.addEventListener('click', function () {
+      clearBtn.addEventListener('click', /** Handle click for clearBtn; run clearElementMotion and renderPanel. */ function () {
         clearElementMotion(elementId);
         renderPanel(container, elementId);
       });
@@ -659,7 +665,7 @@ const MotionPresets = (function () {
 
     const playBtn = container.querySelector('#motion-play-btn');
     if (playBtn) {
-      playBtn.addEventListener('click', function () {
+      playBtn.addEventListener('click', /** Handle click for playBtn; run State.getSelectedIds and Canvas.replayMotion. */ function () {
         const ids = (State.getSelectedIds && State.getSelectedIds()) || (elementId ? [elementId] : []);
         if (typeof Canvas !== 'undefined' && Canvas.replayMotion) {
           Canvas.replayMotion(ids.length ? ids : [elementId]);
@@ -671,7 +677,7 @@ const MotionPresets = (function () {
     }
     const lcrBtn = container.querySelector('#motion-play-lcr');
     if (lcrBtn) {
-      lcrBtn.addEventListener('click', function () {
+      lcrBtn.addEventListener('click', /** Handle click for lcrBtn; run UI.handlePreview and UI.showToast. */ function () {
         if (typeof UI !== 'undefined' && typeof UI.handlePreview === 'function') {
           UI.handlePreview();
           if (typeof UI.showToast === 'function') UI.showToast('Opened live preview');
@@ -683,7 +689,7 @@ const MotionPresets = (function () {
 
     const staggerBtn = container.querySelector('#motion-stagger-apply');
     if (staggerBtn) {
-      staggerBtn.addEventListener('click', function () {
+      staggerBtn.addEventListener('click', /** Handle click for staggerBtn; run State.getSelectedIds and Number. */ function () {
         const ids = State.getSelectedIds() || [];
         if (ids.length < 2 || typeof MotionTimeline === 'undefined') return;
         const step = Math.max(0, Number((container.querySelector('#motion-stagger-step') || {}).value) || 80);
@@ -692,7 +698,7 @@ const MotionPresets = (function () {
         const from = (container.querySelector('#motion-stagger-from') || {}).value || 'start';
         const curve = (container.querySelector('#motion-stagger-curve') || {}).value || 'linear';
         const force = !!(container.querySelector('#motion-stagger-force') || {}).checked;
-        const els = ids.map(function (id) { return State.getElement(id); }).filter(Boolean);
+        const els = ids.map(/** Read element. */ function (id) { return State.getElement(id); }).filter(Boolean);
         const primary = State.getElement(elementId);
         const template = primary ? MotionTimeline.motionFromElement(primary) : null;
         const layerOrder = (typeof State.getLayerOrder === 'function') ? State.getLayerOrder() : [];
@@ -705,15 +711,15 @@ const MotionPresets = (function () {
           template: template || 'fade-in-up',
           layerOrder: layerOrder,
         });
-        results.forEach(function (row) {
+        results.forEach(/** Apply State.updateElement to this entry. */ function (row) {
           State.updateElement(row.id, row.patch);
         });
         if (typeof Canvas !== 'undefined') {
           Canvas.renderAll();
           if (typeof Canvas._syncHighlight === 'function') Canvas._syncHighlight();
           if (Canvas.replayMotion) {
-            setTimeout(function () {
-              Canvas.replayMotion(results.map(function (r) { return r.id; }));
+            setTimeout(/** Defer Canvas.replayMotion until this scheduled callback. */ function () {
+              Canvas.replayMotion(results.map(/** Select r.id. */ function (r) { return r.id; }));
             }, 30);
           }
         }
@@ -726,7 +732,7 @@ const MotionPresets = (function () {
 
     const staggerPreview = container.querySelector('#motion-stagger-preview');
     if (staggerPreview) {
-      staggerPreview.addEventListener('click', function () {
+      staggerPreview.addEventListener('click', /** Handle click for staggerPreview; run State.getSelectedIds and Canvas.replayMotion. */ function () {
         const ids = State.getSelectedIds() || [];
         if (typeof Canvas !== 'undefined' && Canvas.replayMotion) {
           Canvas.replayMotion(ids);
@@ -737,7 +743,7 @@ const MotionPresets = (function () {
 
     const triggerSel = container.querySelector('#motion-trigger-select');
     if (triggerSel) {
-      triggerSel.addEventListener('change', function () {
+      triggerSel.addEventListener('change', /** Handle change for triggerSel; run State.getElement and MotionTimeline.ensureMotion. */ function () {
         const cur = State.getElement(elementId);
         if (!cur) return;
         let m = (typeof MotionTimeline !== 'undefined' && MotionTimeline.ensureMotion)
@@ -753,7 +759,7 @@ const MotionPresets = (function () {
 
     const easeSel = container.querySelector('#motion-ease-select');
     if (easeSel) {
-      easeSel.addEventListener('change', function () {
+      easeSel.addEventListener('change', /** Handle change for easeSel; run State.getElement and MotionTimeline.ensureMotion. */ function () {
         const cur = State.getElement(elementId);
         let m = MotionTimeline.ensureMotion(cur);
         if (!m) m = MotionTimeline.expandPreset('fade-in');
@@ -765,14 +771,14 @@ const MotionPresets = (function () {
 
     const durInput = container.querySelector('#motion-duration-input');
     if (durInput) {
-      durInput.addEventListener('change', function () {
+      durInput.addEventListener('change', /** Handle change for durInput; run State.getElement and MotionTimeline.ensureMotion. */ function () {
         const cur = State.getElement(elementId);
         let m = MotionTimeline.ensureMotion(cur);
         if (!m) m = MotionTimeline.expandPreset('fade-in');
         const ms = Math.max(50, Number(durInput.value) || 500);
         m = Object.assign({}, m, {
           fromPreset: null,
-          tracks: (m.tracks || []).map(function (tr) {
+          tracks: (m.tracks || []).map(/** Compute assign. */ function (tr) {
             return Object.assign({}, tr, { durationMs: ms });
           }),
         });
@@ -783,7 +789,7 @@ const MotionPresets = (function () {
 
     const addBtn = container.querySelector('#motion-add-track');
     if (addBtn) {
-      addBtn.addEventListener('click', function () {
+      addBtn.addEventListener('click', /** Handle click for addBtn; run container.querySelector and State.getElement. */ function () {
         const prop = (container.querySelector('#motion-add-prop') || {}).value || 'opacity';
         const cur = State.getElement(elementId);
         let m = MotionTimeline.ensureMotion(cur);
@@ -794,8 +800,8 @@ const MotionPresets = (function () {
       });
     }
 
-    container.querySelectorAll('[data-remove-track]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
+    container.querySelectorAll('[data-remove-track]').forEach(/** Apply btn.addEventListener to this entry. */ function (btn) {
+      btn.addEventListener('click', /** Handle click for btn; run State.getElement and MotionTimeline.ensureMotion. */ function () {
         const cur = State.getElement(elementId);
         let m = MotionTimeline.ensureMotion(cur);
         if (!m) return;
@@ -805,6 +811,7 @@ const MotionPresets = (function () {
       });
     });
 
+    /** Compute current motion. Returns m. */
     function _currentMotion() {
       const cur = State.getElement(elementId);
       let m = MotionTimeline.ensureMotion(cur);
@@ -812,6 +819,7 @@ const MotionPresets = (function () {
       return m;
     }
 
+    /** Apply scrub preview. */
     function _applyScrubPreview(t) {
       const cur = State.getElement(elementId);
       const m = cur && MotionTimeline.motionFromElement(cur);
@@ -822,7 +830,7 @@ const MotionPresets = (function () {
           : MotionTimeline.scrubSummary(m, t);
         readout.textContent = (sum || '') + ' · ' + Math.round(t * 100) + '%';
       }
-      container.querySelectorAll('.motion-playhead').forEach(function (ph) {
+      container.querySelectorAll('.motion-playhead').forEach(/** Update ph.style.left from container.querySelectorAll. */ function (ph) {
         ph.style.left = (clampPct(t) * 100) + '%';
       });
       const dom = document.querySelector('[data-element-id="' + String(elementId).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"]');
@@ -840,7 +848,7 @@ const MotionPresets = (function () {
       dom.style.opacity = '';
       dom.style.transform = '';
       dom.style.filter = '';
-      decls.split(';').forEach(function (part) {
+      decls.split(';').forEach(/** Update dom.style.opacity, dom.style.transform, dom.style.filter from decls.split. */ function (part) {
         const i = part.indexOf(':');
         if (i < 0) return;
         const prop = part.slice(0, i).trim();
@@ -851,6 +859,7 @@ const MotionPresets = (function () {
       });
     }
 
+    /** Clear scrub preview. */
     function _clearScrubPreview() {
       const dom = document.querySelector('[data-element-id="' + String(elementId).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"]');
       if (!dom || !dom.dataset.svMotionScrubBackup) return;
@@ -865,16 +874,16 @@ const MotionPresets = (function () {
 
     const scrub = container.querySelector('#motion-scrub');
     if (scrub) {
-      scrub.addEventListener('input', function () {
+      scrub.addEventListener('input', /** Handle input for scrub; run _applyScrubPreview and Number. */ function () {
         _applyScrubPreview(Number(scrub.value) / 100);
       });
-      scrub.addEventListener('change', function () {
+      scrub.addEventListener('change', /** Handle change for scrub. */ function () {
         /* keep preview until next panel refresh / play */
       });
     }
 
-    container.querySelectorAll('.motion-delay-input').forEach(function (input) {
-      input.addEventListener('change', function () {
+    container.querySelectorAll('.motion-delay-input').forEach(/** Apply input.addEventListener to this entry. */ function (input) {
+      input.addEventListener('change', /** Handle change for input; run input.getAttribute and _currentMotion. */ function () {
         const tid = input.getAttribute('data-delay-track');
         let m = _currentMotion();
         m = MotionTimeline.updateTrack(m, tid, { delayMs: Math.max(0, Number(input.value) || 0) });
@@ -884,8 +893,8 @@ const MotionPresets = (function () {
       });
     });
 
-    container.querySelectorAll('[data-add-kf]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
+    container.querySelectorAll('[data-add-kf]').forEach(/** Apply btn.addEventListener to this entry. */ function (btn) {
+      btn.addEventListener('click', /** Handle click for btn; run btn.getAttribute and Number. */ function () {
         const tid = btn.getAttribute('data-add-kf');
         const t = scrub ? Number(scrub.value) / 100 : 0.5;
         let m = _currentMotion();
@@ -896,8 +905,8 @@ const MotionPresets = (function () {
       });
     });
 
-    container.querySelectorAll('.motion-kf').forEach(function (btn) {
-      btn.addEventListener('click', function () {
+    container.querySelectorAll('.motion-kf').forEach(/** Apply btn.addEventListener to this entry. */ function (btn) {
+      btn.addEventListener('click', /** Handle click for btn; run btn.getAttribute and Number. */ function () {
         const tid = btn.getAttribute('data-kf-track');
         const t = Number(btn.getAttribute('data-kf-t'));
         const editor = container.querySelector('[data-kf-editor="' + tid + '"]');
@@ -905,7 +914,7 @@ const MotionPresets = (function () {
         editor.hidden = false;
         const cur = State.getElement(elementId);
         const m = MotionTimeline.ensureMotion(cur);
-        const tr = m && m.tracks.find(function (x) { return x.id === tid; });
+        const tr = m && m.tracks.find(/** Match x.id to tid. */ function (x) { return x.id === tid; });
         const v = tr ? MotionTimeline.sampleTrack(tr, t) : 0;
         editor.querySelector('.motion-kf-t').value = Math.round(t * 100);
         editor.querySelector('.motion-kf-v').value = v;
@@ -917,8 +926,8 @@ const MotionPresets = (function () {
       });
     });
 
-    container.querySelectorAll('[data-kf-apply]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
+    container.querySelectorAll('[data-kf-apply]').forEach(/** Apply btn.addEventListener to this entry. */ function (btn) {
+      btn.addEventListener('click', /** Handle click for btn; run btn.getAttribute and container.querySelector. */ function () {
         const tid = btn.getAttribute('data-kf-apply');
         const editor = container.querySelector('[data-kf-editor="' + tid + '"]');
         if (!editor) return;
@@ -936,8 +945,8 @@ const MotionPresets = (function () {
       });
     });
 
-    container.querySelectorAll('[data-kf-delete]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
+    container.querySelectorAll('[data-kf-delete]').forEach(/** Apply btn.addEventListener to this entry. */ function (btn) {
+      btn.addEventListener('click', /** Handle click for btn; run btn.getAttribute and container.querySelector. */ function () {
         const tid = btn.getAttribute('data-kf-delete');
         const editor = container.querySelector('[data-kf-editor="' + tid + '"]');
         const t = editor ? Number(editor.dataset.activeT) : NaN;
@@ -950,8 +959,8 @@ const MotionPresets = (function () {
       });
     });
 
-    container.querySelectorAll('[data-rail-track]').forEach(function (rail) {
-      rail.addEventListener('dblclick', function (e) {
+    container.querySelectorAll('[data-rail-track]').forEach(/** Apply rail.addEventListener to this entry. */ function (rail) {
+      rail.addEventListener('dblclick', /** Handle dblclick for rail; run e.target.classList.contains and rail.getBoundingClientRect. */ function (e) {
         if (e.target.classList.contains('motion-kf')) return;
         const rect = rail.getBoundingClientRect();
         const t = rect.width ? (e.clientX - rect.left) / rect.width : 0.5;
@@ -965,6 +974,7 @@ const MotionPresets = (function () {
     });
   }
 
+  /** Initialize the supplied value. */
   function init() {
     /* panel refresh wired from Panel.refresh */
   }

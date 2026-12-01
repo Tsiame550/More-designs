@@ -3,9 +3,10 @@
  * Local autosave wins over an empty or older cloud copy of the same file.
  * A different file in the URL is never replaced by the previous canvas.
  */
-(function (root) {
+(/** Initialize the canvas persist module in its private scope. */ function (root) {
   'use strict';
 
+  /** Capture has work. */
   function snapshotHasWork(data) {
     if (!data || typeof data !== 'object') return false;
     if (data.elements && typeof data.elements === 'object' && Object.keys(data.elements).length > 0) return true;
@@ -21,11 +22,13 @@
     return false;
   }
 
+  /** Compute time of. Returns the value selected by the condition. */
   function timeOf(data) {
     const t = data && data.savedAt ? Date.parse(data.savedAt) : NaN;
     return Number.isFinite(t) ? t : 0;
   }
 
+  /** Compute pick newer. Returns the value selected by the condition. */
   function pickNewer(a, b) {
     if (!a) return b || null;
     if (!b) return a;

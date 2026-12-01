@@ -9,6 +9,7 @@ const vm = require('vm');
 const root = path.join(__dirname, '..');
 const persist = require(path.join(root, 'js/canvas-persist.js'));
 
+/** Snap extra. Returns a merged object. */
 function snap(extra) {
   return Object.assign({
     elements: { a: { id: 'a', type: 'rect' } },
@@ -49,9 +50,9 @@ const store = {};
 const sandbox = {
   console,
   localStorage: {
-    getItem(k) { return Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null; },
-    setItem(k, v) { store[k] = String(v); },
-    removeItem(k) { delete store[k]; },
+    /** Read item. Returns the value selected by the condition. */ getItem(k) { return Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null; },
+    /** Set item. */ setItem(k, v) { store[k] = String(v); },
+    /** Remove item. */ removeItem(k) { delete store[k]; },
   },
 };
 sandbox.window = sandbox;

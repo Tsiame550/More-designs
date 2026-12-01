@@ -3,7 +3,7 @@
  * Fully functional settings — persisted to localStorage, real UI impact.
  */
 
-const Settings = (function () {
+const Settings = (/** Initialize the settings module in its private scope. */ function () {
 
   const STORE_KEY = 'more_settings';
 
@@ -97,36 +97,78 @@ const Settings = (function () {
   };
 
   let _prefs = { ...DEFAULTS };
+  let _loadedKey = null;
+  let _googleStatusKnown = false;
   let modal, nav, content;
 
+  /** Keep browser preferences separate for each signed-in account. */
+  function _storageKey() {
+    const userId = localStorage.getItem('more_user_id');
+    return userId ? STORE_KEY + ':' + userId : STORE_KEY + ':anonymous';
+  }
+
   // ── Persistence ────────────────────────────────────────────────────────────
+  /** Load the supplied value. */
   function _load() {
     try {
-      const raw = localStorage.getItem(STORE_KEY);
+      _loadedKey = _storageKey();
+      let raw = localStorage.getItem(_loadedKey);
+      if (!raw) {
+        // Migrate editor preferences only; shared legacy profile/security data has no trusted owner.
+        const legacy = JSON.parse(localStorage.getItem(STORE_KEY) || '{}');
+        const safe = { ...legacy };
+        ['displayName','username','email','bio','website','location','avatarLetter','avatarColor','googleLinked','passwordHash','hasPassword','awards'].forEach(function omitPersonalField(key) { delete safe[key]; });
+        raw = JSON.stringify(safe);
+      }
       if (raw) _prefs = { ...DEFAULTS, ...JSON.parse(raw) };
+      delete _prefs.passwordHash;
+      delete _prefs.hasPassword;
+      // Connection state must be fetched from /auth/me, not restored from a local preference.
+      _prefs.googleLinked = false;
+      _googleStatusKnown = false;
     } catch(e) { _prefs = { ...DEFAULTS }; }
   }
 
+  /** Save the supplied value. Updates browser storage. */
   function _save() {
-    try { localStorage.setItem(STORE_KEY, JSON.stringify(_prefs)); } catch(e) {}
+    try { localStorage.setItem(_storageKey(), JSON.stringify(_prefs)); }
+    catch(e) { if (typeof UI !== 'undefined') UI.showToast('Settings could not be saved on this browser.', true); }
   }
 
-  function get(key)        { return _prefs[key]; }
-  function set(key, value) { _prefs[key] = value; _save(); _apply(key, value); }
+  /** Read key. Returns key from _prefs. */
+  function get(key)        { if (_loadedKey !== _storageKey()) _load(); return _prefs[key]; }
+  /** Set key and value. */
+  function set(key, value) { if (_loadedKey !== _storageKey()) _load(); _prefs[key] = value; _save(); _apply(key, value); }
+
+  /** Require a successful authenticated response before reporting account changes. */
+  async function _accountRequest(path, method, body) {
+    const token = localStorage.getItem('more_api_token');
+    if (!token) throw new Error('Please sign in to update your account.');
+    const response = await fetch((window._more_API_BASE || 'http://localhost:3001') + path, {
+      method,
+      headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const data = await response.json().catch(function ignoreNonJson() { return {}; });
+    if (!response.ok) throw new Error(data.error || 'Account update failed. Please try again.');
+    return data;
+  }
 
   // ── Apply a setting to the live UI ─────────────────────────────────────────
   // Helper: repaint canvas overlay after a setting changes visual state
+  /** Compute repaint canvas. */
   function _repaintCanvas() {
     if (globalThis.CanvasOverlay) {
       CanvasOverlay.scheduleRender();
     } else if (globalThis.Canvas) {
       // Canvas not yet initialised — defer until after init
-      setTimeout(() => {
+      setTimeout(/** Defer CanvasOverlay.scheduleRender until this scheduled callback. */ () => {
         if (globalThis.CanvasOverlay) CanvasOverlay.scheduleRender();
       }, 100);
     }
   }
 
+  /** Apply key and value. */
   function _apply(key, value) {
     switch (key) {
 
@@ -238,8 +280,9 @@ const Settings = (function () {
     }
   }
 
+  /** Apply all. */
   function _applyAll() {
-    Object.entries(_prefs).forEach(([k, v]) => _apply(k, v));
+    Object.entries(_prefs).forEach(/** Apply _apply to this entry. */ ([k, v]) => _apply(k, v));
   }
 
   // ── Font loading ────────────────────────────────────────────────────────────
@@ -256,6 +299,7 @@ const Settings = (function () {
     roboto: 'Roboto:wght@300;400;500;700',
   };
 
+  /** Apply font. */
   function _applyFont(val) {
     const family = FONT_MAP[val] || FONT_MAP.system;
     document.documentElement.style.setProperty('--font-ui', family);
@@ -266,6 +310,7 @@ const Settings = (function () {
     }
   }
 
+  /** Load g font. */
   function _loadGFont(spec) {
     const id = 'gfont-' + spec.replace(/[^a-z]/gi, '_');
     if (document.getElementById(id)) return;
@@ -276,6 +321,7 @@ const Settings = (function () {
     document.head.appendChild(link);
   }
 
+  /** Load google fonts link. */
   function _loadGoogleFontsLink() {
     _loadGFont(GFONT_MAP[_prefs.uiFont] || '');
   }
@@ -287,12 +333,14 @@ const Settings = (function () {
     comfortable: { topbarH: '52px', sidebarItemH: '36px', spaceMult: '1.2' },
   };
 
+  /** Apply density. */
   function _applyDensity(val) {
     const d = DENSITY[val] || DENSITY.default;
     document.documentElement.style.setProperty('--topbar-height', d.topbarH);
   }
 
   // ── Open / close ───────────────────────────────────────────────────────────
+  /** Open input. */
   function open(panelId = 'profile') {
     if (!modal) _grab();
     if (!modal) return;
@@ -309,63 +357,48 @@ const Settings = (function () {
 
   // ── Fetch /auth/me and populate all profile fields ──────────────────────────
   // Called both from open() (modal mode) and from init() (standalone settings page).
+  /** Fetch and populate profile. Performs a network request. */
+  let _profileFetchId = 0;
   function _fetchAndPopulateProfile() {
     const token = localStorage.getItem('more_api_token');
     if (!token) return;
+    const requestId = ++_profileFetchId;
+    const fields = ['s-display-name', 's-username', 's-bio', 's-website', 's-location'];
+    const original = Object.fromEntries(fields.map(id => [id, _v(id)?.value]));
     const apiBase = window._more_API_BASE || 'http://localhost:3001';
-    fetch(apiBase + '/auth/me', {
-      headers: { Authorization: 'Bearer ' + token }
-    })
-    .then(r => r.ok ? r.json() : null)
-    .then(data => {
-      if (!data || !data.user) return;
-      const u = data.user;
-      // Authoritative fields come from the server — always overwrite local prefs
-      if (u.name)     { _prefs.displayName = u.name; }
-      if (u.email)    { _prefs.email       = u.email; }
-      // Extended profile fields (server may return empty string — still populate)
-      if (u.username !== undefined) _prefs.username = u.username;
-      if (u.bio      !== undefined) _prefs.bio      = u.bio;
-      if (u.website  !== undefined) _prefs.website  = u.website;
-      if (u.location !== undefined) _prefs.location = u.location;
-
-      // Update avatar
-      if (u.avatar_url) {
-        _prefs.googleLinked = true;
-        _prefs.avatarUrl    = u.avatar_url;
-        const av = document.getElementById('settings-avatar-preview');
-        if (av) {
-          av.textContent = '';
-          av.style.background = 'none';
-          av.style.padding = '0';
-          const img = document.createElement('img');
-          img.src = u.avatar_url;
-          img.style.cssText = 'width:100%;height:100%;border-radius:50%;object-fit:cover;display:block;';
-          img.onerror = () => {
-            if (img.parentNode === av) av.removeChild(img);
-            av.style.background = '';
-            av.textContent = (u.name || u.email || '?')[0].toUpperCase();
-          };
-          av.appendChild(img);
+    fetch(apiBase + '/auth/me', { headers: { Authorization: 'Bearer ' + token } })
+      .then(async r => { if (!r.ok) throw new Error('Profile fetch failed'); return r.json(); })
+      .then(data => {
+        if (requestId !== _profileFetchId ||
+            localStorage.getItem('more_api_token') !== token ||
+            !data?.user) return;
+        const u = data.user;
+        _prefs.displayName = u.name ?? '';
+        _prefs.email = u.email ?? '';
+        _prefs.googleLinked = u.google_connected === true;
+        _googleStatusKnown = true;
+        _prefs.username = u.username ?? '';
+        _prefs.bio = u.bio ?? '';
+        _prefs.website = u.website ?? '';
+        _prefs.location = u.location ?? '';
+        if (u.avatar_url !== undefined) _prefs.avatarUrl = u.avatar_url || '';
+        _save();
+        const changed = Object.fromEntries(fields
+          .filter(id => _v(id) && _v(id).value !== original[id])
+          .map(id => [id, _v(id).value]));
+        _populateProfile();
+        Object.entries(changed).forEach(([id, value]) => { _v(id).value = value; });
+      })
+      .catch(() => {
+        // Never label an unknown connection as disconnected when verification failed.
+        if (requestId === _profileFetchId) {
+          _googleStatusKnown = false;
+          _showGoogleButtons();
         }
-        const badge = document.getElementById('s-google-badge');
-        if (badge) {
-          badge.textContent = '✓ Connected as ' + (u.email || 'Google Account');
-          badge.className = 'settings-badge green';
-          badge.style.display = '';
-        }
-        const hint = document.querySelector('.settings-avatar-hint');
-        if (hint) hint.textContent = 'Profile photo from Google';
-        _prefs.googleLinked = true;
-        _showGoogleButtons();
-      }
-
-      // Refresh all form fields with authoritative data
-      _populateProfile();
-    })
-    .catch(() => {}); // silently fail if server is down
+      });
   }
 
+  /** Close the supplied value. May navigate the current page. */
   function close() {
     if (!modal) _grab();
     // On the dedicated settings page, closing means going back to dashboard
@@ -376,6 +409,7 @@ const Settings = (function () {
     if (modal) modal.classList.add('hidden');
   }
 
+  /** Compute grab. */
   function _grab() {
     modal   = document.getElementById('settings-modal');
     nav     = document.getElementById('settings-nav');
@@ -383,17 +417,23 @@ const Settings = (function () {
   }
 
   // ── Panel switching ─────────────────────────────────────────────────────────
+  /** Compute switch panel. */
   function _switchPanel(id) {
     if (!nav || !content) return;
-    nav.querySelectorAll('.settings-nav-item').forEach(b => b.classList.remove('active'));
-    content.querySelectorAll('.settings-panel').forEach(p => p.classList.remove('active'));
+    nav.querySelectorAll('.settings-nav-item').forEach(/** Apply b.classList.remove to this entry. */ b => b.classList.remove('active'));
+    content.querySelectorAll('.settings-panel').forEach(/** Apply p.classList.remove to this entry. */ p => p.classList.remove('active'));
     const navBtn = nav.querySelector(`[data-panel="${id}"]`);
     const panel  = document.getElementById(`panel-${id}`);
     if (navBtn) navBtn.classList.add('active');
     if (panel)  panel.classList.add('active');
+    // Reveal deep-linked settings inside the compact standalone navigation.
+    const category = navBtn?.closest('.settings-category');
+    if (category) category.open = true;
+    if (content) content.scrollTop = 0;
   }
 
   // ── Populate all fields from _prefs ────────────────────────────────────────
+  /** Compute populate all. */
   function _populateAll() {
     _populateProfile();
     _populateAppearance();
@@ -415,12 +455,23 @@ const Settings = (function () {
     _populateSnap();
     _populateTooltips();
     _populateNotifications();
+    _chk('s-cursor-label', _prefs.showCursorLabel);
+    _chk('s-cursor-label-2', _prefs.showCursorLabel);
+    _chk('s-collab-cursors', _prefs.showCollabCursors);
+    _chk('s-collab-cursors-2', _prefs.showCollabCursors);
+    _chk('s-comment-pins', _prefs.showCommentPins);
+    _chk('s-show-resolved', _prefs.showResolved === true);
+    _set('s-max-undo', _prefs.maxUndo || 100);
   }
 
+  /** Compute v. Returns the result of document.getElementById. */
   function _v(id)         { return document.getElementById(id); }
+  /** Set id and val. */
   function _set(id, val)  { const el = _v(id); if (el) el.value = val; }
+  /** Compute chk. */
   function _chk(id, val)  { const el = _v(id); if (el) el.checked = !!val; }
 
+  /** Compute populate profile. */
   function _populateProfile() {
     _set('s-display-name', _prefs.displayName);
     _set('s-username',     _prefs.username);
@@ -442,28 +493,24 @@ const Settings = (function () {
       av.textContent = letter;
       av.style.background = _prefs.avatarColor || '#1A56DB';
     }
-    // Google badge
-    const badge = _v('s-google-badge');
-    if (badge) {
-      badge.textContent = _prefs.googleLinked
-        ? `✓ Connected as ${_prefs.email || 'Google Account'}`
-        : 'Not connected';
-      badge.className = 'settings-badge ' + (_prefs.googleLinked ? 'green' : '');
-    }
+    // Google identity comes from the authenticated server response.
+    _showGoogleButtons();
   }
 
+  /** Compute populate appearance. */
   function _populateAppearance() {
     // Density
-    document.querySelectorAll('.settings-density-btn').forEach(b => {
+    document.querySelectorAll('.settings-density-btn').forEach(/** Apply b.classList.toggle to this entry. */ b => {
       b.classList.toggle('active', b.dataset.density === _prefs.uiDensity);
     });
     _chk('s-reduce-motion', _prefs.reduceMotion);
   }
 
+  /** Compute populate backgrounds. */
   function _populateBackgrounds() {
     const grid = _v('settings-bg-grid');
     if (!grid) return;
-    grid.querySelectorAll('.settings-bg-swatch').forEach(s => {
+    grid.querySelectorAll('.settings-bg-swatch').forEach(/** Update s.innerHTML from grid.querySelectorAll. */ s => {
       const match = s.dataset.color === _prefs.canvasBg;
       s.classList.toggle('active', match);
       s.innerHTML = match ? '<span class="settings-bg-check">✓</span>' : '';
@@ -477,6 +524,7 @@ const Settings = (function () {
     if (preview) preview.style.background = _prefs.canvasBg;
   }
 
+  /** Compute populate editor. */
   function _populateEditor() {
     _chk('s-show-rulers',   _prefs.showRulers);
     _chk('s-show-grid',     _prefs.showGrid);
@@ -484,24 +532,28 @@ const Settings = (function () {
     _chk('s-show-labels',   _prefs.showLabels);
   }
 
+  /** Compute populate zoom. */
   function _populateZoom() {
     _chk('s-zoom-cursor',  _prefs.zoomTowardCursor);
     _set('s-zoom-step',    _prefs.zoomStep);
     _set('s-default-zoom', _prefs.defaultZoom);
   }
 
+  /** Compute populate panels. */
   function _populatePanels() {
     _set('s-sidebar-width', _prefs.sidebarWidth);
     _set('s-panel-width',   _prefs.panelWidth);
   }
 
+  /** Compute populate fonts. */
   function _populateFonts() {
-    document.querySelectorAll('.settings-font-btn').forEach(b => {
+    document.querySelectorAll('.settings-font-btn').forEach(/** Apply b.classList.toggle to this entry. */ b => {
       b.classList.toggle('active', b.dataset.font === _prefs.uiFont);
     });
     _chk('s-google-fonts', _prefs.googleFonts);
   }
 
+  /** Compute populate language. */
   function _populateLanguage() {
     _set('s-language', _prefs.language);
     if (typeof I18n !== 'undefined') {
@@ -510,18 +562,21 @@ const Settings = (function () {
     }
   }
 
+  /** Compute populate autosave. */
   function _populateAutosave() {
     _chk('s-autosave',        _prefs.autosave);
     _set('s-autosave-interval', _prefs.autosaveInterval);
     _chk('s-save-on-switch',  _prefs.saveOnSwitch);
   }
 
+  /** Compute populate units. */
   function _populateUnits() {
     _set('s-default-unit',      _prefs.defaultUnit);
     _set('s-base-font-size',    _prefs.baseFontSize);
     _set('s-device-pixel-ratio', _prefs.devicePixelRatio);
   }
 
+  /** Compute populate codegen. */
   function _populateCodegen() {
     _set('s-code-language',  _prefs.codeLanguage);
     _chk('s-semantic-html',  _prefs.semanticHTML);
@@ -531,6 +586,7 @@ const Settings = (function () {
     _chk('s-dark-mode',      _prefs.darkMode);
   }
 
+  /** Compute populate codeformat. */
   function _populateCodeformat() {
     _set('s-indent-style',    _prefs.indentStyle);
     _set('s-quote-style',     _prefs.quoteStyle);
@@ -538,12 +594,14 @@ const Settings = (function () {
     _chk('s-semicolons',      _prefs.semicolons);
   }
 
+  /** Compute populate export. */
   function _populateExport() {
     _set('s-export-scale',  _prefs.exportScale);
     _set('s-export-format', _prefs.exportFormat);
     _chk('s-export-hidden', _prefs.exportHidden);
   }
 
+  /** Compute populate awards. */
   function _populateAwards() {
     const list = _v('awards-list');
     if (!list) return;
@@ -551,7 +609,7 @@ const Settings = (function () {
     if (earned.length === 0) {
       list.innerHTML = '<p class="awards-empty">No awards yet. Keep designing!</p>';
     } else {
-      list.innerHTML = earned.map(a => `
+      list.innerHTML = earned.map(/** Build the formatted text. */ a => `
         <div class="award-card earned">
           <div class="award-name">${a.name}</div>
           <div class="award-desc">${a.desc}</div>
@@ -560,6 +618,7 @@ const Settings = (function () {
     }
   }
 
+  /** Compute populate storage. */
   function _populateStorage() {
     const used = _getStorageUsed();
     const bar  = _v('s-storage-fill');
@@ -569,27 +628,32 @@ const Settings = (function () {
     if (lbl) lbl.textContent = _fmtBytes(used) + ' used of ~5 MB';
   }
 
+  /** Compute populate privacy. */
   function _populatePrivacy() {
     _chk('s-analytics',     _prefs.analytics);
     _chk('s-crash-reports', _prefs.crashReports);
   }
 
+  /** Compute populate nudge. */
   function _populateNudge() {
     _set('s-nudge-small', _prefs.nudgeSmall);
     _set('s-nudge-large', _prefs.nudgeLarge);
   }
 
+  /** Compute populate snap. */
   function _populateSnap() {
     _set('s-grid-size',       _prefs.gridSize);
     _set('s-snap-threshold',  _prefs.snapThreshold);
   }
 
+  /** Compute populate tooltips. */
   function _populateTooltips() {
     _chk('s-tooltips',            _prefs.tooltips);
     _set('s-tooltip-delay',       _prefs.tooltipDelay);
     _chk('s-tooltip-shortcuts',   _prefs.tooltipShortcuts);
   }
 
+  /** Compute populate notifications. */
   function _populateNotifications() {
     _chk('s-notify-mentions', _prefs.notifyMentions);
     _chk('s-notify-shared',   _prefs.notifyShared);
@@ -597,6 +661,7 @@ const Settings = (function () {
 
   // ── Helpers ────────────────────────────────────────────────────────────────
   // Storage usage is computed by UI._lsUsage() — single source of truth.
+  /** Read storage used. Returns total. */
   function _getStorageUsed() {
     if (typeof UI !== 'undefined' && typeof UI._lsUsage === 'function') return UI._lsUsage();
     // Fallback if UI not yet initialised
@@ -605,6 +670,7 @@ const Settings = (function () {
     return total;
   }
 
+  /** Compute fmt bytes. */
   function _fmtBytes(bytes) {
     if (bytes < 1024)        return bytes + ' B';
     if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
@@ -612,124 +678,101 @@ const Settings = (function () {
   }
 
   // ── Google Sign-In ─────────────────────────────────────────────────────────
+  /** Initialize google auth. */
   function _initGoogleAuth() {
     const btn = _v('btn-google-signin');
     if (!btn) return;
 
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', /** Handle click for btn; update window.location.href. May navigate the current page. */ () => {
       // Use the backend Google OAuth flow (same as the main login button)
       const apiBase = window._more_API_BASE || 'http://localhost:3001';
       window.location.href = apiBase + '/auth/google';
     });
 
-    const disconnectBtn = _v('btn-google-disconnect');
-    if (disconnectBtn) {
-      disconnectBtn.addEventListener('click', () => {
-        _prefs.googleLinked = false;
-        _save();
-        _populateProfile();
-        _showGoogleButtons();
-      });
-    }
+
   }
 
+  /** Show config notice. */
   function _showConfigNotice() {
     // Never show the CLIENT_ID developer notice to end users
     const notice = _v('google-config-notice');
     if (notice) notice.style.display = 'none';
   }
 
-  function _fetchGoogleProfile(token) {
-    fetch('https://www.googleapis.com/oauth2/v2/userinfo', {
-      headers: { Authorization: 'Bearer ' + token }
-    })
-    .then(r => r.json())
-    .then(data => {
-      _prefs.googleLinked = true;
-      _prefs.email        = data.email || _prefs.email;
-      _prefs.displayName  = _prefs.displayName || data.name || '';
-      _prefs.avatarColor  = '#10B981';
-      _save();
-      _populateProfile();
-      _showGoogleButtons();
-      if (typeof UI !== 'undefined') UI.showToast('Google account connected ✓');
-    })
-    .catch(() => {
-      if (typeof UI !== 'undefined') UI.showToast('Google sign-in failed');
-    });
-  }
-
+  /**
+   * Display the verified Google sign-in state from /auth/me.
+   * A failed or pending lookup must never appear as a disconnected account.
+   * Unlinking is deliberately not offered without a real backend operation.
+   */
   function _showGoogleButtons() {
-    const signIn     = _v('btn-google-signin');
+    const signIn = _v('btn-google-signin');
     const disconnect = _v('btn-google-disconnect');
-    const badge      = _v('s-google-badge');
-    if (signIn)     signIn.style.display     = _prefs.googleLinked ? 'none'         : '';
-    if (disconnect) disconnect.style.display = _prefs.googleLinked ? 'inline-flex'  : 'none';
-    if (badge)      badge.style.display      = _prefs.googleLinked ? 'inline-flex'  : 'none';
+    const badge = _v('s-google-badge');
+    if (disconnect) disconnect.style.display = 'none';
+    if (signIn) signIn.style.display = _googleStatusKnown && !_prefs.googleLinked ? 'inline-flex' : 'none';
+    if (badge) {
+      badge.style.display = 'inline-flex';
+      badge.textContent = !_googleStatusKnown
+        ? 'Checking Google connection…'
+        : _prefs.googleLinked ? `Connected as ${_prefs.email || 'Google Account'}` : 'Not connected';
+      badge.className = 'settings-badge ' +
+        (_googleStatusKnown && _prefs.googleLinked ? 'green' : '');
+    }
   }
 
   // ── Wire all interactive controls ─────────────────────────────────────────
+  /** Bind controls. */
   function _bindControls() {
 
     // ── Profile ──
     const saveProfileBtn = _v('btn-save-profile');
     if (saveProfileBtn) {
-      saveProfileBtn.addEventListener('click', () => {
-        const name     = _v('s-display-name')?.value.trim() || '';
-        const username = _v('s-username')?.value.trim()     || '';
-        const bio      = _v('s-bio')?.value.trim()          || '';
-        const website  = _v('s-website')?.value.trim()      || '';
-        const location = _v('s-location')?.value.trim()     || '';
-        // Note: email field is read-only (comes from auth) — never overwrite
-        // with whatever happens to be in the input, to avoid the email-in-location bug.
-        set('displayName', name);
-        set('username',    username);
-        set('bio',         bio);
-        set('website',     website);
-        set('location',    location);
-
-        // Persist to backend so data survives across devices/browsers
+      saveProfileBtn.addEventListener('click', async () => {
+        const name = _v('s-display-name')?.value.trim() || '';
+        const username = _v('s-username')?.value.trim() || '';
+        const bio = _v('s-bio')?.value.trim() || '';
+        const website = _v('s-website')?.value.trim() || '';
+        const location = _v('s-location')?.value.trim() || '';
         const token = localStorage.getItem('more_api_token');
-        if (token) {
+        const notify = async (message, error = false) => {
+          if (typeof UI !== 'undefined' && typeof UI.showToast === 'function') UI.showToast(message, error);
+          else if (typeof MoreDialog !== 'undefined') await MoreDialog.alert(message);
+        };
+        if (!token) { await notify('Sign in to save your profile.', true); return; }
+        saveProfileBtn.disabled = true;
+        // Invalidate older profile fetches so they cannot overwrite the save.
+        ++_profileFetchId;
+        try {
           const apiBase = window._more_API_BASE || 'http://localhost:3001';
-          fetch(apiBase + '/auth/me', {
+          const response = await fetch(apiBase + '/auth/me', {
             method: 'PATCH',
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': 'Bearer ' + token
-            },
+            headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
             body: JSON.stringify({ name, username, bio, website, location })
-          })
-          .then(r => r.ok ? r.json() : null)
-          .then(async data => {
-            if (data && data.user) {
-              // Sync any server-side normalisation back into prefs
-              const u = data.user;
-              if (u.name)     _prefs.displayName = u.name;
-              if (u.username !== undefined) _prefs.username = u.username;
-              if (u.bio      !== undefined) _prefs.bio      = u.bio;
-              if (u.website  !== undefined) _prefs.website  = u.website;
-              if (u.location !== undefined) _prefs.location = u.location;
-            }
-            _populateProfile();
-            if (typeof UI !== 'undefined') UI.showToast('Profile saved ✓');
-            else await MoreDialog.alert('Profile saved');
-          })
-          .catch(() => {
-            // Offline — saved locally only
-            _populateProfile();
-            if (typeof UI !== 'undefined') UI.showToast('Saved locally (offline)');
           });
-        } else {
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok || !data.user) throw new Error(data.error || 'Profile could not be saved.');
+          if (localStorage.getItem('more_api_token') !== token) return;
+          const u = data.user;
+          _prefs.displayName = u.name ?? '';
+          _prefs.username = u.username ?? '';
+          _prefs.bio = u.bio ?? '';
+          _prefs.website = u.website ?? '';
+          _prefs.location = u.location ?? '';
+          if (u.email !== undefined) _prefs.email = u.email;
+          _save();
           _populateProfile();
-          if (typeof UI !== 'undefined') UI.showToast('Profile saved');
+          await notify('Profile saved successfully.');
+        } catch (error) {
+          await notify(error.message || 'Profile could not be saved.', true);
+        } finally {
+          saveProfileBtn.disabled = false;
         }
       });
     }
 
     // Live avatar update
-    ['s-display-name','s-email'].forEach(id => {
-      _v(id)?.addEventListener('input', () => {
+    ['s-display-name','s-email'].forEach(/** Apply _v to this entry. */ id => {
+      _v(id)?.addEventListener('input', /** Handle input for _v; run _v and toUpperCase. */ () => {
         const av = _v('settings-avatar-preview');
         if (!av) return;
         const name  = _v('s-display-name')?.value || '';
@@ -739,14 +782,14 @@ const Settings = (function () {
     });
 
     // ── Canvas background ──
-    _v('settings-bg-grid')?.addEventListener('click', e => {
+    _v('settings-bg-grid')?.addEventListener('click', /** Handle click for _v; run e.target.closest and set. */ e => {
       const s = e.target.closest('.settings-bg-swatch');
       if (!s) return;
       set('canvasBg', s.dataset.color);
       _populateBackgrounds();
     });
 
-    _v('btn-apply-custom-bg')?.addEventListener('click', () => {
+    _v('btn-apply-custom-bg')?.addEventListener('click', /** Handle click for _v; run _v and color.startsWith. */ () => {
       let color = _v('s-bg-custom-hex')?.value.trim()
                || _v('s-bg-custom')?.value
                || '#2C2C2C';
@@ -755,36 +798,36 @@ const Settings = (function () {
       _populateBackgrounds();
     });
 
-    _v('s-bg-custom')?.addEventListener('input', e => {
+    _v('s-bg-custom')?.addEventListener('input', /** Handle input for _v; run _v. */ e => {
       const hex = _v('s-bg-custom-hex');
       if (hex) hex.value = e.target.value;
     });
 
     // ── Appearance ──
-    document.querySelectorAll('.settings-density-btn').forEach(b => {
-      b.addEventListener('click', () => {
+    document.querySelectorAll('.settings-density-btn').forEach(/** Apply b.addEventListener to this entry. */ b => {
+      b.addEventListener('click', /** Handle click for b; run set and _populateAppearance. */ () => {
         set('uiDensity', b.dataset.density);
         _populateAppearance();
       });
     });
 
-    _v('s-reduce-motion')?.addEventListener('change', e => set('reduceMotion', e.target.checked));
+    _v('s-reduce-motion')?.addEventListener('change', /** Handle change for _v; run set. */ e => set('reduceMotion', e.target.checked));
 
     // ── Fonts ──
-    document.querySelectorAll('.settings-font-btn').forEach(b => {
-      b.addEventListener('click', () => {
+    document.querySelectorAll('.settings-font-btn').forEach(/** Apply b.addEventListener to this entry. */ b => {
+      b.addEventListener('click', /** Handle click for b; run set and _populateFonts. */ () => {
         set('uiFont', b.dataset.font);
         _populateFonts();
         if (typeof UI !== 'undefined') UI.showToast('Font updated');
       });
     });
 
-    _v('s-google-fonts')?.addEventListener('change', e => {
+    _v('s-google-fonts')?.addEventListener('change', /** Handle change for _v; run set. */ e => {
       set('googleFonts', e.target.checked);
     });
 
     // ── Language ──
-    _v('s-language')?.addEventListener('change', e => {
+    _v('s-language')?.addEventListener('change', /** Handle change for _v; run set and I18n.setLocale. */ e => {
       set('language', e.target.value);
       if (typeof I18n !== 'undefined') {
         I18n.setLocale(I18n.fromSettingsLanguage(e.target.value));
@@ -793,124 +836,125 @@ const Settings = (function () {
     });
 
     // ── Editor toggles ──
-    _v('s-show-rulers')?.addEventListener('change',  e => set('showRulers',  e.target.checked));
-    _v('s-show-grid')?.addEventListener('change',    e => set('showGrid',    e.target.checked));
-    _v('s-snap-enabled')?.addEventListener('change', e => set('snapEnabled', e.target.checked));
-    _v('s-show-labels')?.addEventListener('change',  e => set('showLabels',  e.target.checked));
+    _v('s-show-rulers')?.addEventListener('change',  /** Handle change for _v; run set. */ e => set('showRulers',  e.target.checked));
+    _v('s-show-grid')?.addEventListener('change',    /** Handle change for _v; run set. */ e => set('showGrid',    e.target.checked));
+    _v('s-snap-enabled')?.addEventListener('change', /** Handle change for _v; run set. */ e => set('snapEnabled', e.target.checked));
+    _v('s-show-labels')?.addEventListener('change',  /** Handle change for _v; run set. */ e => set('showLabels',  e.target.checked));
 
     // ── Snap ──
-    _v('s-grid-size')?.addEventListener('change', e => {
+    _v('s-grid-size')?.addEventListener('change', /** Handle change for _v; run parseInt and set. */ e => {
       const v = parseInt(e.target.value);
       if (v >= 1 && v <= 256) set('gridSize', v);
     });
-    _v('s-snap-threshold')?.addEventListener('change', e => {
+    _v('s-snap-threshold')?.addEventListener('change', /** Handle change for _v; run parseInt and set. */ e => {
       const v = parseInt(e.target.value);
       if (v >= 1 && v <= 50) set('snapThreshold', v);
     });
 
     // ── Nudge ──
-    _v('s-nudge-small')?.addEventListener('change', e => {
+    _v('s-nudge-small')?.addEventListener('change', /** Handle change for _v; run parseFloat and set. */ e => {
       const v = parseFloat(e.target.value);
       if (v > 0) set('nudgeSmall', v);
     });
-    _v('s-nudge-large')?.addEventListener('change', e => {
+    _v('s-nudge-large')?.addEventListener('change', /** Handle change for _v; run parseFloat and set. */ e => {
       const v = parseFloat(e.target.value);
       if (v > 0) set('nudgeLarge', v);
     });
 
     // ── Zoom ──
-    _v('s-zoom-step')?.addEventListener('change', e => {
+    _v('s-zoom-step')?.addEventListener('change', /** Handle change for _v; run parseInt and set. */ e => {
       const v = parseInt(e.target.value);
       if (v >= 1 && v <= 100) set('zoomStep', v);
     });
-    _v('s-default-zoom')?.addEventListener('change', e => {
+    _v('s-default-zoom')?.addEventListener('change', /** Handle change for _v; run set and parseInt. */ e => {
       set('defaultZoom', parseInt(e.target.value) || 100);
     });
-    _v('s-zoom-cursor')?.addEventListener('change', e => set('zoomTowardCursor', e.target.checked));
+    _v('s-zoom-cursor')?.addEventListener('change', /** Handle change for _v; run set. */ e => set('zoomTowardCursor', e.target.checked));
 
     // ── Panels ──
-    _v('s-sidebar-width')?.addEventListener('change', e => {
+    _v('s-sidebar-width')?.addEventListener('change', /** Handle change for _v; run parseInt and set. */ e => {
       const v = parseInt(e.target.value);
       if (v >= 160 && v <= 500) { set('sidebarWidth', v); }
     });
-    _v('s-panel-width')?.addEventListener('change', e => {
+    _v('s-panel-width')?.addEventListener('change', /** Handle change for _v; run parseInt and set. */ e => {
       const v = parseInt(e.target.value);
       if (v >= 200 && v <= 600) { set('panelWidth', v); }
     });
 
     // ── Tooltips ──
-    _v('s-tooltips')?.addEventListener('change',          e => set('tooltips',         e.target.checked));
-    _v('s-tooltip-delay')?.addEventListener('change',     e => set('tooltipDelay',     parseInt(e.target.value)));
-    _v('s-tooltip-shortcuts')?.addEventListener('change', e => set('tooltipShortcuts', e.target.checked));
+    _v('s-tooltips')?.addEventListener('change',          /** Handle change for _v; run set. */ e => set('tooltips',         e.target.checked));
+    _v('s-tooltip-delay')?.addEventListener('change',     /** Handle change for _v; run set and parseInt. */ e => set('tooltipDelay',     parseInt(e.target.value)));
+    _v('s-tooltip-shortcuts')?.addEventListener('change', /** Handle change for _v; run set. */ e => set('tooltipShortcuts', e.target.checked));
 
     // ── Auto-save ──
-    _v('s-autosave')?.addEventListener('change',         e => set('autosave',         e.target.checked));
-    _v('s-autosave-interval')?.addEventListener('change', e => set('autosaveInterval', parseInt(e.target.value)));
-    _v('s-save-on-switch')?.addEventListener('change',   e => set('saveOnSwitch',     e.target.checked));
+    _v('s-autosave')?.addEventListener('change',         /** Handle change for _v; run set. */ e => set('autosave',         e.target.checked));
+    _v('s-autosave-interval')?.addEventListener('change', /** Handle change for _v; run set and parseInt. */ e => set('autosaveInterval', parseInt(e.target.value)));
+    _v('s-save-on-switch')?.addEventListener('change',   /** Handle change for _v; run set. */ e => set('saveOnSwitch',     e.target.checked));
 
     // ── Units ──
-    _v('s-default-unit')?.addEventListener('change',       e => set('defaultUnit',       e.target.value));
-    _v('s-base-font-size')?.addEventListener('change',     e => set('baseFontSize',      parseInt(e.target.value)));
-    _v('s-device-pixel-ratio')?.addEventListener('change', e => set('devicePixelRatio',  parseInt(e.target.value)));
+    _v('s-default-unit')?.addEventListener('change',       /** Handle change for _v; run set. */ e => set('defaultUnit',       e.target.value));
+    _v('s-base-font-size')?.addEventListener('change',     /** Handle change for _v; run set and parseInt. */ e => set('baseFontSize',      parseInt(e.target.value)));
+    _v('s-device-pixel-ratio')?.addEventListener('change', /** Handle change for _v; run set and parseInt. */ e => set('devicePixelRatio',  parseInt(e.target.value)));
 
     // ── Code generation ──
-    _v('s-code-language')?.addEventListener('change',  e => set('codeLanguage',  e.target.value));
-    _v('s-semantic-html')?.addEventListener('change',  e => set('semanticHTML',  e.target.checked));
-    _v('s-aria-attrs')?.addEventListener('change',     e => set('ariaAttrs',     e.target.checked));
-    _v('s-css-tokens')?.addEventListener('change',     e => set('cssTokens',     e.target.checked));
-    _v('s-responsive')?.addEventListener('change',     e => set('responsive',    e.target.checked));
-    _v('s-dark-mode')?.addEventListener('change',      e => set('darkMode',      e.target.checked));
+    _v('s-code-language')?.addEventListener('change',  /** Handle change for _v; run set. */ e => set('codeLanguage',  e.target.value));
+    _v('s-semantic-html')?.addEventListener('change',  /** Handle change for _v; run set. */ e => set('semanticHTML',  e.target.checked));
+    _v('s-aria-attrs')?.addEventListener('change',     /** Handle change for _v; run set. */ e => set('ariaAttrs',     e.target.checked));
+    _v('s-css-tokens')?.addEventListener('change',     /** Handle change for _v; run set. */ e => set('cssTokens',     e.target.checked));
+    _v('s-responsive')?.addEventListener('change',     /** Handle change for _v; run set. */ e => set('responsive',    e.target.checked));
+    _v('s-dark-mode')?.addEventListener('change',      /** Handle change for _v; run set. */ e => set('darkMode',      e.target.checked));
 
     // ── Code format ──
-    _v('s-indent-style')?.addEventListener('change',    e => set('indentStyle',    e.target.value));
-    _v('s-quote-style')?.addEventListener('change',     e => set('quoteStyle',     e.target.value));
-    _v('s-trailing-commas')?.addEventListener('change', e => set('trailingCommas', e.target.checked));
-    _v('s-semicolons')?.addEventListener('change',      e => set('semicolons',     e.target.checked));
+    _v('s-indent-style')?.addEventListener('change',    /** Handle change for _v; run set. */ e => set('indentStyle',    e.target.value));
+    _v('s-quote-style')?.addEventListener('change',     /** Handle change for _v; run set. */ e => set('quoteStyle',     e.target.value));
+    _v('s-trailing-commas')?.addEventListener('change', /** Handle change for _v; run set. */ e => set('trailingCommas', e.target.checked));
+    _v('s-semicolons')?.addEventListener('change',      /** Handle change for _v; run set. */ e => set('semicolons',     e.target.checked));
 
     // ── Export ──
-    _v('s-export-scale')?.addEventListener('change',  e => set('exportScale',  parseInt(e.target.value)));
-    _v('s-export-format')?.addEventListener('change', e => set('exportFormat', e.target.value));
-    _v('s-export-hidden')?.addEventListener('change', e => set('exportHidden', e.target.checked));
+    _v('s-export-scale')?.addEventListener('change',  /** Handle change for _v; run set and parseInt. */ e => set('exportScale',  parseInt(e.target.value)));
+    _v('s-export-format')?.addEventListener('change', /** Handle change for _v; run set. */ e => set('exportFormat', e.target.value));
+    _v('s-export-hidden')?.addEventListener('change', /** Handle change for _v; run set. */ e => set('exportHidden', e.target.checked));
 
     // ── Notifications ──
-    _v('s-notify-mentions')?.addEventListener('change', e => {
+    _v('s-notify-mentions')?.addEventListener('change', /** Handle change for _v; run set and UI.showToast. */ e => {
       set('notifyMentions', e.target.checked);
       if (typeof UI !== 'undefined') UI.showToast(e.target.checked ? '🔔 Mention notifications on' : 'Mention notifications off');
     });
-    _v('s-notify-shared')?.addEventListener('change', e => {
+    _v('s-notify-shared')?.addEventListener('change', /** Handle change for _v; run set and UI.showToast. */ e => {
       set('notifyShared', e.target.checked);
       if (typeof UI !== 'undefined') UI.showToast(e.target.checked ? '🔔 Share notifications on' : 'Share notifications off');
     });
 
     // Expose notification dispatcher globally so Comments.js can fire it
     window.Notifications = {
-      mention(from, text) {
+      /** Compute mention. */ mention(from, text) {
         if (!get('notifyMentions')) return;
         _spawnDesktopNotification(`${from} mentioned you`, text);
         if (typeof UI !== 'undefined') UI.showToast(`💬 ${from} mentioned you: "${text.slice(0,40)}"`);
       },
-      shared(from, fileName) {
+      /** Compute shared. */ shared(from, fileName) {
         if (!get('notifyShared')) return;
         _spawnDesktopNotification('File shared with you', `${from} shared "${fileName}"`);
         if (typeof UI !== 'undefined') UI.showToast(`📎 ${from} shared "${fileName}"`);
       },
     };
 
+    /** Compute spawn desktop notification. */
     function _spawnDesktopNotification(title, body) {
       if (!('Notification' in window)) return;
       if (Notification.permission === 'granted') {
         new Notification(title, { body, icon: '/favicon.ico' });
       } else if (Notification.permission !== 'denied') {
-        Notification.requestPermission().then(p => {
+        Notification.requestPermission().then(/** Continue the spawn desktop notification workflow after completion. */ p => {
           if (p === 'granted') new Notification(title, { body });
         });
       }
     }
 
     // ── Privacy ──
-    _v('s-analytics')?.addEventListener('change',     e => set('analytics',    e.target.checked));
-    _v('s-crash-reports')?.addEventListener('change', e => set('crashReports', e.target.checked));
-    _v('btn-download-data')?.addEventListener('click', () => {
+    _v('s-analytics')?.addEventListener('change',     /** Handle change for _v; run set. */ e => set('analytics',    e.target.checked));
+    _v('s-crash-reports')?.addEventListener('change', /** Handle change for _v; run set. */ e => set('crashReports', e.target.checked));
+    _v('btn-download-data')?.addEventListener('click', /** Handle click for _v; run Blob and document.createElement. */ () => {
       const data = JSON.stringify(_prefs, null, 2);
       const blob = new Blob([data], { type: 'application/json' });
       const a    = document.createElement('a');
@@ -920,16 +964,20 @@ const Settings = (function () {
     });
 
     // ── Storage ──
-    _v('btn-clear-cache')?.addEventListener('click', () => {
+    _v('btn-clear-cache')?.addEventListener('click', async function clearDisposableCache() {
       try {
-        const keys = Object.keys(localStorage).filter(k => k.startsWith('more_'));
-        keys.forEach(k => { if (k !== STORE_KEY) localStorage.removeItem(k); });
+        // Cache Storage contains downloaded resources, never account tokens or drafts.
+        const names = window.caches ? await caches.keys() : [];
+        const disposable = names.filter(function isMoreAssetCache(name) { return /^more-(static|assets)-/.test(name); });
+        await Promise.all(disposable.map(function deleteAssetCache(name) { return caches.delete(name); }));
         _populateStorage();
-        if (typeof UI !== 'undefined') UI.showToast('Cache cleared');
-      } catch(e) {}
+        if (typeof UI !== 'undefined') UI.showToast(disposable.length ? 'Downloaded asset cache cleared. Drafts and login kept.' : 'No temporary asset cache to clear. Drafts and login kept.');
+      } catch (error) {
+        if (typeof UI !== 'undefined') UI.showToast('Could not clear temporary cache.', true);
+      }
     });
 
-    _v('btn-clear-all')?.addEventListener('click', async () => {
+    _v('btn-clear-all')?.addEventListener('click', /** Handle click for _v; run MoreDialog.confirm and localStorage.clear. Updates browser storage. */ async () => {
       if (!await MoreDialog.confirm('Delete all local data? This cannot be undone.')) return;
       try {
         localStorage.clear();
@@ -939,12 +987,13 @@ const Settings = (function () {
 
 
     // ── Password change — SHA-256 via Web Crypto ──
-    _v('btn-change-password')?.addEventListener('click', async () => {
+    _v('btn-change-password')?.addEventListener('click', /** Handle click for _v; run _v and _showMsg. */ async () => {
       const cur  = _v('s-cur-password')?.value;
       const nw   = _v('s-new-password')?.value;
       const conf = _v('s-confirm-password')?.value;
       const msg  = _v('password-msg');
 
+      /** Show msg. */
       function _showMsg(text, ok) {
         if (!msg) return;
         msg.style.display = 'block';
@@ -957,39 +1006,29 @@ const Settings = (function () {
       if (nw.length < 8)         { _showMsg('Password must be at least 8 characters.', false); return; }
       if (/^\s|\s$/.test(nw))    { _showMsg('Password cannot start or end with a space.', false); return; }
 
-      // Hash a string with SHA-256 → hex string
-      async function _sha256(str) {
-        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
-        return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
-      }
-
       try {
-        const curHash = await _sha256(cur);
-
-        // If a password hash is already stored, verify the current password first
-        if (_prefs.passwordHash && _prefs.passwordHash !== curHash) {
-          _showMsg('Current password is incorrect.', false);
-          return;
-        }
-
-        const newHash = await _sha256(nw);
-        _prefs.passwordHash = newHash;
-        _prefs.hasPassword  = true;
+        await _accountRequest('/auth/me', 'PATCH', { password: nw, currentPassword: cur });
+        delete _prefs.passwordHash;
+        delete _prefs.hasPassword;
         _save();
-
         _showMsg('Password updated.', true);
-        [_v('s-cur-password'), _v('s-new-password'), _v('s-confirm-password')].forEach(async el => { if (el) el.value = ''; });
-      } catch (e) {
-        _showMsg('Could not hash password: ' + e.message, false);
+        ['s-cur-password', 's-new-password', 's-confirm-password'].forEach(function clearPassword(id) { _v(id).value = ''; });
+      } catch (error) {
+        _showMsg(error.message, false);
       }
     });
 
-    _v('btn-signout-all')?.addEventListener('click', () => {
-      if (typeof UI !== 'undefined') UI.showToast('All other sessions signed out');
+    _v('btn-signout-all')?.addEventListener('click', async function signOutOtherSessions() {
+      try {
+        await _accountRequest('/auth/logout-others', 'POST');
+        if (typeof UI !== 'undefined') UI.showToast('Other sessions signed out');
+      } catch (error) {
+        if (typeof UI !== 'undefined') UI.showToast(error.message, true);
+      }
     });
 
     // ── Sign out (same path as the account shell) ──
-    _v('btn-signout')?.addEventListener('click', async () => {
+    _v('btn-signout')?.addEventListener('click', /** Handle click for _v; run MoreDialog.confirm and AccountPages.signOut. May navigate the current page. */ async () => {
       if (!await MoreDialog.confirm('Sign out?')) return;
       if (window.AccountPages && typeof AccountPages.signOut === 'function') {
         AccountPages.signOut();
@@ -999,7 +1038,7 @@ const Settings = (function () {
       window.location.href = 'login.html';
     });
 
-    _v('btn-delete-account')?.addEventListener('click', async () => {
+    _v('btn-delete-account')?.addEventListener('click', /** Handle click for _v; run MoreDialog.prompt and phrase.trim.toLowerCase. Performs a network request and updates browser storage and may navigate the current page. */ async () => {
       const phrase = await MoreDialog.prompt('Type delete my account to permanently delete your more account and cloud data:');
       if (!phrase || phrase.trim().toLowerCase() !== 'delete my account') {
         if (phrase != null) {
@@ -1016,7 +1055,7 @@ const Settings = (function () {
             headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
           });
           if (!r.ok) {
-            const d = await r.json().catch(() => ({}));
+            const d = await r.json().catch(/** Handle a rejected bind controls operation. */ () => ({}));
             throw new Error(d.error || ('Delete failed (' + r.status + ')'));
           }
         }
@@ -1036,13 +1075,13 @@ const Settings = (function () {
     if (sessionId) sessionId.textContent = (location.hash.match(/room=([a-z0-9]+)/i)?.[1] || 'local').toUpperCase();
 
     // ── Library ──
-    _v('btn-add-library')?.addEventListener('click', () => {
+    _v('btn-add-library')?.addEventListener('click', /** Handle click for _v; run _v and localStorage.getItem. Updates browser storage. */ () => {
       const url = _v('s-library-url')?.value.trim();
       const msg = _v('library-msg');
       if (!url) { if (msg) { msg.style.display='block'; msg.style.color='var(--danger,#ef4444)'; msg.textContent='Please enter a library URL or ID.'; } return; }
       // Store the library entry
       const libs = JSON.parse(localStorage.getItem('more_libraries') || '[]');
-      if (libs.find(l => l.url === url)) {
+      if (libs.find(/** Match l.url to url. */ l => l.url === url)) {
         if (msg) { msg.style.display='block'; msg.style.color='var(--danger,#ef4444)'; msg.textContent='Library already added.'; }
         return;
       }
@@ -1057,53 +1096,53 @@ const Settings = (function () {
     // ── Sharing — room link ──
     const roomLinkEl = _v('s-room-link');
     if (roomLinkEl) roomLinkEl.value = location.origin + location.pathname + location.hash;
-    _v('btn-copy-room-link')?.addEventListener('click', () => {
+    _v('btn-copy-room-link')?.addEventListener('click', /** Handle click for _v. */ () => {
       const url = location.href;
-      navigator.clipboard?.writeText(url).then(() => {
+      navigator.clipboard?.writeText(url).then(/** Continue the bind controls workflow after completion. */ () => {
         if (typeof UI !== 'undefined') UI.showToast('Room link copied!');
       });
     });
 
     // ── Presence panel mirrors cursors panel ──
-    _v('s-cursor-label-2')?.addEventListener('change', e => {
+    _v('s-cursor-label-2')?.addEventListener('change', /** Handle change for _v; run set and _v. */ e => {
       set('showCursorLabel', e.target.checked);
       const mirror = _v('s-cursor-label');
       if (mirror) mirror.checked = e.target.checked;
     });
-    _v('s-collab-cursors-2')?.addEventListener('change', e => {
+    _v('s-collab-cursors-2')?.addEventListener('change', /** Handle change for _v; run set and _v. */ e => {
       set('showCollabCursors', e.target.checked);
       const mirror = _v('s-collab-cursors');
       if (mirror) mirror.checked = e.target.checked;
     });
 
     // ── Cursors panel ──
-    _v('s-cursor-label')?.addEventListener('change',   e => set('showCursorLabel',   e.target.checked));
-    _v('s-collab-cursors')?.addEventListener('change', e => set('showCollabCursors', e.target.checked));
+    _v('s-cursor-label')?.addEventListener('change',   /** Handle change for _v; run set. */ e => set('showCursorLabel',   e.target.checked));
+    _v('s-collab-cursors')?.addEventListener('change', /** Handle change for _v; run set. */ e => set('showCollabCursors', e.target.checked));
 
     // ── Comments ──
-    _v('s-comment-pins')?.addEventListener('change',  e => set('showCommentPins', e.target.checked));
-    _v('s-show-resolved')?.addEventListener('change', e => set('showResolved',    e.target.checked));
+    _v('s-comment-pins')?.addEventListener('change',  /** Handle change for _v; run set. */ e => set('showCommentPins', e.target.checked));
+    _v('s-show-resolved')?.addEventListener('change', /** Handle change for _v; run set. */ e => set('showResolved',    e.target.checked));
 
     // ── Accessibility mirrors ──
-    _v('s-a11y-motion')?.addEventListener('change', e => {
+    _v('s-a11y-motion')?.addEventListener('change', /** Handle change for _v; run set and _v. */ e => {
       set('reduceMotion', e.target.checked);
       const mirror = _v('s-reduce-motion');
       if (mirror) mirror.checked = e.target.checked;
     });
-    _v('s-focus-rings')?.addEventListener('change', e => {
+    _v('s-focus-rings')?.addEventListener('change', /** Handle change for _v; run document.documentElement.style.setProperty. */ e => {
       document.documentElement.style.setProperty(
         '--focus-ring-display', e.target.checked ? 'auto' : 'none');
     });
 
     // ── Performance ──
-    _v('s-max-undo')?.addEventListener('change', e => {
+    _v('s-max-undo')?.addEventListener('change', /** Handle change for _v; run parseInt and _save. */ e => {
       const v = parseInt(e.target.value);
       if (v >= 10 && v <= 500) { _prefs.maxUndo = v; _save(); }
     });
 
     // ── Updates ──
-    _v('btn-check-updates')?.addEventListener('click', () => {
-      if (typeof UI !== 'undefined') UI.showToast('more 1.0.0 — you are up to date');
+    _v('btn-check-updates')?.addEventListener('click', /** Handle click for _v; run UI.showToast. */ () => {
+      if (typeof UI !== 'undefined') UI.showToast('Automatic update checking is not available. Reload to load the latest deployed app.');
     });
 
     // ── Google Auth ──
@@ -1111,6 +1150,7 @@ const Settings = (function () {
   }
 
   // ── Award tracking (called from outside) ──────────────────────────────────
+  /** Compute grant award. */
   function grantAward(id, name, desc) {
     if (_prefs.awards[id]) return;
     _prefs.awards[id] = { id, name, desc, date: new Date().toLocaleDateString() };
@@ -1120,6 +1160,7 @@ const Settings = (function () {
   }
 
   // ── Init ───────────────────────────────────────────────────────────────────
+  /** Initialize the supplied value. */
   function init() {
     _load();
     // Apply saved preferences to the page immediately — this must happen
@@ -1129,7 +1170,7 @@ const Settings = (function () {
     _grab();
     if (!modal) {
       // No settings modal on this page — wire up the btn-settings link and stop.
-      document.addEventListener('click', e => {
+      document.addEventListener('click', /** Handle click for document; run e.target.closest. May navigate the current page. */ e => {
         if (e.target.closest('#btn-settings')) {
           window.location.href = 'settings.html?panel=profile';
         }
@@ -1140,18 +1181,19 @@ const Settings = (function () {
     // On the standalone settings page (settings.html has .sp-layout),
     // open() is never called so we fetch profile data here directly.
     if (document.querySelector('.sp-layout')) {
+      _populateAll();
       _fetchAndPopulateProfile();
     }
 
     // Nav delegation
-    nav?.addEventListener('click', e => {
+    nav?.addEventListener('click', /** Handle click for nav; run e.target.closest and _switchPanel. */ e => {
       const item = e.target.closest('.settings-nav-item');
       if (item) _switchPanel(item.dataset.panel);
     });
 
     // Backdrop / Escape
-    modal.addEventListener('click', e => { if (e.target === modal) close(); });
-    document.addEventListener('keydown', e => {
+    modal.addEventListener('click', /** Handle click for modal; run close. */ e => { if (e.target === modal) close(); });
+    document.addEventListener('keydown', /** Handle keydown for document; run modal.classList.contains and close. */ e => {
       if (e.key === 'Escape' && !modal.classList.contains('hidden')) close();
     });
 
@@ -1159,7 +1201,7 @@ const Settings = (function () {
     _applyAll();
 
     // Global delegation for open/close buttons
-    document.addEventListener('click', e => {
+    document.addEventListener('click', /** Handle click for document; run e.target.closest and document.getElementById. May navigate the current page. */ e => {
       if (e.target.closest('#btn-settings')) {
         // On the dedicated settings page just switch panel; elsewhere navigate there
         if (document.getElementById('settings-modal') && !document.querySelector('.sp-layout')) {
@@ -1175,6 +1217,7 @@ const Settings = (function () {
   const BACKEND_URL = window._more_API_BASE || 'http://localhost:3001';
   const TOKEN_KEY   = 'more_api_token';
 
+  /** Compute ann api. Returns the result of fetch.then. Performs a network request. */
   function _annApi(method, path, body) {
     const token = localStorage.getItem(TOKEN_KEY);
     return fetch(BACKEND_URL + path, {
@@ -1184,14 +1227,15 @@ const Settings = (function () {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
       body: body ? JSON.stringify(body) : undefined,
-    }).then(r => r.json());
+    }).then(/** Decode the response JSON. */ r => r.json());
   }
 
+  /** Initialize announcements panel. */
   function _initAnnouncementsPanel() {
     const saveBtn = document.getElementById('ann-save-btn');
     if (!saveBtn) return;
 
-    saveBtn.addEventListener('click', async () => {
+    saveBtn.addEventListener('click', /** Handle click for saveBtn; run document.getElementById and _annApi. */ async () => {
       const title    = document.getElementById('ann-title').value.trim();
       const msg      = document.getElementById('ann-msg');
       if (!title) { msg.textContent = 'Title is required.'; return; }
@@ -1223,6 +1267,7 @@ const Settings = (function () {
     _loadAnnouncements();
   }
 
+  /** Load announcements. */
   async function _loadAnnouncements() {
     const list = document.getElementById('ann-list');
     if (!list) return;
@@ -1235,7 +1280,7 @@ const Settings = (function () {
       list.innerHTML = '<div style="color:var(--text-tertiary);font-size:12px">No announcements yet.</div>';
       return;
     }
-    list.innerHTML = anns.map(a => `
+    list.innerHTML = anns.map(/** Build the formatted text. */ a => `
       <div style="background:var(--bg-secondary);border-radius:8px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px">
         <div style="flex:1;min-width:0">
           <div style="font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${a.title}</div>
@@ -1249,17 +1294,20 @@ const Settings = (function () {
     `).join('');
   }
 
+  /** Compute ann toggle. */
   async function _annToggle(id) {
     await _annApi('POST', `/admin/announcements/${id}/toggle`);
     _loadAnnouncements();
   }
 
+  /** Compute ann delete. */
   async function _annDelete(id) {
     if (!await MoreDialog.confirm('Delete this announcement?')) return;
     await _annApi('DELETE', `/admin/announcements/${id}`);
     _loadAnnouncements();
   }
 
+  /** Show admin nav. */
   function _showAdminNav() {
     const section = document.getElementById('admin-nav-section');
     const btn     = document.getElementById('admin-nav-announcements');

@@ -12,15 +12,17 @@ const vm = require('vm');
 let passed = 0;
 let failed = 0;
 
+/** Check cond and msg. */
 function assert(cond, msg) {
   if (cond) { passed++; return; }
   failed++;
   console.error('FAIL:', msg);
 }
 
+/** Load the supplied value. Returns auto responsive from sandbox. Accesses filesystem data. */
 function load() {
   const src = fs.readFileSync(path.join(__dirname, '../js/auto-responsive.js'), 'utf8');
-  const sandbox = { console, document: { createElement: () => ({}) } };
+  const sandbox = { console, document: { createElement: /** Create element. Returns an object. */ () => ({}) } };
   sandbox.window = sandbox;
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
@@ -31,6 +33,7 @@ function load() {
 const AR = load();
 assert(AR && typeof AR.computeLayout === 'function', 'AutoResponsive loads in Node sandbox');
 
+/** Compute el. Returns a merged object. */
 function el(props) {
   return Object.assign({
     type: 'rect', x: 0, y: 0, width: 100, height: 100,
@@ -38,10 +41,11 @@ function el(props) {
   }, props);
 }
 
+/** Compute doc. Returns an object containing elements, layerOrder. */
 function doc(list) {
   const elements = {};
   const layerOrder = [];
-  list.forEach((e, i) => {
+  list.forEach(/** Update elements.id from list. */ (e, i) => {
     const id = e.id || 'el' + i;
     elements[id] = Object.assign({ id }, e);
     layerOrder.push(id);
@@ -49,6 +53,7 @@ function doc(list) {
   return { elements, layerOrder };
 }
 
+/** Compute fit. Returns the result of AR.computeLayout. */
 function fit(list, targetWidth, baseWidth) {
   const d = doc(list);
   return AR.computeLayout({
@@ -71,14 +76,14 @@ const basic = fit([
   el({ id: 'card2', x: 530, y: 560, width: 380,  height: 300 }),
   el({ id: 'card3', x: 980, y: 560, width: 380,  height: 300 }),
 ], 390);
-assert(['hero', 'card1', 'card2', 'card3'].every(id => basic.map[id]), 'every visible element is repositioned');
+assert(['hero', 'card1', 'card2', 'card3'].every(/** Select basic.map.id. */ id => basic.map[id]), 'every visible element is repositioned');
 assert(basic.height > 0, 'reflow reports a content height');
 
 // ── Mobile: rows of columns stack, nothing overflows the artboard ────
 const m = basic.map;
 assert(m.card1.y + m.card1.height <= m.card2.y, 'mobile stacks card1 above card2');
 assert(m.card2.y + m.card2.height <= m.card3.y, 'mobile stacks card2 above card3');
-assert([m.card1, m.card2, m.card3].every(c => c.x + c.width <= 390), 'stacked cards stay inside the artboard');
+assert([m.card1, m.card2, m.card3].every(/** Complete every. */ c => c.x + c.width <= 390), 'stacked cards stay inside the artboard');
 assert(m.card1.width === m.card2.width && m.card2.width === m.card3.width, 'stacked cards share one column width');
 assert(m.card1.width > 300, 'stacked cards fill the content column');
 assert(m.hero.x === 0 && m.hero.width === 390, 'full-bleed hero spans the artboard edge to edge');
@@ -208,6 +213,45 @@ const bigOut = fit(big, 390);
 const ms = Date.now() - t0;
 assert(Object.keys(bigOut.map).length === 500, '500-element page reflows completely');
 assert(ms < 250, 'reflow of 500 elements stays under 250ms (took ' + ms + 'ms)');
+
+// Controls must remain usable when a wide desktop form contracts.
+const controls=fit([el({id:'email',type:'form-input',x:80,y:20,width:1100,height:48}),el({id:'password',type:'form-input',x:80,y:100,width:1100,height:48})],390);
+assert(controls.map.email.height>=44 && controls.map.password.height>=44,'mobile inputs keep a 44px touch target');
+assert(controls.map.password.y>=controls.map.email.y+controls.map.email.height,'control growth pushes the next row');
+// AI section wrappers, page background, and nested content should retain reading order.
+const sectionPage=[el({id:'bg',x:0,y:0,width:1440,height:1100}),el({id:'intro',type:'frame',x:0,y:0,width:1440,height:500,children:[el({id:'copy',type:'text',x:80,y:60,width:560,height:100,text:'A clear introduction to our work and our services.',fontSize:40}),el({id:'photo',type:'image',x:800,y:60,width:560,height:320})]}),el({id:'work',type:'frame',x:0,y:500,width:1440,height:600,children:[el({id:'heading',type:'text',x:80,y:40,width:1000,height:80,text:'Selected projects',fontSize:40})]})];
+const original=JSON.stringify(sectionPage);
+for(const width of [390,768]){
+  const responsive=fit(sectionPage,width);
+  assert(responsive.map.work.y>=responsive.map.intro.y+responsive.map.intro.height,'sections do not overlap at '+width);
+  assert(responsive.map.intro.width<=width,'section stays within '+width+'px artboard');
+  assert(responsive.map.intro.children[0].fontSize>=16,'nested text stays readable at '+width);
+}
+assert(JSON.stringify(sectionPage)===original,'responsive derivation preserves desktop geometry');
+
+const wrapping=fit([el({id:'headline',type:'text',x:80,y:40,width:1000,height:100,text:'A long heading that must wrap to fit on a narrow phone',fontSize:48,textWrap:false})],390);
+assert(wrapping.map.headline.textWrap===true,'auto-fit wrap behavior matches its text height measurement');
+const manualDesktop=fit([el({id:'headline',type:'text',x:80,y:40,width:1000,height:100,text:'Desktop remains unchanged',fontSize:48,textWrap:false})],1440);
+assert(!manualDesktop.map.headline,'desktop wrap setting is preserved');
+
+// An AI image may be a page-level sibling placed inside a section's bounds.
+// Its presence must not make that section's existing children scale rigidly.
+const imagePage=[
+  el({id:'hero-frame',type:'frame',x:0,y:0,width:1440,height:540,children:[el({id:'hero-copy',type:'text',x:80,y:80,width:560,height:160,text:'Empowering tomorrow with an education for everyone',fontSize:48})]}),
+  el({id:'following',type:'frame',x:0,y:540,width:1440,height:320,children:[el({id:'following-copy',type:'text',x:80,y:40,width:560,height:120,text:'Discover our programmes and learning opportunities',fontSize:32})]}),
+  el({id:'ai-photo',type:'image',x:800,y:80,width:560,height:360,src:'fixture.png'}),
+];
+const imageOriginal=JSON.stringify(imagePage);
+for(const width of [390,768]) {
+  const {map}=fit(imagePage,width),hero=map['hero-frame'],copy=hero.children[0],photo=map['ai-photo'];
+  assert(copy.fontSize>=16,'sibling image preserves readable nested text at '+width);
+  assert(photo.x>=hero.x+copy.x+copy.width-1 || photo.y>=hero.y+copy.y+copy.height,'sibling image does not overlap section copy at '+width);
+  assert(photo.y+photo.height<=hero.y+hero.height+1,'section grows to contain sibling photograph at '+width);
+  assert(map.following.y>=hero.y+hero.height,'following section clears expanded hero at '+width);
+  assert(photo.x>=0&&photo.x+photo.width<=width+1,'photograph fits the artboard at '+width);
+  assert(!map['hero-copy'],'nested text remains owned by its original parent');
+}
+assert(JSON.stringify(imagePage)===imageOriginal,'image reflow never mutates desktop or reparents layers');
 
 console.log('\nAuto-responsive tests: ' + passed + ' passed, ' + failed + ' failed');
 process.exit(failed > 0 ? 1 : 0);

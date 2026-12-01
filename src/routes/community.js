@@ -30,24 +30,29 @@ const rateLimit = require('../lib/communityRateLimit');
 const router = express.Router();
 storage.ensureDirs();
 
+/** Read the current time for community. Returns the transformed text. */
 function now() {
   return new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
 }
 
+/** Compute today key. Returns the result of toISOString.slice. */
 function todayKey() {
   return new Date().toISOString().slice(0, 10);
 }
 
+/** Compute days ago iso. Returns the transformed text. */
 function daysAgoIso(days) {
   return new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString().replace(/\.\d{3}Z$/, 'Z');
 }
 
+/** Compute day key days ago. Returns the result of toISOString.slice. */
 function dayKeyDaysAgo(days) {
   return new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 }
 
+/** Compute engagement counts7d. Returns map. Accesses database state. */
 async function engagementCounts7d(creationIds, sinceIso, sinceDay) {
-  const empty = () => ({
+  const empty = /** Compute empty. Returns an object containing likes_count, saves_count, comments_count, uses_count, remixes_count, views_count. */ () => ({
     likes_count: 0,
     saves_count: 0,
     comments_count: 0,
@@ -57,9 +62,9 @@ async function engagementCounts7d(creationIds, sinceIso, sinceDay) {
   });
   const map = new Map();
   if (!creationIds.length) return map;
-  creationIds.forEach((id) => map.set(id, empty()));
+  creationIds.forEach(/** Apply empty to this entry. */ (id) => map.set(id, empty()));
 
-  const placeholders = creationIds.map(() => '?').join(',');
+  const placeholders = creationIds.map(/** Build the formatted text. */ () => '?').join(',');
   const [likes, saves, comments, uses, remixes, views] = await Promise.all([
     db.all(
       `SELECT creation_id, COUNT(*)::int AS n FROM creation_likes
@@ -99,8 +104,9 @@ async function engagementCounts7d(creationIds, sinceIso, sinceDay) {
     ),
   ]);
 
+  /** Apply rows and key. */
   function apply(rows, key) {
-    (rows || []).forEach((r) => {
+    (rows || []).forEach(/** Update cur.key from the current entry. */ (r) => {
       const cur = map.get(r.creation_id) || empty();
       cur[key] = Number(r.n) || 0;
       map.set(r.creation_id, cur);
@@ -115,6 +121,7 @@ async function engagementCounts7d(creationIds, sinceIso, sinceDay) {
   return map;
 }
 
+/** Parse tags. Returns an array. */
 function parseTags(raw) {
   try {
     const v = typeof raw === 'string' ? JSON.parse(raw) : raw;
@@ -124,6 +131,7 @@ function parseTags(raw) {
   }
 }
 
+/** Compute author public. Returns an object containing id, name, username, avatar_url, bio. */
 function authorPublic(u) {
   if (!u) return null;
   return {
@@ -148,11 +156,13 @@ const CREATION_FIELDS = [
   'created_at', 'updated_at', 'published_at',
 ];
 
+/** Compute creation columns. Returns the result of CREATION_FIELDS.map.join. */
 function creationColumns(prefix = '') {
   const p = prefix ? `${prefix}.` : '';
-  return CREATION_FIELDS.map(f => `${p}${f}`).join(', ');
+  return CREATION_FIELDS.map(/** Build the formatted text. */ f => `${p}${f}`).join(', ');
 }
 
+/** Format creation. Returns an object containing id, author_id, source_type, source_id, title, description. */
 function formatCreation(row, extras = {}) {
   if (!row) return null;
   return {
@@ -191,6 +201,7 @@ function formatCreation(row, extras = {}) {
   };
 }
 
+/** Load author. Returns the result of db.get. Accesses database state. */
 async function loadAuthor(authorId) {
   return db.get(
     `SELECT id, name, username, avatar_url, bio FROM users WHERE id = ?`,
@@ -198,17 +209,18 @@ async function loadAuthor(authorId) {
   );
 }
 
+/** Check source access. Returns an object containing ok, status, error. Accesses database state. */
 async function assertSourceAccess(userId, sourceType, sourceId) {
   const file = await db.get(`SELECT * FROM files WHERE id = ?`, [sourceId]);
   if (!file || file.deleted_at || file.hidden) {
     return { ok: false, status: 404, error: 'Source file not found' };
   }
   const kind = file.kind || 'design';
-  if (sourceType === 'design_file' && kind === 'megstudio') {
-    return { ok: false, status: 400, error: 'source_type design_file does not match megstudio file' };
+  if (sourceType === 'design_file' && kind === 'studio') {
+    return { ok: false, status: 400, error: 'source_type design_file does not match studio file' };
   }
-  if (sourceType === 'megstudio' && kind !== 'megstudio') {
-    return { ok: false, status: 400, error: 'source_type megstudio requires a megstudio file' };
+  if (sourceType === 'studio' && kind !== 'studio') {
+    return { ok: false, status: 400, error: 'source_type studio requires a studio file' };
   }
   if (file.owner_id === userId) return { ok: true, file, isOwner: true };
 
@@ -223,6 +235,7 @@ async function assertSourceAccess(userId, sourceType, sourceId) {
   return { ok: false, status: 403, error: 'Forbidden' };
 }
 
+/** Read published creation. Returns the result of db.get. Accesses database state. */
 async function getPublishedCreation(id) {
   return db.get(
     `SELECT * FROM creations WHERE id = ? AND status = 'published'`,
@@ -290,6 +303,7 @@ async function ensureCoverUrl(row) {
   return row;
 }
 
+/** Compute creation has html preview. */
 function creationHasHtmlPreview(row) {
   try {
     const snap = storage.readSnapshot(row.snapshot_path || row.id);
@@ -307,10 +321,10 @@ async function viewerFlagsBatch(rows, userId) {
   const flags = new Map();
   if (!rows.length) return flags;
 
-  const creationIds = [...new Set(rows.map(r => r.id))];
-  const authorIds = [...new Set(rows.map(r => r.author_id).filter(Boolean))];
-  const creationPlaceholders = creationIds.map(() => '?').join(',');
-  const authorPlaceholders = authorIds.map(() => '?').join(',');
+  const creationIds = [...new Set(rows.map(/** Select r.id. */ r => r.id))];
+  const authorIds = [...new Set(rows.map(/** Select r.author id. */ r => r.author_id).filter(Boolean))];
+  const creationPlaceholders = creationIds.map(/** Build the formatted text. */ () => '?').join(',');
+  const authorPlaceholders = authorIds.map(/** Build the formatted text. */ () => '?').join(',');
 
   const [likes, saves, follows] = await Promise.all([
     db.all(
@@ -332,9 +346,9 @@ async function viewerFlagsBatch(rows, userId) {
       : Promise.resolve([]),
   ]);
 
-  const liked = new Set((likes || []).map(r => r.creation_id));
-  const saved = new Set((saves || []).map(r => r.creation_id));
-  const following = new Set((follows || []).map(r => r.following_id));
+  const liked = new Set((likes || []).map(/** Select r.creation id. */ r => r.creation_id));
+  const saved = new Set((saves || []).map(/** Select r.creation id. */ r => r.creation_id));
+  const following = new Set((follows || []).map(/** Select r.following id. */ r => r.following_id));
 
   for (const row of rows) {
     flags.set(row.id, {
@@ -346,6 +360,7 @@ async function viewerFlagsBatch(rows, userId) {
   return flags;
 }
 
+/** Compute viewer flags. Returns an object containing liked, saved, following_author. Accesses database state. */
 async function viewerFlags(creationId, authorId, userId) {
   const [liked, saved, following] = await Promise.all([
     db.get(
@@ -372,7 +387,7 @@ async function viewerFlags(creationId, authorId, userId) {
 
 // ── Meta (IA constants for future UI) ─────────────────────────────────────────
 
-router.get('/covers/:file', (req, res) => {
+router.get('/covers/:file', /** Handle GET /covers/:file requests. Accesses filesystem data and writes the HTTP response. */ (req, res) => {
   const name = String(req.params.file || '');
   if (!/^[0-9a-f-]{36}\.(png|jpg|jpeg|webp|svg)$/i.test(name)) {
     return res.status(400).json({ error: 'Invalid cover' });
@@ -385,13 +400,13 @@ router.get('/covers/:file', (req, res) => {
 
 router.use(requireAuth);
 
-router.get('/meta', (_req, res) => {
+router.get('/meta', /** Handle GET /meta requests. Writes the HTTP response. */ (_req, res) => {
   res.json(publicMeta());
 });
 
 // ── Creators to follow (discovery) ────────────────────────────────────────────
 
-router.get('/creators', async (req, res) => {
+router.get('/creators', /** Handle GET /creators requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const limit = Math.min(Math.max(parseInt(req.query.limit || '12', 10) || 12, 1), 24);
     const sinceIso = daysAgoIso(TRENDING_WINDOW_DAYS);
@@ -417,7 +432,7 @@ router.get('/creators', async (req, res) => {
       [sinceIso, req.user.id, req.user.id, limit]
     );
     res.json({
-      creators: (rows || []).map((u) => ({
+      creators: (rows || []).map(/** Build a result with id, name, username, avatar_url, bio, followers_count. */ (u) => ({
         id: u.id,
         name: u.name || '',
         username: u.username,
@@ -437,7 +452,7 @@ router.get('/creators', async (req, res) => {
 
 // ── Feed ──────────────────────────────────────────────────────────────────────
 
-router.get('/feed', async (req, res) => {
+router.get('/feed', /** Handle GET /feed requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const q = String(req.query.q || '').trim().toLowerCase();
     const category = req.query.category ? normalizeCategory(req.query.category) : '';
@@ -496,14 +511,14 @@ router.get('/feed', async (req, res) => {
     if (sort === 'trending' && rows.length) {
       const sinceIso = daysAgoIso(TRENDING_WINDOW_DAYS);
       const sinceDay = dayKeyDaysAgo(TRENDING_WINDOW_DAYS);
-      const ids = rows.map((r) => r.id);
+      const ids = rows.map(/** Select r.id. */ (r) => r.id);
       const eng = await engagementCounts7d(ids, sinceIso, sinceDay);
       rows = rows
-        .map((r) => {
+        .map(/** Build a result with _score, _window. */ (r) => {
           const counts = eng.get(r.id) || {};
           return { ...r, _score: trendingScoreFromCounts(counts), _window: counts };
         })
-        .sort((a, b) => b._score - a._score || String(b.published_at || '').localeCompare(String(a.published_at || '')))
+        .sort(/** Compare b. score with a. score or compute locale compare. */ (a, b) => b._score - a._score || String(b.published_at || '').localeCompare(String(a.published_at || '')))
         .slice(offset, offset + limit);
     }
 
@@ -542,7 +557,7 @@ router.get('/feed', async (req, res) => {
 
 // ── Me ────────────────────────────────────────────────────────────────────────
 
-router.get('/me', async (req, res) => {
+router.get('/me', /** Handle GET /me requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const rows = await db.all(
       `SELECT ${creationColumns()} FROM creations
@@ -551,7 +566,7 @@ router.get('/me', async (req, res) => {
       [req.user.id]
     );
     res.json({
-      creations: (rows || []).map(r => formatCreation(r, {
+      creations: (rows || []).map(/** Format creation. */ r => formatCreation(r, {
         author: authorPublic(req.user),
       })),
     });
@@ -563,7 +578,7 @@ router.get('/me', async (req, res) => {
 
 // ── Publish ───────────────────────────────────────────────────────────────────
 
-router.post('/creations', rateLimit.limit('publish'), async (req, res) => {
+router.post('/creations', rateLimit.limit('publish'), /** Handle POST /creations requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const uname = String(req.user.username || '').trim();
     if (!uname) {
@@ -643,7 +658,7 @@ router.post('/creations', rateLimit.limit('publish'), async (req, res) => {
 
 // ── Detail ────────────────────────────────────────────────────────────────────
 
-router.get('/creations/:id', async (req, res) => {
+router.get('/creations/:id', /** Handle GET /creations/:id requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const row = await db.get(`SELECT * FROM creations WHERE id = ?`, [req.params.id]);
     if (!row || row.status === 'removed') {
@@ -691,7 +706,7 @@ router.get('/creations/:id', async (req, res) => {
 });
 
 // Live HTML preview for passthrough / exported pages (auth via API client, then srcdoc)
-router.get('/creations/:id/preview', async (req, res) => {
+router.get('/creations/:id/preview', /** Handle GET /creations/:id/preview requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const row = await db.get(`SELECT * FROM creations WHERE id = ?`, [req.params.id]);
     if (!row || row.status === 'removed') return res.status(404).json({ error: 'Not found' });
@@ -708,7 +723,7 @@ router.get('/creations/:id/preview', async (req, res) => {
   }
 });
 
-router.patch('/creations/:id', async (req, res) => {
+router.patch('/creations/:id', /** Handle PATCH /creations/:id requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const row = await db.get(`SELECT * FROM creations WHERE id = ?`, [req.params.id]);
     if (!row || row.status === 'removed') return res.status(404).json({ error: 'Not found' });
@@ -791,7 +806,7 @@ router.patch('/creations/:id', async (req, res) => {
   }
 });
 
-router.delete('/creations/:id', async (req, res) => {
+router.delete('/creations/:id', /** Handle DELETE /creations/:id requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const row = await db.get(`SELECT * FROM creations WHERE id = ?`, [req.params.id]);
     if (!row) return res.status(404).json({ error: 'Not found' });
@@ -811,7 +826,7 @@ router.delete('/creations/:id', async (req, res) => {
 
 // ── Like / Save ───────────────────────────────────────────────────────────────
 
-router.post('/creations/:id/like', rateLimit.limit('reaction'), async (req, res) => {
+router.post('/creations/:id/like', rateLimit.limit('reaction'), /** Handle POST /creations/:id/like requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const row = await getPublishedCreation(req.params.id);
     if (!row) return res.status(404).json({ error: 'Not found' });
@@ -842,7 +857,7 @@ router.post('/creations/:id/like', rateLimit.limit('reaction'), async (req, res)
   }
 });
 
-router.post('/creations/:id/save', rateLimit.limit('reaction'), async (req, res) => {
+router.post('/creations/:id/save', rateLimit.limit('reaction'), /** Handle POST /creations/:id/save requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const row = await getPublishedCreation(req.params.id);
     if (!row) return res.status(404).json({ error: 'Not found' });
@@ -875,7 +890,7 @@ router.post('/creations/:id/save', rateLimit.limit('reaction'), async (req, res)
 
 // ── Comments ──────────────────────────────────────────────────────────────────
 
-router.get('/creations/:id/comments', async (req, res) => {
+router.get('/creations/:id/comments', /** Handle GET /creations/:id/comments requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const row = await db.get(`SELECT * FROM creations WHERE id = ?`, [req.params.id]);
     if (!row || row.status === 'removed') return res.status(404).json({ error: 'Not found' });
@@ -890,7 +905,7 @@ router.get('/creations/:id/comments', async (req, res) => {
       [row.id]
     );
     res.json({
-      comments: (comments || []).map(c => ({
+      comments: (comments || []).map(/** Build a result with id, body, created_at, author. */ c => ({
         id: c.id,
         body: c.body,
         created_at: c.created_at,
@@ -908,7 +923,7 @@ router.get('/creations/:id/comments', async (req, res) => {
   }
 });
 
-router.post('/creations/:id/comments', rateLimit.limit('comment'), async (req, res) => {
+router.post('/creations/:id/comments', rateLimit.limit('comment'), /** Handle POST /creations/:id/comments requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const row = await getPublishedCreation(req.params.id);
     if (!row) return res.status(404).json({ error: 'Not found' });
@@ -941,7 +956,7 @@ router.post('/creations/:id/comments', rateLimit.limit('comment'), async (req, r
   }
 });
 
-router.delete('/comments/:id', async (req, res) => {
+router.delete('/comments/:id', /** Handle DELETE /comments/:id requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const c = await db.get(`SELECT * FROM creation_comments WHERE id = ?`, [req.params.id]);
     if (!c) return res.status(404).json({ error: 'Not found' });
@@ -963,6 +978,7 @@ router.delete('/comments/:id', async (req, res) => {
 
 // ── Use / Remix ───────────────────────────────────────────────────────────────
 
+/** Compute materialize from creation. Returns the result of res.status.json. Accesses database state and writes the HTTP response. */
 async function materializeFromCreation(req, res, action) {
   const row = await getPublishedCreation(req.params.id);
   if (!row) return res.status(404).json({ error: 'Not found' });
@@ -974,7 +990,7 @@ async function materializeFromCreation(req, res, action) {
     return res.status(400).json({ error: 'Creation is not remixable' });
   }
 
-  const kind = row.source_type === 'megstudio' ? 'megstudio' : 'design';
+  const kind = row.source_type === 'studio' ? 'studio' : 'design';
   const user = await db.get(`SELECT plan FROM users WHERE id = ?`, [req.user.id]);
   const limitCheck = await assertCanCreateFile(req.user.id, user?.plan, kind);
   if (!limitCheck.ok) {
@@ -1022,7 +1038,7 @@ async function materializeFromCreation(req, res, action) {
   }
 
   const file = await db.get(`SELECT * FROM files WHERE id = ?`, [id]);
-  const open = kind === 'megstudio' ? `megstudio.html#file=${id}` : `app.html#file=${id}`;
+  const open = kind === 'studio' ? `studio.html#file=${id}` : `app.html#file=${id}`;
   res.status(201).json({
     file: {
       id: file.id,
@@ -1037,7 +1053,7 @@ async function materializeFromCreation(req, res, action) {
   });
 }
 
-router.post('/creations/:id/use', rateLimit.limit('materialize'), async (req, res) => {
+router.post('/creations/:id/use', rateLimit.limit('materialize'), /** Handle POST /creations/:id/use requests. Writes the HTTP response. */ async (req, res) => {
   try {
     await materializeFromCreation(req, res, 'use');
   } catch (err) {
@@ -1046,7 +1062,7 @@ router.post('/creations/:id/use', rateLimit.limit('materialize'), async (req, re
   }
 });
 
-router.post('/creations/:id/remix', rateLimit.limit('materialize'), async (req, res) => {
+router.post('/creations/:id/remix', rateLimit.limit('materialize'), /** Handle POST /creations/:id/remix requests. Writes the HTTP response. */ async (req, res) => {
   try {
     await materializeFromCreation(req, res, 'remix');
   } catch (err) {
@@ -1056,7 +1072,7 @@ router.post('/creations/:id/remix', rateLimit.limit('materialize'), async (req, 
 });
 
 // Asset add — MVP stub: only allowed when is_asset; copies cover metadata response
-router.post('/creations/:id/asset', rateLimit.limit('materialize'), async (req, res) => {
+router.post('/creations/:id/asset', rateLimit.limit('materialize'), /** Handle POST /creations/:id/asset requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const row = await getPublishedCreation(req.params.id);
     if (!row) return res.status(404).json({ error: 'Not found' });
@@ -1082,7 +1098,7 @@ router.post('/creations/:id/asset', rateLimit.limit('materialize'), async (req, 
 
 // ── Profiles / follow ─────────────────────────────────────────────────────────
 
-router.get('/users/:username', async (req, res) => {
+router.get('/users/:username', /** Handle GET /users/:username requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const username = String(req.params.username || '').trim();
     if (!username) return res.status(400).json({ error: 'username required' });
@@ -1126,7 +1142,7 @@ router.get('/users/:username', async (req, res) => {
         following_count: following?.n || 0,
         is_following: !!isFollowing,
       },
-      creations: (rows || []).map(r => formatCreation(r, { author: authorPublic(user) })),
+      creations: (rows || []).map(/** Format creation. */ r => formatCreation(r, { author: authorPublic(user) })),
     });
   } catch (err) {
     console.error('[community] profile', err);
@@ -1134,7 +1150,7 @@ router.get('/users/:username', async (req, res) => {
   }
 });
 
-router.post('/users/:username/follow', rateLimit.limit('follow'), async (req, res) => {
+router.post('/users/:username/follow', rateLimit.limit('follow'), /** Handle POST /users/:username/follow requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const username = String(req.params.username || '').trim();
     const user = await db.get(

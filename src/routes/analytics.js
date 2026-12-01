@@ -15,6 +15,7 @@ const readerViewBuckets = new Map();
 const READER_VIEW_LIMIT = 40;
 const READER_VIEW_WINDOW_MS = 60 * 1000;
 
+/** Compute reader view allowed. */
 function readerViewAllowed(req) {
   const ip = req.ip || req.headers['x-forwarded-for'] || 'unknown';
   const key = String(ip).split(',')[0].trim();
@@ -28,7 +29,7 @@ function readerViewAllowed(req) {
   return bucket.count <= READER_VIEW_LIMIT;
 }
 
-trackRouter.post('/track', optionalAuth, async (req, res) => {
+trackRouter.post('/track', optionalAuth, /** Handle POST /track requests. Writes the HTTP response. */ async (req, res) => {
   const { event, payload } = req.body || {};
   const allowed = [
     'template_open', 'plugin_install', 'file_open', 'dashboard_view', 'reader_view', 'share_view',
@@ -49,7 +50,7 @@ trackRouter.post('/track', optionalAuth, async (req, res) => {
 
 const adminRouter = express.Router();
 
-adminRouter.get('/analytics', async (req, res) => {
+adminRouter.get('/analytics', /** Handle GET /analytics requests. Writes the HTTP response. */ async (req, res) => {
   try {
     const data = await getAdminAnalytics({
       from: req.query.from,

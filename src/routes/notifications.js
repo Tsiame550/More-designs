@@ -27,10 +27,12 @@ router.use(requireAuth);
 const MAX_LIMIT     = 100;
 const DEFAULT_LIMIT = 50;
 
+/** Read the current time for notifications. Returns the transformed text. */
 function now() {
   return new Date().toISOString().replace('T', ' ').replace('Z', '');
 }
 
+/** Format notification. Returns an object containing id, type, payload, read, created_at, read_at. */
 function formatNotification(row) {
   return {
     id:         row.id,
@@ -44,7 +46,7 @@ function formatNotification(row) {
 
 // ── GET /notifications ────────────────────────────────────────────────────────
 
-router.get('/', async (req, res) => {
+router.get('/', /** Handle GET / requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const { unread_only, before } = req.query;
 
   // Parse and clamp limit
@@ -111,7 +113,7 @@ router.get('/', async (req, res) => {
 
 // ── POST /notifications/read (mark all read) ──────────────────────────────────
 
-router.post('/read', async (req, res) => {
+router.post('/read', /** Handle POST /read requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   await db.run(
     `UPDATE notifications SET read = 1, read_at = ? WHERE user_id = ? AND read = 0`,
     [now(), req.user.id]
@@ -121,7 +123,7 @@ router.post('/read', async (req, res) => {
 
 // ── PATCH /notifications/:id/read ────────────────────────────────────────────
 
-router.patch('/:id/read', async (req, res) => {
+router.patch('/:id/read', /** Handle PATCH /:id/read requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const n = await db.get(
     `SELECT * FROM notifications WHERE id = ? AND user_id = ?`,
     [req.params.id, req.user.id]
@@ -134,7 +136,7 @@ router.patch('/:id/read', async (req, res) => {
 
 // ── DELETE /notifications/:id ─────────────────────────────────────────────────
 
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', /** Handle DELETE /:id requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const n = await db.get(
     `SELECT * FROM notifications WHERE id = ? AND user_id = ?`,
     [req.params.id, req.user.id]
@@ -147,6 +149,7 @@ router.delete('/:id', async (req, res) => {
 
 // ── Internal helper — create a notification and push via WS ──────────────────
 
+/** Create notification. Returns id. Accesses database state. */
 async function createNotification(userId, type, payload) {
   const id = uuidv4();
   const ts = now();

@@ -30,10 +30,12 @@ const PROGRESS_MILESTONES = [
   { key: 'progress_finish', at: 0.98 },
 ];
 
+/** Read the current time for readly taste. Returns the transformed text. */
 function now() {
   return new Date().toISOString().replace('T', ' ').replace('Z', '');
 }
 
+/** Parse json map. Returns an object. */
 function parseJsonMap(raw) {
   if (!raw) return {};
   try {
@@ -44,32 +46,37 @@ function parseJsonMap(raw) {
   }
 }
 
+/** Compute prune top scores. Returns out. */
 function pruneTopScores(map, maxKeys) {
   const entries = Object.entries(map || {})
-    .filter(function (e) { return e[1] > 0.01; })
-    .sort(function (a, b) { return b[1] - a[1]; })
+    .filter(/** Check e against 0.01. */ function (e) { return e[1] > 0.01; })
+    .sort(/** Compare b with a. */ function (a, b) { return b[1] - a[1]; })
     .slice(0, maxKeys || MAX_PUB_KEYS);
   const out = {};
-  entries.forEach(function (e) { out[e[0]] = Math.round(e[1] * 1000) / 1000; });
+  entries.forEach(/** Update out from entries. */ function (e) { out[e[0]] = Math.round(e[1] * 1000) / 1000; });
   return out;
 }
 
+/** Apply weight. */
 function applyWeight(map, key, weight) {
   const prev = map[key] || 0;
   map[key] = prev * DECAY + weight;
 }
 
+/** Distribute category weight. */
 function distributeCategoryWeight(categories, weight, categoryScores) {
   const cats = (categories || []).filter(Boolean);
   if (!cats.length) return;
   const each = weight / cats.length;
-  cats.forEach(function (cat) { applyWeight(categoryScores, cat, each); });
+  cats.forEach(/** Apply applyWeight to this entry. */ function (cat) { applyWeight(categoryScores, cat, each); });
 }
 
+/** Load taste row. Returns the result of db.get. Accesses database state. */
 async function loadTasteRow(userId) {
   return db.get(`SELECT * FROM readly_reader_taste WHERE user_id = ?`, [userId]);
 }
 
+/** Save taste row. Accesses database state. */
 async function saveTasteRow(userId, categoryScores, publicationScores, signalCount) {
   const ts = now();
   const cats = JSON.stringify(pruneTopScores(categoryScores, 20));
@@ -89,6 +96,7 @@ async function saveTasteRow(userId, categoryScores, publicationScores, signalCou
   }
 }
 
+/** Compute log signal. Accesses database state. */
 async function logSignal(userId, signalType, publicationSlug, editionSlug, weight, meta) {
   await db.run(
     `INSERT INTO readly_taste_signals (id, user_id, signal_type, publication_slug, edition_slug, weight, meta, created_at)
@@ -100,6 +108,7 @@ async function logSignal(userId, signalType, publicationSlug, editionSlug, weigh
   );
 }
 
+/** Apply signal. Returns an object containing category_scores, publication_scores, signal_count. */
 async function applySignal(userId, signalType, publicationSlug, categories, editionSlug, meta) {
   const weight = SIGNAL_WEIGHTS[signalType];
   if (!weight || !userId || !publicationSlug) return null;
@@ -119,6 +128,7 @@ async function applySignal(userId, signalType, publicationSlug, categories, edit
   return { category_scores: categoryScores, publication_scores: publicationScores, signal_count: signalCount };
 }
 
+/** Compute progress milestones crossed. Returns crossed. */
 function progressMilestonesCrossed(prevProgress, nextProgress) {
   const crossed = [];
   const prev = Number(prevProgress) || 0;
@@ -127,13 +137,14 @@ function progressMilestonesCrossed(prevProgress, nextProgress) {
     crossed.push('progress_finish');
     return crossed;
   }
-  PROGRESS_MILESTONES.forEach(function (m) {
+  PROGRESS_MILESTONES.forEach(/** Collect this entry in crossed. */ function (m) {
     if (m.key === 'progress_finish') return;
     if (prev < m.at && next >= m.at) crossed.push(m.key);
   });
   return crossed;
 }
 
+/** Record progress signals. Returns signals. */
 async function recordProgressSignals(userId, pub, editionSlug, categories, prevProgress, nextProgress) {
   const signals = [];
   const prev = Number(prevProgress) || 0;
@@ -150,21 +161,24 @@ async function recordProgressSignals(userId, pub, editionSlug, categories, prevP
   return signals;
 }
 
+/** Record save signal. Returns the result of applySignal. */
 async function recordSaveSignal(userId, pub, editionSlug, categories, saved) {
   return applySignal(userId, saved ? 'save' : 'unsave', pub, categories, editionSlug, {});
 }
 
+/** Record follow signal. Returns the result of applySignal. */
 async function recordFollowSignal(userId, pub, categories, following) {
   return applySignal(userId, following ? 'follow' : 'unfollow', pub, categories, '', {});
 }
 
+/** Record interest signals. Returns category scores. */
 async function recordInterestSignals(userId, topics) {
   const row = await loadTasteRow(userId);
   const categoryScores = parseJsonMap(row && row.category_scores);
   const publicationScores = parseJsonMap(row && row.publication_scores);
   let signalCount = (row && row.signal_count) || 0;
   const weight = SIGNAL_WEIGHTS.interest_set;
-  (topics || []).forEach(function (topic) {
+  (topics || []).forEach(/** Apply applyWeight to this entry. */ function (topic) {
     if (topic) applyWeight(categoryScores, topic, weight);
   });
   signalCount += 1;
@@ -172,6 +186,7 @@ async function recordInterestSignals(userId, topics) {
   return categoryScores;
 }
 
+/** Format taste profile. Returns an object containing category_scores, publication_scores, top_categories, top_publications, signal_count, confidence. */
 function formatTasteProfile(row) {
   if (!row) {
     return {
@@ -186,13 +201,13 @@ function formatTasteProfile(row) {
   const categoryScores = parseJsonMap(row.category_scores);
   const publicationScores = parseJsonMap(row.publication_scores);
   const topCategories = Object.entries(categoryScores)
-    .sort(function (a, b) { return b[1] - a[1]; })
+    .sort(/** Compare b with a. */ function (a, b) { return b[1] - a[1]; })
     .slice(0, 6)
-    .map(function (e) { return { topic: e[0], score: Math.round(e[1] * 10) / 10 }; });
+    .map(/** Build a result with topic, score. */ function (e) { return { topic: e[0], score: Math.round(e[1] * 10) / 10 }; });
   const topPublications = Object.entries(publicationScores)
-    .sort(function (a, b) { return b[1] - a[1]; })
+    .sort(/** Compare b with a. */ function (a, b) { return b[1] - a[1]; })
     .slice(0, 10)
-    .map(function (e) { return { publication_slug: e[0], score: Math.round(e[1] * 10) / 10 }; });
+    .map(/** Build a result with publication_slug, score. */ function (e) { return { publication_slug: e[0], score: Math.round(e[1] * 10) / 10 }; });
 
   let confidence = 'new';
   const n = row.signal_count || 0;
@@ -211,6 +226,7 @@ function formatTasteProfile(row) {
   };
 }
 
+/** Read taste profile. Returns the result of formatTasteProfile. */
 async function getTasteProfile(userId) {
   let row = await loadTasteRow(userId);
   if (!row || !(row.signal_count > 0)) {
@@ -220,18 +236,19 @@ async function getTasteProfile(userId) {
   return formatTasteProfile(row);
 }
 
+/** Compute score publication for taste. Returns score. */
 function scorePublicationForTaste(taste, pub, opts) {
   opts = opts || {};
   const pubScores = taste.publication_scores || {};
   const catScores = taste.category_scores || {};
   let score = pubScores[pub.publication_slug] || 0;
 
-  (pub.categories || []).forEach(function (cat) {
+  (pub.categories || []).forEach(/** Update score from the current entry. */ function (cat) {
     score += (catScores[cat] || 0) * 1.2;
   });
 
   if (opts.interests && opts.interests.length) {
-    (pub.categories || []).forEach(function (cat) {
+    (pub.categories || []).forEach(/** Update score from the current entry. */ function (cat) {
       if (opts.interests.indexOf(cat) >= 0) score += 3;
     });
   }
@@ -244,27 +261,29 @@ function scorePublicationForTaste(taste, pub, opts) {
   return score;
 }
 
+/** Compute rank publications by taste. Returns the result of pubs.map.sort. */
 function rankPublicationsByTaste(pubs, taste, opts) {
-  return pubs.map(function (p) {
+  return pubs.map(/** Compute assign. */ function (p) {
     return Object.assign({ taste_score: scorePublicationForTaste(taste, p, opts) }, p);
-  }).sort(function (a, b) { return b.taste_score - a.taste_score; });
+  }).sort(/** Compare b.taste score with a.taste score. */ function (a, b) { return b.taste_score - a.taste_score; });
 }
 
+/** Read favorite reads. Returns an object containing items, taste. */
 async function getFavoriteReads(userId, pubs, limit) {
   const taste = await getTasteProfile(userId);
   if (!taste.top_publications.length && !taste.top_categories.length) return { items: [], taste: taste };
 
-  const topSlugs = taste.top_publications.map(function (x) { return x.publication_slug; });
+  const topSlugs = taste.top_publications.map(/** Select x.publication slug. */ function (x) { return x.publication_slug; });
   const ranked = rankPublicationsByTaste(pubs, taste, { penalizeSlugs: topSlugs });
 
-  let favorites = ranked.filter(function (p) {
+  let favorites = ranked.filter(/** Check p.taste score against 2 and check top slugs.index of against 0. */ function (p) {
     return p.taste_score >= 2 && topSlugs.indexOf(p.publication_slug) < 0;
   }).slice(0, limit || 8);
 
   if (favorites.length < 3) {
-    favorites = pubs.filter(function (p) { return topSlugs.indexOf(p.publication_slug) >= 0; })
+    favorites = pubs.filter(/** Check top slugs.index of against 0. */ function (p) { return topSlugs.indexOf(p.publication_slug) >= 0; })
       .slice(0, limit || 8)
-      .map(function (p) {
+      .map(/** Compute assign. */ function (p) {
         return Object.assign({
           taste_score: taste.publication_scores[p.publication_slug] || 0,
           is_known_favorite: true,
@@ -277,10 +296,12 @@ async function getFavoriteReads(userId, pubs, limit) {
 
 let _rebuildHelpers = null;
 
+/** Set rebuild helpers. */
 function setRebuildHelpers(helpers) {
   _rebuildHelpers = helpers;
 }
 
+/** Compute rebuild taste from behavior. Returns the result of formatTasteProfile. */
 async function rebuildTasteFromBehavior(userId) {
   const helpers = _rebuildHelpers || {};
   const getHistory = helpers.getHistory;
@@ -295,6 +316,7 @@ async function rebuildTasteFromBehavior(userId) {
   const publicationScores = {};
   let signalCount = 0;
 
+  /** Compute bump. */
   function bump(type, pub, categories) {
     const w = SIGNAL_WEIGHTS[type] || 0;
     if (!w || !pub) return;
@@ -304,7 +326,7 @@ async function rebuildTasteFromBehavior(userId) {
   }
 
   const interests = getInterests ? await getInterests(userId) : [];
-  interests.forEach(function (topic) {
+  interests.forEach(/** Apply applyWeight to this entry. */ function (topic) {
     applyWeight(categoryScores, topic, SIGNAL_WEIGHTS.interest_set);
   });
 

@@ -7,6 +7,7 @@
 
 const GENERIC = /^(rectangle|rect|text|frame|ellipse|button|shape|group|component|input|form)$/i;
 
+/** Compute suggest name. */
 function suggestName(el) {
   if (el.text && el.text.trim()) return el.text.trim().slice(0, 40);
   if (el.label && !GENERIC.test(el.label.trim())) return el.label;
@@ -25,6 +26,7 @@ function suggestName(el) {
   return typeNames[el.type] || el.type || 'Layer';
 }
 
+/** Compute run. */
 async function run(more) {
   const els = await more.getElements();
   let renamed = 0;

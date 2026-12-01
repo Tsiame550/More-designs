@@ -14,7 +14,7 @@
  * Usage: Minimap.init() called after Canvas.init() in app.js
  */
 
-const Minimap = (function () {
+const Minimap = (/** Initialize the minimap module in its private scope. */ function () {
 
   // ── Config ────────────────────────────────────
   const MAP_W     = 180;   // minimap width  px
@@ -36,6 +36,7 @@ const Minimap = (function () {
   let _scrollTimer = null;
 
   // ── Build DOM ─────────────────────────────────
+  /** Build the supplied value. */
   function _build() {
     if (_wrap) return true; // already built
     _vp      = document.getElementById('canvas-viewport');
@@ -97,7 +98,7 @@ const Minimap = (function () {
     _canvasWrapper.appendChild(_wrap);
 
     // Close button
-    header.querySelector('#minimap-toggle-btn').addEventListener('click', e => {
+    header.querySelector('#minimap-toggle-btn').addEventListener('click', /** Handle click for header.querySelector; run e.stopPropagation and hide. */ e => {
       e.stopPropagation();
       hide();
     });
@@ -106,7 +107,7 @@ const Minimap = (function () {
     _canvas.addEventListener('mousedown', _onMapMouseDown);
 
     // Keyboard shortcut: Ctrl+M  to toggle
-    document.addEventListener('keydown', e => {
+    document.addEventListener('keydown', /** Handle keydown for document; run e.preventDefault and hide. */ e => {
       if ((e.ctrlKey || e.metaKey) && e.key === 'm') {
         e.preventDefault();
         _visible ? hide() : show();
@@ -118,6 +119,7 @@ const Minimap = (function () {
 
   // ── Coordinate helpers ────────────────────────
   // Convert minimap canvas pixel → artboard pixel
+  /** Map to artboard. Returns an object containing ax, ay. */
   function _mapToArtboard(mx, my) {
     const fw = State.get('frameWidth')  || 1440;
     const fh = State.get('frameHeight') || 900;
@@ -133,6 +135,7 @@ const Minimap = (function () {
   }
 
   // Convert artboard pixel → minimap canvas pixel
+  /** Compute artboard to map. Returns an object containing mx, my. */
   function _artboardToMap(ax, ay) {
     const fw = State.get('frameWidth')  || 1440;
     const fh = State.get('frameHeight') || 900;
@@ -148,6 +151,7 @@ const Minimap = (function () {
   }
 
   // Scroll viewport so the artboard point ax,ay is centered
+  /** Compute scroll to artboard. */
   function _scrollToArtboard(ax, ay) {
     const zoom    = (window.Canvas ? Canvas.getZoom() : 100);
     const scale   = zoom / 100;
@@ -159,17 +163,19 @@ const Minimap = (function () {
   }
 
   // ── Mouse interaction ─────────────────────────
+  /** Handle map mouse down. */
   function _onMapMouseDown(e) {
     e.preventDefault();
     _dragging = true;
     _handleMapClick(e);
 
-    const onMove = ev => { if (_dragging) _handleMapClick(ev); };
-    const onUp   = ()  => { _dragging = false; document.removeEventListener('mousemove', onMove); document.removeEventListener('mouseup', onUp); };
+    const onMove = /** Handle move. */ ev => { if (_dragging) _handleMapClick(ev); };
+    const onUp   = /** Handle up. */ ()  => { _dragging = false; document.removeEventListener('mousemove', onMove); document.removeEventListener('mouseup', onUp); };
     document.addEventListener('mousemove', onMove);
     document.addEventListener('mouseup',   onUp);
   }
 
+  /** Handle map click. */
   function _handleMapClick(e) {
     const rect = _canvas.getBoundingClientRect();
     const mx   = e.clientX - rect.left;
@@ -179,6 +185,7 @@ const Minimap = (function () {
   }
 
   // ── Draw ──────────────────────────────────────
+  /** Draw the supplied value. */
   function _draw() {
     if (!_ctx || !_visible) return;
     _dirty = false;
@@ -206,7 +213,7 @@ const Minimap = (function () {
     const elements    = State.peekElements();
     const layerOrder  = State.getLayerOrder();
 
-    layerOrder.forEach(id => {
+    layerOrder.forEach(/** Update fill, _ctx.fillStyle, _ctx.font from layerOrder. */ id => {
       const el = elements[id];
       if (!el || el.visible === false) return;
       const ex = offX + el.x * s;
@@ -221,7 +228,7 @@ const Minimap = (function () {
       if (el.fillType === 'linear' && el.gradient?.stops) {
         try {
           const grd = _ctx.createLinearGradient(ex, ey, ex + ew, ey + eh);
-          el.gradient.stops.forEach(st => grd.addColorStop(st.position / 100, st.color));
+          el.gradient.stops.forEach(/** Apply grd.addColorStop to this entry. */ st => grd.addColorStop(st.position / 100, st.color));
           fill = grd;
         } catch (_) { fill = el.fill || '#ccc'; }
       }
@@ -261,6 +268,7 @@ const Minimap = (function () {
     _drawViewportRect(offX, offY, s, fw, fh);
   }
 
+  /** Draw viewport rect. */
   function _drawViewportRect(offX, offY, s, fw, fh) {
     const zoom   = (window.Canvas ? Canvas.getZoom() : 100);
     const scale  = zoom / 100;
@@ -301,13 +309,14 @@ const Minimap = (function () {
 
     // Corner handle dots
     _ctx.fillStyle = '#7c3aed';
-    [[rx, ry], [rx + rw, ry], [rx, ry + rh], [rx + rw, ry + rh]].forEach(([cx, cy]) => {
+    [[rx, ry], [rx + rw, ry], [rx, ry + rh], [rx + rw, ry + rh]].forEach(/** Apply _ctx.beginPath and _ctx.arc to this entry. */ ([cx, cy]) => {
       _ctx.beginPath();
       _ctx.arc(cx, cy, 2, 0, Math.PI * 2);
       _ctx.fill();
     });
   }
 
+  /** Compute round rect. */
   function _roundRect(ctx, x, y, w, h, r) {
     r = Math.min(r, w / 2, h / 2);
     ctx.beginPath();
@@ -324,20 +333,23 @@ const Minimap = (function () {
   }
 
   // ── Scheduling ────────────────────────────────
+  /** Schedule draw. */
   function _scheduleDraw() {
     if (_raf) return;
-    _raf = requestAnimationFrame(() => {
+    _raf = requestAnimationFrame(/** Defer _draw until this scheduled callback. */ () => {
       _raf = null;
       _draw();
     });
   }
 
+  /** Handle scroll. */
   function _onScroll() {
     clearTimeout(_scrollTimer);
     _scrollTimer = setTimeout(_scheduleDraw, DEBOUNCE);
   }
 
   // ── Public ────────────────────────────────────
+  /** Show the supplied value. */
   function show() {
     _visible = true;
     if (_wrap) _wrap.style.opacity = '1';
@@ -346,6 +358,7 @@ const Minimap = (function () {
     if (window.UI) UI.showToast('Minimap on  (Ctrl+M to toggle)');
   }
 
+  /** Hide the supplied value. */
   function hide() {
     _visible = false;
     if (_wrap) _wrap.style.opacity = '0';
@@ -353,11 +366,13 @@ const Minimap = (function () {
     if (window.UI) UI.showToast('Minimap off  (Ctrl+M to toggle)');
   }
 
+  /** Compute redraw. */
   function redraw() {
     _dirty = true;
     _scheduleDraw();
   }
 
+  /** Initialize the supplied value. */
   function init() {
     if (!_build()) {
       console.warn('[Minimap] Could not find #canvas-viewport or #canvas-surface');
@@ -390,8 +405,9 @@ const Minimap = (function () {
 globalThis.Minimap = Minimap;
 
 // Self-boot: retries until canvas DOM and State/Canvas globals are ready.
-(function _autoInit() {
+(/** Compute auto init. */ function _autoInit() {
   let _attempts = 0;
+  /** Compute try. */
   function _try() {
     _attempts++;
     const vp = document.getElementById('canvas-viewport');

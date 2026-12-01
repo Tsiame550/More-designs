@@ -13,12 +13,13 @@ HOLD = 3.2
 ORDER = [
     "hero-dashboard.png",
     "hero-app.png",
-    "hero-megstudio.png",
+    "hero-studio.png",
     "hero-writer-hub.png",
 ]
 
 
 def cover(im):
+    """Convert a still to RGB and center-crop an enlarged cover image for the configured video frame size."""
     im = im.convert("RGB")
     scale = max(W / im.width, H / im.height) * 1.12
     nw, nh = int(im.width * scale), int(im.height * scale)
@@ -29,6 +30,7 @@ def cover(im):
 
 
 def ken_burns(im, frames, inward=True):
+    """Return a sequence of centered zoom frames, moving inward or outward over the requested frame count."""
     start, end = (1.0, 1.10) if inward else (1.10, 1.0)
     out = []
     for i in range(frames):
@@ -43,6 +45,7 @@ def ken_burns(im, frames, inward=True):
 
 
 def fade(a, b, n=10):
+    """Return intermediate image blends between two stills; omit the endpoints already supplied by adjacent clips."""
     frames = []
     for i in range(n):
         t = (i + 1) / (n + 1)
@@ -51,6 +54,7 @@ def fade(a, b, n=10):
 
 
 def main():
+    """Read available product screenshots, build zoom/fade clips, and write the H264 tour video, closing the encoder even if rendering fails."""
     OUT.parent.mkdir(parents=True, exist_ok=True)
     n_hold = int(HOLD * FPS)
     clips = []

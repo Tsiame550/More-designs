@@ -1,9 +1,9 @@
 /**
  * writer/edition.js — Cover, article, and back matter as linked pages
  * sharing one master (header, footer, page numbers). Editorial wedge
- * with MegStudio. Scope stays honest: about 500 blocks.
+ * with Studio. Scope stays honest: about 500 blocks.
  */
-const WriterEdition = (() => {
+const WriterEdition = (/** Initialize the edition module in its private scope. */ () => {
   'use strict';
 
   const MAX_BLOCKS = 500;
@@ -13,11 +13,13 @@ const WriterEdition = (() => {
     { id: 'back', name: 'Back matter' },
   ];
 
+  /** Compute uid. */
   function uid(prefix) {
     if (typeof WriterModel !== 'undefined' && WriterModel.uid) return WriterModel.uid(prefix);
     return (prefix || 'ed') + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
   }
 
+  /** Ensure doc. Returns edition from doc. */
   function ensure(doc) {
     if (!doc || typeof doc !== 'object') return null;
     if (!doc.edition || typeof doc.edition !== 'object') {
@@ -33,11 +35,12 @@ const WriterEdition = (() => {
     return doc.edition;
   }
 
+  /** Compute master. */
   function master(doc) {
     ensure(doc);
     const id = doc.edition.masterSectionId;
     const sections = doc.sections || [];
-    return sections.find(function (s) { return s && s.id === id; }) || sections[0] || null;
+    return sections.find(/** Reuse s and match s.id to id. */ function (s) { return s && s.id === id; }) || sections[0] || null;
   }
 
   /**
@@ -58,7 +61,7 @@ const WriterEdition = (() => {
     if (opts.headerText != null && typeof WriterModel !== 'undefined' && WriterModel.setChromeText) {
       WriterModel.setChromeText(doc, 'header', opts.headerText);
     }
-    (doc.sections || []).forEach(function (sec) {
+    (doc.sections || []).forEach(/** Update sec.header, sec.footer, sec.differentFirstPage from the current entry. */ function (sec) {
       if (!sec || sec.id === src.id) return;
       sec.header = JSON.parse(JSON.stringify(src.header));
       sec.footer = JSON.parse(JSON.stringify(src.footer));
@@ -67,6 +70,7 @@ const WriterEdition = (() => {
     return true;
   }
 
+  /** Compute role of heading. */
   function roleOfHeading(text, index, last) {
     const t = String(text || '').toLowerCase();
     if (/^(cover|masthead|front)$/.test(t) || /cover|masthead/.test(t)) return 'cover';
@@ -79,7 +83,7 @@ const WriterEdition = (() => {
   /** Infer cover / article / back from Heading 1s (or the whole doc as one article). */
   function seedFromHeadings(doc) {
     const ed = ensure(doc);
-    const heads = (doc.content || []).filter(function (b) {
+    const heads = (doc.content || []).filter(/** Complete filter; run String. */ function (b) {
       return b && b.type === 'heading' && (b.level || 1) === 1 && String(b.text || '').trim();
     });
     if (!heads.length) {
@@ -92,7 +96,7 @@ const WriterEdition = (() => {
       return ed.parts;
     }
     const last = heads.length - 1;
-    ed.parts = heads.map(function (h, i) {
+    ed.parts = heads.map(/** Build a result with id, role, title, startBlockId. */ function (h, i) {
       return {
         id: uid('part'),
         role: roleOfHeading(h.text, i, last),
@@ -106,6 +110,7 @@ const WriterEdition = (() => {
     return ed.parts;
   }
 
+  /** Add part. Returns an object containing ok, part, heading. */
   function addPart(doc, role, title) {
     const ed = ensure(doc);
     if (atCap(doc)) return { ok: false, error: 'This edition is at the 500-block scope' };
@@ -126,20 +131,23 @@ const WriterEdition = (() => {
     return { ok: true, part: part, heading: heading };
   }
 
+  /** Compute at cap. */
   function atCap(doc) {
     return ((doc && doc.content) || []).length >= MAX_BLOCKS;
   }
 
+  /** Compute remaining. Returns the result of Math.max. */
   function remaining(doc) {
     return Math.max(0, MAX_BLOCKS - ((doc && doc.content) || []).length);
   }
 
+  /** Compute plain body. Returns an object containing title, deck, body. */
   function plainBody(doc) {
     const title = (doc && doc.meta && doc.meta.title) || '';
-    const paras = ((doc && doc.content) || []).filter(function (b) {
+    const paras = ((doc && doc.content) || []).filter(/** Reuse b and check b.type against paragraph or check b.type against listItem and trim the supplied value. */ function (b) {
       return b && (b.type === 'paragraph' || b.type === 'listItem') && String(b.text || '').trim();
     });
-    const heads = ((doc && doc.content) || []).filter(function (b) {
+    const heads = ((doc && doc.content) || []).filter(/** Reuse b and check b.type against heading and trim the supplied value. */ function (b) {
       return b && b.type === 'heading' && String(b.text || '').trim();
     });
     const firstHead = heads[0] ? heads[0].text : title;
@@ -149,7 +157,7 @@ const WriterEdition = (() => {
       deck = paras[0].text;
       start = 1;
     }
-    const body = paras.slice(start).map(function (p) {
+    const body = paras.slice(start).map(/** Choose the value for the matching condition. */ function (p) {
       return p.type === 'listItem' ? ((p.ordered ? '1. ' : '• ') + p.text) : p.text;
     }).join('\n\n');
     return { title: firstHead || title, deck: deck, body: body };
@@ -162,7 +170,7 @@ const WriterEdition = (() => {
   function articlePayload(doc, opts) {
     opts = opts || {};
     const copy = plainBody(doc);
-    const charts = ((doc && doc.content) || []).filter(function (b) { return b && b.type === 'chart'; }).map(function (c) {
+    const charts = ((doc && doc.content) || []).filter(/** Reuse b and check b.type against chart. */ function (b) { return b && b.type === 'chart'; }).map(/** Build a result with id, tableId, title, labels, values, svg. */ function (c) {
       const series = (typeof WriterChart !== 'undefined' && WriterChart.seriesOf)
         ? WriterChart.seriesOf(c, doc)
         : { labels: c.labels || [], series: [{ values: c.values || [] }] };

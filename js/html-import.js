@@ -4,7 +4,7 @@
  * Rich import (iframe measure, rawPageHtml, bundles) registers from app.html.
  * Fallback: shallow DOM parse + optional preview modal.
  */
-const moreHtmlImport = (() => {
+const moreHtmlImport = (/** Initialize the html import module in its private scope. */ () => {
   'use strict';
 
   let _richImporter = null;
@@ -13,25 +13,30 @@ const moreHtmlImport = (() => {
   let _applyFn = null;
   let _toastFn = null;
 
+  /** Compute toast. */
   function _toast(msg) {
     if (_toastFn) _toastFn(msg);
     else if (typeof UI !== 'undefined' && UI.showToast) UI.showToast(msg);
   }
 
+  /** Register rich importer. */
   function registerRichImporter(fn) {
     _richImporter = typeof fn === 'function' ? fn : null;
   }
 
+  /** Register bundle importer. */
   function registerBundleImporter(fn) {
     _bundleImporter = typeof fn === 'function' ? fn : null;
   }
 
+  /** Register preview handlers. */
   function registerPreviewHandlers({ showPreview, applyImport, toast } = {}) {
     if (showPreview) _previewFn = showPreview;
     if (applyImport) _applyFn = applyImport;
     if (toast) _toastFn = toast;
   }
 
+  /** Parse template bundle. */
   function parseTemplateBundle(code) {
     if (!code || typeof code !== 'string') return null;
     const trimmed = code.trim();
@@ -56,20 +61,23 @@ const moreHtmlImport = (() => {
     const layerOrder = [];
     let yOff = 24;
 
+    /** Compute style map. Returns out. */
     function _styleMap(node) {
       const style = node.getAttribute('style') || '';
       const out = {};
-      style.split(';').forEach(part => {
-        const [k, v] = part.split(':').map(s => s?.trim());
+      style.split(';').forEach(/** Update out.k from style.split. */ part => {
+        const [k, v] = part.split(':').map(/** Trim the supplied value. */ s => s?.trim());
         if (k && v) out[k] = v;
       });
       return out;
     }
 
+    /** Compute tag font. */
     function _tagFont(tag) {
       return { h1: 32, h2: 24, h3: 20, h4: 18, h5: 16, h6: 14 }[tag] || 14;
     }
 
+    /** Walk node and depth and parent flex. Returns id. */
     function walk(node, depth, parentFlex) {
       if (node.nodeType !== 1) return null;
       const tag = node.tagName.toLowerCase();
@@ -81,7 +89,7 @@ const moreHtmlImport = (() => {
       const isFlex = display.includes('flex') || ['section', 'nav', 'header', 'footer', 'main'].includes(tag);
       const x = 24 + depth * 20;
       const y = yOff;
-      const text = Array.from(node.childNodes).filter(n => n.nodeType === 3).map(n => n.textContent.trim()).join(' ').trim();
+      const text = Array.from(node.childNodes).filter(/** Check n.node type against 3. */ n => n.nodeType === 3).map(/** Trim the supplied value. */ n => n.textContent.trim()).join(' ').trim();
 
       let el;
       if (tag === 'img') {
@@ -113,10 +121,11 @@ const moreHtmlImport = (() => {
       return id;
     }
 
-    Array.from(doc.body.children).forEach(c => walk(c, 0, false));
+    Array.from(doc.body.children).forEach(/** Apply walk to this entry. */ c => walk(c, 0, false));
     return { elements, layerOrder };
   }
 
+  /** Import html. Returns an object containing ok, mode, count. Records undo history. */
   async function importHtml(html, { pushHistory = true } = {}) {
     const bundle = parseTemplateBundle(html);
     if (bundle) return importBundle(bundle, { pushHistory });
@@ -125,7 +134,7 @@ const moreHtmlImport = (() => {
       if (pushHistory && typeof State !== 'undefined' && State.pushHistory) {
         State.pushHistory();
       }
-      const run = async () => {
+      const run = /** Compute run. */ async () => {
         // One clean slate so a single Undo restores pre-import
         if (typeof State !== 'undefined' && State.clearCanvasSilent) {
           State.clearCanvasSilent();
@@ -159,8 +168,8 @@ const moreHtmlImport = (() => {
     }
 
     if (_previewFn && _applyFn) {
-      await new Promise(resolve => {
-        _previewFn('Import HTML', elements, layerOrder, () => {
+      await new Promise(/** Connect completion and rejection for the import html promise. */ resolve => {
+        _previewFn('Import HTML', elements, layerOrder, /** Complete _previewFn; run _applyFn and _toast. */ () => {
           _applyFn(elements, layerOrder);
           _toast(`Imported ${layerOrder.length} elements`);
           resolve();
@@ -173,6 +182,7 @@ const moreHtmlImport = (() => {
     return { ok: true, mode: 'fallback', count: layerOrder.length };
   }
 
+  /** Import bundle. Returns an object containing ok, mode. Records undo history. */
   async function importBundle(bundle, { pushHistory = true } = {}) {
     if (!_bundleImporter) {
       _toast('Multi-page import unavailable');
@@ -182,7 +192,7 @@ const moreHtmlImport = (() => {
       State.pushHistory();
     }
     if (typeof State !== 'undefined' && State.runWithoutHistoryAsync) {
-      await State.runWithoutHistoryAsync(async () => {
+      await State.runWithoutHistoryAsync(/** Complete State.runWithoutHistoryAsync; run _bundleImporter. */ async () => {
         await _bundleImporter(bundle);
       });
     } else {
@@ -192,18 +202,19 @@ const moreHtmlImport = (() => {
     return { ok: true, mode: 'bundle' };
   }
 
+  /** Compute pick html file. */
   function pickHtmlFile() {
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = '.html,.htm,text/html';
     input.style.cssText = 'position:absolute;left:-9999px;opacity:0;';
     document.body.appendChild(input);
-    input.addEventListener('change', () => {
+    input.addEventListener('change', /** Handle change for input; run document.body.removeChild and FileReader. */ () => {
       const file = input.files[0];
       document.body.removeChild(input);
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = e => importHtml(e.target.result);
+      reader.onload = /** Compute reader.onload. Returns the result of importHtml. */ e => importHtml(e.target.result);
       reader.readAsText(file);
     });
     input.click();

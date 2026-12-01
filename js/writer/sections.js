@@ -1,14 +1,16 @@
 /**
  * writer/sections.js — Section/column breaks, regions, and page chrome.
  */
-const WriterSections = (() => {
+const WriterSections = (/** Initialize the sections module in its private scope. */ () => {
   'use strict';
 
+  /** Compute uid. */
   function uid(prefix) {
     if (typeof WriterModel !== 'undefined' && WriterModel.uid) return WriterModel.uid(prefix);
     return (prefix || 'sec') + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
   }
 
+  /** Normalize section. Returns sec. */
   function normalizeSection(sec) {
     sec = sec || {};
     if (!sec.id) sec.id = uid('sec');
@@ -28,6 +30,7 @@ const WriterSections = (() => {
     return sec;
   }
 
+  /** Ensure sections. Returns sections from doc. */
   function ensureSections(doc) {
     if (!doc || typeof doc !== 'object') return [];
     if (!Array.isArray(doc.sections) || !doc.sections.length) {
@@ -37,13 +40,15 @@ const WriterSections = (() => {
     return doc.sections;
   }
 
+  /** Compute slot text. */
   function slotText(slot) {
     if (!slot) return '';
     const c = slot.content;
-    if (c && c.length) return c.map(function (b) { return b.text || ''; }).join(' ');
+    if (c && c.length) return c.map(/** Select b.text or build the formatted text. */ function (b) { return b.text || ''; }).join(' ');
     return slot.text || '';
   }
 
+  /** Set slot text. */
   function setSlotText(slot, text) {
     if (!slot) return;
     const M = typeof WriterModel !== 'undefined' ? WriterModel : null;
@@ -53,11 +58,13 @@ const WriterSections = (() => {
     slot.text = text || '';
   }
 
+  /** Compute base columns. Returns the result of Math.max. */
   function baseColumns(doc) {
     const n = doc && doc.pageSetup && doc.pageSetup.columns;
     return Math.max(1, Math.min(3, Number(n) || 1));
   }
 
+  /** Compute columns at. Returns cols. */
   function columnsAt(doc, index) {
     let cols = baseColumns(doc);
     const content = (doc && doc.content) || [];
@@ -70,12 +77,13 @@ const WriterSections = (() => {
     return cols;
   }
 
+  /** Compute regions. Returns out. */
   function regions(doc) {
     const content = (doc && doc.content) || [];
     let cols = baseColumns(doc);
     const out = [];
     let cur = { columns: cols, start: 0, blockIds: [] };
-    content.forEach(function (b, i) {
+    content.forEach(/** Update cols, cur from content. */ function (b, i) {
       if (!b) return;
       if (b.type === 'sectionBreak') {
         if (cur.blockIds.length) out.push(cur);
@@ -89,6 +97,7 @@ const WriterSections = (() => {
     return out;
   }
 
+  /** Apply region style. */
   function applyRegionStyle(el, columns) {
     const n = Math.max(1, Math.min(3, Number(columns) || 1));
     if (n > 1) {
@@ -104,15 +113,17 @@ const WriterSections = (() => {
     }
   }
 
+  /** Compute section index from break. Returns the result of Math.min. */
   function sectionIndexFromBreak(doc, breakBlock, fallback) {
     const sections = ensureSections(doc);
     if (breakBlock && breakBlock.sectionId) {
-      const found = sections.findIndex(function (s) { return s.id === breakBlock.sectionId; });
+      const found = sections.findIndex(/** Match s.id to break block.section id. */ function (s) { return s.id === breakBlock.sectionId; });
       if (found >= 0) return found;
     }
     return Math.min(sections.length - 1, Math.max(0, fallback));
   }
 
+  /** Compute section index at content. Returns the result of Math.max. */
   function sectionIndexAtContent(doc, contentIndex) {
     const sections = ensureSections(doc);
     const content = doc.content || [];
@@ -127,15 +138,17 @@ const WriterSections = (() => {
     return Math.max(0, Math.min(sections.length - 1, secIdx));
   }
 
+  /** Compute section index for page. Returns the result of sectionIndexAtContent. */
   function sectionIndexForPage(doc, page) {
     const content = doc.content || [];
     const ids = (page && page.blockIds) || [];
     if (!ids.length) return 0;
-    let idx = content.findIndex(function (b) { return b && b.id === ids[0]; });
+    let idx = content.findIndex(/** Reuse b and match b.id to ids. */ function (b) { return b && b.id === ids[0]; });
     if (idx < 0) idx = 0;
     return sectionIndexAtContent(doc, idx);
   }
 
+  /** Compute page in section. */
   function pageInSection(doc, pages, pageIndex) {
     const want = sectionIndexForPage(doc, pages[pageIndex]);
     let n = 0;
@@ -148,7 +161,9 @@ const WriterSections = (() => {
     return 0;
   }
 
+  /** Compute chrome for page. Returns an object containing sectionIndex, sectionId, pageInSection, useFirst, headerOn, footerOn. */
   function chromeForPage(doc, pages, pageIndex) {
+    if (typeof WriterPublishing !== 'undefined') { const book = WriterPublishing.chrome(doc, pages, pageIndex); if (book) return book; }
     const sections = ensureSections(doc);
     const secIdx = sectionIndexForPage(doc, pages[pageIndex]);
     const sec = sections[secIdx] || sections[0];
@@ -169,6 +184,7 @@ const WriterSections = (() => {
       headerRight = sec.header.right || '';
       footer = slotText(sec.footer);
     }
+    if (sec.header && sec.header.bookPageNumbers) headerRight = [headerRight, String(pageIndex + 1)].filter(Boolean).join(' ');
     return {
       sectionIndex: secIdx,
       sectionId: sec.id,
@@ -184,6 +200,7 @@ const WriterSections = (() => {
     };
   }
 
+  /** Set different first page. Returns sec. */
   function setDifferentFirstPage(doc, on, sectionIndex) {
     const sections = ensureSections(doc);
     const i = sectionIndex == null ? 0 : sectionIndex;
@@ -198,6 +215,7 @@ const WriterSections = (() => {
     return sec;
   }
 
+  /** Set chrome. */
   function setChrome(doc, which, text, opts) {
     opts = opts || {};
     const sections = ensureSections(doc);
@@ -220,6 +238,7 @@ const WriterSections = (() => {
     }
   }
 
+  /** Start new section. Returns an object containing section, block. */
   function startNewSection(doc, opts) {
     opts = opts || {};
     const sections = ensureSections(doc);
@@ -253,6 +272,7 @@ const WriterSections = (() => {
     return { section: sec, block: block };
   }
 
+  /** Set locked. Returns sec. */
   function setLocked(doc, sectionIndex, on) {
     const sections = ensureSections(doc);
     const i = sectionIndex == null ? 0 : Math.max(0, Math.min(sections.length - 1, sectionIndex));
@@ -261,19 +281,22 @@ const WriterSections = (() => {
     return sec;
   }
 
+  /** Check whether locked. */
   function isLocked(doc, sectionIndex) {
     const sections = ensureSections(doc);
     const i = sectionIndex == null ? 0 : Math.max(0, Math.min(sections.length - 1, sectionIndex));
     return !!(sections[i] && sections[i].locked);
   }
 
+  /** Check whether content index locked. Returns the result of isLocked. */
   function isContentIndexLocked(doc, contentIndex) {
     return isLocked(doc, sectionIndexAtContent(doc, contentIndex));
   }
 
+  /** Check whether block locked. Returns the result of isContentIndexLocked. */
   function isBlockLocked(doc, blockId) {
     const content = (doc && doc.content) || [];
-    const idx = content.findIndex(function (b) { return b && b.id === blockId; });
+    const idx = content.findIndex(/** Reuse b and match b.id to block id. */ function (b) { return b && b.id === blockId; });
     if (idx < 0) return false;
     return isContentIndexLocked(doc, idx);
   }

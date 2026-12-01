@@ -29,28 +29,28 @@ const router = express.Router();
 router.use(attachPermissions);
 
 // GET /admin/security/permissions
-router.get('/permissions', (req, res) => {
+router.get('/permissions', /** Handle GET /permissions requests. Writes the HTTP response. */ (req, res) => {
   res.json({ permissions: getAdminPermissions(req.user.role) });
 });
 
 // GET /admin/security/audit-log
-router.get('/audit-log', (req, res) => {
+router.get('/audit-log', /** Handle GET /audit-log requests. Writes the HTTP response. */ (req, res) => {
   const level = (req.query.level || '').toUpperCase();
   const ip = (req.query.ip || '').trim();
   const limit = Math.min(parseInt(req.query.limit || '200', 10), 1000);
   let entries = getAuditLog();
-  if (level) entries = entries.filter(e => e.level === level);
-  if (ip) entries = entries.filter(e => (e.ip || '').includes(ip));
+  if (level) entries = entries.filter(/** Match e.level to level. */ e => e.level === level);
+  if (ip) entries = entries.filter(/** Check membership in. */ e => (e.ip || '').includes(ip));
   entries = entries.slice(-limit).reverse();
   res.json({ entries, total: entries.length });
 });
 
 // GET /admin/security/sessions
-router.get('/sessions', async (req, res) => {
+router.get('/sessions', /** Handle GET /sessions requests. Writes the HTTP response. */ async (req, res) => {
   try {
     const sessions = await listAdminSessions();
     res.json({
-      sessions: sessions.map(s => ({
+      sessions: sessions.map(/** Build a result with is_current. */ s => ({
         ...s,
         is_current: s.jwt_jti === req.jwtJti,
       })),
@@ -61,7 +61,7 @@ router.get('/sessions', async (req, res) => {
 });
 
 // DELETE /admin/security/sessions/:id
-router.delete('/sessions/:id', async (req, res) => {
+router.delete('/sessions/:id', /** Handle DELETE /sessions/:id requests. Writes the HTTP response. */ async (req, res) => {
   try {
     const ok = await revokeAdminSession(req.params.id, req.user.id);
     if (!ok) return res.status(404).json({ error: 'Session not found' });
@@ -72,7 +72,7 @@ router.delete('/sessions/:id', async (req, res) => {
 });
 
 // POST /admin/security/sessions/revoke-others — owner only
-router.post('/sessions/revoke-others', requireOwnerOnly, async (req, res) => {
+router.post('/sessions/revoke-others', requireOwnerOnly, /** Handle POST /sessions/revoke-others requests. Writes the HTTP response. */ async (req, res) => {
   try {
     await revokeOtherAdminSessions(req.user.id, req.jwtJti);
     res.json({ ok: true });
@@ -82,7 +82,7 @@ router.post('/sessions/revoke-others', requireOwnerOnly, async (req, res) => {
 });
 
 // GET /admin/security/api-keys — owner only
-router.get('/api-keys', requireOwnerOnly, async (req, res) => {
+router.get('/api-keys', requireOwnerOnly, /** Handle GET /api-keys requests. Writes the HTTP response. */ async (req, res) => {
   try {
     const keys = await listApiKeys(req.user.id);
     res.json({ keys });
@@ -92,7 +92,7 @@ router.get('/api-keys', requireOwnerOnly, async (req, res) => {
 });
 
 // POST /admin/security/api-keys — owner only
-router.post('/api-keys', requireOwnerOnly, async (req, res) => {
+router.post('/api-keys', requireOwnerOnly, /** Handle POST /api-keys requests. Writes the HTTP response. */ async (req, res) => {
   try {
     const { label, expires_at } = req.body || {};
     const created = await createApiKey(req.user.id, label, expires_at || null);
@@ -103,7 +103,7 @@ router.post('/api-keys', requireOwnerOnly, async (req, res) => {
 });
 
 // DELETE /admin/security/api-keys/:id — owner only
-router.delete('/api-keys/:id', requireOwnerOnly, async (req, res) => {
+router.delete('/api-keys/:id', requireOwnerOnly, /** Handle DELETE /api-keys/:id requests. Writes the HTTP response. */ async (req, res) => {
   try {
     const ok = await revokeApiKey(req.user.id, req.params.id);
     if (!ok) return res.status(404).json({ error: 'API key not found' });
@@ -114,7 +114,7 @@ router.delete('/api-keys/:id', requireOwnerOnly, async (req, res) => {
 });
 
 // GET /admin/security/2fa/status
-router.get('/2fa/status', async (req, res) => {
+router.get('/2fa/status', /** Handle GET /2fa/status requests. Writes the HTTP response. */ async (req, res) => {
   try {
     const row = await getTotpSetup(req.user.id);
     res.json({
@@ -129,7 +129,7 @@ router.get('/2fa/status', async (req, res) => {
 });
 
 // POST /admin/security/2fa/setup — owner only
-router.post('/2fa/setup', requireOwnerOnly, async (req, res) => {
+router.post('/2fa/setup', requireOwnerOnly, /** Handle POST /2fa/setup requests. Writes the HTTP response. */ async (req, res) => {
   try {
     const secret = generateTotpSecret();
     await saveTotpSetup(req.user.id, secret);
@@ -144,7 +144,7 @@ router.post('/2fa/setup', requireOwnerOnly, async (req, res) => {
 });
 
 // POST /admin/security/2fa/enable — owner only
-router.post('/2fa/enable', requireOwnerOnly, async (req, res) => {
+router.post('/2fa/enable', requireOwnerOnly, /** Handle POST /2fa/enable requests. Writes the HTTP response. */ async (req, res) => {
   const { code } = req.body || {};
   if (!code) return res.status(400).json({ error: 'Verification code required' });
 
@@ -162,7 +162,7 @@ router.post('/2fa/enable', requireOwnerOnly, async (req, res) => {
 });
 
 // POST /admin/security/2fa/disable — owner only
-router.post('/2fa/disable', requireOwnerOnly, async (req, res) => {
+router.post('/2fa/disable', requireOwnerOnly, /** Handle POST /2fa/disable requests. Writes the HTTP response. */ async (req, res) => {
   const { code } = req.body || {};
   if (!code) return res.status(400).json({ error: 'Verification code required' });
 

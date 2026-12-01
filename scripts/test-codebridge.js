@@ -18,6 +18,7 @@ const CodeEditor = require(path.join(root, 'js', 'code-editor.js'));
 let passed = 0;
 let failed = 0;
 
+/** Compute ok. */
 function ok(label, cond) {
   if (cond) {
     passed++;
@@ -28,12 +29,14 @@ function ok(label, cond) {
   }
 }
 
+/** Check whether . Returns whether the condition matches. */
 function has(diags, rule, line) {
-  return diags.some(function (d) { return d.rule === rule && (line == null || d.line === line); });
+  return diags.some(/** Complete diags.some. */ function (d) { return d.rule === rule && (line == null || d.line === line); });
 }
 
+/** Compute describe. Returns the result of diags.map.join. */
 function describe(diags) {
-  return diags.map(function (d) { return d.rule + '@' + d.line; }).join(', ');
+  return diags.map(/** Complete diags.map. */ function (d) { return d.rule + '@' + d.line; }).join(', ');
 }
 
 console.log('Codebridge — diagnostics engine\n');
@@ -71,11 +74,11 @@ console.log('Codebridge — diagnostics engine\n');
 }
 {
   const d = CodeLint.js('const re = /a\\/b[/]c/g;\nconst n = 4 / 2;\nconst u = "a";');
-  ok('js: regex literals do not confuse the scanner', d.filter(function (x) { return x.severity === 'error'; }).length === 0);
+  ok('js: regex literals do not confuse the scanner', d.filter(/** Check x.severity against error. */ function (x) { return x.severity === 'error'; }).length === 0);
 }
 {
   const d = CodeLint.js('const t = `a ${ {x: 1}.x } b`;\nlet ok = 1;');
-  ok('js: template literals with nested braces parse clean', d.filter(function (x) { return x.severity === 'error'; }).length === 0);
+  ok('js: template literals with nested braces parse clean', d.filter(/** Check x.severity against error. */ function (x) { return x.severity === 'error'; }).length === 0);
 }
 {
   const d = CodeLint.js('// a === b is fine in a comment\nconst url = "http://x?a==b";\nlet z = 1;');
@@ -95,7 +98,7 @@ console.log('Codebridge — diagnostics engine\n');
   ].join('\n');
   const d = CodeLint.css(src);
   ok('css: unknown property with suggestion', has(d, 'css/unknown-property', 2) &&
-    /did you mean "color"/.test(d.find(function (x) { return x.rule === 'css/unknown-property'; }).message));
+    /did you mean "color"/.test(d.find(/** Check x.rule against css/unknown-property. */ function (x) { return x.rule === 'css/unknown-property'; }).message));
   ok('css: missing unit', has(d, 'css/missing-unit', 3));
   ok('css: invalid hex', has(d, 'css/bad-hex', 4));
   ok('css: missing colon', has(d, 'css/missing-colon', 5));
@@ -141,7 +144,7 @@ console.log('Codebridge — diagnostics engine\n');
 }
 {
   const d = CodeLint.html('<ul>\n  <li>one\n  <li>two\n</ul>');
-  ok('html: implicit <li> close is not an error', d.filter(function (x) { return x.severity === 'error'; }).length === 0);
+  ok('html: implicit <li> close is not an error', d.filter(/** Check x.severity against error. */ function (x) { return x.severity === 'error'; }).length === 0);
 }
 {
   const d = CodeLint.html('<p>a</p>\n</div>');
@@ -184,20 +187,21 @@ console.log('\nCodebridge — starter templates\n');
 const TEMPLATES = require(path.join(root, 'js', 'codebridge-templates.js'));
 ok('twelve templates ship with the editor', TEMPLATES.length >= 12);
 
-TEMPLATES.forEach(function (tpl) {
+TEMPLATES.forEach(/** Apply concat.concat.concat and concat.concat to this entry. */ function (tpl) {
   const found = []
     .concat(CodeLint.html(tpl.html || ''))
     .concat(CodeLint.css(tpl.css || ''))
     .concat(tpl.settings && tpl.settings.jsMode === 'jsx' ? [] : CodeLint.js(tpl.js || ''))
-    .filter(function (d) { return d.severity !== 'info'; });
+    .filter(/** Exclude d.severity against info. */ function (d) { return d.severity !== 'info'; });
   ok('template "' + tpl.name + '" is diagnostics-clean', found.length === 0,
-    found.map(function (d) { return d.source + ':' + d.line + ' ' + d.message; }).join(' | '));
-  if (found.length) console.error('        ' + found.map(function (d) { return d.source + ':' + d.line + ' ' + d.message; }).join('\n        '));
+    found.map(/** Complete found.map. */ function (d) { return d.source + ':' + d.line + ' ' + d.message; }).join(' | '));
+  if (found.length) console.error('        ' + found.map(/** Complete found.map. */ function (d) { return d.source + ':' + d.line + ' ' + d.message; }).join('\n        '));
 });
 
 // ── CSS highlighter must finish on an unfinished declaration ─────────────────
 console.log('\nCodebridge — CSS highlight\n');
 
+/** Compute highlight finishes. */
 function highlightFinishes(src) {
   const started = Date.now();
   const tokens = CodeEditor.tokenize('css', src);
@@ -209,12 +213,12 @@ function highlightFinishes(src) {
   'body {\n  background-color:red\n}\n',
   'body {\r\n  background-color:\r\n}\r\n',
   'body {\n  background-color:red;\n}\n',
-].forEach(function (src) {
+].forEach(/** Apply ok and highlightFinishes to this entry. */ function (src) {
   ok('css highlight finishes for ' + JSON.stringify(src), highlightFinishes(src));
 });
 {
   const tokens = CodeEditor.tokenize('css', 'body {\n  background-color: red;\n}\n');
-  const flat = tokens.map(function (t) { return t[1]; }).join('');
+  const flat = tokens.map(/** Select t. */ function (t) { return t[1]; }).join('');
   ok('finished declaration still highlights the value', flat.indexOf('red') >= 0 && flat.indexOf(':') >= 0);
 }
 
@@ -231,7 +235,7 @@ ok('editor scripts are wired', html.indexOf('/js/code-editor.js') >= 0 && html.i
 ok('problems panel exists', html.indexOf('id="problems-list"') >= 0 && html.indexOf('id="tab-problems"') >= 0);
 ok('console panel exists', html.indexOf('id="console-list"') >= 0 && html.indexOf('id="tab-console"') >= 0);
 ok('editor tabs cover html/css/js + head + libraries', ['data-lang="html"', 'data-lang="css"', 'data-lang="js"',
-  'data-lang="head"'].every(function (sel) { return html.indexOf(sel) >= 0; }));
+  'data-lang="head"'].every(/** Check html.index of against 0. */ function (sel) { return html.indexOf(sel) >= 0; }));
 ok('preview device widths present', html.indexOf('data-width="390"') >= 0 && html.indexOf('data-width="768"') >= 0);
 ok('preview sandbox has no allow-same-origin (snippets cannot read the session)',
   /id="preview-frame"[^>]*sandbox="[^"]*"/.test(html) &&
@@ -248,7 +252,7 @@ ok('templates are a real gallery, not a prompt()', app.indexOf('prompt(') < 0 &&
 
 // ── Zip export ────────────────────────────────────────────────────────────────
 // The exporter is hand-rolled (store-only), so prove a real unzipper can read it.
-(async function zipExport() {
+(/** Compute zip export. */ async function zipExport() {
   console.log('\nCodebridge — zip export\n');
   const AdmZip = require('adm-zip');
   const start = app.indexOf('const CRC_TABLE');
@@ -264,12 +268,12 @@ ok('templates are a real gallery, not a prompt()', app.indexOf('prompt(') < 0 &&
   ];
   const buffer = Buffer.from(await zipBlob(files).arrayBuffer());
   const zip = new AdmZip(buffer);
-  const entries = zip.getEntries().map(function (e) { return e.entryName; });
+  const entries = zip.getEntries().map(/** Select e.entry name. */ function (e) { return e.entryName; });
 
   ok('zip contains index.html, style.css and script.js',
     entries.join(',') === 'index.html,style.css,script.js', entries.join(','));
   ok('zip entries decode back to the original text',
-    files.every(function (f) { return zip.readAsText(f.name) === f.text; }));
+    files.every(/** Match zip.read as text to f.text. */ function (f) { return zip.readAsText(f.name) === f.text; }));
 
   console.log('\n' + passed + ' passed, ' + failed + ' failed');
   process.exit(failed ? 1 : 0);

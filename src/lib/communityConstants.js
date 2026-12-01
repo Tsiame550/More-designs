@@ -19,7 +19,7 @@ const CATEGORIES = [
   'Other',
 ];
 
-const SOURCE_TYPES = ['design_file', 'megstudio'];
+const SOURCE_TYPES = ['design_file', 'studio'];
 
 const VISIBILITIES = ['public', 'unlisted'];
 
@@ -30,6 +30,7 @@ const STYLE_TAG_SUGGESTIONS = [
   'Streetwear', 'Retro', 'Futuristic', 'African', 'Bold', 'Soft',
 ];
 
+/** Normalize tags. Returns an array. */
 function normalizeTags(raw) {
   if (raw == null) return [];
   let arr = raw;
@@ -38,15 +39,17 @@ function normalizeTags(raw) {
   }
   if (!Array.isArray(arr)) return [];
   return [...new Set(
-    arr.map(t => String(t || '').trim()).filter(Boolean).slice(0, 24)
+    arr.map(/** Trim the supplied value. */ t => String(t || '').trim()).filter(Boolean).slice(0, 24)
   )];
 }
 
+/** Normalize category. Returns the value selected by the condition. */
 function normalizeCategory(cat) {
   const c = String(cat || 'Other').trim();
   return CATEGORIES.includes(c) ? c : 'Other';
 }
 
+/** Parse publish flags. Returns an object containing ok, flags. */
 function parsePublishFlags(body) {
   body = body || {};
   const is_showcase = body.is_showcase !== false && body.is_showcase !== 0;
@@ -64,6 +67,7 @@ function parsePublishFlags(body) {
   };
 }
 
+/** Validate publish body. Returns an object containing ok, data. */
 function validatePublishBody(body) {
   body = body || {};
   const title = String(body.title || '').trim();
@@ -72,7 +76,7 @@ function validatePublishBody(body) {
   }
   const source_type = String(body.source_type || '').trim();
   if (!SOURCE_TYPES.includes(source_type)) {
-    return { ok: false, error: 'source_type must be design_file or megstudio' };
+    return { ok: false, error: 'source_type must be design_file or studio' };
   }
   const source_id = String(body.source_id || '').trim();
   if (!source_id) {
@@ -127,6 +131,7 @@ const TRENDING_WEIGHTS = {
 /** Engagement window for sort=trending (IA-locked). */
 const TRENDING_WINDOW_DAYS = 7;
 
+/** Compute trending score. Returns the result of trendingScoreFromCounts. */
 function trendingScore(row) {
   return trendingScoreFromCounts({
     uses_count: row.uses_count,
@@ -138,6 +143,7 @@ function trendingScore(row) {
   });
 }
 
+/** Compute trending score from counts. */
 function trendingScoreFromCounts(counts) {
   const w = TRENDING_WEIGHTS;
   const c = counts || {};
@@ -151,6 +157,7 @@ function trendingScoreFromCounts(counts) {
   );
 }
 
+/** Compute public meta. Returns an object containing categories, source_types, visibilities, style_tag_suggestions, publication_types, trending_window_days. */
 function publicMeta() {
   return {
     categories: CATEGORIES,

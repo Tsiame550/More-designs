@@ -11,11 +11,11 @@
  */
 
 
-const Canvas = (function () {
+const Canvas = (/** Initialize the canvas module in its private scope. */ function () {
   // Lazy getters for sibling modules (to avoid redeclaration errors in concatenated bundle)
   let State, Panel, UI, Sync, Settings, AutoLayout, Components, BooleanOps;
   
-  const _initModules = () => {
+  const _initModules = /** Initialize modules. */ () => {
     if (!State) {
       State = globalThis.State;
       Panel = globalThis.Panel;
@@ -37,6 +37,7 @@ const Canvas = (function () {
     return el;
   }
 
+  /** Compute content bottom. Returns max y. */
   function _contentBottom(elements, fallbackH) {
     const list = elements ? Object.values(elements) : [];
     if (!list.length) return fallbackH || 0;
@@ -44,7 +45,7 @@ const Canvas = (function () {
     for (let i = 0; i < list.length; i++) {
       const r = _layoutEl(list[i]);
       if (!r) continue;
-      const bottom = (r.y || 0) + (r.height || 0);
+      const bottom = _visualBounds(r).y2;
       if (bottom > maxY) maxY = bottom;
     }
     return maxY;
@@ -61,6 +62,7 @@ const Canvas = (function () {
     return parts.join(' ');
   }
 
+  /** Compute local delta. Returns an object containing dx, dy. */
   function _localDelta(dx, dy, rotation) {
     const deg = Number(rotation) || 0;
     if (!deg) return { dx, dy };
@@ -83,9 +85,13 @@ const Canvas = (function () {
   let dragElId      = null;
   let dragStartX    = 0;
   let dragStartY    = 0;
+  let dragScrollTop = 0;
+  let dragScrollFrame = 0;
   let dragOrigX     = 0;
   let dragOrigY     = 0;
-  let dragGroupOrig = {}; // id → {x, y} for multi-drag
+  let dragGroupOrig = {}; // id → resolved geometry for multi-drag
+  let dragChanged = false;
+  let dragComposite = null;
 
   let isResizing    = false;
   let resizeId      = null;
@@ -93,10 +99,14 @@ const Canvas = (function () {
   let resizeStart   = {};
   let resizeOrig    = {};
   let resizeAspect  = null;
+  let resizeChanged = false;
 
   let isRotating    = false;
   let rotateId      = null;
   let rotateOrigDeg = 0;
+  let rotateStartAngle = 0;
+  let rotateStart = {};
+  let rotateChanged = false;
   let rotateCenterX = 0;
   let rotateCenterY = 0;
 
@@ -112,8 +122,10 @@ const Canvas = (function () {
   const _BUCKET_SIZE = 400;
   const _spatialBuckets = new Map(); // "bx,by" → Set of element IDs
 
+  /** Compute spatial key. */
   function _spatialKey(bx, by) { return bx + ',' + by; }
 
+  /** Compute spatial remove. */
   function _spatialRemove(id, el) {
     if (!el) return;
     const bx0 = Math.floor(el.x / _BUCKET_SIZE);
@@ -129,6 +141,7 @@ const Canvas = (function () {
     }
   }
 
+  /** Compute spatial add. */
   function _spatialAdd(id, el) {
     if (!el) return;
     const bx0 = Math.floor(el.x / _BUCKET_SIZE);
@@ -146,6 +159,7 @@ const Canvas = (function () {
   }
 
   // Return IDs of elements within SNAP_PROXIMITY of (cx, cy)
+  /** Compute spatial query. Returns result. */
   function _spatialQuery(cx, cy, radius) {
     const bx0 = Math.floor((cx - radius) / _BUCKET_SIZE);
     const bx1 = Math.floor((cx + radius) / _BUCKET_SIZE);
@@ -155,19 +169,21 @@ const Canvas = (function () {
     for (let bx = bx0; bx <= bx1; bx++) {
       for (let by = by0; by <= by1; by++) {
         const bucket = _spatialBuckets.get(_spatialKey(bx, by));
-        if (bucket) bucket.forEach(id => result.add(id));
+        if (bucket) bucket.forEach(/** Apply result.add to this entry. */ id => result.add(id));
       }
     }
     return result;
   }
 
   // Rebuild spatial index from scratch (called on full render or element delete)
+  /** Compute spatial rebuild. */
   function _spatialRebuild() {
     _spatialBuckets.clear();
     const elements = State.peekElements();
-    Object.keys(elements).forEach(id => _spatialAdd(id, _layoutEl(elements[id])));
+    Object.keys(elements).forEach(/** Apply _spatialAdd and _layoutEl to this entry. */ id => _spatialAdd(id, _layoutEl(elements[id])));
   }
   // ── Text rendering using TextLayoutEngine ─────────────────────────
+  /** Render text with engine. Returns layout. */
   async function _renderTextWithEngine(inner, el, ctxForMeasurement) {
     if (!el.text) return;
     
@@ -227,7 +243,7 @@ const Canvas = (function () {
                                : resolvedTextAlign === 'right'  ? 'flex-end'
                                : 'flex-start';
     
-    layout.lines.forEach((line) => {
+    layout.lines.forEach(/** Update lineSpan.style.cssText, lineSpan.textContent from layout.lines. */ (line) => {
       const lineSpan = document.createElement('div');
       lineSpan.style.cssText = `
         font-family: ${options.fontFamily};
@@ -257,8 +273,8 @@ const Canvas = (function () {
   let _guideLines   = []; // live DOM nodes
   let _shiftHeld    = false;
 
-  document.addEventListener('keydown', e => { if (e.key === 'Shift') _shiftHeld = true; });
-  document.addEventListener('keyup',   e => { if (e.key === 'Shift') _shiftHeld = false; });
+  document.addEventListener('keydown', /** Handle keydown for document; update _shiftHeld. */ e => { if (e.key === 'Shift') _shiftHeld = true; });
+  document.addEventListener('keyup',   /** Handle keyup for document; update _shiftHeld. */ e => { if (e.key === 'Shift') _shiftHeld = false; });
 
   let isDrawing     = false;
   let drawStartX    = 0;
@@ -283,19 +299,22 @@ const Canvas = (function () {
   // event doesn't also trigger a full renderAll (would undo the dirty optimisation).
   let   _suppressNextElementsRender = false;
 
+  /** Schedule dirty. */
   function _scheduleDirty(id) {
     if (!_fullRender) _dirty.add(id);
     _scheduleRaf();
   }
+  /** Schedule full render. */
   function _scheduleFullRender() {
     _fullRender = true;
     _dirty.clear();
     _scheduleRaf();
   }
+  /** Schedule raf. */
   function _scheduleRaf() {
     if (_rafPending) return;
     _rafPending = true;
-    requestAnimationFrame(() => {
+    requestAnimationFrame(/** Defer _dirty.clear and _renderAllNow until this scheduled callback. */ () => {
       _rafPending = false;
       if (_fullRender) {
         _fullRender = false;
@@ -303,7 +322,7 @@ const Canvas = (function () {
         _renderAllNow();
       } else {
         const ids = [];
-        _dirty.forEach(id => {
+        _dirty.forEach(/** Apply State.peekElements and _renderElementNow to this entry. */ id => {
           ids.push(id);
           const el = State.peekElements()[id];
           if (el) _renderElementNow(el);
@@ -320,6 +339,7 @@ const Canvas = (function () {
   // Elements outside the visible viewport are kept as lightweight placeholders
   // (display:none) so the browser doesn't paint them. They are mounted/unmounted
   // as the user pans or zooms.
+  /** Read viewport bounds. Returns an object containing left, top, right, bottom. */
   function _getViewportBounds() {
     if (!viewport || !surface) return null;
     const scale = currentZoom / 100;
@@ -334,6 +354,7 @@ const Canvas = (function () {
     return { left: left - MARGIN, top: top - MARGIN, right: right + MARGIN, bottom: bottom + MARGIN };
   }
 
+  /** Compute cull element. */
   function _cullElement(id) {
     if (Date.now() < _cullingSuspendedUntil) return;
     if (!State.elementCount || State.elementCount() < CULL_MIN_ELEMENTS) return;
@@ -345,15 +366,17 @@ const Canvas = (function () {
     dom.style.display = (selected || _inViewport(_layoutEl(el), vp)) ? '' : 'none';
   }
 
+  /** Paint dirty. */
   function _paintDirty(ids) {
     if (!globalThis.CanvasOverlay) return;
     if (typeof CanvasOverlay.scheduleDirty === 'function') {
-      ids.forEach(id => { if (id) CanvasOverlay.scheduleDirty(id); });
+      ids.forEach(/** Apply CanvasOverlay.scheduleDirty to this entry. Marks the document as changed. */ id => { if (id) CanvasOverlay.scheduleDirty(id); });
       return;
     }
     CanvasOverlay.scheduleRender();
   }
 
+  /** Compute in viewport. */
   function _inViewport(el, vp) {
     if (!vp) return true; // if we can't compute viewport, show everything
     return el.x < vp.right  && el.x + el.width  > vp.left &&
@@ -364,20 +387,22 @@ const Canvas = (function () {
   const CULL_MIN_ELEMENTS = 120;
   let _cullingSuspendedUntil = 0;
 
+  /** Compute suspend viewport culling. */
   function suspendViewportCulling(ms) {
     _cullingSuspendedUntil = Date.now() + (ms || 5000);
-    _elDomMap.forEach(dom => { dom.style.display = ''; });
+    _elDomMap.forEach(/** Update dom.style.display from _elDomMap. */ dom => { dom.style.display = ''; });
   }
 
+  /** Synchronize viewport culling. */
   function _syncViewportCulling() {
     if (Date.now() < _cullingSuspendedUntil) {
-      _elDomMap.forEach(dom => { dom.style.display = ''; });
+      _elDomMap.forEach(/** Update dom.style.display from _elDomMap. */ dom => { dom.style.display = ''; });
       return;
     }
     const elements = State.peekElements ? State.peekElements() : State.getAllElements();
     const count = elements ? Object.keys(elements).length : 0;
     if (count < CULL_MIN_ELEMENTS) {
-      _elDomMap.forEach(dom => { dom.style.display = ''; });
+      _elDomMap.forEach(/** Update dom.style.display from _elDomMap. */ dom => { dom.style.display = ''; });
       return;
     }
     if (!surface) return;
@@ -385,7 +410,7 @@ const Canvas = (function () {
     if (!vp) return;
     const selectedIds = State.getSelectedIds();
     // Use DOM cache instead of querySelectorAll — O(map) vs O(DOM scan)
-    _elDomMap.forEach((dom, id) => {
+    _elDomMap.forEach(/** Update dom.style.display from _elDomMap. */ (dom, id) => {
       const el = elements[id];
       if (!el) return;
       const r = _layoutEl(el);
@@ -401,6 +426,7 @@ const Canvas = (function () {
   const BREAKPOINT_VIEW_ZOOM = { desktop: null, tablet: 768, mobile: 390 };
   let _zoomBeforeBreakpoint = null;
 
+  /** Compute center artboard in viewport. */
   function _centerArtboardInViewport() {
     if (!viewport || !frame) return;
     viewport.scrollLeft = Math.max(0, (frame.offsetWidth  - viewport.clientWidth)  / 2);
@@ -422,11 +448,13 @@ const Canvas = (function () {
   }
 
   // ── Zoom ──────────────────────────────────────
+  /** Compute zoom origin. Returns an array. */
   function _zoomOrigin() {
     if (!viewport) return [undefined, undefined];
     return [viewport.clientWidth / 2, viewport.clientHeight / 2];
   }
 
+  /** Set zoom. */
   function setZoom(val, originX, originY) {
     _initModules();
     const prevZoom  = currentZoom;
@@ -446,7 +474,7 @@ const Canvas = (function () {
       // inflate the shell or the viewport centers on empty gray.
       const passthrough = _isPassthroughMode();
       const _maxY = passthrough ? fh : _contentBottom(State.peekElements ? State.peekElements() : {}, fh);
-      const surfaceH = passthrough ? fh : Math.max(fh, _maxY + 80);
+      const surfaceH = passthrough ? fh : Math.max(fh, _maxY);
       surface.style.width  = fw + 'px';
       surface.style.height = surfaceH + 'px';
 
@@ -509,10 +537,20 @@ const Canvas = (function () {
     if (_isPassthroughMode()) _syncPassthrough();
   }
 
-  function zoomIn()    { const o = _zoomOrigin(); setZoom(currentZoom + ZOOM_STEP, o[0], o[1]); }
-  function zoomOut()   { const o = _zoomOrigin(); setZoom(currentZoom - ZOOM_STEP, o[0], o[1]); }
-  function zoomReset() { const o = _zoomOrigin(); setZoom(100, o[0], o[1]); }
+  /** Compute zoom in. */
+  function zoomIn()    { const o = _zoomOrigin(); setZoom(currentZoom + _configuredZoomStep(), o[0], o[1]); }
+  /** Compute zoom out. */
+  function zoomOut()   { const o = _zoomOrigin(); setZoom(currentZoom - _configuredZoomStep(), o[0], o[1]); }
+  /** Compute zoom reset. */
+  function zoomReset() { const o = _zoomOrigin(); setZoom(typeof Settings !== 'undefined' ? Number(Settings.get('defaultZoom')) || 100 : 100, o[0], o[1]); }
 
+  /** Use the saved zoom increment, bounded to the supported range. */
+  function _configuredZoomStep() {
+    const step = typeof Settings !== 'undefined' ? Number(Settings.get('zoomStep')) : ZOOM_STEP;
+    return Number.isFinite(step) && step >= 1 && step <= 100 ? step : ZOOM_STEP;
+  }
+
+  /** Compute zoom to fit. */
   function zoomToFit() {
     if (!viewport) return;
     const fw  = State.get('frameWidth')  || 1440;
@@ -524,25 +562,29 @@ const Canvas = (function () {
     setZoom(Math.max(ZOOM_MIN, Math.round(z)));
   }
 
-  function zoomToSelection() {
+  /** Compute zoom to selection. */
+  function zoomToSelection(options = {}) {
     const ids = State.getSelectedIds();
     if (!ids.length || !viewport) return;
-    const els = ids.map(id => State.getElement(id)).filter(Boolean);
+    const els = ids.map(/** Use the selected layers at the active device size. */ id => _layoutEl(State.getElement(id))).filter(Boolean);
     if (!els.length) return;
-    const minX = Math.min(...els.map(e => e.x));
-    const minY = Math.min(...els.map(e => e.y));
-    const maxX = Math.max(...els.map(e => e.x + e.width));
-    const maxY = Math.max(...els.map(e => e.y + e.height));
+    const minX = Math.min(...els.map(/** Select e.x. */ e => e.x));
+    const minY = Math.min(...els.map(/** Select e.y. */ e => e.y));
+    const maxX = Math.max(...els.map(/** Combine e.x and e.width. */ e => e.x + e.width));
+    const maxY = Math.max(...els.map(/** Combine e.y and e.height. */ e => e.y + e.height));
     const selW = maxX - minX;
     const selH = maxY - minY;
     if (selW < 1 || selH < 1) return;
     const PAD  = 80;
     const vpW  = viewport.clientWidth  - PAD * 2;
     const vpH  = viewport.clientHeight - PAD * 2;
-    const z    = Math.min(vpW / selW, vpH / selH, ZOOM_MAX) * 100;
+    // Insertion reveals the component without magnifying small controls.
+    // Explicit Zoom to selection still fits and enlarges the chosen layers.
+    const limit = options.zoomIn === false ? currentZoom : ZOOM_MAX;
+    const z = Math.min(Math.min(vpW / selW, vpH / selH) * 100, limit);
     setZoom(Math.max(ZOOM_MIN, Math.round(z)));
     // After zoom settles, scroll to centre on selection
-    requestAnimationFrame(() => {
+    requestAnimationFrame(/** Defer zoom to selection work until this scheduled callback. */ () => {
       const scale = currentZoom / 100;
       const SURF_PAD = 600; // matches PAD in setZoom
       const cx = (minX + selW / 2) * scale + SURF_PAD;
@@ -556,13 +598,15 @@ const Canvas = (function () {
   const GUIDE_THRESH = 5;
   let _distanceLabels = [];
 
+  /** Clear guides. */
   function _clearGuides() {
-    _guideLines.forEach(l => l.remove());
+    _guideLines.forEach(/** Apply l.remove to this entry. */ l => l.remove());
     _guideLines = [];
-    _distanceLabels.forEach(l => l.remove());
+    _distanceLabels.forEach(/** Apply l.remove to this entry. */ l => l.remove());
     _distanceLabels = [];
   }
 
+  /** Draw guide. */
   function _drawGuide(axis, pos) {
     const line = document.createElement('div');
     line.className = 'snap-guide snap-guide-' + axis;
@@ -572,6 +616,7 @@ const Canvas = (function () {
     _guideLines.push(line);
   }
 
+  /** Draw distance label. */
   function _drawDistanceLabel(x, y, text) {
     const lbl = document.createElement('div');
     lbl.className = 'snap-distance-label';
@@ -586,8 +631,9 @@ const Canvas = (function () {
   // to avoid iterating the full element list on every mousemove.
   const SNAP_PROXIMITY = 600;
 
+  /** Snap to elements. Returns an object containing x, y. */
   function _snapToElements(x, y, w, h, excludeIds) {
-    if (!State.get('snapEnabled')) return { x, y };
+    if (!State.get('snapEnabled')) { _clearGuides(); return { x, y }; }
 
     const elements = State.peekElements();
     // Use spatial index — only checks elements in nearby grid buckets (~O(local))
@@ -595,23 +641,25 @@ const Canvas = (function () {
     const cx = x + w / 2, cy = y + h / 2;
     const nearbyIds = _spatialQuery(cx, cy, SNAP_PROXIMITY);
     const excludeSet = new Set(excludeIds);
-    const others = [...nearbyIds].filter(id => {
+    const others = [...nearbyIds].filter(/** Reuse el and exclude el.visible against false. */ id => {
       if (excludeSet.has(id)) return false;
       const el = elements[id];
-      return el && el.visible !== false;
+      return el && _layoutEl(el).visible !== false;
     });
 
     let snapX = x, snapY = y;
     let guideV = null, guideH = null;
-    let bestDX = GUIDE_THRESH + 1, bestDY = GUIDE_THRESH + 1;
+    const threshold = GUIDE_THRESH / Math.max(0.01, currentZoom / 100);
+    let bestDX = Infinity, bestDY = Infinity;
 
     const mLeft   = x,     mRight  = x + w,     mCX = x + w / 2;
     const mTop    = y,     mBottom = y + h,       mCY = y + h / 2;
 
-    let closestH = null; // {id, dist, side} for distance labels when Alt held
+    let closestH = null; // {id, dist, side} for distance labels when Shift held
 
-    others.forEach(id => {
-      const o = elements[id];
+    const boxes = others.map(/** Snap against each neighboring layer's current-device geometry. */ id => _layoutEl(elements[id]));
+    boxes.unshift({ x: 0, y: 0, width: State.get('frameWidth') || 1440, height: State.get('frameHeight') || 900, _artboard: true });
+    boxes.forEach(/** Update closestH from boxes. */ o => {
       const oLeft = o.x, oRight = o.x + o.width, oCX = o.x + o.width / 2;
       const oTop  = o.y, oBottom = o.y + o.height, oCY = o.y + o.height / 2;
 
@@ -622,9 +670,9 @@ const Canvas = (function () {
         { my: mRight, other: oRight,  guide: oRight },
         { my: mCX,    other: oCX,     guide: oCX    },
       ];
-      vCandidates.forEach(c => {
+      vCandidates.forEach(/** Update bestDX, snapX, guideV from vCandidates. */ c => {
         const d = Math.abs(c.my - c.other);
-        if (d < bestDX) { bestDX = d; snapX = x + (c.other - c.my); guideV = c.guide; }
+        if (d <= threshold && d < bestDX) { bestDX = d; snapX = x + (c.other - c.my); guideV = c.guide; }
       });
 
       const hCandidates = [
@@ -634,31 +682,31 @@ const Canvas = (function () {
         { my: mBottom, other: oBottom, guide: oBottom },
         { my: mCY,     other: oCY,     guide: oCY     },
       ];
-      hCandidates.forEach(c => {
+      hCandidates.forEach(/** Update bestDY, snapY, guideH from hCandidates. */ c => {
         const d = Math.abs(c.my - c.other);
-        if (d < bestDY) { bestDY = d; snapY = y + (c.other - c.my); guideH = c.guide; }
+        if (d <= threshold && d < bestDY) { bestDY = d; snapY = y + (c.other - c.my); guideH = c.guide; }
       });
 
-      // Distance measurement: nearest element when Alt is held
-      if (_shiftHeld) {
+      // Distance measurement: nearest element when Shift is held
+      if (_shiftHeld && !o._artboard) {
         // Gap to the right
         if (oLeft > mRight) {
           const gap = oLeft - mRight;
-          if (!closestH || gap < closestH.gap) closestH = { id, gap, fromX: mRight, toX: oLeft, atY: mCY };
+          if (!closestH || gap < closestH.gap) closestH = { id: o.id, gap, fromX: mRight, toX: oLeft, atY: mCY };
         }
         // Gap to the left
         if (oRight < mLeft) {
           const gap = mLeft - oRight;
-          if (!closestH || gap < closestH.gap) closestH = { id, gap, fromX: oRight, toX: mLeft, atY: mCY };
+          if (!closestH || gap < closestH.gap) closestH = { id: o.id, gap, fromX: oRight, toX: mLeft, atY: mCY };
         }
       }
     });
 
     _clearGuides();
-    if (guideV !== null && bestDX <= GUIDE_THRESH) _drawGuide('v', guideV);
-    if (guideH !== null && bestDY <= GUIDE_THRESH) _drawGuide('h', guideH);
+    if (guideV !== null && bestDX <= threshold) _drawGuide('v', guideV);
+    if (guideH !== null && bestDY <= threshold) _drawGuide('h', guideH);
 
-    // Distance labels (Alt held = show spacing)
+    // Distance labels (Shift held = show spacing)
     if (_shiftHeld && closestH) {
       // Draw a measurement line
       const lx = (closestH.fromX + closestH.toX) / 2;
@@ -680,6 +728,7 @@ const Canvas = (function () {
   }
 
   // ── Snap ─────────────────────────────────────
+  /** Snap val. */
   function snap(val) {
     if (!State.get('snapEnabled')) return val;
     return Math.round(val / SNAP) * SNAP;
@@ -718,7 +767,7 @@ const Canvas = (function () {
     const fw = State.get('frameWidth')  || 1440;
     const fh = State.get('frameHeight') || 900;
     const maxY = _contentBottom(State.peekElements ? State.peekElements() : {}, fh);
-    const surfaceH = Math.max(fh, maxY + 80);
+    const surfaceH = Math.max(fh, maxY);
     const cur = parseFloat(surface.style.height) || 0;
     if (surfaceH > cur + 0.5) {
       surface.style.height = surfaceH + 'px';
@@ -743,6 +792,7 @@ const Canvas = (function () {
     };
   }
 
+  /** Clamp rect. Returns an object containing x, y, width, height. */
   function _clampRect(x, y, width, height, rotation) {
     let w = Math.max(10, width);
     let h = Math.max(10, typeof height === 'number' ? height : 40);
@@ -768,6 +818,7 @@ const Canvas = (function () {
   }
 
   // ── Surface coords from client ────────────────
+  /** Compute client to surface. Returns an object containing x, y. */
   function clientToSurface(cx, cy) {
     const rect  = surface.getBoundingClientRect();
     const scale = currentZoom / 100;
@@ -778,6 +829,7 @@ const Canvas = (function () {
   }
 
   // ── Shared selection chrome ───────────────────
+  /** Ensure sel chrome. Returns sel chrome. */
   function _ensureSelChrome() {
     if (_selChrome && _selChrome.root && _selChrome.root.isConnected) return _selChrome;
     if (!surface) return null;
@@ -791,7 +843,7 @@ const Canvas = (function () {
     label.className = 'sel-label';
     root.appendChild(label);
 
-    ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'].forEach(h => {
+    ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'].forEach(/** Update handle.className, handle.dataset.handle from the current entry. */ h => {
       const handle = document.createElement('div');
       handle.className = 'sel-handle ' + h;
       handle.dataset.handle = h;
@@ -804,7 +856,7 @@ const Canvas = (function () {
     rotHandle.title = 'Drag to rotate (hold Shift for 15° steps)';
     root.appendChild(rotHandle);
 
-    root.addEventListener('mousedown', function (e) {
+    root.addEventListener('mousedown', /** Handle mousedown for root; run e.target.closest and State.getElement. */ function (e) {
       const handleEl = e.target.closest('[data-handle]');
       if (!handleEl) return;
       const id = root.dataset.elementId;
@@ -822,6 +874,7 @@ const Canvas = (function () {
     return _selChrome;
   }
 
+  /** Synchronize multi rings. */
   function _syncMultiRings(ids) {
     if (!surface) return;
     let box = document.getElementById('sv-multi-sel');
@@ -836,7 +889,7 @@ const Canvas = (function () {
     }
     const rings = box.children;
     while (rings.length > ids.length) rings[rings.length - 1].remove();
-    ids.forEach(function (id, i) {
+    ids.forEach(/** Update ring, ring.className, ring.style.display from ids. */ function (id, i) {
       const el = State.getElement(id);
       let ring = rings[i];
       if (!ring) {
@@ -857,9 +910,10 @@ const Canvas = (function () {
     });
   }
 
+  /** Compute selectable layer ids. Returns a derived array. */
   function _selectableLayerIds() {
     const activeGroup = State.getActiveGroupId && State.getActiveGroupId();
-    return State.getLayerOrder().filter(function (id) {
+    return State.getLayerOrder().filter(/** Exclude el. group child. */ function (id) {
       const el = State.getElement(id);
       if (!el) return false;
       if (activeGroup) return !!(el._groupChild && el._groupId === activeGroup);
@@ -867,6 +921,7 @@ const Canvas = (function () {
     });
   }
 
+  /** Select all elements. */
   function selectAllElements() {
     if (_isPassthroughMode()) {
       const iframe = document.getElementById('canvas-passthrough');
@@ -888,12 +943,14 @@ const Canvas = (function () {
     }
   }
 
+  /** Hide sel chrome. */
   function _hideSelChrome() {
     if (!_selChrome || !_selChrome.root) return;
     _selChrome.root.classList.remove('is-visible');
     _selChrome.root.dataset.elementId = '';
   }
 
+  /** Position sel chrome. */
   function _positionSelChrome(override) {
     const chrome = _ensureSelChrome();
     if (!chrome) return;
@@ -934,7 +991,7 @@ const Canvas = (function () {
       chrome.label.textContent = (el.label || el.type || 'Element') + ' · ' +
         Math.round(w) + '×' + Math.round(h) + lockNote;
       // Clear prior badges then re-add
-      chrome.label.querySelectorAll('span').forEach(s => s.remove());
+      chrome.label.querySelectorAll('span').forEach(/** Apply s.remove to this entry. */ s => s.remove());
       if (el.autoLayout && el.autoLayout.enabled) {
         const badge = document.createElement('span');
         badge.className = 'sel-badge sel-badge-auto';
@@ -958,14 +1015,16 @@ const Canvas = (function () {
     if (chrome.root.parentNode === surface) surface.appendChild(chrome.root);
   }
 
+  /** Compute strip legacy element chrome. */
   function _stripLegacyElementChrome(dom) {
     if (!dom || (dom.dataset && dom.dataset.svChromeStripped === '1' && !dom.querySelector('.sel-handle, .rot-handle, .sel-label'))) return;
     const doomed = dom.querySelectorAll('.sel-handle, .rot-handle, .sel-label');
-    if (doomed.length) doomed.forEach(n => n.remove());
+    if (doomed.length) doomed.forEach(/** Apply n.remove to this entry. */ n => n.remove());
     if (dom.dataset) dom.dataset.svChromeStripped = '1';
   }
 
   // ── Render element DOM ────────────────────────
+  /** Render element now. Returns dom. */
   function _renderElementNow(el) {
     if (typeof CanvasFeatures !== 'undefined' && CanvasFeatures.resolveElement) {
       el = CanvasFeatures.resolveElement(el);
@@ -994,6 +1053,7 @@ const Canvas = (function () {
     return dom;
   }
 
+  /** Compute element has motion. */
   function _elementHasMotion(el) {
     if (!el) return false;
     if (el.motion && el.motion.tracks && el.motion.tracks.length) return true;
@@ -1004,6 +1064,7 @@ const Canvas = (function () {
     return false;
   }
 
+  /** Synchronize element motion marker. */
   function _syncElementMotionMarker(dom, el) {
     if (!dom) return;
     const has = _elementHasMotion(el);
@@ -1022,10 +1083,11 @@ const Canvas = (function () {
     }
   }
 
+  /** Synchronize all motion markers. */
   function _syncAllMotionMarkers() {
     if (typeof State === 'undefined') return;
     const elements = State.peekElements ? State.peekElements() : {};
-    _elDomMap.forEach(function (dom, id) {
+    _elDomMap.forEach(/** Apply _syncElementMotionMarker to this entry. */ function (dom, id) {
       _syncElementMotionMarker(dom, elements[id]);
     });
   }
@@ -1034,6 +1096,7 @@ const Canvas = (function () {
   let _motionReplayLayer = null;
   let _motionReplayTimer = null;
 
+  /** Ensure motion replay layer. Returns motion replay layer. */
   function _ensureMotionReplayLayer() {
     if (_motionReplayLayer && _motionReplayLayer.isConnected) return _motionReplayLayer;
     _motionReplayLayer = document.createElement('div');
@@ -1043,6 +1106,7 @@ const Canvas = (function () {
     return _motionReplayLayer;
   }
 
+  /** Clear motion replay. */
   function _clearMotionReplay() {
     if (_motionReplayTimer) {
       clearTimeout(_motionReplayTimer);
@@ -1051,7 +1115,7 @@ const Canvas = (function () {
     if (_motionReplayStyle && _motionReplayStyle.parentNode) _motionReplayStyle.remove();
     _motionReplayStyle = null;
     if (_motionReplayLayer) _motionReplayLayer.innerHTML = '';
-    _elDomMap.forEach(function (dom) {
+    _elDomMap.forEach(/** Apply dom.classList.remove to this entry. */ function (dom) {
       dom.classList.remove('sv-motion-replaying');
     });
   }
@@ -1066,11 +1130,11 @@ const Canvas = (function () {
     let list = Array.isArray(ids) ? ids.slice() : [];
     if (!list.length && State.getSelectedIds) list = State.getSelectedIds() || [];
     if (!list.length) {
-      list = Object.keys(elements).filter(function (id) {
+      list = Object.keys(elements).filter(/** Compute element has motion. */ function (id) {
         return _elementHasMotion(elements[id]);
       });
     }
-    list = list.filter(function (id) { return _elementHasMotion(elements[id]); });
+    list = list.filter(/** Compute element has motion. */ function (id) { return _elementHasMotion(elements[id]); });
     if (!list.length) return 0;
 
     _clearMotionReplay();
@@ -1078,7 +1142,7 @@ const Canvas = (function () {
     const cssChunks = [];
     let maxMs = 400;
 
-    list.forEach(function (id, i) {
+    list.forEach(/** Update ghost.className, ghost.style.cssText, block from list. */ function (id, i) {
       const el = elements[id];
       if (!el) return;
       const motion = (typeof MotionCompile !== 'undefined' && MotionCompile.resolveMotion)
@@ -1140,7 +1204,7 @@ const Canvas = (function () {
     // Restart: force reflow
     void layer.offsetWidth;
 
-    _motionReplayTimer = setTimeout(function () {
+    _motionReplayTimer = setTimeout(/** Defer _clearMotionReplay until this scheduled callback. */ function () {
       _clearMotionReplay();
     }, maxMs + 120);
 
@@ -1149,6 +1213,7 @@ const Canvas = (function () {
 
   // ── Auto Layout renderer ──────────────────────
   // Delegates to AutoLayout module when available, falls back to inline stub.
+  /** Apply auto layout. */
   function _applyAutoLayout(innerEl, el) {
     if (window.AutoLayout) {
       AutoLayout.applyToContainer(innerEl, el);
@@ -1179,6 +1244,7 @@ const Canvas = (function () {
   // Used by both the group and component child rendering loops.
   // When CanvasOverlay is active, child DOM nodes are transparent hit-targets
   // just like top-level elements — no visual styles should be applied.
+  /** Apply child visuals. */
   function _applyChildVisuals(childDom, child) {
     if (globalThis.CanvasOverlay) {
       // Hit-target only: keep it transparent so canvas shows through.
@@ -1194,10 +1260,10 @@ const Canvas = (function () {
 
     // Fill / gradient
     if (child.fillType === 'linear' && child.gradient && child.gradient.stops) {
-      const stops = child.gradient.stops.map(s => `${s.color} ${s.position}%`).join(', ');
+      const stops = child.gradient.stops.map(/** Build the formatted text. */ s => `${s.color} ${s.position}%`).join(', ');
       childDom.style.background = `linear-gradient(${child.gradient.angle||90}deg, ${stops})`;
     } else if (child.fillType === 'radial' && child.gradient && child.gradient.stops) {
-      const stops = child.gradient.stops.map(s => `${s.color} ${s.position}%`).join(', ');
+      const stops = child.gradient.stops.map(/** Build the formatted text. */ s => `${s.color} ${s.position}%`).join(', ');
       childDom.style.background = `radial-gradient(circle at center, ${stops})`;
     } else {
       childDom.style.background = child.fill || 'transparent';
@@ -1235,6 +1301,9 @@ const Canvas = (function () {
       return; // image: skip text rendering
     }
 
+    // Nested form controls use the same renderer as top-level controls.
+    if (window.Forms && Forms.isFormType(child.type)) { Forms.renderFormElement(childDom, child); return; }
+
     // Text
     if (child.text) {
       childDom.style.display        = 'flex';
@@ -1264,16 +1333,17 @@ const Canvas = (function () {
 
   /** Render nested children inside frame/group containers (import + auto-layout rows). */
   function _renderEmbeddedChildren(inner, el) {
+    if(el._editing){inner.querySelectorAll('[data-child-id]').forEach(node=>node.remove());return;}
     if (!el.children || !el.children.length) return;
     const alEnabled = !!(el.autoLayout && el.autoLayout.enabled);
     inner.style.position = 'relative';
 
-    const childIds = new Set(el.children.map(c => c.id));
-    inner.querySelectorAll('[data-child-id]').forEach(n => {
+    const childIds = new Set(el.children.map(/** Select c.id. */ c => c.id));
+    inner.querySelectorAll('[data-child-id]').forEach(/** Apply n.remove to this entry. */ n => {
       if (!childIds.has(n.dataset.childId)) n.remove();
     });
 
-    el.children.forEach(child => {
+    el.children.forEach(/** Update childDom, childDom.dataset.childId, childDom.style.boxSizing from el.children. */ child => {
       let childDom = inner.querySelector(`[data-child-id="${child.id}"]`);
       if (!childDom) {
         childDom = document.createElement('div');
@@ -1301,6 +1371,7 @@ const Canvas = (function () {
     });
   }
 
+  /** Synchronize pen anchor export. */
   function _syncPenAnchorExport() {
     globalThis._penSelectedAnchorExport = _penSelectedAnchor;
   }
@@ -1353,7 +1424,7 @@ const Canvas = (function () {
       const ehr  = Math.max(4, 4 / ezs);
       const edash = `${Math.max(2, 2 / ezs)},${Math.max(2, 2 / ezs)}`;
 
-      el.points.forEach((p, i) => {
+      el.points.forEach(/** Update dot.style.cursor, dot.style.pointerEvents, dot.dataset.pointIndex from el.points. */ (p, i) => {
         const isSelAnchor = _penSelectedAnchor === i;
         const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
         dot.setAttribute('cx', p.x);
@@ -1418,6 +1489,7 @@ const Canvas = (function () {
     inner.appendChild(svg);
   }
 
+  /** Apply element styles. Returns dom. */
   function applyElementStyles(dom, el) {
     // ── Component instance: resolve through override cascade ──
     // Instances carry mainId; we merge main → variant → overrides → slots
@@ -1444,10 +1516,10 @@ const Canvas = (function () {
     dom.style.transformOrigin = 'center center';
     dom.style.transform = _elBoxTransform(el.x, el.y, el);
 
-    // Visibility — hidden elements are suppressed in canvas render already;
-    // keep the DOM div present (for layer panel interaction) but mark it so
-    // the canvas skips it. No opacity manipulation here.
+    // Hidden layers stay in the document and Layers panel, but their transparent
+    // hit targets must not intercept clicks on visible content beneath them.
     dom.style.display  = '';
+    dom.style.visibility = el.visible === false ? 'hidden' : '';
     if (el.visible === false) {
       dom.dataset.hidden = 'true';
     } else {
@@ -1500,6 +1572,19 @@ const Canvas = (function () {
       }
       inner.style.cssText = 'position:absolute;inset:0;box-sizing:border-box;pointer-events:none;background:transparent !important;border:none !important;box-shadow:none !important;clip-path:none !important;opacity:1 !important;';
       inner.innerHTML = '';
+      // The 2D overlay skips form controls. Mount their live DOM even inside cards/groups.
+      if (window.Forms && el.children && el.children.length) {
+        const containsForms = /** Check whether forms. Returns the result of some. */ children => (children || []).some(/** Check whether form type or check whether forms. */ child => Forms.isFormType(child.type) || containsForms(child.children));
+        const mountForms = /** Mount forms. Returns the result of forEach. */ (host, children) => (children || []).forEach(/** Update box.dataset.childId from the current entry. */ child => {
+          if (child.visible === false || (!Forms.isFormType(child.type) && !containsForms(child.children))) return;
+          const box = document.createElement('div'); box.dataset.childId = child.id;
+          Object.assign(box.style, { position:'absolute', left:(child.x||0)+'px', top:(child.y||0)+'px', width:child.width+'px', height:child.height+'px', transform:'rotate('+(child.rotation||0)+'deg)', transformOrigin:'center', opacity:String((child.opacity??100)/100), pointerEvents:'none' });
+          host.appendChild(box);
+          if (Forms.isFormType(child.type)) { const content=document.createElement('div');box.appendChild(content);Forms.mountOnCanvas(content,child,State.get('viewMode')==='proto'); }
+          else mountForms(box,child.children);
+        });
+        mountForms(inner, el.children);
+      }
       const inPenEdit = State.get('tool') === 'pen-edit'
         && State.get('selectedElementId') === el.id
         && el.type === 'pen';
@@ -1523,11 +1608,11 @@ const Canvas = (function () {
     // ── Fill: solid or gradient ──
     if (el.fillType === 'linear' && el.gradient) {
       const stops = (el.gradient.stops || [])
-        .map(s => `${s.color} ${s.position}%`).join(', ');
+        .map(/** Build the formatted text. */ s => `${s.color} ${s.position}%`).join(', ');
       inner.style.background = `linear-gradient(${el.gradient.angle || 90}deg, ${stops})`;
     } else if (el.fillType === 'radial' && el.gradient) {
       const stops = (el.gradient.stops || [])
-        .map(s => `${s.color} ${s.position}%`).join(', ');
+        .map(/** Build the formatted text. */ s => `${s.color} ${s.position}%`).join(', ');
       inner.style.background = `radial-gradient(circle at center, ${stops})`;
     } else {
       const f = el.fill || 'transparent';
@@ -1562,14 +1647,14 @@ const Canvas = (function () {
     const allShadows = [];
     if (el.shadow && el.shadow.blur) allShadows.push(el.shadow);
     if (el.shadows && el.shadows.length) {
-      el.shadows.forEach(s => { if (s.enabled !== false) allShadows.push(s); });
+      el.shadows.forEach(/** Collect this entry in allShadows. */ s => { if (s.enabled !== false) allShadows.push(s); });
     }
     if (allShadows.length) {
-      const dropShadows = allShadows.filter(s => !s.inner);
-      const innerShadows = allShadows.filter(s => s.inner);
+      const dropShadows = allShadows.filter(/** Exclude s.inner. */ s => !s.inner);
+      const innerShadows = allShadows.filter(/** Select s.inner. */ s => s.inner);
       const parts = [
-        ...dropShadows.map(s => `${s.x}px ${s.y}px ${s.blur}px ${s.spread || 0}px ${s.color}`),
-        ...innerShadows.map(s => `inset ${s.x}px ${s.y}px ${s.blur}px ${s.spread || 0}px ${s.color}`),
+        ...dropShadows.map(/** Build the formatted text. */ s => `${s.x}px ${s.y}px ${s.blur}px ${s.spread || 0}px ${s.color}`),
+        ...innerShadows.map(/** Build the formatted text. */ s => `inset ${s.x}px ${s.y}px ${s.blur}px ${s.spread || 0}px ${s.color}`),
       ];
       inner.style.boxShadow = parts.join(', ');
     } else {
@@ -1581,6 +1666,7 @@ const Canvas = (function () {
     const textAlign = el.textAlign || 'left';
     const alignItems = textAlign === 'center' ? 'center' : textAlign === 'right' ? 'flex-end' : 'flex-start';
 
+    /** Apply text span styles. */
     function _applyTextSpanStyles(span) {
       span.style.fontFamily            = el.fontFamily;
       span.style.fontSize              = el.fontSize + 'px';
@@ -1604,6 +1690,7 @@ const Canvas = (function () {
     }
 
     // Render rich inline text: supports textSpans per-character overrides
+    /** Render rich text. */
     function _renderRichText(container) {
       const hasSpans = el.textSpans && el.textSpans.length > 0;
       if (!hasSpans) {
@@ -1622,7 +1709,7 @@ const Canvas = (function () {
       _applyTextSpanStyles(wrapper);
       wrapper.style.color = textColor;
 
-      segments.forEach(seg => {
+      segments.forEach(/** Update node.href, node.target, node.style.color from segments. */ seg => {
         const p = seg.props;
         const tag = p.link ? 'a' : 'span';
         const node = document.createElement(tag);
@@ -1661,7 +1748,7 @@ const Canvas = (function () {
     
     // Auto-height: measure and update state after render
     if (el.height === 'auto' || el.height === 0) {
-      requestAnimationFrame(() => {
+      requestAnimationFrame(/** Defer State.updateElementSilent and dom.style.setProperty until this scheduled callback. */ () => {
         const natural = inner.scrollHeight;
         if (natural > 0 && natural !== el.height) {
           State.updateElementSilent(el.id, { height: natural });
@@ -1889,13 +1976,13 @@ const Canvas = (function () {
         }
 
         // Render children — same logic as 'group' case
-        const compChildIds = new Set((el.children || []).map(c => c.id));
-        inner.querySelectorAll('[data-child-id]').forEach(n => {
+        const compChildIds = new Set((el.children || []).map(/** Select c.id. */ c => c.id));
+        inner.querySelectorAll('[data-child-id]').forEach(/** Apply n.remove to this entry. */ n => {
           if (!compChildIds.has(n.dataset.childId)) n.remove();
         });
 
         const alEnabled = !!(el.autoLayout && el.autoLayout.enabled);
-        (el.children || []).forEach(child => {
+        (el.children || []).forEach(/** Update childDom, childDom.dataset.childId, childDom.style.boxSizing from the current entry. */ child => {
           if (child.visible === false) return;
           let childDom = inner.querySelector(`[data-child-id="${child.id}"]`);
           if (!childDom) {
@@ -1982,6 +2069,7 @@ const Canvas = (function () {
   let   _chunkQueue   = []; // [{el, idx}] waiting to be mounted
   let   _chunkRafId   = null;
 
+  /** Flush chunk. */
   function _flushChunk() {
     _chunkRafId = null;
     if (!_chunkQueue.length) return;
@@ -2013,6 +2101,7 @@ const Canvas = (function () {
   let _passthroughHash   = '';
   let _passthroughEditWired = false;
 
+  /** Check whether passthrough mode. */
   function _isPassthroughMode() {
     // Live HTML is the only site surface when present (ignore legacy dirty flag).
     if (typeof SiteTruth !== 'undefined' && SiteTruth.hasLiveHtml) {
@@ -2021,6 +2110,7 @@ const Canvas = (function () {
     return typeof State !== 'undefined' && !!State.get('rawPageHtml');
   }
 
+  /** Compute passthrough cache key. */
   function _passthroughCacheKey(html) {
     const from = (typeof TemplateNav !== 'undefined' && TemplateNav.getCurrentSlug)
       ? TemplateNav.getCurrentSlug() : '';
@@ -2030,6 +2120,7 @@ const Canvas = (function () {
     return from + '\0' + html + '\0' + resp;
   }
 
+  /** Hash passthrough html. Returns the result of String. */
   function _hashPassthroughHtml(html) {
     const key = _passthroughCacheKey(html);
     let h = 0;
@@ -2039,12 +2130,14 @@ const Canvas = (function () {
     return String(h);
   }
 
+  /** Compute invalidate passthrough. */
   function invalidatePassthrough() {
     _passthroughHash = '';
     if (_isPassthroughMode()) _syncPassthrough();
     else _clearPassthrough();
   }
 
+  /** Clear passthrough. */
   function _clearPassthrough() {
     if (surface) surface.classList.remove('canvas-passthrough-mode');
     if (_passthroughIframe) {
@@ -2067,6 +2160,7 @@ const Canvas = (function () {
     }
   }
 
+  /** Build canvas edit bridge script. */
   function _buildCanvasEditBridgeScript() {
     if (typeof TemplateNav !== 'undefined' && TemplateNav.buildCanvasEditBridgeScript) {
       return TemplateNav.buildCanvasEditBridgeScript();
@@ -2074,10 +2168,11 @@ const Canvas = (function () {
     return '';
   }
 
+  /** Connect passthrough edit messages. */
   function _wirePassthroughEditMessages() {
     if (_passthroughEditWired) return;
     _passthroughEditWired = true;
-    window.addEventListener('message', function (e) {
+    window.addEventListener('message', /** Handle message for window; run HtmlWebEdit.handleMessage and _isPassthroughMode. */ function (e) {
       if (!e.data || typeof e.data !== 'object') return;
       if (typeof HtmlWebEdit !== 'undefined' && HtmlWebEdit.handleMessage && HtmlWebEdit.handleMessage(e.data)) {
         return;
@@ -2131,8 +2226,8 @@ const Canvas = (function () {
         showContextMenu({
           clientX: rect.left + (Number(e.data.x) || 0) * sx,
           clientY: rect.top + (Number(e.data.y) || 0) * sy,
-          preventDefault: function () {},
-          stopPropagation: function () {}
+          preventDefault: /** Prevent default. */ function () {},
+          stopPropagation: /** Stop propagation. */ function () {}
         }, null, {
           page: true,
           htmlDelete: !!e.data.hasSelection,
@@ -2150,6 +2245,7 @@ const Canvas = (function () {
     });
   }
 
+  /** Convert passthrough to layers. */
   function convertPassthroughToLayers() {
     // Never replace live HTML in place — freeform is a separate page.
     if (typeof SiteTruth !== 'undefined' && SiteTruth.duplicateAsFreeform) {
@@ -2214,6 +2310,7 @@ const Canvas = (function () {
     }
   }
 
+  /** Synchronize passthrough. */
   function _syncPassthrough() {
     if (!surface) return;
     _wirePassthroughEditMessages();
@@ -2261,7 +2358,7 @@ const Canvas = (function () {
       doc = _enableCanvasVideos(doc);
       _passthroughIframe.removeAttribute('src');
       _passthroughIframe.srcdoc = doc;
-      _passthroughIframe.onload = function () {
+      _passthroughIframe.onload = /** Compute passthrough iframe.onload. */ function () {
         try {
           if (typeof HtmlWebEdit === 'undefined' || !HtmlWebEdit.getSelection) return;
           var sel = HtmlWebEdit.getSelection();
@@ -2285,6 +2382,7 @@ const Canvas = (function () {
     }
   }
 
+  /** Compute fit shell to surface. */
   function _fitShellToSurface(fw, surfaceH) {
     if (!zoomShell || !frame) return;
     const scale = currentZoom / 100;
@@ -2297,6 +2395,7 @@ const Canvas = (function () {
     frame.style.height = (scaledH + PAD * 2) + 'px';
   }
 
+  /** Render all now. */
   function _renderAllNow() {
     if (_isPassthroughMode()) {
       _syncPassthrough();
@@ -2313,15 +2412,15 @@ const Canvas = (function () {
     // Use the real bottom edge of all elements so sections positioned below
     // frameHeight are never clipped by an under-sized surface div.
     const _maxY   = _contentBottom(elements, fh);
-    const surfaceH = Math.max(fh, _maxY + 80);
+    const surfaceH = Math.max(fh, _maxY);
     surface.style.width  = fw + 'px';
     surface.style.height = surfaceH + 'px';
     _fitShellToSurface(fw, surfaceH);
 
-    _elDomMap.forEach(dom => _stripLegacyElementChrome(dom));
+    _elDomMap.forEach(/** Apply _stripLegacyElementChrome to this entry. */ dom => _stripLegacyElementChrome(dom));
 
     // Remove DOM nodes for deleted elements — use cache, not querySelectorAll
-    _elDomMap.forEach((dom, id) => {
+    _elDomMap.forEach(/** Apply dom.remove and _elDomMap.delete to this entry. */ (dom, id) => {
       if (!elements[id]) {
         dom.remove();
         _elDomMap.delete(id);
@@ -2346,14 +2445,14 @@ const Canvas = (function () {
     const isReorderOnly   = (
       elementCount === _lastElementCount &&
       currentLayerKey !== _lastLayerOrderKey &&
-      layerOrder.every(id => _elDomMap.has(id))
+      layerOrder.every(/** Check membership in el dom map. */ id => _elDomMap.has(id))
     );
     _lastLayerOrderKey = currentLayerKey;
     _lastElementCount  = elementCount;
 
     if (isReorderOnly) {
       // Only zIndex writes needed — no layout, no style recalc
-      layerOrder.forEach((id, idx) => {
+      layerOrder.forEach(/** Update dom.style.zIndex from layerOrder. */ (id, idx) => {
         const dom = _elDomMap.get(id);
         if (dom) dom.style.zIndex = _layerZ(elements[id], idx);
       });
@@ -2365,7 +2464,7 @@ const Canvas = (function () {
     }
     // ── End reorder-only fast path ──────────────────────────────────────────
 
-    layerOrder.forEach((id, idx) => {
+    layerOrder.forEach(/** Update dom.style.zIndex from layerOrder. */ (id, idx) => {
       const el = elements[id];
       if (!el) return;
       if (id === _editingElementId) {
@@ -2382,7 +2481,7 @@ const Canvas = (function () {
     });
 
     // Always update existing nodes immediately — they're just style writes, very cheap
-    updateItems.forEach(({ el, idx }) => {
+    updateItems.forEach(/** Update dom.style.zIndex from updateItems. */ ({ el, idx }) => {
       const dom = _renderElementNow(el);
       dom.style.zIndex = _layerZ(el, idx);
     });
@@ -2390,11 +2489,11 @@ const Canvas = (function () {
     // For new nodes: render the first chunk immediately (viewport-visible ones first),
     // then spread the rest across frames
     const vp = _getViewportBounds();
-    const visible = newItems.filter(({ el }) => _inViewport(_layoutEl(el), vp));
-    const offscreen = newItems.filter(({ el }) => !_inViewport(_layoutEl(el), vp));
+    const visible = newItems.filter(/** Compute in viewport. */ ({ el }) => _inViewport(_layoutEl(el), vp));
+    const offscreen = newItems.filter(/** Exclude in viewport. */ ({ el }) => !_inViewport(_layoutEl(el), vp));
 
     // Render visible new nodes immediately so the user sees content at once
-    visible.forEach(({ el, idx }) => {
+    visible.forEach(/** Update dom.style.zIndex from visible. */ ({ el, idx }) => {
       const dom = _renderElementNow(el);
       dom.style.zIndex = _layerZ(el, idx);
     });
@@ -2413,15 +2512,18 @@ const Canvas = (function () {
   }
 
   // ── Public render API (goes through rAF scheduler) ─────────────────────────
+  /** Render all. */
   function renderAll() {
     _scheduleFullRender();
   }
 
+  /** Mark dirty. */
   function markDirty(id) {
     if (!id) _scheduleFullRender();
     else _scheduleDirty(id);
   }
 
+  /** Render element. Returns the result of _renderElementNow. */
   function renderElement(el) {
     if (el && el.id) {
       const dom = _renderElementNow(el);
@@ -2433,34 +2535,50 @@ const Canvas = (function () {
     return _renderElementNow(el);
   }
 
+  function editFrameContents(id) {
+    const source=State.getElement(id);
+    if(source?.mainId){UI.showToast('This is a linked instance. Edit its main component or detach it in Properties.');return false;}
+    if(!State.enterFrameEdit(id)){UI.showToast('This layer cannot be opened. Check whether its parent is locked.');return false;}
+    _directComponentRoot=null;_lastDirectPick=null;
+    renderAll();
+    const first=State.getLayerOrder().find(id=>State.getElement(id)?._groupChild);
+    if(first)selectElement(first);
+    UI.showToast('Editing frame contents · Esc to finish');return true;
+  }
+
   // ── Selection ────────────────────────────────
+  /** Select element. */
   function selectElement(id) {
     _initModules();
+    if(_directComponentRoot&&State.getActiveFrameEdit?.()?.rootId===_directComponentRoot&&!State.getElement(id)?._groupChild){
+      State.exitGroupEdit();_directComponentRoot=null;_lastDirectPick=null;renderAll();
+    }
     State.selectElement(id);
     _syncSelectionHighlight();
   }
 
   let _prevSelectedIds = [];
 
+  /** Synchronize selection highlight. */
   function _syncSelectionHighlight() {
     const ids = State.getSelectedIds();
     const idsSet = new Set(ids);
     const prevSet = new Set(_prevSelectedIds);
 
     // Only touch nodes whose selection state actually changed — O(changed) not O(all)
-    const toDeselect = _prevSelectedIds.filter(id => !idsSet.has(id));
-    const toSelect   = ids.filter(id => !prevSet.has(id));
+    const toDeselect = _prevSelectedIds.filter(/** Exclude ids set.has. */ id => !idsSet.has(id));
+    const toSelect   = ids.filter(/** Exclude prev set.has. */ id => !prevSet.has(id));
 
-    toDeselect.forEach(id => {
+    toDeselect.forEach(/** Apply dom.classList.remove to this entry. */ id => {
       const dom = _elDomMap.get(id);
       if (dom) dom.classList.remove('selected', 'has-motion-applied');
     });
-    toSelect.forEach(id => {
+    toSelect.forEach(/** Apply dom.classList.add to this entry. */ id => {
       const dom = _elDomMap.get(id);
       if (dom) dom.classList.add('selected');
     });
 
-    ids.forEach(id => {
+    ids.forEach(/** Apply State.getElement and MotionPresets.resolveApplied to this entry. */ id => {
       const dom = _elDomMap.get(id);
       if (!dom) return;
       const el = State.getElement(id);
@@ -2480,9 +2598,53 @@ const Canvas = (function () {
   let marqueeEl   = null;
   let marqueeStart = { x: 0, y: 0 };
 
+  let _lastDirectPick=null,_directComponentRoot=null;
+  function _pickComponentContent(e,raw){
+    if(!raw||e.button!==0||e.altKey||e.shiftKey||e.ctrlKey||e.metaKey||raw.locked||raw.mainId||!globalThis.FrameEdit?.pick)return null;
+    const session=State.getActiveFrameEdit?.();
+    const owner=State.getElement(raw._groupId||raw.id);
+    if(!raw.children?.length)return null;
+    let view=FrameEdit.layoutTree(_layoutEl(raw)),geometry;
+    try{geometry=LayerActions.describe({elements:{[view.id]:view},order:[view.id]});}catch(_){return null;}
+    const rect=surface.getBoundingClientRect(),scale=currentZoom/100;
+    let hit=FrameEdit.pick(view,geometry,{x:(e.clientX-rect.left)/scale,y:(e.clientY-rect.top)/scale});
+    if(!hit||!hit.path.length)return null;
+    if(!owner?.interactive&&!owner?._isMain&&!owner?.designPreset&&![...hit.path,hit.node].some(n=>n.interactive||n._isMain||n.designPreset))return null;
+    // A header click reveals its state and still selects the label for editing.
+    const trigger=[...hit.path,hit.node].find(n=>n.componentPart?.role==='trigger');
+    if(raw.interactive&&trigger&&raw.interactive.initial!==trigger.componentPart.index){
+      const leafId=hit.node.id;
+      InteractiveComponents.setState(raw.id,trigger.componentPart.index);
+      raw=State.getElement(raw.id);if(!raw)return null;
+      view=FrameEdit.layoutTree(_layoutEl(raw));const found=FrameEdit.find(view,leafId);
+      if(found&&found.node.visible!==false)hit=found;
+      else {const heading=FrameEdit.find(view,trigger.id);if(!heading)return null;const text=heading.node.children?.find(n=>n.type==='text'&&!n.componentPart);hit=text?{node:text,path:[...heading.path,heading.node]}:heading;}
+    }
+    if(session&&!raw._groupChild&&session.rootId!==raw.id)State.exitGroupEdit();
+    if(!State.enterFrameEdit(raw.id))return null;
+    const parent=hit.path.at(-1);
+    if(parent.id!==view.id&&!State.enterFrameEdit(parent.id))return null;
+    const proxy=Object.values(State.peekElements()).find(n=>n._groupChild&&n._origChildId===hit.node.id);
+    if(!proxy)return null;
+    if(!session||session.rootId===_directComponentRoot)_directComponentRoot=State.getActiveFrameEdit()?.rootId;
+    renderAll();_renderElementNow(proxy);selectElement(proxy.id);
+    return _elDomMap.get(proxy.id);
+  }
+  function _directTextDoubleClick(e,dom){
+    const el=State.getElement(dom.dataset.elementId),key=el?._origChildId;
+    if(!key)return false;
+    const previous=_lastDirectPick;
+    _lastDirectPick={key,time:e.timeStamp,x:e.clientX,y:e.clientY};
+    if(previous?.key===key&&e.timeStamp-previous.time<500&&Math.hypot(e.clientX-previous.x,e.clientY-previous.y)<5&&el.type==='text'){
+      _lastDirectPick=null;e.preventDefault();startInlineEdit(dom,_layoutEl(el));return true;
+    }
+    return false;
+  }
+
   // ── Bind events to an element DOM node ───────
+  /** Bind element events. */
   function bindElementEvents(dom) {
-    dom.addEventListener('mousedown', function (e) {
+    dom.addEventListener('mousedown', /** Handle mousedown for dom; run e.stopPropagation and startPen. */ function (e) {
       if (State.get('tool') === 'pen-edit' && e.target.dataset && e.target.dataset.handleType) {
         e.stopPropagation();
         startPen(e);
@@ -2496,6 +2658,8 @@ const Canvas = (function () {
 
       if (State.get('tool') !== 'select') return;
       e.stopPropagation();
+      if(_editingElementId===this.dataset.elementId&&e.target.isContentEditable)return;
+      if(_editingElementId&&_editingElementId!==this.dataset.elementId)document.activeElement.blur();
 
       if (e.shiftKey) {
         State.toggleSelectElement(this.dataset.elementId);
@@ -2503,23 +2667,29 @@ const Canvas = (function () {
         return;
       }
 
-      selectElement(this.dataset.elementId);
+      const clicked=State.getElement(this.dataset.elementId);
+      if(e.altKey&&State.getActiveFrameEdit?.()?.rootId===_directComponentRoot&&_directComponentRoot){const rootId=clicked._groupId||clicked.id;_lastDirectPick=null;_directComponentRoot=null;State.exitGroupEdit();renderAll();selectElement(rootId);startDrag(e,_elDomMap.get(rootId));return;}
+      const direct=_pickComponentContent(e,clicked);
+      if(direct){if(!_directTextDoubleClick(e,direct))startDrag(e,direct);return;}
+      if(!e.altKey&&_directTextDoubleClick(e,this))return;
+      if (!State.getSelectedIds().includes(this.dataset.elementId)) selectElement(this.dataset.elementId);
       const elCheck = State.getElement(this.dataset.elementId);
       if (elCheck && elCheck.locked) return; // locked — no drag
       startDrag(e, this);
     });
 
-    dom.addEventListener('contextmenu', function (e) {
+    dom.addEventListener('contextmenu', /** Handle contextmenu for dom; run e.preventDefault and e.stopPropagation. */ function (e) {
       e.preventDefault();
       e.stopPropagation();
-      selectElement(this.dataset.elementId);
+      if(!State.getSelectedIds().includes(this.dataset.elementId))selectElement(this.dataset.elementId);
       showContextMenu(e, this.dataset.elementId);
     });
 
-    dom.addEventListener('dblclick', function (e) {
+    dom.addEventListener('dblclick', /** Handle dblclick for dom; run State.getElement and e.stopPropagation. */ function (e) {
       const el = State.getElement(this.dataset.elementId);
       if (!el) return;
-      if (el.locked) return;
+      if (el.locked || _editingElementId===el.id) return;
+      if((['frame','component'].includes(el.type) || el.type==='group' && (State.getActiveFrameEdit?.() || State.get('activeBreakpointId')!=='desktop')) && el.children?.length){e.stopPropagation();editFrameContents(el.id);return;}
       if (el.type === 'group') {
         e.stopPropagation();
         if ((el.children || []).length) {
@@ -2527,7 +2697,7 @@ const Canvas = (function () {
             renderAll();
             _showGroupEditOverlay(el.id);
             // Select first child
-            const promoted = State.getLayerOrder().filter(id => {
+            const promoted = State.getLayerOrder().filter(/** Reuse e2 and match e2. group id to el.id. */ id => {
               const e2 = State.getElement(id);
               return e2 && e2._groupId === el.id;
             });
@@ -2544,47 +2714,53 @@ const Canvas = (function () {
       } else if (el.type === 'pen') {
         e.stopPropagation();
         enterPenEditMode(el.id);
-      } else if (el.type === 'component' && el.children && el.children.length > 0) {
-        // Component with children — double-click does nothing at the top level.
-        // To edit a child's text, double-click the child directly (future: child select mode).
-        e.stopPropagation();
-        UI.showToast('Double-click a child element to edit its content');
-      } else {
-        startInlineEdit(this, el);
+      } else if(el.type!=='frame' || el.text) {
+        startInlineEdit(this, _layoutEl(el));
       }
     });
   }
 
   // ── Drag ─────────────────────────────────────
+  /** Start drag. Records undo history. */
   function startDrag(e, dom) {
     if (e.button !== 0) return;
     isDragging = true;
     dragEl     = dom;
     dragElId   = dom.dataset.elementId;
     const el   = State.getElement(dragElId);
-    if (!el) { isDragging = false; return; } // guard: stale DOM node
-    // Snapshot BEFORE silent moves — pushing on mouseup captured the moved state
-    // and made Undo jump past the AI layout (elements looked like they vanished).
-    if (State.pushHistory) State.pushHistory();
+    if (!el || el.locked) { isDragging=false;dragEl=null;dragElId=null;return; }
+    dragChanged=false; // History starts at the first actual movement, not a selection click.
+    dragComposite=null;
+    const session=State.getActiveFrameEdit?.();
+    if(el._groupChild&&session?.rootId===_directComponentRoot){
+      const root=State.getElement(session.rootId),view=_layoutEl(root),hit=FrameEdit.find(view,el._origChildId);
+      // Direct picking is for editing a click's content. A drag moves the enclosing
+      // control, rather than pulling a painted child out of its clipping frame.
+      const target=hit&&[...hit.path,hit.node].reverse().find(n=>n.buttonType&&n.children?.length)||view;
+      const found=FrameEdit.find(view,target.id);
+      dragComposite={rootId:root.id,targetId:target.id,parentId:found?.path.at(-1)?.id};
+    }
+
     const resolved = (typeof CanvasFeatures !== 'undefined' && CanvasFeatures.getResolvedLayout)
       ? CanvasFeatures.getResolvedLayout(el) : el;
     dragOrigX  = resolved.x;
     dragOrigY  = resolved.y;
     dragStartX = e.clientX;
     dragStartY = e.clientY;
+    dragScrollTop = viewport.scrollTop;
 
     // Capture origins for every selected element (for group drag)
     dragGroupOrig = {};
-    State.getSelectedIds().forEach(id => {
+    State.getSelectedIds().forEach(/** Update dragGroupOrig.id from State.getSelectedIds. */ id => {
       const sEl = State.getElement(id);
-      if (sEl) {
+      if (sEl && !sEl.locked) {
         const r = (typeof CanvasFeatures !== 'undefined' && CanvasFeatures.getResolvedLayout)
           ? CanvasFeatures.getResolvedLayout(sEl) : sEl;
-        dragGroupOrig[id] = { x: r.x, y: r.y };
+        dragGroupOrig[id] = {x:r.x,y:r.y,width:r.width,height:r.height,rotation:r.rotation};
       }
     });
     // Ensure dragged element is always in the group
-    dragGroupOrig[dragElId] = { x: dragOrigX, y: dragOrigY };
+    dragGroupOrig[dragElId] = {x:dragOrigX,y:dragOrigY,width:resolved.width,height:resolved.height,rotation:resolved.rotation};
 
     dom.style.cursor = 'grabbing';
     dom.style.willChange = 'transform'; // promote to compositor layer during drag
@@ -2592,6 +2768,7 @@ const Canvas = (function () {
   }
 
   // ── Resize ───────────────────────────────────
+  /** Start resize. Records undo history. */
   function startResize(e, elementId, handleName) {
     if (e.button !== 0) return;
     e.preventDefault();
@@ -2600,39 +2777,39 @@ const Canvas = (function () {
     resizeId     = elementId;
     resizeHandle = handleName || (e.target && e.target.dataset && e.target.dataset.handle) || 'se';
     const el     = State.getElement(resizeId);
-    if (!el) { isResizing = false; return; }
-    if (State.pushHistory) State.pushHistory();
+    if (!el || el.locked) { isResizing = false;resizeId=null;return; }
+    resizeChanged=false;
     const resolved = (typeof CanvasFeatures !== 'undefined' && CanvasFeatures.getResolvedLayout)
       ? CanvasFeatures.getResolvedLayout(el) : el;
     resizeStart  = { x: e.clientX, y: e.clientY };
     resizeOrig   = { x: resolved.x, y: resolved.y, width: resolved.width, height: resolved.height };
     // Capture current aspect ratio — used when Shift is held during drag
-    resizeAspect = el.width / (el.height || 1);
+    resizeAspect = resolved.width / (resolved.height || 1);
     const resizeDom = _elDomMap.get(resizeId)  // O(1) cache;
     if (resizeDom) resizeDom.style.willChange = 'transform';
     selectElement(resizeId);
   }
 
   // ── Rotate ───────────────────────────────────
+  /** Start rotate. */
   function startRotate(e, elementId) {
     if (e.button !== 0) return;
     e.preventDefault();
     e.stopPropagation();
 
     const id = elementId;
-    let el = State.getElement(id);
-    if (!el) return;
-    if (typeof CanvasFeatures !== 'undefined' && CanvasFeatures.resolveElement) {
-      el = CanvasFeatures.resolveElement(el);
-    }
-
+    const raw=State.getElement(id);if(!raw||raw.locked)return;
+    const el=_layoutEl(raw);
+    rotateChanged=false;rotateStart={x:e.clientX,y:e.clientY};
     isRotating    = true;
     rotateId      = id;
-    rotateOrigDeg = el.rotation || 0;
+    rotateOrigDeg = Number(el.rotation) || 0;
 
     // Element center in surface (canvas-space) coords — same origin overlay uses.
     rotateCenterX = el.x + el.width  / 2;
     rotateCenterY = el.y + el.height / 2;
+    const start=clientToSurface(e.clientX,e.clientY);
+    rotateStartAngle=Math.atan2(start.y-rotateCenterY,start.x-rotateCenterX)*180/Math.PI;
 
     selectElement(id);
     const rotStartDom = _elDomMap.get(id)  // O(1) cache;
@@ -2641,6 +2818,7 @@ const Canvas = (function () {
   }
 
   // ── Draw ─────────────────────────────────────
+  /** Start draw. */
   function startDraw(e) {
     const tool = State.get('tool');
     if (tool === 'select' || tool === 'pen' || tool === 'pen-edit' || tool === 'pencil') return;
@@ -2672,6 +2850,7 @@ const Canvas = (function () {
     surface.appendChild(drawGhost);
   }
 
+  /** Update draw. */
   function updateDraw(e) {
     if (!isDrawing || !drawGhost) return;
     const pos  = clientToSurface(e.clientX, e.clientY);
@@ -2689,6 +2868,7 @@ const Canvas = (function () {
     drawGhost.style.height = h + 'px';
   }
 
+  /** Compute finish draw. */
   function finishDraw(e) {
     if (!isDrawing) return;
     isDrawing = false;
@@ -2765,6 +2945,7 @@ const Canvas = (function () {
     window.Panel && Panel.setTool('select');
   }
 
+  /** Compute label for tool. */
   function _labelForTool(tool) {
     const map = { rect: 'Rectangle', ellipse: 'Ellipse', text: 'Text', frame: 'Frame', image: 'Image', lottie: 'Lottie', component: 'Component', pen: 'Path', line: 'Line', arrow: 'Arrow', polygon: 'Polygon', star: 'Star', slice: 'Slice' };
     return map[tool] || 'Element';
@@ -2788,16 +2969,17 @@ const Canvas = (function () {
   let _pencilPoints = []; // raw mouse points
   let _pencilEl     = null;
 
+  /** Compute pen build path. Returns an object containing points, x, y, width, height. */
   function _penBuildPath(absolutePoints) {
     // absolutePoints: [{x,y,cpIn?,cpOut?}]
     if (!absolutePoints.length) return { points: [], x: 0, y: 0, width: 1, height: 1 };
-    const xs = absolutePoints.map(p => {
+    const xs = absolutePoints.map(/** Reuse vals. */ p => {
       const vals = [p.x];
       if (p.cpIn)  { vals.push(p.cpIn.x);  }
       if (p.cpOut) { vals.push(p.cpOut.x); }
       return vals;
     }).flat();
-    const ys = absolutePoints.map(p => {
+    const ys = absolutePoints.map(/** Reuse vals. */ p => {
       const vals = [p.y];
       if (p.cpIn)  { vals.push(p.cpIn.y);  }
       if (p.cpOut) { vals.push(p.cpOut.y); }
@@ -2805,7 +2987,7 @@ const Canvas = (function () {
     }).flat();
     const minX = Math.min(...xs), minY = Math.min(...ys);
     const maxX = Math.max(...xs), maxY = Math.max(...ys);
-    const relPoints = absolutePoints.map(p => ({
+    const relPoints = absolutePoints.map(/** Build a result with x, y. */ p => ({
       x: p.x - minX, y: p.y - minY,
       ...(p.cpIn  ? { cpIn:  { x: p.cpIn.x  - minX, y: p.cpIn.y  - minY } } : {}),
       ...(p.cpOut ? { cpOut: { x: p.cpOut.x - minX, y: p.cpOut.y - minY } } : {}),
@@ -2813,6 +2995,7 @@ const Canvas = (function () {
     return { points: relPoints, x: minX, y: minY, width: Math.max(1, maxX - minX), height: Math.max(1, maxY - minY) };
   }
 
+  /** Remove pen preview. */
   function _removePenPreview() {
     if (_penPreviewLine) { _penPreviewLine.remove(); _penPreviewLine = null; }
   }
@@ -2821,6 +3004,7 @@ const Canvas = (function () {
   //  - the committed path so far
   //  - a dashed curve from the last anchor to the cursor (using last cpOut if any)
   //  - a close-circle indicator when near first anchor
+  /** Update pen preview. */
   function _updatePenPreview(cursorX, cursorY) {
     _removePenPreview();
     if (!penAbsolute.length) return;
@@ -2839,7 +3023,7 @@ const Canvas = (function () {
     // Draw committed segments of the in-progress path
     if (penAbsolute.length > 1) {
       let d = '';
-      penAbsolute.forEach((p, i) => {
+      penAbsolute.forEach(/** Update d from penAbsolute. */ (p, i) => {
         if (i === 0) { d += `M${p.x},${p.y}`; return; }
         const prev = penAbsolute[i - 1];
         const cp1x = (prev.cpOut && prev.cpOut.x != null) ? prev.cpOut.x : prev.x;
@@ -2918,6 +3102,7 @@ const Canvas = (function () {
   }
 
   // Ramer–Douglas–Peucker simplification for pencil freehand
+  /** Compute rdp. Returns an array. */
   function _rdp(pts, epsilon) {
     if (pts.length < 3) return pts.slice();
     let maxDist = 0, idx = 0;
@@ -2939,9 +3124,10 @@ const Canvas = (function () {
   }
 
   // Convert simplified polyline to smooth bezier points (Catmull-Rom → cubic)
+  /** Compute smooth path. Returns a derived array. */
   function _smoothPath(pts) {
-    if (pts.length < 2) return pts.map(p => ({ x: p.x, y: p.y }));
-    return pts.map((p, i) => {
+    if (pts.length < 2) return pts.map(/** Build a result with x, y. */ p => ({ x: p.x, y: p.y }));
+    return pts.map(/** Build a result with x, y, cpIn, cpOut. */ (p, i) => {
       const prev = pts[i - 1] || p;
       const next = pts[i + 1] || p;
       const tension = 0.35;
@@ -2953,6 +3139,7 @@ const Canvas = (function () {
     });
   }
 
+  /** Start pen. */
   function startPen(e) {
     const tool = State.get('tool');
 
@@ -3070,6 +3257,7 @@ const Canvas = (function () {
     }
   }
 
+  /** Handle pen mouse move. */
   function _onPenMouseMove(e) {
     const tool = State.get('tool');
 
@@ -3167,6 +3355,7 @@ const Canvas = (function () {
     _updatePenPreview(pos.x, pos.y);
   }
 
+  /** Handle pen mouse up. */
   function _onPenMouseUp(e) {
     const tool = State.get('tool');
 
@@ -3205,6 +3394,7 @@ const Canvas = (function () {
     _penDragStart = null;
   }
 
+  /** Compute finish pen. */
   function finishPen(close) {
     if (!isPenMode) return;
     _removePenPreview();
@@ -3225,6 +3415,7 @@ const Canvas = (function () {
   }
 
   // Enter pen-edit mode on selected path double-click
+  /** Enter pen edit mode. */
   function enterPenEditMode(id) {
     State.set('tool', 'pen-edit');
     window.Panel && Panel.setTool('pen-edit');
@@ -3236,25 +3427,29 @@ const Canvas = (function () {
 
   let _editingElementId = null;
 
+  /** Start inline edit. */
   function startInlineEdit(dom, el) {
     if (_editingElementId) return;
     const inner = dom.querySelector('.el-inner');
     if (!inner) return;
 
+    const previousZ=dom.style.zIndex;
     _editingElementId = el.id;
-    // Expose to CanvasOverlay so it skips painting this element while editing,
-    // letting the DOM contenteditable node show through unobstructed.
+    // Keep the editable text above the canvas; the painter retains the shape
+    // and suppresses only its text while this DOM editor is active.
     globalThis._canvasEditingId = el.id;
+    dom.style.zIndex='4001';
     dom.classList.add('editing');
 
     // While editing: make inner visible as a styled text container.
-    // CanvasOverlay will skip this element, so inner becomes the render surface.
+    // The canvas keeps fills, borders and shadows; this layer draws editable text.
     if (globalThis.CanvasOverlay) {
       inner.style.cssText = '';
       inner.style.position    = 'absolute';
       inner.style.inset       = '0';
       inner.style.boxSizing   = 'border-box';
-      inner.style.background  = el.fill && el.fill !== 'transparent' ? el.fill : 'transparent';
+      inner.style.background  = 'transparent';
+      inner.style.opacity = String((el.opacity ?? 100)/100);
       inner.style.borderRadius = (el.borderRadius || 0) + 'px';
       inner.style.padding     = (el.padding || 0) + 'px';
       inner.style.display        = 'block';
@@ -3305,6 +3500,7 @@ const Canvas = (function () {
     textSpan.style.overflowWrap = 'break-word';
     textSpan.style.whiteSpace   = el.textWrap === true ? 'pre-wrap' : 'pre-wrap';
 
+    if(globalThis.CanvasOverlay || !textSpan.textContent)textSpan.textContent = el.text || '';
     textSpan.contentEditable = 'true';
     textSpan.focus();
 
@@ -3316,6 +3512,7 @@ const Canvas = (function () {
     sel.addRange(range);
 
     // Track selection changes so TextStyles Inline Spans panel knows the offset
+    /** Handle selection change. */
     function _onSelectionChange() {
       if (!window.TextStyles) return;
       const s = window.getSelection();
@@ -3323,6 +3520,7 @@ const Canvas = (function () {
       const r = s.getRangeAt(0);
       if (!textSpan.contains(r.startContainer)) return;
       let start = 0, end = 0, counted = 0;
+      /** Walk node. */
       function walk(node) {
         if (node.nodeType === 3) {
           const len = node.textContent.length;
@@ -3337,6 +3535,7 @@ const Canvas = (function () {
     }
     document.addEventListener('selectionchange', _onSelectionChange);
 
+    /** Commit the supplied value. */
     function commit() {
       document.removeEventListener('selectionchange', _onSelectionChange);
       textSpan.contentEditable = 'false';
@@ -3344,16 +3543,18 @@ const Canvas = (function () {
       const newText = textSpan.textContent;
       _editingElementId = null;
       globalThis._canvasEditingId = null;
+      dom.style.zIndex=previousZ;
       // Restore inner to transparent hit-target and trigger canvas repaint
       if (globalThis.CanvasOverlay) {
         inner.style.cssText = 'position:absolute;inset:0;box-sizing:border-box;pointer-events:none;background:transparent !important;border:none !important;box-shadow:none !important;clip-path:none !important;opacity:1 !important;';
         inner.style.zIndex = '';
       }
-      State.updateElement(el.id, { text: newText });
+      if(newText!==(el.text || ''))State.updateElement(el.id, { text: newText });
+      else {const current=State.getElement(el.id);if(current)_renderElementNow(current);_paintDirty([el.id]);}
     }
 
     textSpan.addEventListener('blur', commit, { once: true });
-    textSpan.addEventListener('keydown', function onKey(e) {
+    textSpan.addEventListener('keydown', /** Handle key. */ function onKey(e) {
       if (e.key === 'Escape') {
         textSpan.textContent = el.text || '';
         textSpan.removeEventListener('keydown', onKey);
@@ -3374,6 +3575,7 @@ const Canvas = (function () {
   let _ctxHtmlDelete = false;
   let _ctxHtmlImage = null;
 
+  /** Show context menu. */
   function showContextMenu(e, id, opts) {
     opts = opts || {};
     if (e && e.preventDefault) e.preventDefault();
@@ -3388,7 +3590,7 @@ const Canvas = (function () {
     const pageMode = !contextTargetId;
     const el = contextTargetId ? State.getElement(contextTargetId) : null;
     const pageCount = (State.getPages && State.getPages()) ? State.getPages().length : 1;
-    ctxMenu.querySelectorAll('.context-item, .context-sep').forEach(function (item) {
+    ctxMenu.querySelectorAll('.context-item, .context-sep').forEach(/** Update show from ctxMenu.querySelectorAll. */ function (item) {
       const when = item.getAttribute('data-when') || 'element';
       let show = when === 'always' || when === (pageMode ? 'page' : 'element');
       if (when === 'image') {
@@ -3411,21 +3613,24 @@ const Canvas = (function () {
       if (createInstItem) createInstItem.style.display = el._isMain ? '' : 'none';
       if (detachInstItem) detachInstItem.style.display = el.mainId  ? '' : 'none';
     }
-    let x = e.clientX, y = e.clientY;
-    if (x + 200 > window.innerWidth)  x = window.innerWidth  - 210;
-    if (y + 360 > window.innerHeight) y = window.innerHeight - 370;
-    ctxMenu.style.left = x + 'px';
-    ctxMenu.style.top  = y + 'px';
+    ctxMenu.style.maxHeight=Math.max(80,window.innerHeight-16)+'px';
+    ctxMenu.style.maxWidth=Math.max(80,window.innerWidth-16)+'px';
+    ctxMenu.style.overflowY='auto';ctxMenu.scrollTop=0;
     ctxMenu.classList.remove('hidden');
+    const menuBox=ctxMenu.getBoundingClientRect();
+    ctxMenu.style.left=Math.max(8,Math.min(e.clientX,window.innerWidth-menuBox.width-8))+'px';
+    ctxMenu.style.top=Math.max(8,Math.min(e.clientY,window.innerHeight-menuBox.height-8))+'px';
   }
 
+  /** Clear current canvas. Records undo history. */
   async function _clearCurrentCanvas() {
     if (!await MoreDialog.confirm('Clear this canvas? Everything on this page will be removed. Undo brings it back.')) return;
-    if (State.pushHistory) State.pushHistory();
+    if(State.getActiveGroupId?.())State.exitGroupEdit();
+    if (State.pushHistory) State.pushHistory({includeProtoLinks:true});
     if (State.pauseHistory) State.pauseHistory();
     try {
       const ids = State.getLayerOrder().slice();
-      ids.forEach(function (elId) { State.deleteElement(elId); });
+      State.deleteElements(ids,{force:true});
       State.set('rawPageHtml', null);
       State.set('rawPageHtmlDirty', false);
       State.set('htmlResponsive', {});
@@ -3439,8 +3644,8 @@ const Canvas = (function () {
         if (pg.templateBundle) delete pg.templateBundle;
         if (State.get) {
           const pages = State.getPages ? State.getPages() : [];
-          const idx = pages.findIndex(function (p) { return p && p.id === pg.id; });
-          const bundle = (State.get('templateBundlePages') || []).map(function (b, i) {
+          const idx = pages.findIndex(/** Reuse p and match p.id to pg.id. */ function (p) { return p && p.id === pg.id; });
+          const bundle = (State.get('templateBundlePages') || []).map(/** Reuse b. */ function (b, i) {
             if (!b) return b;
             if ((pg.slug && b.slug === pg.slug) || i === idx) {
               return Object.assign({}, b, { html: '' });
@@ -3456,17 +3661,13 @@ const Canvas = (function () {
     }
     invalidatePassthrough();
     renderAll();
-    if (_dropEmptiedPage()) {
-      if (typeof CanvasPreview !== 'undefined' && CanvasPreview.syncNow) CanvasPreview.syncNow();
-      if (typeof CanvasModeBadge !== 'undefined' && CanvasModeBadge.update) CanvasModeBadge.update();
-      return;
-    }
     if (typeof Pages !== 'undefined' && Pages.render) Pages.render();
     if (typeof CanvasPreview !== 'undefined' && CanvasPreview.syncNow) CanvasPreview.syncNow();
     if (typeof CanvasModeBadge !== 'undefined' && CanvasModeBadge.update) CanvasModeBadge.update();
     if (typeof UI !== 'undefined') UI.showToast('Canvas cleared');
   }
 
+  /** Hide context menu. */
   function hideContextMenu() {
     ctxMenu.classList.add('hidden');
     contextTargetId = null;
@@ -3474,6 +3675,7 @@ const Canvas = (function () {
     _ctxHtmlImage = null;
   }
 
+  /** Compute design file id. */
   function _designFileId() {
     if (window.ApiBridge && ApiBridge.fileId) return ApiBridge.fileId;
     if (typeof API !== 'undefined' && API.cloudSave && API.cloudSave._fileId) return API.cloudSave._fileId;
@@ -3489,12 +3691,14 @@ const Canvas = (function () {
     return localStorage.getItem('more_cloud_file_id') || localStorage.getItem('more_current_file') || '';
   }
 
+  /** Attach design file. */
   function _attachDesignFile(id, name) {
     if (!id) return;
     if (window.ApiBridge && ApiBridge.attachFile) ApiBridge.attachFile(id, name);
     else if (typeof API !== 'undefined' && API.cloudSave && API.cloudSave.init) API.cloudSave.init(id);
   }
 
+  /** Ensure design file for photo lab. Returns id from file. */
   async function _ensureDesignFileForPhotoLab() {
     const existing = _designFileId();
     if (existing) {
@@ -3511,6 +3715,7 @@ const Canvas = (function () {
     return file.id;
   }
 
+  /** Handle context action. */
   async function handleContextAction(action) {
     const id = contextTargetId;
     const htmlDelete = _ctxHtmlDelete;
@@ -3525,6 +3730,7 @@ const Canvas = (function () {
         return;
       }
       try {
+        if (el && el.type === 'image' && el.locked) throw new Error('Unlock the image before editing');
         const fileId = await _ensureDesignFileForPhotoLab();
         if (!fileId) {
           if (typeof UI !== 'undefined') UI.showToast('Could not save this design');
@@ -3535,6 +3741,28 @@ const Canvas = (function () {
         }
         const isSlot = !(el && el.type === 'image') && htmlImage;
         await PhotoLabHandoff.open({
+          embedded: !(el && el.type === 'video'),
+          onApply: /** Handle apply. Records undo history. */ async function (result) {
+            if (isSlot && htmlImage.slot && window.TemplateImages && TemplateImages.replaceSlot) {
+              TemplateImages.replaceSlot(htmlImage.slot, result.src);
+            } else if (isSlot) {
+              const html = State.get('rawPageHtml') || '';
+              if (!html.includes(src)) throw new Error('The image changed while PhotoLab was open');
+              const next = html.split(src).join(result.src);
+              if (State.pushHistory) State.pushHistory();
+              State.set('rawPageHtml', next);
+              const pg = State.getActivePage && State.getActivePage();
+              if (pg) pg.rawPageHtml = next;
+            } else {
+              const current = State.getElement(el.id);
+              if (!current || current.src !== src) throw new Error('The image changed while PhotoLab was open');
+              if (current.locked) throw new Error('Unlock the image before applying edits');
+              State.updateElement(el.id, { src: result.src, photolabFile: result.photoFile });
+            }
+            Canvas.renderAll();
+            if (typeof API !== 'undefined' && API.cloudSave) await API.cloudSave.push();
+            if (typeof UI !== 'undefined') UI.showToast('Photo updated');
+          },
           src: src,
           fileId: (el && el.photolabFile) || '',
           name: (el && el.label) || 'Photo',
@@ -3569,72 +3797,31 @@ const Canvas = (function () {
       else if (State.deletePage) State.deletePage(active.id);
       return;
     }
-    if (action === 'paste' && !id) {
-      if (_clipboard && _clipboard.length) {
-        State.pushHistory();
-        State.pauseHistory();
-        _clipboard.forEach(src => {
-          const props = Object.assign({}, src, {
-            id: undefined,
-            x: (src.x || 0) + 20,
-            y: (src.y || 0) + 20
-          });
-          State.addElement(props);
-        });
-        State.resumeHistory();
-        renderAll();
-        if (typeof UI !== 'undefined') UI.showToast('Pasted');
-      } else if (typeof UI !== 'undefined') {
-        UI.showToast('Nothing to paste');
-      }
-      return;
-    }
-    if (action === 'delete' && !id && htmlDelete) {
-      const iframe = document.getElementById('canvas-passthrough');
-      if (iframe && iframe.contentWindow) {
-        if (State.pushHistory) State.pushHistory();
-        iframe.contentWindow.postMessage({ type: 'more:html-delete-selected' }, '*');
-        if (typeof UI !== 'undefined') UI.showToast('Deleted');
-      }
-      return;
-    }
+    if (action === 'paste-in-place') { _pasteFromClipboard(true); return; }
+    if (action === 'paste' && !id) { _pasteFromClipboard(); return; }
     if (!id) return;
 
     switch (action) {
       case 'delete':
-        State.deleteElement(id);
-        UI.showToast('Element deleted');
+        if(State.getSelectedIds().includes(id))deleteSelected();
+        else {const removed=State.deleteElements([id]);UI.showToast(removed.length?'Element deleted':'Element is locked');}
         break;
-      case 'duplicate':
-        const copy = State.duplicateElement(id);
-        if (copy) { selectElement(copy.id); UI.showToast('Element duplicated'); }
+      case 'duplicate': {
+        const ids = State.getSelectedIds().includes(id) ? State.getSelectedIds() : [id];
+        const copies = State.duplicateElements(ids);
+        if (copies.length) { State.setSelectedIds(copies.map(/** Select el.id. */ el => el.id)); _syncSelectionHighlight(); renderAll(); UI.showToast('Selection duplicated'); }
+      }
         break;
       case 'copy': {
         // Respect multi-selection — copy all selected elements, fall back to right-clicked one
         const copyIds = State.getSelectedIds();
         const toCopy = copyIds.length > 0 ? copyIds : [id];
-        _clipboard = toCopy.map(cid => JSON.parse(JSON.stringify(State.getElement(cid)))).filter(Boolean);
-        // Also write labels to system clipboard for cross-tab awareness
-        try { navigator.clipboard?.writeText(_clipboard.map(e => e.label).join(', ')); } catch(_) {}
+        _copySelection(toCopy);
         UI.showToast(_clipboard.length > 1 ? `Copied ${_clipboard.length} elements` : 'Copied');
         break;
       }
       case 'paste':
-        if (_clipboard && _clipboard.length) {
-          const newIds = [];
-          _clipboard.forEach(src => {
-            const p = State.addElement({ ...src, id: undefined, x: src.x + 20, y: src.y + 20 });
-            if (p) newIds.push(p.id);
-          });
-          if (newIds.length === 1) {
-            selectElement(newIds[0]);
-          } else if (newIds.length > 1) {
-            State.setSelectedIds(newIds);
-            _syncSelectionHighlight();
-          }
-          renderAll();
-          UI.showToast(newIds.length > 1 ? `Pasted ${newIds.length} elements` : 'Pasted');
-        }
+        _pasteFromClipboard();
         break;
       case 'bring-front': {
         State.moveToFront(id);
@@ -3732,24 +3919,32 @@ const Canvas = (function () {
   }
 
   let _clipboard = [];
+  let _pasteCount = 0;
+  let _clipboardLinks = [];
 
-  function _pasteFromClipboard() {
+  /** Copy selection. */
+  function _copySelection(ids) {
+    _clipboard = ids.map(/** Read element. */ id => State.getElement(id)).filter(Boolean).map(/** Parse the supplied value. */ el => JSON.parse(JSON.stringify(el)));
+    const copied = new Set();
+    /** Visit el. */
+    function visit(el) { copied.add(el.id); (el.children || []).forEach(visit);for(const variant of Object.values(el.responsive||{}))(variant.children||[]).forEach(visit); }
+    _clipboard.forEach(visit);
+    _clipboardLinks = State.getProtoLinks().filter(/** Check membership in copied. */ link => copied.has(link.sourceId));
+    _pasteCount = 0;
+    try { navigator.clipboard?.writeText(JSON.stringify({ _moreClip: true, items: _clipboard, links: _clipboardLinks }))?.catch(/** Ignore this rejected optional operation. */ () => {}); } catch (_) {}
+  }
+
+  /** Compute paste from clipboard. */
+  function _pasteFromClipboard(inPlace = false) {
     if (!_clipboard || !_clipboard.length) return;
-    const newIds = [];
-    _clipboard.forEach(src => {
-      const p = State.addElement({ ...src, id: undefined, x: src.x + 20, y: src.y + 20 });
-      if (p) newIds.push(p.id);
-    });
-    if (newIds.length === 1) {
-      selectElement(newIds[0]);
-    } else if (newIds.length > 1) {
-      State.setSelectedIds(newIds);
-      _syncSelectionHighlight();
-    }
-    if (newIds.length) renderAll();
+    const copies = State.insertCopies(_clipboard, { offset: inPlace ? 0 : 20 * (++_pasteCount), links: _clipboardLinks });
+    if (!copies.length) return;
+    State.setSelectedIds(copies.map(/** Select el.id. */ el => el.id));
+    _syncSelectionHighlight(); renderAll();
   }
 
   // ── Marquee (drag-box) select ──────────────────
+  /** Start marquee. */
   function _startMarquee(e) {
     if (State.get('tool') !== 'select') return;
     if (e.button !== 0) return;
@@ -3770,6 +3965,7 @@ const Canvas = (function () {
     surface.appendChild(marqueeEl);
   }
 
+  /** Update marquee. */
   function _updateMarquee(e) {
     if (!isMarquee || !marqueeEl) return;
     const pos = clientToSurface(e.clientX, e.clientY);
@@ -3783,6 +3979,7 @@ const Canvas = (function () {
     marqueeEl.style.height = h + 'px';
   }
 
+  /** Compute finish marquee. */
   function _finishMarquee(e) {
     if (!isMarquee) return;
     isMarquee = false;
@@ -3801,7 +3998,7 @@ const Canvas = (function () {
     const elements   = State.peekElements();
     const layerOrder = State.getLayerOrder();
     const activeGroup = State.getActiveGroupId();
-    const hit = layerOrder.filter(id => {
+    const hit = layerOrder.filter(/** Complete layerOrder.filter. */ id => {
       const el = elements[id];
       if (!el) return false;
       // During group edit: only select promoted children of the active group
@@ -3823,27 +4020,35 @@ const Canvas = (function () {
   }
 
   // ── Image file picker ─────────────────────────
+  const _imageReplaceRequests = new Map();
+  /** Prompt for image file. */
   function _promptImageFile(elementId) {
+    const original=State.getElement(elementId);if(!original||original.locked)return;
+    const pageId=State.get('activePageId'),request={};_imageReplaceRequests.set(elementId,request);
+    const canApply=/** Check whether apply. Returns valid. */ ()=>{const current=_imageReplaceRequests.get(elementId)===request;const valid=current&&State.get('activePageId')===pageId&&State.getElement(elementId)===original&&!original.locked;if(current&&!valid)_imageReplaceRequests.delete(elementId);return valid;};
     const input    = document.createElement('input');
     input.type     = 'file';
     input.accept   = 'image/*';
     input.style.cssText = 'position:absolute;left:-9999px;opacity:0;';
     document.body.appendChild(input);
 
-    input.addEventListener('change', function () {
+    input.addEventListener('change', /** Handle change for input; run document.body.removeChild and _imageReplaceRequests.delete. */ function () {
       const file = this.files[0];
-      if (!file) { document.body.removeChild(input); return; }
+      if (!file) { document.body.removeChild(input);if(_imageReplaceRequests.get(elementId)===request)_imageReplaceRequests.delete(elementId);return; }
       document.body.removeChild(input);
 
-      const applySrc = function (src, label, note) {
+      const applySrc = /** Apply src. */ function (src, label, note) {
+        if(!canApply())return;
         const props = { src: src, label: label };
         // Fit frame to optimized pixel size when we know it
         State.updateElement(elementId, props);
+        _imageReplaceRequests.delete(elementId);
         UI.showToast(note || 'Image loaded');
       };
 
       if (typeof ImageOptimize !== 'undefined' && ImageOptimize.optimizeImageFile) {
-        ImageOptimize.optimizeImageFile(file).then(function (opt) {
+        ImageOptimize.optimizeImageFile(file).then(/** Continue the prompt image file workflow after completion. */ function (opt) {
+          if(!canApply())return;
           const el = State.getElement(elementId);
           const props = {
             src: opt.dataUrl,
@@ -3851,7 +4056,7 @@ const Canvas = (function () {
           };
           if (opt.width && opt.height && el) {
             // Keep existing box unless it's still the default placeholder size
-            if (!el.width || el.width === 200 || el.width === 320) {
+            if (!el.src && (!el.width || el.width === 200 || el.width === 320)) {
               const maxW = 640;
               const scale = Math.min(1, maxW / opt.width);
               props.width = Math.round(opt.width * scale);
@@ -3859,11 +4064,12 @@ const Canvas = (function () {
             }
           }
           State.updateElement(elementId, props);
+          _imageReplaceRequests.delete(elementId);
           const savings = ImageOptimize.formatSavings(opt);
           UI.showToast(savings ? ('Image optimized (' + savings + ')') : 'Image loaded');
-        }).catch(function () {
+        }).catch(/** Handle a rejected prompt image file operation; run FileReader and reader.readAsDataURL. */ function () {
           const reader = new FileReader();
-          reader.onload = function (e) {
+          reader.onload = /** Compute reader.onload. */ function (e) {
             applySrc(e.target.result, file.name.replace(/\.[^.]+$/, ''));
           };
           reader.readAsDataURL(file);
@@ -3872,18 +4078,20 @@ const Canvas = (function () {
       }
 
       const reader = new FileReader();
-      reader.onload = function (e) {
+      reader.onload = /** Compute reader.onload. */ function (e) {
         applySrc(e.target.result, file.name.replace(/\.[^.]+$/, ''));
       };
       reader.readAsDataURL(file);
     });
 
-    input.addEventListener('cancel', () => {
+    input.addEventListener('cancel', /** Handle cancel for input; run document.body.removeChild and _imageReplaceRequests.delete. */ () => {
       if (input.parentNode) document.body.removeChild(input);
+      if(_imageReplaceRequests.get(elementId)===request)_imageReplaceRequests.delete(elementId);
     });
     input.click();
   }
 
+  /** Prompt for lottie file. */
   function _promptLottieFile(elementId) {
     const input = document.createElement('input');
     input.type = 'file';
@@ -3891,11 +4099,11 @@ const Canvas = (function () {
     input.style.cssText = 'position:absolute;left:-9999px;opacity:0;';
     document.body.appendChild(input);
 
-    input.addEventListener('change', function () {
+    input.addEventListener('change', /** Handle change for input; run document.body.removeChild and FileReader. */ function () {
       const file = this.files[0];
       if (!file) { document.body.removeChild(input); return; }
       const reader = new FileReader();
-      reader.onload = function (e) {
+      reader.onload = /** Compute reader.onload. */ function (e) {
         try {
           JSON.parse(e.target.result);
           State.updateElement(elementId, {
@@ -3911,59 +4119,22 @@ const Canvas = (function () {
       document.body.removeChild(input);
     });
 
-    input.addEventListener('cancel', () => document.body.removeChild(input));
+    input.addEventListener('cancel', /** Handle cancel for input; run document.body.removeChild. */ () => document.body.removeChild(input));
     input.click();
   }
 
   // ── Delete selected ───────────────────────────
+  /** Delete selected. */
   function deleteSelected() {
     const ids = State.getSelectedIds();
     if (ids.length === 0) return;
-    const toDelete = ids.filter(id => {
+    const toDelete = ids.filter(/** Reuse el and exclude el.locked. */ id => {
       const el = State.getElement(id);
       return el && !el.locked;
     });
     if (toDelete.length === 0) { UI.showToast('Element is locked'); return; }
-    toDelete.forEach(id => State.deleteElement(id));
-    if (_dropEmptiedPage()) return;
+    State.deleteElements(toDelete);
     UI.showToast(toDelete.length > 1 ? `${toDelete.length} elements deleted` : 'Element deleted');
-  }
-
-  // An emptied page leaves the Pages panel. An assistant site leaves together,
-  // so deleting the design does not keep Home, About, and the rest behind.
-  function _dropEmptiedPage() {
-    if (!State.getActivePage || !State.get) return false;
-    const active = State.getActivePage();
-    if (!active) return false;
-    const order = State.getLayerOrder ? State.getLayerOrder() : [];
-    if (order.length) return false;
-    if (State.get('rawPageHtml')) return false;
-    const pages = State.get('pages') || [];
-    if (pages.length <= 1) {
-      if (active.assistantSiteId) active.assistantSiteId = null;
-      return false;
-    }
-    const siteId = active.assistantSiteId;
-    const dropIds = [];
-    pages.forEach(function (pg) {
-      if (!pg) return;
-      const empty = !pg.rawPageHtml && !(pg.layerOrder && pg.layerOrder.length) && pg.assistantSiteId;
-      if (pg.id === active.id || (siteId && pg.assistantSiteId === siteId) || empty) dropIds.push(pg.id);
-    });
-    const keep = pages.filter(function (pg) { return pg && dropIds.indexOf(pg.id) < 0; });
-    if (!keep.length) {
-      dropIds.forEach(function (id) { if (id !== active.id) State.deletePage(id); });
-      active.assistantSiteId = null;
-      if (typeof Pages !== 'undefined' && Pages.render) Pages.render();
-      UI.showToast('Generated pages removed');
-      return true;
-    }
-    dropIds.filter(function (id) { return id !== active.id; }).forEach(function (id) { State.deletePage(id); });
-    if (dropIds.indexOf(active.id) >= 0 && (State.get('pages') || []).length > 1) State.deletePage(active.id);
-    if (typeof Pages !== 'undefined' && Pages.render) Pages.render();
-    renderAll();
-    UI.showToast(siteId ? 'Generated pages removed' : 'Page removed');
-    return true;
   }
 
   // ── Alignment ─────────────────────────────────
@@ -3971,117 +4142,166 @@ const Canvas = (function () {
   // With 1 element selected: aligns relative to the canvas frame.
   // With 2+ elements selected: aligns relative to the group bounding box.
 
+  /** Compute visual bounds. Returns an object containing x1, y1, x2, y2, w, h. */
+  function _visualBounds(el) {
+    const {aw,ah}=_rotatedAabbSize(el.width,el.height,el.rotation);
+    const cx=el.x+el.width/2,cy=el.y+el.height/2;
+    return {x1:cx-aw/2,y1:cy-ah/2,x2:cx+aw/2,y2:cy+ah/2,w:aw,h:ah};
+  }
+  /** Read bounds. Returns an object containing x1, y1, x2, y2, w, h. */
   function _getBounds(ids) {
-    const els = ids.map(id => State.getElement(id)).filter(Boolean);
-    if (!els.length) return null;
-    const x1 = Math.min(...els.map(e => e.x));
-    const y1 = Math.min(...els.map(e => e.y));
-    const x2 = Math.max(...els.map(e => e.x + e.width));
-    const y2 = Math.max(...els.map(e => e.y + e.height));
-    return { x1, y1, x2, y2, w: x2 - x1, h: y2 - y1 };
+    const boxes=ids.map(/** Read current-device geometry for selected layers. */ id=>_layoutEl(State.getElement(id))).filter(Boolean).map(_visualBounds);
+    if(!boxes.length)return null;
+    const x1=Math.min(...boxes.map(/** Select b.x1. */ b=>b.x1)),y1=Math.min(...boxes.map(/** Select b.y1. */ b=>b.y1));
+    const x2=Math.max(...boxes.map(/** Select b.x2. */ b=>b.x2)),y2=Math.max(...boxes.map(/** Select b.y2. */ b=>b.y2));
+    return {x1,y1,x2,y2,w:x2-x1,h:y2-y1};
+  }
+  /** Commit precision edit. Marks the document as changed. */
+  function _commitPrecisionEdit() {
+    State.notifyElements(); State.markDirty(); renderAll();
   }
 
-  function align(direction) {
-    const ids = State.getSelectedIds().filter(id => {
-      const el = State.getElement(id);
-      return el && !el.locked;
-    });
-    if (!ids.length) return;
-
-    const fw = State.get('frameWidth')  || 1440;
-    const fh = State.get('frameHeight') || 900;
-
-    // Container = frame when 1 element; bounding box of group when multiple
-    const useFrame = ids.length === 1;
-    const box      = useFrame ? { x1: 0, y1: 0, x2: fw, y2: fh, w: fw, h: fh } : _getBounds(ids);
-    if (!box) return;
-
-    State.pushHistory();
-
-    ids.forEach(id => {
-      const el = State.getElement(id);
-      if (!el) return;
-      const { aw, ah } = _rotatedAabbSize(el.width, el.height, el.rotation);
-      let cx = el.x + el.width / 2;
-      let cy = el.y + el.height / 2;
-
-      switch (direction) {
-        case 'left':          cx = box.x1 + aw / 2;           break;
-        case 'center-h':      cx = box.x1 + box.w / 2;        break;
-        case 'right':         cx = box.x2 - aw / 2;           break;
-        case 'top':           cy = box.y1 + ah / 2;           break;
-        case 'center-v':      cy = box.y1 + box.h / 2;        break;
-        case 'bottom':        cy = box.y2 - ah / 2;           break;
-      }
-
-      State.updateElementSilent(id, {
-        x: Math.round(cx - el.width / 2),
-        y: Math.round(cy - el.height / 2),
-      });
-    });
-
-    // Commit: force a full re-render. State.set() would be a no-op here because
-    // selectedElementId hasn't changed, so we call renderAll() directly.
-    renderAll();
-    UI.showToast('Aligned');
+  /** Fit a plain text layer's wrapped height using the same metrics as canvas rendering.
+   * Font loading is awaited; changes of document, selection or device cancel the pending action.
+   */
+  async function fitTextHeight(id){
+    const original=State.getElement(id),bp=typeof CanvasFeatures!=='undefined'?CanvasFeatures.getActiveBreakpointId():'desktop',page=State.get('activePageId');
+    if(!original||original.type!=='text'||original.locked||original._groupChild||original.textSpans?.length||!_layoutEl(original).text?.trim()||typeof TextLayoutEngine==='undefined')return false;
+    await TextLayoutEngine.ensureFontsReady();await TextLayoutEngine.ensureFontFamilyLoaded(original.fontFamily||'Arial');
+    if(State.getElement(id)!==original||State.get('activePageId')!==page||State.get('selectedElementId')!==id||(typeof CanvasFeatures!=='undefined'&&CanvasFeatures.getActiveBreakpointId()!==bp))return false;
+    const el=_layoutEl(original);if(el.locked||el._groupChild||el.textSpans?.length||!el.text?.trim())return false;
+    const width=Number(el.width),fontSize=Number(el.fontSize)||14,pad=Math.max(0,Number(el.padding)||0);
+    if(!Number.isFinite(width)||width<=pad*2)return false;
+    const layout=TextLayoutEngine.calculateLayout(el.text,{x:0,y:0,width,height:Number(el.height)||0},{fontFamily:el.fontFamily||'Arial',fontSize,fontWeight:el.fontWeight||400,fontStyle:el.italic?'italic':'normal',lineHeight:Number(el.lineHeight)||1.5,letterSpacing:Number(el.letterSpacing)||0,textWrap:true,maxWidth:width-pad*2,padding:{top:pad,right:pad,bottom:pad,left:pad}});
+    // Browser wrapping can differ slightly from the canvas word metrics; keep enough room for both.
+    const ruler=document.createElement('div');ruler.dataset.moreTextMeasure='';
+    ruler.style.cssText='position:fixed;left:-100000px;top:0;visibility:hidden;pointer-events:none;box-sizing:border-box;display:block;height:auto;min-height:0;max-height:none;margin:0;border:0;white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;';
+    Object.assign(ruler.style,{width:width+'px',fontFamily:el.fontFamily||'Arial',fontSize:fontSize+'px',fontWeight:String(el.fontWeight||400),fontStyle:el.italic?'italic':'normal',lineHeight:String(el.lineHeight||1.5),letterSpacing:(Number(el.letterSpacing)||0)+'px',padding:pad+'px',textTransform:el.textTransform||'none'});ruler.textContent=el.text;
+    let browserHeight=0;try{document.body.appendChild(ruler);browserHeight=ruler.getBoundingClientRect().height;}finally{ruler.remove();}
+    const height=Math.max(1,Math.ceil(layout.totalHeight+pad*2),Math.ceil(browserHeight));if(!Number.isFinite(height)||height>100000)return false;
+    if(el.textWrap===true&&el.height===height)return false;
+    State.pushHistory();State.updateElementSilent(id,{height,textWrap:true});_commitPrecisionEdit();return true;
   }
 
-  function distribute(axis) {
-    const ids = State.getSelectedIds().filter(id => {
-      const el = State.getElement(id);
-      return el && !el.locked;
-    });
-    if (ids.length < 3) { UI.showToast('Select 3+ elements to distribute'); return; }
-
-    State.pushHistory();
-
-    if (axis === 'h') {
-      // Sort by x, distribute horizontal gaps equally
-      const sorted = [...ids].sort((a, b) => {
-        const ea = State.getElement(a), eb = State.getElement(b);
-        return ea.x - eb.x;
-      });
-      const first   = State.getElement(sorted[0]);
-      const last    = State.getElement(sorted[sorted.length - 1]);
-      const totalW  = sorted.reduce((s, id) => s + (State.getElement(id)?.width || 0), 0);
-      const span    = (last.x + last.width) - first.x;
-      const gap     = (span - totalW) / (sorted.length - 1);
-      let cursor    = first.x;
-      sorted.forEach(id => {
-        const el = State.getElement(id);
-        State.updateElementSilent(id, { x: Math.round(cursor) });
-        cursor += el.width + gap;
-      });
-    } else {
-      // Sort by y, distribute vertical gaps equally
-      const sorted = [...ids].sort((a, b) => {
-        const ea = State.getElement(a), eb = State.getElement(b);
-        return ea.y - eb.y;
-      });
-      const first   = State.getElement(sorted[0]);
-      const last    = State.getElement(sorted[sorted.length - 1]);
-      const totalH  = sorted.reduce((s, id) => s + (State.getElement(id)?.height || 0), 0);
-      const span    = (last.y + last.height) - first.y;
-      const gap     = (span - totalH) / (sorted.length - 1);
-      let cursor    = first.y;
-      sorted.forEach(id => {
-        const el = State.getElement(id);
-        State.updateElementSilent(id, { y: Math.round(cursor) });
-        cursor += el.height + gap;
-      });
+  /** Scale selection. Records undo history. */
+  function scaleSelection(percent, scaleAppearance = true) {
+    const factor = Number(percent) / 100;
+    if (!Number.isFinite(factor) || factor < 0.01 || factor > 10 || factor === 1) return false;
+    const ids = State.getSelectedIds().filter(/** Reuse el and exclude el.locked and exclude el. group child. */ id => { const el = State.getElement(id); return el && !el.locked && !el._groupChild; });
+    if (ids.length < 2) return false;
+    const resolved = ids.map(/** Read element. */ id => State.getElement(id));
+    /** Check whether instance. */
+    function hasInstance(el) { return !!el.mainId || (el.children || []).some(hasInstance); }
+    if (resolved.some(hasInstance)) {
+      if (typeof UI !== 'undefined') UI.showToast('Detach component instances before scaling their contents.');
+      return false;
     }
+    const boxes = resolved.map(_visualBounds), left = Math.min(...boxes.map(/** Select box.x1. */ box => box.x1)), top = Math.min(...boxes.map(/** Select box.y1. */ box => box.y1));
+    const dimensions = ['x','y','width','height'];
+    const appearance = ['fontSize','letterSpacing','borderWidth','borderRadius','cornerRadius','strokeWidth','padding','paddingX','paddingY'];
+    /** Compute scaled. Returns copy. */
+    function scaled(el, root) {
+      const copy = JSON.parse(JSON.stringify(el));
+      dimensions.forEach(/** Update copy.key from dimensions. */ key => { if (typeof copy[key] === 'number') copy[key] = root && (key === 'x' || key === 'y') ? (key === 'x' ? left : top) + (copy[key] - (key === 'x' ? left : top)) * factor : copy[key] * factor; });
+      if (scaleAppearance) appearance.forEach(/** Update copy.key from appearance. */ key => { if (typeof copy[key] === 'number') copy[key] *= factor; });
+      if (copy.autoLayout) ['gap','rowGap','columnGap','padding','paddingTop','paddingRight','paddingBottom','paddingLeft'].forEach(/** Update copy.autoLayout.key from the current entry. */ key => { if (typeof copy.autoLayout[key] === 'number') copy.autoLayout[key] *= factor; });
+      if (copy.autoLayout && copy.autoLayout.padding && typeof copy.autoLayout.padding === 'object') {
+        Object.keys(copy.autoLayout.padding).forEach(/** Update copy.autoLayout.padding.key from Object.keys. */ key => { if (typeof copy.autoLayout.padding[key] === 'number') copy.autoLayout.padding[key] *= factor; });
+      }
+      if (copy.points) copy.points = copy.points.map(/** Reuse result. */ point => {
+        const result = Object.assign({}, point);
+        ['x','y'].forEach(/** Update result.key from the current entry. */ key => { if (typeof result[key] === 'number') result[key] *= factor; });
+        ['cpIn','cpOut'].forEach(/** Update result.key from the current entry. */ key => { if (result[key]) result[key] = { x: result[key].x * factor, y: result[key].y * factor }; });
+        return result;
+      });
+      if (copy.children) copy.children = copy.children.map(/** Compute scaled. */ child => scaled(child, false));
+      return copy;
+    }
+    const updates = resolved.map(/** Compute scaled. */ el => scaled(el, true));
+    if (updates.some(/** Exclude number.is finite or exclude number.is finite or check el.width against 100000 or check el.height against 100000. */ el => !Number.isFinite(el.width) || !Number.isFinite(el.height) || el.width > 100000 || el.height > 100000)) return false;
+    State.pushHistory();
+    updates.forEach(/** Apply State.updateElementSilent to this entry. */ el => State.updateElementSilent(el.id, el));
+    _commitPrecisionEdit();
+    return true;
+  }
 
-    renderAll();
-    UI.showToast('Distributed');
+  /** Translate editable selected layers by one shared device-space delta, preserving visual spacing.
+   * Boundary-limited and locked-only requests are no-ops; rapid keyboard repeats can share one undo entry.
+   */
+  function nudgeSelection(dx,dy,coalesce=false){
+    dx=Number(dx);dy=Number(dy);if(!Number.isFinite(dx)||!Number.isFinite(dy)||(!dx&&!dy)||_isPassthroughMode())return false;
+    const activeGroup=State.getActiveGroupId?.();if(activeGroup&&State.getElement(activeGroup)?.locked)return false;
+    const items=State.getSelectedIds().map(/** Pair raw mutation targets with effective device coordinates. */ id=>({id,raw:State.getElement(id),el:_layoutEl(State.getElement(id))})).filter(/** Skip locked and malformed geometry rather than corrupting positions. */ item=>item.raw&&!item.raw.locked&&[item.el.x,item.el.y,item.el.width,item.el.height].every(Number.isFinite));
+    if(!items.length)return false;
+    const boxes=items.map(/** Use rotated visible bounds for common boundary constraints. */ item=>_visualBounds(item.el));
+    const left=Math.min(...boxes.map(/** Find the selection's leading edge. */ box=>box.x1)),right=Math.max(...boxes.map(/** Find the selection's trailing edge. */ box=>box.x2)),top=Math.min(...boxes.map(/** Find the topmost visual edge. */ box=>box.y1));
+    const requested=dx+','+dy,fw=State.get('frameWidth')||1440;
+    dx=Math.max(Math.min(0,-left),Math.min(dx,Math.max(0,fw-right)));dy=Math.max(Math.min(0,-top),dy);
+    if(Math.abs(dx)<.001&&Math.abs(dy)<.001)return false;
+    const key='nudge:'+State.get('activePageId')+':'+State.get('activeBreakpointId')+':'+items.map(/** Keep selection order from splitting an otherwise identical repeat burst. */ item=>item.id).sort().join(',')+':'+requested;
+    State.pushHistory(coalesce?{coalesceKey:key}:undefined);
+    items.forEach(/** Apply only moved axes and keep promoted child updates on their existing editing path. */ item=>{
+      const patch={};if(Math.abs(dx)>=.001)patch.x=item.el.x+dx;if(Math.abs(dy)>=.001)patch.y=item.el.y+dy;
+      if(item.raw._groupChild)State.updateGroupChildSilent(item.id,patch);else State.updateElementSilent(item.id,patch);
+    });_commitPrecisionEdit();return true;
+  }
+
+  /** Align current-device visible bounds against the selection or artboard as one undoable edit. */
+  function align(direction,reference='auto') {
+    if(!['left','center-h','right','top','center-v','bottom'].includes(direction)||!['auto','selection','artboard'].includes(reference))return false;
+    const ids=State.getSelectedIds().filter(/** Protect locked layers and promoted nested children. */ id=>{const el=State.getElement(id);return el&&!el.locked&&!el._groupChild;});
+    if(!ids.length)return false;
+    const fw=State.get('frameWidth')||1440,fh=State.get('frameHeight')||900;
+    const useFrame=reference==='artboard'||(reference==='auto'&&ids.length===1);
+    const box=useFrame?{x1:0,y1:0,x2:fw,y2:fh,w:fw,h:fh}:_getBounds(ids);if(!box)return false;
+    const horizontal=['left','center-h','right'].includes(direction),axis=horizontal?'x':'y',updates=[];
+    ids.forEach(/** Compute only the changed axis from effective device size and rotation. */ id=>{
+      const el=_layoutEl(State.getElement(id)),{aw,ah}=_rotatedAabbSize(el.width,el.height,el.rotation);
+      let center=horizontal?el.x+el.width/2:el.y+el.height/2;
+      switch(direction){
+        case 'left':center=box.x1+aw/2;break;
+        case 'center-h':center=box.x1+box.w/2;break;
+        case 'right':center=box.x2-aw/2;break;
+        case 'top':center=box.y1+ah/2;break;
+        case 'center-v':center=box.y1+box.h/2;break;
+        case 'bottom':center=box.y2-ah/2;break;
+      }
+      const value=Math.round(center-(horizontal?el.width:el.height)/2);
+      if(Number.isFinite(value)&&Math.abs(value-el[axis])>.001)updates.push({id,value});
+    });
+    if(!updates.length)return false;
+    State.pushHistory();updates.forEach(/** Commit only the chosen position axis, preserving independent device overrides. */ ({id,value})=>State.updateElementSilent(id,{[axis]:value}));
+    _commitPrecisionEdit();UI.showToast('Aligned');return true;
+  }
+
+  /** Distribute current-device rotated visual gaps while preserving locked layers and unrelated axes. */
+  function distribute(axis) {
+    if(!['h','v'].includes(axis))return false;
+    const ids=State.getSelectedIds().filter(/** Keep precision commands restricted to editable top-level layers. */ id=>{const el=State.getElement(id);return el&&!el.locked&&!el._groupChild;});
+    if(ids.length<3){UI.showToast('Select 3+ elements to distribute');return false;}
+    const horizontal=axis==='h',begin=horizontal?'x1':'y1',end=horizontal?'x2':'y2',size=horizontal?'w':'h',positionKey=horizontal?'x':'y';
+    const items=ids.map(/** Read effective device geometry before sorting visual edges. */ id=>{const el=_layoutEl(State.getElement(id));return {id,el,box:_visualBounds(el)};}).sort(/** Order layers along the distribution axis. */ (a,b)=>a.box[begin]-b.box[begin]);
+    const first=Math.min(...items.map(/** Find the leading visual edge. */ item=>item.box[begin])),last=Math.max(...items.map(/** Find the trailing visual edge. */ item=>item.box[end]));
+    const gap=(last-first-items.reduce(/** Sum visual layer sizes rather than desktop box widths. */ (sum,item)=>sum+item.box[size],0))/(items.length-1);
+    let cursor=first;const updates=[];
+    items.forEach(/** Keep endpoint extent and equalize intermediate gaps using current-device sizes. */ item=>{
+      const value=Math.round(cursor+item.box[size]/2-(horizontal?item.el.width:item.el.height)/2);cursor+=item.box[size]+gap;
+      if(Number.isFinite(value)&&Math.abs(value-item.el[positionKey])>.001)updates.push({id:item.id,value});
+    });
+    if(!updates.length)return false;
+    State.pushHistory();updates.forEach(/** Apply only actual moves as one history entry. */ ({id,value})=>State.updateElementSilent(id,{[positionKey]:value}));
+    _commitPrecisionEdit();UI.showToast('Distributed');return true;
   }
 
   // ── Grid ──────────────────────────────────────
+  /** Apply grid visual. */
   function _applyGridVisual(show) {
     if (frame) frame.classList.toggle('show-grid', show);
     if (surface) surface.classList.toggle('show-artboard-grid', show);
     if (canvasWorkspace) canvasWorkspace.classList.toggle('grid-on', show);
   }
 
+  /** Toggle grid. */
   function toggleGrid() {
     _initModules();
     if (!State) return;
@@ -4100,6 +4320,7 @@ const Canvas = (function () {
   // ── Rulers ───────────────────────────────────
   const RULER_INNER = { h: 'ruler-h-inner', v: 'ruler-v-inner' };
 
+  /** Draw ruler. */
   function _drawRuler(el, orientation) {
     if (!el) return;
     const innerId = orientation === 'h' ? RULER_INNER.h : RULER_INNER.v;
@@ -4132,6 +4353,7 @@ const Canvas = (function () {
     inner.appendChild(fragment);
   }
 
+  /** Synchronize rulers. */
   function _syncRulers() {
     if (!State.get('showRulers') || !viewport) return;
     const shell = zoomShell || document.getElementById('canvas-zoom-shell');
@@ -4148,6 +4370,7 @@ const Canvas = (function () {
     vInner.style.transform = 'translateY(' + (shellRect.top - rulerVRect.top) + 'px) scaleY(' + scale + ')';
   }
 
+  /** Set rulers. */
   function setRulers(show) {
     _initModules();
     if (!State) return;
@@ -4167,12 +4390,14 @@ const Canvas = (function () {
     if (stbRulers) stbRulers.classList.toggle('active', on);
   }
 
+  /** Toggle rulers. */
   function toggleRulers() {
     _initModules();
     if (!State) return;
     setRulers(!State.get('showRulers'));
   }
 
+  /** Update empty state. */
   function _updateEmptyState() {
     const empty = document.getElementById('canvas-empty');
     if (!empty) return;
@@ -4188,6 +4413,7 @@ const Canvas = (function () {
   }
 
   // ── Snapping ──────────────────────────────────
+  /** Toggle snap. */
   function toggleSnap() {
     const enabled = !State.get('snapEnabled');
     State.set('snapEnabled', enabled);
@@ -4197,11 +4423,12 @@ const Canvas = (function () {
   }
 
   // ── Frame preset ──────────────────────────────
+  /** Synchronize frame preset selects. */
   function _syncFramePresetSelects(value) {
-    ['frame-preset', 'stb-frame-preset'].forEach(function (id) {
+    ['frame-preset', 'stb-frame-preset'].forEach(/** Update opt.value, opt.textContent, sel.value from the current entry. */ function (id) {
       const sel = document.getElementById(id);
       if (!sel || value == null) return;
-      if (value && !Array.from(sel.options).some(function (o) { return o.value === value; })) {
+      if (value && !Array.from(sel.options).some(/** Match o.value to value. */ function (o) { return o.value === value; })) {
         const opt = document.createElement('option');
         opt.value = value;
         opt.textContent = 'Custom — ' + String(value).replace('x', '×');
@@ -4213,6 +4440,7 @@ const Canvas = (function () {
     });
   }
 
+  /** Prompt for custom frame size. */
   async function _promptCustomFrameSize() {
     const curW = State.get('frameWidth') || 1440;
     const curH = State.get('frameHeight') || 900;
@@ -4235,6 +4463,7 @@ const Canvas = (function () {
     return w + 'x' + h;
   }
 
+  /** Apply frame preset. */
   async function applyFramePreset(preset) {
     if (preset === 'custom') {
       preset = await _promptCustomFrameSize();
@@ -4259,7 +4488,7 @@ const Canvas = (function () {
     if (typeof State.get === 'function') {
       const bpId = State.get('activeBreakpointId') || 'desktop';
       const bps = (State.get('breakpoints') || []).slice();
-      const idx = bps.findIndex(function (b) { return b && b.id === bpId; });
+      const idx = bps.findIndex(/** Reuse b and match b.id to bp id. */ function (b) { return b && b.id === bpId; });
       if (idx >= 0) {
         bps[idx] = Object.assign({}, bps[idx], { width: w, height: h });
         State.set('breakpoints', bps);
@@ -4289,22 +4518,57 @@ const Canvas = (function () {
   }
 
   // ── Mouse move ───────────────────────────────
+  /** Handle mouse move. */
   function onMouseMove(e) {
+    if (dragScrollFrame) cancelAnimationFrame(dragScrollFrame);
+    dragScrollFrame = 0;
     // Drag to move
     if (isDragging && dragEl && dragElId) {
+      if(dragComposite){
+        if(Math.hypot(e.clientX-dragStartX,e.clientY-dragStartY)<4)return;
+        const target=dragComposite,startX=dragStartX,startY=dragStartY;
+        dragComposite=null;_directComponentRoot=null;_lastDirectPick=null;
+        if(dragEl){dragEl.style.cursor='';dragEl.style.willChange='auto';}
+        State.exitGroupEdit();
+        let selected=State.getElement(target.rootId);
+        if(target.targetId!==target.rootId){
+          if(!State.enterFrameEdit(target.rootId)){isDragging=false;return;}
+          if(target.parentId!==target.rootId&&!State.enterFrameEdit(target.parentId)){isDragging=false;return;}
+          selected=Object.values(State.peekElements()).find(n=>n._groupChild&&n._origChildId===target.targetId);
+        }
+        if(!selected||selected.locked){isDragging=false;return;}
+        selectElement(selected.id);renderAll();
+        const dom=_renderElementNow(selected);
+        startDrag({button:0,clientX:startX,clientY:startY,preventDefault(){}},dom);
+        if(target.targetId!==target.rootId)_directComponentRoot=target.rootId;
+      }
       const scale = currentZoom / 100;
       const dx = (e.clientX - dragStartX) / scale;
-      const dy = (e.clientY - dragStartY) / scale;
+      const dy = (e.clientY - dragStartY + viewport.scrollTop - dragScrollTop) / scale;
+      if (dragChanged || Math.abs(dx) + Math.abs(dy) >= .001) {
+        const edge = viewport.getBoundingClientRect().bottom - e.clientY;
+        if (edge < 48 && e.clientY >= viewport.getBoundingClientRect().top) {
+          dragScrollFrame = requestAnimationFrame(() => {
+            dragScrollFrame = 0;
+            if (!isDragging) return;
+            const previous = viewport.scrollTop;
+            viewport.scrollTop += Math.min(24, Math.max(1, (48 - edge) / 2));
+            if (viewport.scrollTop !== previous) onMouseMove(e);
+          });
+        }
+      }
 
       // Compute raw snapped position for the primary element
       const primaryOrig = dragGroupOrig[dragElId];
-      const primaryEl   = State.getElement(dragElId);
-      let rawX = snap(primaryOrig.x + dx);
-      let rawY = snap(primaryOrig.y + dy);
+      const primaryEl = _layoutEl(State.getElement(dragElId));
+      if(!dragChanged&&Math.abs(dx)+Math.abs(dy)<.001)return;
+      let rawX = e.altKey ? primaryOrig.x + dx : snap(primaryOrig.x + dx);
+      let rawY = e.altKey ? primaryOrig.y + dy : snap(primaryOrig.y + dy);
+      if (e.altKey) _clearGuides();
 
       // Smart element-to-element snapping (only for primary element)
       const excludeIds  = Object.keys(dragGroupOrig);
-      const snapped     = _snapToElements(
+      const snapped     = e.altKey ? { x: rawX, y: rawY } : _snapToElements(
         rawX, rawY,
         primaryEl ? primaryEl.width  : 0,
         primaryEl ? primaryEl.height : 0,
@@ -4313,34 +4577,30 @@ const Canvas = (function () {
       const snapOffsetX = snapped.x - rawX;
       const snapOffsetY = snapped.y - rawY;
 
-      // Move every element in the drag group, applying the same snap offset
-      Object.keys(dragGroupOrig).forEach(id => {
-        const orig = dragGroupOrig[id];
-        const el   = State.getElement(id);
-        let x      = snap(orig.x + dx) + snapOffsetX;
-        let y      = snap(orig.y + dy) + snapOffsetY;
-        if (el) {
-          const clamped = _clampPosition(x, y, el.width, el.height, el.rotation);
-          x = clamped.x;
-          y = clamped.y;
-        }
-        State.updateElementSilent(id, { x, y });
-        const dom  = _elDomMap.get(id)  // O(1) cache;
-        if (dom) {
-          // Compositor-only update during drag — no layout pass triggered
-          const el2 = State.getElement(id);
-          const resolved = (typeof CanvasFeatures !== 'undefined' && CanvasFeatures.resolveElement)
-            ? CanvasFeatures.resolveElement(el2) : el2;
-          if (resolved) {
-            resolved.x = x;
-            resolved.y = y;
-            dom.style.transform = _elBoxTransform(x, y, resolved);
-          }
-        }
+      // Use one translation for the selection: independently rounding/clamping each
+      // layer changes spacing, especially when their origins are off the grid.
+      let moveX = rawX + snapOffsetX - primaryOrig.x;
+      let moveY = rawY + snapOffsetY - primaryOrig.y;
+      const bounds=Object.values(dragGroupOrig).map(_visualBounds),fw=State.get('frameWidth')||1440;
+      const left=Math.min(...bounds.map(/** Read the selection's leftmost visual edge. */ box=>box.x1)),right=Math.max(...bounds.map(/** Read the selection's rightmost visual edge. */ box=>box.x2)),top=Math.min(...bounds.map(/** Read the selection's topmost visual edge. */ box=>box.y1));
+      moveX=Math.max(Math.min(0,-left),Math.min(moveX,Math.max(0,fw-right)));moveY=Math.max(Math.min(0,-top),moveY);
+      if (Math.abs(moveX - (snapped.x - primaryOrig.x)) > 0.01 || Math.abs(moveY - (snapped.y - primaryOrig.y)) > 0.01) _clearGuides();
+      const updates=[];
+      Object.keys(dragGroupOrig).forEach(/** Prepare only changed device axes for each unlocked selected layer. */ id=>{
+        const raw=State.getElement(id),current=_layoutEl(raw),orig=dragGroupOrig[id];if(!raw||raw.locked)return;
+        const patch={};if(Math.abs(orig.x+moveX-current.x)>.001)patch.x=orig.x+moveX;if(Math.abs(orig.y+moveY-current.y)>.001)patch.y=orig.y+moveY;
+        if(Object.keys(patch).length)updates.push({id,raw,patch});
+      });
+      if(!updates.length)return;
+      if(!dragChanged){State.pushHistory();dragChanged=true;}
+      updates.forEach(/** Apply one shared translation without changing base positions on smaller devices. */ ({id,raw,patch})=>{if(raw._groupChild)State.updateGroupChildSilent(id,patch);else State.updateElementSilent(id,patch);});
+      if(typeof CanvasFeatures!=='undefined')CanvasFeatures.invalidateAutoLayout();
+      Object.keys(dragGroupOrig).forEach(/** Refresh compositor transforms from current-device positions. */ id=>{
+        const dom=_elDomMap.get(id),resolved=_layoutEl(State.getElement(id));if(dom&&resolved)dom.style.transform=_elBoxTransform(resolved.x,resolved.y,resolved);
       });
 
       // Update status bar from primary dragged element
-      const primary = State.getElement(dragElId);
+      const primary = _layoutEl(State.getElement(dragElId));
       if (statusCoords && primary) {
         statusCoords.textContent = `X: ${Math.round(primary.x)} · Y: ${Math.round(primary.y)}`;
       }
@@ -4360,7 +4620,7 @@ const Canvas = (function () {
       const dy    = (e.clientY - resizeStart.y) / scale;
       applyResize(dx, dy);
       // Update status bar with new dimensions
-      const rel = State.getElement(resizeId);
+      const rel = _layoutEl(State.getElement(resizeId));
       if (statusCoords && rel) {
         statusCoords.textContent = `W: ${Math.round(rel.width)} · H: ${Math.round(rel.height)}`;
       }
@@ -4375,32 +4635,24 @@ const Canvas = (function () {
       });
     }
 
-    // Rotate
-    if (isRotating && rotateId) {
-      // Convert mouse position to surface space
-      const pos  = clientToSurface(e.clientX, e.clientY);
-      // Angle from element center to mouse, in degrees
-      const angleRad = Math.atan2(pos.y - rotateCenterY, pos.x - rotateCenterX);
-      let   deg      = angleRad * (180 / Math.PI) + 90; // +90 so handle starts at top
-
-      // Shift = snap to 15° increments
-      if (_shiftHeld) deg = Math.round(deg / 15) * 15;
-
-      // Normalise to [0, 360)
-      deg = ((deg % 360) + 360) % 360;
-
-      State.updateElementSilent(rotateId, { rotation: Math.round(deg) });
-
-      const rotEl = State.getElement(rotateId);
-      const rotDom = _elDomMap.get(rotateId);
-      if (rotDom && rotEl) {
-        rotDom.style.transform = _elBoxTransform(rotEl.x, rotEl.y, rotEl);
+    // Rotate around the current device's center, retaining the initial pointer offset.
+    if(isRotating&&rotateId){
+      const raw=State.getElement(rotateId),current=_layoutEl(raw);
+      if(!raw||raw.locked)return;
+      if(!rotateChanged&&Math.abs(e.clientX-rotateStart.x)+Math.abs(e.clientY-rotateStart.y)<.001)return;
+      const pos=clientToSurface(e.clientX,e.clientY),angle=Math.atan2(pos.y-rotateCenterY,pos.x-rotateCenterX)*180/Math.PI;
+      let deg=rotateOrigDeg+angle-rotateStartAngle;
+      if(_shiftHeld)deg=Math.round(deg/15)*15;
+      deg=((Math.round(deg)%360)+360)%360;
+      if(deg!==(Number(current.rotation)||0)){
+        if(!rotateChanged){State.pushHistory();rotateChanged=true;}
+        if(raw._groupChild)State.updateGroupChildSilent(rotateId,{rotation:deg});else State.updateElementSilent(rotateId,{rotation:deg});
+        if(typeof CanvasFeatures!=='undefined')CanvasFeatures.invalidateAutoLayout();
       }
-
-      if (statusCoords) statusCoords.textContent = `Rotation: ${Math.round(deg)}°`;
-
-      _paintDirty([rotateId]);
-      _positionSelChrome();
+      const resolved=_layoutEl(State.getElement(rotateId)),dom=_elDomMap.get(rotateId);
+      if(dom&&resolved)dom.style.transform=_elBoxTransform(resolved.x,resolved.y,resolved);
+      if(statusCoords)statusCoords.textContent='Rotation: '+deg+'°';
+      _paintDirty([rotateId]);_positionSelChrome();
     }
 
     // Drawing ghost
@@ -4421,60 +4673,39 @@ const Canvas = (function () {
     }
   }
 
+  /** Handle mouse up. Marks the document as changed. */
   function onMouseUp(e) {
+    if (dragScrollFrame) cancelAnimationFrame(dragScrollFrame);
+    dragScrollFrame = 0;
     if (isDragging && dragElId) {
       _clearGuides();
-      // History was pushed at drag start; only persist final coords here.
-      Object.keys(dragGroupOrig).forEach(id => {
-        const el = State.getElement(id);
-        if (el) {
-          _spatialRemove(id, dragGroupOrig[id]); // remove old position
-          State.updateElementSilent(id, { x: el.x, y: el.y });
-          _spatialAdd(id, el);                   // add new position
-        }
-      });
-      if (State.scheduleDirty) State.scheduleDirty();
-      else if (State.markDirty) State.markDirty();
-      // Trigger panel refresh via selectedElementId notification
-      State.set('selectedElementId', State.get('selectedElementId'));
-      if (dragEl) dragEl.style.cursor = '';
-      if (dragEl) dragEl.style.willChange = 'auto'; // release compositor layer
-      isDragging = false; dragEl = null; dragElId = null; dragGroupOrig = {};
+      if(dragChanged){
+        Object.keys(dragGroupOrig).forEach(/** Reindex the released device positions without writing desktop coordinates over them. */ id=>{const el=_layoutEl(State.getElement(id));if(el){_spatialRemove(id,dragGroupOrig[id]);_spatialAdd(id,el);}});
+        State.notifyElements();State.markDirty();renderAll();State.set('selectedElementId',State.get('selectedElementId'));
+      }
+      if(dragEl){dragEl.style.cursor='';dragEl.style.willChange='auto';}
+      isDragging=false;dragEl=null;dragElId=null;dragGroupOrig={};dragChanged=false;dragComposite=null;
     }
 
     if (isResizing && resizeId) {
       _clearGuides();
-      const el = State.getElement(resizeId);
-      if (el) {
-        State.updateElementSilent(resizeId, { x: el.x, y: el.y, width: el.width, height: el.height });
-        if (State.scheduleDirty) State.scheduleDirty();
-        else if (State.markDirty) State.markDirty();
-        State.set('selectedElementId', State.get('selectedElementId'));
+      if(resizeChanged){
+        // Pointer movement already wrote the correct device geometry; never copy base dimensions over it.
+        State.notifyElements();State.markDirty();
+        if(AutoLayout?.hugContainer&&State.get('activeBreakpointId')==='desktop'){
+          const target=State.getElement(resizeId);if(target?.autoLayout?.enabled&&target.alSizing==='hug')AutoLayout.hugContainer(resizeId);
+        }
+        renderAll();State.set('selectedElementId',State.get('selectedElementId'));
       }
-      if (AutoLayout && AutoLayout.hugContainer) {
-        State.getLayerOrder().forEach(function (id) {
-          const fe = State.getElement(id);
-          if (fe && fe.alSizing === 'hug' && fe.autoLayout && fe.autoLayout.enabled) {
-            AutoLayout.hugContainer(id);
-          }
-        });
-      }
-      const resEndDom = resizeId && _elDomMap.get(resizeId);  // O(1) cache
-      if (resEndDom) resEndDom.style.willChange = 'auto';
-      isResizing = false; resizeId = null;
+      const resEndDom=_elDomMap.get(resizeId);if(resEndDom)resEndDom.style.willChange='auto';
+      isResizing=false;resizeId=null;resizeChanged=false;
     }
 
-    if (isRotating && rotateId) {
-      const el = State.getElement(rotateId);
-      if (el) {
-        State.updateElement(rotateId, { rotation: el.rotation }); // commits to history
-      }
-      const rotEndDom = rotateId && _elDomMap.get(rotateId);
-      if (rotEndDom) rotEndDom.style.willChange = 'auto';
-      isRotating = false; rotateId = null;
-      document.body.classList.remove('is-rotating');
-      if (surface) surface.style.cursor = '';
-      _positionSelChrome();
+    if(isRotating&&rotateId){
+      if(rotateChanged){State.notifyElements();State.markDirty();renderAll();State.set('selectedElementId',State.get('selectedElementId'));}
+      const dom=_elDomMap.get(rotateId);if(dom)dom.style.willChange='auto';
+      isRotating=false;rotateId=null;rotateChanged=false;document.body.classList.remove('is-rotating');
+      if(surface)surface.style.cursor='';_positionSelChrome();
     }
 
     if (isDrawing) finishDraw(e);
@@ -4483,9 +4714,10 @@ const Canvas = (function () {
     isPanning = false;
   }
 
+  /** Apply resize. */
   function applyResize(dx, dy) {
-    const el = State.getElement(resizeId);
-    if (!el) return;
+    const raw=State.getElement(resizeId),el=_layoutEl(raw);
+    if(!el||raw.locked||Math.abs(dx)+Math.abs(dy)<.001)return;
     const local = _localDelta(dx, dy, el.rotation);
     dx = local.dx;
     dy = local.dy;
@@ -4529,6 +4761,10 @@ const Canvas = (function () {
     const clamped = _clampRect(x, y, width, height, el.rotation);
     x = clamped.x; y = clamped.y; width = clamped.width; height = clamped.height;
 
+    const values={x,y,width,height},patch={};
+    Object.keys(values).forEach(/** Do not pin untouched axes or dimensions on a narrower device. */ key=>{if(Math.abs(values[key]-el[key])>.001)patch[key]=values[key];});
+    if(!Object.keys(patch).length)return;
+    if(!resizeChanged){State.pushHistory();resizeChanged=true;}
     const dom = _elDomMap.get(resizeId)  // O(1) cache;
     if (dom) {
       const live = Object.assign({}, el, { x, y, width, height });
@@ -4537,14 +4773,18 @@ const Canvas = (function () {
       dom.style.setProperty('--el-h', height + 'px');
     }
 
-    // Silent mutate during drag (history pushed on mouseup via updateElement)
-    State.updateElementSilent(resizeId, { x, y, width, height });
+    // One snapshot per gesture; update effective flow before the next canvas paint.
+    if(raw._groupChild)State.updateGroupChildSilent(resizeId,patch);else State.updateElementSilent(resizeId,patch);
+    AutoLayout?.syncLayout?.(resizeId);
+    if(typeof CanvasFeatures!=='undefined')CanvasFeatures.invalidateAutoLayout();
+    _syncSurfaceHeight();
   }
 
 
   // ── Group edit mode ──────────────────────────
   let _groupOverlay = null;
 
+  /** Show group edit overlay. */
   function _showGroupEditOverlay(groupId) {
     _removeGroupEditOverlay();
     const group = State.getElement(groupId);
@@ -4574,11 +4814,11 @@ const Canvas = (function () {
       // right
       { left:x+width, top:y, width:fw-(x+width), height:height },
     ];
-    panels.forEach(p => {
+    panels.forEach(/** Update d.style.cssText from panels. */ p => {
       const d = document.createElement('div');
       d.style.cssText = `position:absolute;background:rgba(0,0,0,0.22);pointer-events:auto;
         left:${p.left}px;top:${p.top}px;width:${p.width}px;height:${p.height}px;`;
-      d.addEventListener('mousedown', e => {
+      d.addEventListener('mousedown', /** Handle mousedown for d; run e.stopPropagation and _exitGroupEditMode. */ e => {
         e.stopPropagation();
         _exitGroupEditMode();
       });
@@ -4600,18 +4840,22 @@ const Canvas = (function () {
     surface.appendChild(_groupOverlay);
   }
 
+  /** Remove group edit overlay. */
   function _removeGroupEditOverlay() {
     if (_groupOverlay) { _groupOverlay.remove(); _groupOverlay = null; }
   }
 
+  /** Exit group edit mode. */
   function _exitGroupEditMode() {
+    const frame=!!State.getActiveFrameEdit?.();
     _removeGroupEditOverlay();
     State.exitGroupEdit();
     renderAll();
-    UI.showToast('Exited group');
+    UI.showToast(frame?'Finished editing frame contents':'Exited group');
   }
 
   // ── Init ─────────────────────────────────────
+  /** Initialize the supplied value. */
   function init() {
     _initModules();
     viewport   = document.getElementById('canvas-viewport');
@@ -4720,7 +4964,7 @@ const Canvas = (function () {
     document.getElementById('btn-grid')?.classList.toggle('active', !!State.get('showGrid'));
     document.getElementById('btn-rulers')?.classList.toggle('active', !!State.get('showRulers'));
 
-    viewport.addEventListener('scroll', function () {
+    viewport.addEventListener('scroll', /** Handle scroll for viewport; run _syncRulers. */ function () {
       _syncRulers();
     }, { passive: true });
 
@@ -4728,28 +4972,28 @@ const Canvas = (function () {
     document.getElementById('btn-zoom-in') .addEventListener('click', zoomIn);
     document.getElementById('btn-zoom-out').addEventListener('click', zoomOut);
     document.getElementById('zoom-display').addEventListener('click', zoomReset);
-    viewport.addEventListener('wheel', function (e) {
+    viewport.addEventListener('wheel', /** Handle wheel for viewport; run e.preventDefault and viewport.getBoundingClientRect. */ function (e) {
       if (!e.ctrlKey && !e.metaKey) return;
       e.preventDefault();
       const rect = viewport.getBoundingClientRect();
-      const ox   = e.clientX - rect.left;
-      const oy   = e.clientY - rect.top;
-      setZoom(currentZoom + (e.deltaY > 0 ? -ZOOM_STEP : ZOOM_STEP), ox, oy);
+      const towardCursor = typeof Settings === 'undefined' || Settings.get('zoomTowardCursor') !== false;
+      const origin = towardCursor ? [e.clientX - rect.left, e.clientY - rect.top] : _zoomOrigin();
+      setZoom(currentZoom + (e.deltaY > 0 ? -_configuredZoomStep() : _configuredZoomStep()), origin[0], origin[1]);
     }, { passive: false });
 
     // Canvas toolbar
     document.getElementById('btn-grid')   .addEventListener('click', toggleGrid);
     document.getElementById('btn-rulers') .addEventListener('click', toggleRulers);
     document.getElementById('btn-snap')   .addEventListener('click', toggleSnap);
-    document.getElementById('btn-undo')   .addEventListener('click', () => { if (State.undo()) UI.showToast('Undo'); });
-    document.getElementById('btn-redo')   .addEventListener('click', () => { if (State.redo()) UI.showToast('Redo'); });
+    document.getElementById('btn-undo')   .addEventListener('click', /** Handle click for document.getElementById; run State.undo and UI.showToast. */ () => { if (State.undo()) UI.showToast('Undo'); });
+    document.getElementById('btn-redo')   .addEventListener('click', /** Handle click for document.getElementById; run State.redo and UI.showToast. */ () => { if (State.redo()) UI.showToast('Redo'); });
 
-    document.getElementById('frame-preset').addEventListener('change', function () {
+    document.getElementById('frame-preset').addEventListener('change', /** Handle change for document.getElementById; run applyFramePreset. */ function () {
       applyFramePreset(this.value);
     });
 
     // Surface mouse events
-    surface.addEventListener('mousedown', function (e) {
+    surface.addEventListener('mousedown', /** Handle mousedown for surface; run startPen and e.target.closest. */ function (e) {
       const tool = State.get('tool');
 
       if (tool === 'pen')      { startPen(e); return; }
@@ -4778,13 +5022,13 @@ const Canvas = (function () {
     });
 
     // Viewport culling on scroll (pan via scrollbars or inertia)
-    viewport.addEventListener('scroll', () => {
+    viewport.addEventListener('scroll', /** Handle scroll for viewport; run _syncViewportCulling and CanvasOverlay.scheduleRender. */ () => {
       _syncViewportCulling();
       if (globalThis.CanvasOverlay) CanvasOverlay.scheduleRender();
     }, { passive: true });
 
     // Middle mouse pan
-    viewport.addEventListener('mousedown', function (e) {
+    viewport.addEventListener('mousedown', /** Handle mousedown for viewport; run e.preventDefault. */ function (e) {
       if (e.button === 1) {
         isPanning = true;
         panStart  = { x: e.clientX, y: e.clientY };
@@ -4794,7 +5038,7 @@ const Canvas = (function () {
     });
 
     // Pen double-click to finish / close path
-    surface.addEventListener('dblclick', function (e) {
+    surface.addEventListener('dblclick', /** Handle dblclick for surface; run _removePenPreview and finishPen. */ function (e) {
       if (isPenMode) {
         // Double-click = finish path. If hovering first point, close it.
         _removePenPreview();
@@ -4808,13 +5052,14 @@ const Canvas = (function () {
     document.addEventListener('mouseup',   onMouseUp);
 
     // Context menu
-    ctxMenu.addEventListener('click', function (e) {
+    ctxMenu.addEventListener('click', /** Handle click for ctxMenu; run e.target.closest and handleContextAction. */ function (e) {
       const item = e.target.closest('.context-item');
       if (item && item.dataset.action) handleContextAction(item.dataset.action);
     });
-    document.addEventListener('click', function (e) {
+    document.addEventListener('click', /** Handle click for document; run ctxMenu.contains and hideContextMenu. */ function (e) {
       if (!ctxMenu.contains(e.target)) hideContextMenu();
     });
+    /** Handle canvas background context. */
     function _onCanvasBackgroundContext(ev) {
       if (ev.target.closest && ev.target.closest('.canvas-element')) return;
       if (ctxMenu.contains(ev.target)) return;
@@ -4825,7 +5070,7 @@ const Canvas = (function () {
     if (surface) surface.addEventListener('contextmenu', _onCanvasBackgroundContext);
     if (frame) frame.addEventListener('contextmenu', _onCanvasBackgroundContext);
     if (viewport) viewport.addEventListener('contextmenu', _onCanvasBackgroundContext);
-    document.addEventListener('contextmenu', function (e) {
+    document.addEventListener('contextmenu', /** Handle contextmenu for document; run ctxMenu.contains and e.target.closest. */ function (e) {
       if (ctxMenu.contains(e.target)) return;
       const onCanvas = e.target.closest && e.target.closest('#canvas-viewport, #canvas-frame, #canvas-surface, .canvas-element');
       if (onCanvas) return;
@@ -4834,14 +5079,14 @@ const Canvas = (function () {
 
 
     // ── Template drag-and-drop onto canvas (from sidebar Templates panel) ──
-    surface.addEventListener('dragover', e => {
+    surface.addEventListener('dragover', /** Handle dragover for surface; run e.preventDefault. */ e => {
       if (e.dataTransfer.types.includes('application/x-more-template')) {
         e.preventDefault();
         e.dataTransfer.dropEffect = 'copy';
         surface.style.outline = '3px dashed #4f46e5';
       }
     });
-    surface.addEventListener('drop', e => {
+    surface.addEventListener('drop', /** Handle drop for surface; run e.preventDefault and e.dataTransfer.getData. */ e => {
       if (!e.dataTransfer.types.includes('application/x-more-template')) return;
       e.preventDefault();
       surface.style.outline = '';
@@ -4853,12 +5098,13 @@ const Canvas = (function () {
         return;
       }
       if (!tpl) return;
+      if (tpl.format === 'native' && window.Templates) { window.Templates.use(tpl); return; }
       if (typeof window.TemplateChoicePopover !== 'undefined') {
         window.TemplateChoicePopover.show({
           tpl,
           x: e.clientX,
           y: e.clientY,
-          onEdit: function (t) {
+          onEdit: /** Handle edit. */ function (t) {
             if (typeof window.Templates !== 'undefined' && window.Templates.use) {
               window.Templates.use(t);
             }
@@ -4870,7 +5116,7 @@ const Canvas = (function () {
     });
 
     // ── SVG file drag-and-drop onto canvas ──────
-    surface.addEventListener('dragover', e => {
+    surface.addEventListener('dragover', /** Handle dragover for surface; run e.preventDefault. */ e => {
       const types = e.dataTransfer.types;
       const library = types && (types.includes('application/more-library') || types.includes('application/more-asset'));
       if (library || (types && types.includes('Files'))) {
@@ -4879,8 +5125,8 @@ const Canvas = (function () {
         surface.style.outline = '3px dashed #6366f1';
       }
     });
-    surface.addEventListener('dragleave', () => { surface.style.outline = ''; });
-    surface.addEventListener('drop', e => {
+    surface.addEventListener('dragleave', /** Handle dragleave for surface; update surface.style.outline. */ () => { surface.style.outline = ''; });
+    surface.addEventListener('drop', /** Handle drop for surface; run e.preventDefault and e.dataTransfer.getData. */ e => {
       e.preventDefault();
       surface.style.outline = '';
       const raw = e.dataTransfer.getData('application/more-library') || e.dataTransfer.getData('application/more-asset');
@@ -4905,10 +5151,10 @@ const Canvas = (function () {
           return;
         }
       }
-      const file = Array.from(e.dataTransfer.files || []).find(f => f.name.endsWith('.svg'));
+      const file = Array.from(e.dataTransfer.files || []).find(/** Compute ends with. */ f => f.name.endsWith('.svg'));
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = ev => {
+      reader.onload = /** Compute reader.onload. */ ev => {
         const svgText = ev.target.result;
         // Determine drop position in canvas coords
         const scale  = currentZoom / 100;
@@ -4937,8 +5183,11 @@ const Canvas = (function () {
     });
 
     // Keyboard shortcuts
-    document.addEventListener('keydown', function (e) {
+    document.addEventListener('keydown', /** Handle keydown for document; run e.preventDefault and State.getElement. */ function (e) {
       const tag = document.activeElement.tagName;
+      if(e.key==='Escape' && State.getActiveFrameEdit?.() && document.activeElement.contentEditable!=='true') {
+        document.activeElement.blur();_exitGroupEditMode();e.preventDefault();return;
+      }
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
       if (document.activeElement.contentEditable === 'true') return;
       if (_editingElementId) return; // suppress all shortcuts during text edit
@@ -4953,7 +5202,7 @@ const Canvas = (function () {
           const elId = State.get('selectedElementId');
           const el   = elId && State.getElement(elId);
           if (el && el.points && el.points.length > 2) {
-            const pts = el.points.filter((_, i) => i !== _penSelectedAnchor);
+            const pts = el.points.filter(/** Exclude matching i and pen selected anchor. */ (_, i) => i !== _penSelectedAnchor);
             State.updateElement(elId, { points: pts });
             _penSelectedAnchor = null;
             Canvas.renderAll();
@@ -5013,14 +5262,18 @@ const Canvas = (function () {
         e.preventDefault();
         const ids = State.getSelectedIds();
         if (ids.length === 0) return;
-        const copies = ids.map(id => State.duplicateElement(id)).filter(Boolean);
+        const copies = State.duplicateElements(ids);
         if (copies.length === 1) {
           selectElement(copies[0].id);
         } else if (copies.length > 1) {
-          State.setSelectedIds(copies.map(c => c.id));
+          State.setSelectedIds(copies.map(/** Select c.id. */ c => c.id));
           _syncSelectionHighlight();
         }
         return;
+      }
+
+      if(!ctrl&&e.shiftKey&&e.key.toLowerCase()==='a'&&window.AutoLayout){
+        e.preventDefault();AutoLayout.wrapSelection();return;
       }
 
       // Group (Ctrl+G) / Ungroup (Ctrl+Shift+G)
@@ -5054,22 +5307,23 @@ const Canvas = (function () {
       if (ctrl && e.key === 'c') {
         const ids = State.getSelectedIds();
         if (ids.length === 0) return;
-        _clipboard = ids.map(id => JSON.parse(JSON.stringify(State.getElement(id)))).filter(Boolean);
-        // Mirror to system clipboard as JSON so cross-tab paste works
-        try { navigator.clipboard?.writeText(JSON.stringify({ _moreClip: true, items: _clipboard })); } catch(_) {}
+        e.preventDefault();
+        _copySelection(ids);
         UI.showToast(_clipboard.length > 1 ? `Copied ${_clipboard.length} elements` : 'Copied');
         return;
       }
-      if (ctrl && e.key === 'v') {
+      if (ctrl && e.key.toLowerCase() === 'v') {
+        e.preventDefault();
+        const inPlace = e.shiftKey;
         // Try system clipboard first (handles cross-tab + image paste)
         if (navigator.clipboard?.read) {
-          navigator.clipboard.read().then(async items => {
+          navigator.clipboard.read().then(/** Continue the init workflow after completion. */ async items => {
             for (const item of items) {
               // Image paste from system clipboard
               if (item.types.includes('image/png') || item.types.includes('image/jpeg')) {
-                const mimeType = item.types.find(t => t.startsWith('image/'));
+                const mimeType = item.types.find(/** Compute starts with. */ t => t.startsWith('image/'));
                 const blob = await item.getType(mimeType);
-                const place = async function (src, w, h) {
+                const place = /** Compute place. */ async function (src, w, h) {
                   const maxW = 640;
                   const scale = (w && h) ? Math.min(1, maxW / w) : 1;
                   const el = State.addElement({
@@ -5090,7 +5344,7 @@ const Canvas = (function () {
                   } catch (_) { /* fall through */ }
                 }
                 const reader = new FileReader();
-                reader.onload = ev => { place(ev.target.result); };
+                reader.onload = /** Compute reader.onload. */ ev => { place(ev.target.result); };
                 reader.readAsDataURL(blob);
                 return;
               }
@@ -5101,16 +5355,18 @@ const Canvas = (function () {
                 try {
                   const parsed = JSON.parse(text);
                   if (parsed._moreClip && Array.isArray(parsed.items)) {
+                    if (JSON.stringify(_clipboard) !== JSON.stringify(parsed.items)) _pasteCount = 0;
                     _clipboard = parsed.items;
+                    _clipboardLinks = Array.isArray(parsed.links) ? parsed.links : [];
                   }
                 } catch(_) {}
               }
             }
             // Fall through to internal clipboard paste
-            _pasteFromClipboard();
-          }).catch(() => _pasteFromClipboard());
+            _pasteFromClipboard(inPlace);
+          }).catch(/** Handle a rejected init operation; run _pasteFromClipboard. */ () => _pasteFromClipboard(inPlace));
         } else {
-          _pasteFromClipboard();
+          _pasteFromClipboard(inPlace);
         }
         return;
       }
@@ -5118,26 +5374,15 @@ const Canvas = (function () {
       // Grid
       if (e.key === "'") { e.preventDefault(); toggleGrid(); return; }
 
-      // Arrow nudge
-      const selIds = State.getSelectedIds();
-      if (selIds.length > 0 && ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)) {
+      // Nudge from the active device's geometry, using one shared translation and history entry.
+      const selIds=State.getSelectedIds();
+      if(selIds.length&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key)){
+        if(document.activeElement.closest?.('.ww-disclosure[open]'))return;
         e.preventDefault();
-        const step = e.shiftKey
-          ? (typeof Settings !== 'undefined' ? Settings.get('nudgeLarge') || 10 : 10)
-          : (typeof Settings !== 'undefined' ? Settings.get('nudgeSmall') || 1  : 1);
-        const dx   = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0;
-        const dy   = e.key === 'ArrowUp'   ? -step : e.key === 'ArrowDown'  ? step : 0;
-        selIds.forEach(id => {
-          const el = State.getElement(id);
-          if (!el) return;
-          const clamped = _clampPosition(el.x + dx, el.y + dy, el.width, el.height, el.rotation);
-          if (el._groupChild) {
-            State.updateGroupChild(id, { x: clamped.x, y: clamped.y });
-          } else {
-            State.updateElement(id, { x: clamped.x, y: clamped.y });
-          }
-        });
-        return;
+        const configured=typeof Settings!=='undefined'?Settings.get(e.shiftKey?'nudgeLarge':'nudgeSmall'):null;
+        const step=Number(configured)>0?Number(configured):e.shiftKey?10:1;
+        const dx=e.key==='ArrowLeft'?-step:e.key==='ArrowRight'?step:0,dy=e.key==='ArrowUp'?-step:e.key==='ArrowDown'?step:0;
+        nudgeSelection(dx,dy,true);return;
       }
 
       // Tool shortcuts
@@ -5152,7 +5397,7 @@ const Canvas = (function () {
     // 'elementChanged' fires from updateElement(id, ...) and carries the element id.
     // We schedule a targeted dirty render instead of a full renderAll so that editing
     // a single element's properties doesn't re-style every element on the canvas.
-    State.on('elementChanged', id => {
+    State.on('elementChanged', /** Handle elementChanged for State; run _scheduleDirty. */ id => {
       _scheduleDirty(id);
       // Suppress the 'elements' event that follows — it would schedule a full render
       // and undo the targeted optimisation. We use a one-shot flag read by the
@@ -5162,7 +5407,7 @@ const Canvas = (function () {
 
     // 'elements' fires for ALL mutations (structural: add/delete/reorder AND single updates).
     // For single updates we already queued a dirty render above, so skip the full render.
-    State.on('elements', () => {
+    State.on('elements', /** Handle elements for State; run renderAll. */ () => {
       if (_suppressNextElementsRender) {
         _suppressNextElementsRender = false;
         return;
@@ -5173,7 +5418,7 @@ const Canvas = (function () {
     State.on('rawPageHtml', renderAll);
     State.on('rawPageHtmlDirty', renderAll);
     State.on('htmlResponsive', renderAll);
-    State.on('selectedElementId', () => {
+    State.on('selectedElementId', /** Handle selectedElementId for State; run _syncSelectionHighlight. */ () => {
       _syncSelectionHighlight();
     });
 
@@ -5182,21 +5427,23 @@ const Canvas = (function () {
     setZoom(100);
 
     let _bpResizeTimer = null;
-    window.addEventListener('resize', () => {
+    window.addEventListener('resize', /** Handle resize for window; run clearTimeout and setTimeout. */ () => {
       const bpId = State.get('activeBreakpointId') || 'desktop';
       if (bpId === 'desktop') return;
       clearTimeout(_bpResizeTimer);
-      _bpResizeTimer = setTimeout(() => applyBreakpointCanvasView(bpId), 120);
+      _bpResizeTimer = setTimeout(/** Defer applyBreakpointCanvasView until this scheduled callback. */ () => applyBreakpointCanvasView(bpId), 120);
     });
   }
 
   // ── Group / Ungroup public helpers ───────────────
+  /** Compute do group. */
   function doGroup() {
     const ids = State.getSelectedIds();
     if (ids.length < 2) { UI.showToast('Select 2+ elements to group'); return; }
     const group = State.groupElements(ids);
     if (group) { renderAll(); selectElement(group.id); UI.showToast('Grouped ' + ids.length + ' elements — Ctrl+Shift+G to ungroup'); }
   }
+  /** Compute do ungroup. */
   function doUngroup() {
     const id = State.get('selectedElementId');
     const el = id && State.getElement(id);
@@ -5205,14 +5452,17 @@ const Canvas = (function () {
     if (restored.length) { renderAll(); _syncSelectionHighlight(); UI.showToast('Ungrouped into ' + restored.length + ' elements'); }
   }
 
+  /** Check whether busy. */
   function isBusy() {
     return !!(isDragging || isResizing || isPanning);
   }
 
+  /** Compute esc attr. Returns the transformed text. */
   function _escAttr(s) {
     return String(s || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
   }
 
+  /** Commit live html. */
   function _commitLiveHtml(next) {
     State.set('rawPageHtml', next);
     State.set('rawPageHtmlDirty', false);
@@ -5228,10 +5478,11 @@ const Canvas = (function () {
     if (typeof CanvasPreview !== 'undefined' && CanvasPreview.syncNow) CanvasPreview.syncNow();
   }
 
+  /** Compute enable canvas videos. */
   function _enableCanvasVideos(html) {
     const source = String(html || '');
     if (!/<video\b/i.test(source)) return source;
-    const withAttrs = source.replace(/<video\b([^>]*)>/gi, function (_tag, attrs) {
+    const withAttrs = source.replace(/<video\b([^>]*)>/gi, /** Complete source.replace; run test. */ function (_tag, attrs) {
       let next = attrs || '';
       if (!/\bautoplay\b/i.test(next)) next += ' autoplay';
       if (!/\bmuted\b/i.test(next)) next += ' muted';
@@ -5245,20 +5496,22 @@ const Canvas = (function () {
     return withAttrs + boot;
   }
 
+  /** Paint video toggle. */
   function _paintVideoToggle(btn, video) {
     const paused = !video || video.paused;
     btn.textContent = paused ? 'Play' : 'Pause';
     btn.setAttribute('aria-label', paused ? 'Play video' : 'Pause video');
   }
 
+  /** Compute video fill background. Returns the value selected by the condition. */
   function _videoFillBackground(el) {
     if (!el) return '';
     if (el.fillType === 'linear' && el.gradient && el.gradient.stops) {
-      const stops = el.gradient.stops.map(function (s) { return s.color + ' ' + s.position + '%'; }).join(', ');
+      const stops = el.gradient.stops.map(/** Complete el.gradient.stops.map. */ function (s) { return s.color + ' ' + s.position + '%'; }).join(', ');
       return 'linear-gradient(' + (el.gradient.angle ?? 90) + 'deg, ' + stops + ')';
     }
     if (el.fillType === 'radial' && el.gradient && el.gradient.stops) {
-      const stops = el.gradient.stops.map(function (s) { return s.color + ' ' + s.position + '%'; }).join(', ');
+      const stops = el.gradient.stops.map(/** Complete el.gradient.stops.map. */ function (s) { return s.color + ' ' + s.position + '%'; }).join(', ');
       return 'radial-gradient(circle at center, ' + stops + ')';
     }
     const fill = el.fill || '';
@@ -5266,6 +5519,7 @@ const Canvas = (function () {
     return String(fill).indexOf('--') === 0 ? 'var(' + fill + ')' : fill;
   }
 
+  /** Apply canvas video chrome. */
   function _applyCanvasVideoChrome(inner, video, el) {
     const fill = _videoFillBackground(el);
     inner.style.background = fill || '#111';
@@ -5279,9 +5533,9 @@ const Canvas = (function () {
     const shadows = [];
     if (el.shadow && el.shadow.blur) shadows.push(el.shadow);
     if (el.shadows && el.shadows.length) {
-      el.shadows.forEach(function (s) { if (s.enabled !== false) shadows.push(s); });
+      el.shadows.forEach(/** Collect this entry in shadows. */ function (s) { if (s.enabled !== false) shadows.push(s); });
     }
-    inner.style.boxShadow = shadows.map(function (s) {
+    inner.style.boxShadow = shadows.map(/** Complete shadows.map. */ function (s) {
       return (s.inner ? 'inset ' : '') + s.x + 'px ' + s.y + 'px ' + s.blur + 'px ' + (s.spread || 0) + 'px ' + s.color;
     }).join(', ');
     if (el.clipMask === 'ellipse') inner.style.clipPath = 'ellipse(50% 50% at 50% 50%)';
@@ -5343,11 +5597,14 @@ const Canvas = (function () {
 
   // The paint overlay (z-index 4000) never leaves holes, so live DOM controls and
   // videos must stack above it or they vanish behind any painted frame.
+  /** Compute layer z. */
   function _layerZ(el, idx) {
+    if(el?.id===_editingElementId)return 4001;
     const live = !!el && (el.type === 'video' || (window.Forms && Forms.isFormType(el.type)));
     return idx + 1 + (live ? 4001 : 0);
   }
 
+  /** Mount canvas video. */
   function _mountCanvasVideo(inner, el) {
     let video = inner.querySelector('video.canvas-video');
     if (!video || video.dataset.src !== el.src) {
@@ -5370,19 +5627,19 @@ const Canvas = (function () {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'canvas-video-toggle';
-      btn.addEventListener('mousedown', function (e) {
+      btn.addEventListener('mousedown', /** Handle mousedown for btn; run e.preventDefault and e.stopPropagation. */ function (e) {
         e.preventDefault();
         e.stopPropagation();
       });
-      btn.addEventListener('click', function (e) {
+      btn.addEventListener('click', /** Handle click for btn; run e.preventDefault and e.stopPropagation. */ function (e) {
         e.preventDefault();
         e.stopPropagation();
         if (video.paused) {
           const pending = video.play();
           if (pending && pending.then) {
-            pending.then(function () {
+            pending.then(/** Continue the mount canvas video workflow after completion. */ function () {
               State.updateElement(el.id, { videoPaused: false });
-            }).catch(function () { _paintVideoToggle(btn, video); });
+            }).catch(/** Handle a rejected mount canvas video operation; run _paintVideoToggle. */ function () { _paintVideoToggle(btn, video); });
           }
         } else {
           video.pause();
@@ -5394,13 +5651,13 @@ const Canvas = (function () {
     }
     video.style.objectFit = el.imageFit || 'cover';
     const btn = inner.querySelector('.canvas-video-toggle');
-    video.onplay = function () { if (btn) _paintVideoToggle(btn, video); };
-    video.onpause = function () { if (btn) _paintVideoToggle(btn, video); };
+    video.onplay = /** Compute video.onplay. */ function () { if (btn) _paintVideoToggle(btn, video); };
+    video.onpause = /** Compute video.onpause. */ function () { if (btn) _paintVideoToggle(btn, video); };
     if (el.videoPaused) video.pause();
     else {
       const pending = video.play();
       if (pending && pending.catch) {
-        pending.catch(function () { if (btn) _paintVideoToggle(btn, video); });
+        pending.catch(/** Handle a rejected mount canvas video operation; run _paintVideoToggle. */ function () { if (btn) _paintVideoToggle(btn, video); });
       }
     }
     if (btn && !el.videoPaused && !video.paused) _paintVideoToggle(btn, video);
@@ -5490,19 +5747,19 @@ const Canvas = (function () {
   return {
     init, setZoom, zoomIn, zoomOut, zoomReset, zoomToFit, zoomToSelection,
     applyBreakpointCanvasView, suspendViewportCulling,
-    getZoom: () => currentZoom,   // exposed for sync.js cursor coordinate transform
+    getZoom: /** Read zoom. Returns current zoom. */ () => currentZoom,   // exposed for sync.js cursor coordinate transform
     getViewportBounds: _getViewportBounds, // exposed for canvas-overlay culling
-    selectElement, selectAllElements, toggleGrid, toggleRulers, setRulers,
+    selectElement, editFrameContents, selectAllElements, toggleGrid, toggleRulers, setRulers,
     renderAll, renderElement, markDirty, invalidatePassthrough, convertPassthroughToLayers,
     restorePassthroughHtml, placeImage,
     isPassthroughMode: _isPassthroughMode,
     isBusy,
-    align, distribute,
+    align, distribute, nudgeSelection, scaleSelection, fitTextHeight,
     doGroup, doUngroup,
     enterPenEditMode,
     exitGroupEdit:   _exitGroupEditMode,
-    isEditing:       () => !!_editingElementId,
-    _syncHighlight:  () => _syncSelectionHighlight(),
+    isEditing:       /** Check whether editing. */ () => !!_editingElementId,
+    _syncHighlight:  /** Synchronize highlight. Returns the result of _syncSelectionHighlight. */ () => _syncSelectionHighlight(),
     replayMotion,
     _promptImageFile,
     _promptLottieFile,

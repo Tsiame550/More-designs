@@ -1,8 +1,9 @@
 /** cookie-consent.js — GDPR cookie banner (marketing + essential) */
-(function () {
+(/** Initialize the cookie consent module in its private scope. */ function () {
   const KEY = 'more_cookie_consent';
   if (localStorage.getItem(KEY)) return;
 
+  /** Set consent. Updates browser storage. */
   function setConsent(level) {
     localStorage.setItem(KEY, level);
     bar.remove();
@@ -18,6 +19,6 @@
     '<button type="button" id="cc-accept">Accept all</button>' +
     '<button type="button" id="cc-essential">Essential only</button>';
   document.body.appendChild(bar);
-  document.getElementById('cc-accept').onclick = function () { setConsent('all'); };
-  document.getElementById('cc-essential').onclick = function () { setConsent('essential'); };
+  document.getElementById('cc-accept').onclick = /** Compute document.get element by id.onclick. */ function () { setConsent('all'); };
+  document.getElementById('cc-essential').onclick = /** Compute document.get element by id.onclick. */ function () { setConsent('essential'); };
 })();

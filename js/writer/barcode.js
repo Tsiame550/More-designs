@@ -1,7 +1,7 @@
 /**
  * writer/barcode.js — Code 128B SVG barcodes. No network.
  */
-const WriterBarcode = (() => {
+const WriterBarcode = (/** Initialize the barcode module in its private scope. */ () => {
   'use strict';
 
   /* 0–102 data, 103 StartA, 104 StartB, 105 StartC, 106 Stop (13 modules) */
@@ -34,12 +34,14 @@ const WriterBarcode = (() => {
   const STOP = 106;
   const MAX_LEN = 48;
 
+  /** Compute code of. */
   function codeOf(ch) {
     const c = ch.charCodeAt(0);
     if (c >= 32 && c <= 127) return c - 32;
     return -1;
   }
 
+  /** Sanitize text. */
   function sanitize(text) {
     let s = String(text || '').slice(0, MAX_LEN);
     let out = '';
@@ -50,6 +52,7 @@ const WriterBarcode = (() => {
     return out || '0';
   }
 
+  /** Encode text. Returns an object containing value, codes, bits. */
   function encode(text) {
     const value = sanitize(text);
     const codes = [START_B];
@@ -59,11 +62,12 @@ const WriterBarcode = (() => {
     codes.push(sum % 103);
     codes.push(STOP);
     let bits = '';
-    codes.forEach(function (c) { bits += PAT[c]; });
+    codes.forEach(/** Update bits from codes. */ function (c) { bits += PAT[c]; });
     bits += '11';
     return { value: value, codes: codes, bits: bits };
   }
 
+  /** Convert to svg. Returns an object containing svg, value, width, height, format. */
   function toSvg(text, opts) {
     opts = opts || {};
     const enc = encode(text);
@@ -93,6 +97,7 @@ const WriterBarcode = (() => {
     return { svg: svg, value: enc.value, width: width, height: svgH, format: 'code128' };
   }
 
+  /** Escape text before inserting it into generated markup. Returns the transformed text. */
   function esc(s) {
     return String(s || '')
       .replace(/&/g, '&amp;')

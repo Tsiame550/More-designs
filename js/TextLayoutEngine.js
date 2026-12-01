@@ -15,7 +15,7 @@
  *   - Serialization support for codegen
  */
 
-const TextLayoutEngine = (function() {
+const TextLayoutEngine = (/** Initialize the Text Layout Engine module in its private scope. */ function() {
   'use strict';
 
   // ── Configuration ────────────────────────────────────────────────────────
@@ -40,10 +40,11 @@ const TextLayoutEngine = (function() {
   let _fontsReadyPromise = null;
   let _fontsLoaded = false;
 
+  /** Ensure fonts ready. Returns fonts ready promise. */
   async function _ensureFontsReady() {
     if (_fontsLoaded) return true;
     if (!_fontsReadyPromise) {
-      _fontsReadyPromise = (async () => {
+      _fontsReadyPromise = (/** Initialize the local _ensureFontsReady subtask immediately. */ async () => {
         try {
           if (document && document.fonts && document.fonts.ready) {
             await document.fonts.ready;
@@ -61,6 +62,7 @@ const TextLayoutEngine = (function() {
   }
 
   // Wait for specific font family to load (more precise than document.fonts.ready)
+  /** Ensure font family loaded. */
   async function _ensureFontFamilyLoaded(fontFamily) {
     if (!document || !document.fonts || !document.fonts.load) return;
     try {
@@ -71,17 +73,20 @@ const TextLayoutEngine = (function() {
   }
 
   // ── Cache Management ────────────────────────────────────────────────────
+  /** Read cache key. */
   function _getCacheKey(text, fontFamily, fontSize, letterSpacing, fontWeight, fontStyle, maxWidth) {
     return `${text}|${fontFamily}|${fontSize}|${letterSpacing}|${fontWeight}|${fontStyle}|${maxWidth ?? 'inf'}`;
   }
 
+  /** Set cache. */
   function _setCache(key, value) {
     _measureCache.set(key, { value, timestamp: Date.now() });
     // Clear cache after 10 seconds to allow font loading to update metrics
     if (_cacheTimeout) clearTimeout(_cacheTimeout);
-    _cacheTimeout = setTimeout(() => _clearCache(), 10000);
+    _cacheTimeout = setTimeout(/** Defer _clearCache until this scheduled callback. */ () => _clearCache(), 10000);
   }
 
+  /** Read cache. */
   function _getCache(key) {
     const entry = _measureCache.get(key);
     if (entry && Date.now() - entry.timestamp < 10000) {
@@ -91,6 +96,7 @@ const TextLayoutEngine = (function() {
     return null;
   }
 
+  /** Clear cache. */
   function _clearCache() {
     _measureCache.clear();
     if (_cacheTimeout) {
@@ -103,6 +109,7 @@ const TextLayoutEngine = (function() {
   let _measureCanvas = null;
   let _measureCtx = null;
 
+  /** Read measure context. */
   function _getMeasureContext() {
     if (_measureCtx) return _measureCtx;
     try {
@@ -116,6 +123,7 @@ const TextLayoutEngine = (function() {
 
   // ── Single Line Width Measurement ───────────────────────────────────────
   // Uses Canvas 2D API when available, falls back to DOM or estimation
+  /** Measure text width. Returns width. */
   function measureTextWidth(text, options = {}) {
     const {
       fontFamily = DEFAULTS.fontFamily,
@@ -177,6 +185,7 @@ const TextLayoutEngine = (function() {
 
   // ── Multi-line Text Processing ─────────────────────────────────────────
   // Splits text into lines based on maxWidth and word boundaries
+  /** Wrap text. Returns lines. */
   function wrapText(text, options = {}) {
     const {
       maxWidth = DEFAULTS.maxWidth,
@@ -230,6 +239,7 @@ const TextLayoutEngine = (function() {
 
   // ── Core Layout Calculation ────────────────────────────────────────────
   // Returns exact coordinates for text placement
+  /** Calculate layout. Returns an object containing drawX, drawY, totalWidth, totalHeight, lines, lineCount. */
   function calculateLayout(text, box, options = {}) {
     const {
       fontFamily = DEFAULTS.fontFamily,
@@ -257,7 +267,7 @@ const TextLayoutEngine = (function() {
       totalHeight = lines.length * (fontSize * lineHeight);
     } else {
       const singleWidth = ctx
-        ? (() => {
+        ? (/** Initialize the local calculateLayout subtask immediately. */ () => {
             ctx.font = `${fontStyle} ${fontWeight} ${fontSize}px ${fontFamily}`;
             return ctx.measureText(text).width;
           })()
@@ -267,7 +277,7 @@ const TextLayoutEngine = (function() {
     }
 
     // Horizontal positioning
-    const contentWidth = Math.max(...lines.map(l => l.width));
+    const contentWidth = Math.max(...lines.map(/** Select l.width. */ l => l.width));
     let drawX;
 
     switch (textAlign) {
@@ -290,7 +300,7 @@ const TextLayoutEngine = (function() {
     const drawY = box.y + padding.top;
 
     // For multi-line, return per-line coordinates
-    const lineLayouts = lines.map((line, index) => ({
+    const lineLayouts = lines.map(/** Build a result with text, width, x, y. */ (line, index) => ({
       text: line.text,
       width: line.width,
       x: drawX,
@@ -309,6 +319,7 @@ const TextLayoutEngine = (function() {
 
   // ── Canvas-Specific Layout (with baseline support) ─────────────────────
   // For Canvas 2D rendering with textBaseline = 'middle' or 'top'
+  /** Calculate canvas layout. Returns an object containing lines, offsetY. */
   function calculateCanvasLayout(text, box, options = {}) {
     const {
       textBaseline = 'top', // 'top', 'middle', 'bottom'
@@ -336,7 +347,7 @@ const TextLayoutEngine = (function() {
 
     return {
       ...layout,
-      lines: layout.lines.map(line => ({
+      lines: layout.lines.map(/** Build a result with y. */ line => ({
         ...line,
         y: line.y + offsetY,
       })),
@@ -345,6 +356,7 @@ const TextLayoutEngine = (function() {
   }
 
   // ── DOM/CSS Layout (no baseline, uses CSS top/left) ────────────────────
+  /** Calculate dom layout. Returns layout. */
   function calculateDOMLayout(text, box, options = {}) {
     const layout = calculateLayout(text, box, options);
     // DOM uses top-left origin, no baseline adjustment needed
@@ -353,6 +365,7 @@ const TextLayoutEngine = (function() {
 
   // ── Codegen Serialization ──────────────────────────────────────────────
   // Generates CSS classes or inline styles from pre-calculated layout
+  /** Generate css text styles. Returns lines. */
   function generateCSSTextStyles(element, layout = null) {
     const {
       fontFamily = DEFAULTS.fontFamily,
@@ -400,6 +413,7 @@ const TextLayoutEngine = (function() {
 
   // ── React Native / Expo layout helpers ─────────────────────────────────
   // For future mobile export support
+  /** Calculate react native layout. Returns an object containing text, textAlign, fontSize, fontWeight, lineHeight, letterSpacing. */
   function calculateReactNativeLayout(text, box, options = {}) {
     const layout = calculateLayout(text, box, options);
     return {
@@ -437,7 +451,7 @@ const TextLayoutEngine = (function() {
     clearCache: _clearCache,
 
     // Utilities
-    buildVariationSettings: (el) => {
+    buildVariationSettings: /** Build variation settings. Returns the value selected by the condition. */ (el) => {
       if (!el || !el.variationAxes) return 'normal';
       const axes = el.variationAxes;
       const parts = [];

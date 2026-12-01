@@ -1,9 +1,8 @@
 /**
- * textstyles.js — DIAGNOSTIC VERSION
- * If you see a red panel, the file loaded. If blank, file not replaced.
+ * textstyles.js — Reusable typography styles and inline text formatting.
  */
 
-const TextStyles = (() => {
+const TextStyles = (/** Initialize the textstyles module in its private scope. */ () => {
 
   const STYLE_DEFAULTS = {
     fontFamily: 'Inter, system-ui', fontSize: 16, fontWeight: 400,
@@ -23,86 +22,86 @@ const TextStyles = (() => {
     { id: 'ts-code',    name: 'Code',         fontSize: 13, fontWeight: 400, lineHeight: 1.6, fontFamily: 'DM Mono, monospace', tags: ['code'] },
   ];
 
+  /** Read styles. */
   function _getStyles() { return State.get('textStyles') || []; }
+  /** Resolve s. Returns a merged object. */
   function _resolve(s)  { return Object.assign({}, STYLE_DEFAULTS, s); }
+  /** Generate id. */
   function _genId()     { return 'ts-' + Date.now().toString(36) + Math.random().toString(36).slice(2,5); }
+  /** Escape text before inserting it into generated markup. Returns the transformed text. */
   function _esc(s)      { return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 
+  /** Compute weight label. */
   function _weightLabel(w) {
     return ({100:'Thin',200:'ExLight',300:'Light',400:'Regular',500:'Medium',600:'SemiBold',700:'Bold',800:'ExBold',900:'Black'})[w] || w;
   }
 
-  // ── CRUD ──────────────────────────────────────────────────────────────────
+  const STYLE_KEYS=['fontFamily','fontSize','fontWeight','lineHeight','letterSpacing','textColor','textAlign','italic','underline','strikethrough','textTransform'];
+  /** Compute rows. Returns result. */
+  function _rows() {
+    const result=[];const walk=/** Walk nodes and input. Returns the result of nodes.forEach. */ (nodes,locked=false)=>nodes.forEach(/** Apply walk to this entry. */ node=>{const blocked=locked||node.locked;result.push({node,locked:blocked});walk(node.children||[],blocked);});walk(Object.values(State.peekElements()));return result;
+  }
+  /** Commit change and input. Records undo history and marks the document as changed. */
+  function _commit(change,definitions=false) {
+    State.pushHistory(definitions?{includeTextStyles:true}:undefined);
+    State.runWithoutHistory(change);State.set('textStylesTs',(State.get('textStylesTs')||0)+1);State.notifyElements();State.markDirty();
+    if(typeof Canvas!=='undefined')Canvas.renderAll();
+  }
+  /** Compute style props. Returns the result of Object.fromEntries. */
+  function _styleProps(input) {
+    return Object.fromEntries(Object.entries(input||{}).filter(/** Exclude matching value and undefined and check membership in. */ ([key,value])=>value!==undefined&&[...STYLE_KEYS,'name','tags'].includes(key)));
+  }
 
+  /** Create style. Returns id from style. */
   function createStyle(partial) {
-    partial = partial || {};
-    var styles = _getStyles();
-    var s = Object.assign({}, STYLE_DEFAULTS, { id: _genId(), name: 'Style ' + (styles.length + 1) }, partial);
-    State.set('textStyles', styles.concat([s]));
-    State.set('textStylesTs', Date.now());
-    return s.id;
+    const style={...STYLE_DEFAULTS,..._styleProps(partial),id:_genId(),name:partial?.name||'Style '+(_getStyles().length+1)};
+    _commit(/** Complete _commit; set the supplied value. */ ()=>State.set('textStyles',_getStyles().concat([style])),true);return style.id;
   }
-
-  function updateStyle(id, props) {
-    State.set('textStyles', _getStyles().map(function(s){ return s.id===id ? Object.assign({},s,props) : s; }));
-    State.set('textStylesTs', Date.now());
-    // Only push the props that changed to linked elements — don't do a full
-    // applyStyle() which would overwrite manual overrides (e.g. a custom color)
-    var styleProps = ['fontFamily','fontSize','fontWeight','lineHeight','letterSpacing',
-      'textColor','textAlign','italic','underline','strikethrough','textTransform'];
-    var changedStyleProps = Object.keys(props).filter(function(k){ return styleProps.indexOf(k) !== -1; });
-    if (changedStyleProps.length) {
-      getUsages(id).forEach(function(el){
-        var update = {};
-        changedStyleProps.forEach(function(k){ update[k] = props[k]; });
-        State.updateElement(el.id, update);
-      });
-    }
+  /** Update style. */
+  function updateStyle(id,props) {
+    const original=getStyle(id);if(!original)return;
+    const patch=_styleProps(props),prior=_resolve(original),changed=STYLE_KEYS.filter(/** Complete STYLE_KEYS.filter. */ key=>key in patch&&patch[key]!==prior[key]);
+    _commit(/** Complete _commit; run _getStyles and getUsages. */ ()=>{
+      State.set('textStyles',_getStyles().map(/** Build a result with or reuse style. */ style=>style.id===id?{...style,...patch}:style));
+      for(const node of getUsages(id))for(const key of changed){
+        // A differing local value is a manual override, so retain it.
+        if(node[key]===undefined||node[key]===prior[key]){node[key]=patch[key];if(key==='textColor')node.preserveTextColor=true;}
+      }
+    },true);
   }
-
+  /** Delete style. */
   function deleteStyle(id) {
-    State.set('textStyles', _getStyles().filter(function(s){ return s.id!==id; }));
-    Object.values(State.peekElements()).forEach(function(el){
-      if (el.textStyleId===id) State.updateElementSilent(el.id, {textStyleId:null});
-    });
-    State.set('textStylesTs', Date.now());
+    if(!getStyle(id))return;
+    _commit(/** Complete _commit; run _getStyles and getUsages. */ ()=>{State.set('textStyles',_getStyles().filter(/** Exclude matching style.id and id. */ style=>style.id!==id));getUsages(id).forEach(/** Update node.textStyleId from getUsages. */ node=>node.textStyleId=null);},true);
   }
-
+  /** Duplicate style. Returns the result of createStyle. */
   function duplicateStyle(id) {
-    var src = _getStyles().find(function(s){ return s.id===id; });
-    if (!src) return;
-    var clone = Object.assign({}, src, { id: _genId(), name: src.name + ' Copy' });
-    State.set('textStyles', _getStyles().concat([clone]));
-    State.set('textStylesTs', Date.now());
-    return clone.id;
+    const source=getStyle(id);if(!source)return;
+    return createStyle({...source,name:source.name+' Copy'});
+  }
+  /** Read style. */
+  function getStyle(id) {return _getStyles().find(/** Match style.id to id. */ style=>style.id===id)||null;}
+  /** Read usages. Returns a derived array. */
+  function getUsages(id) {return _rows().map(/** Select row.node. */ row=>row.node).filter(/** Match node.text style id to id. */ node=>node.textStyleId===id);}
+  /** Compute targets. Returns a derived array. */
+  function _targets(elementIds) {
+    const ids=new Set(Array.isArray(elementIds)?elementIds:[elementIds]);
+    return _rows().filter(/** Check membership in ids and exclude row.locked and check row.node.type against text or trim the supplied value. */ row=>ids.has(row.node.id)&&!row.locked&&(row.node.type==='text'||row.node.text?.trim())).map(/** Select row.node. */ row=>row.node);
+  }
+  /** Apply style. */
+  function applyStyle(elementIds,styleId) {
+    const style=getStyle(styleId);if(!style)return;
+    const targets=_targets(elementIds).filter(/** Exclude matching node.text style id and style id. */ node=>node.textStyleId!==styleId);if(!targets.length)return;
+    const values=_resolve(style);
+    _commit(/** Complete _commit; compute for each. */ ()=>targets.forEach(/** Update node.textStyleId, node.preserveTextColor from targets. */ node=>{node.textStyleId=styleId;STYLE_KEYS.forEach(/** Update node.key from STYLE_KEYS. */ key=>node[key]=values[key]);node.preserveTextColor=true;}));
+  }
+  /** Detach style. */
+  function detachStyle(elementIds) {
+    const targets=_targets(elementIds).filter(/** Select node.text style id. */ node=>node.textStyleId);if(!targets.length)return;
+    _commit(/** Complete _commit; compute for each. */ ()=>targets.forEach(/** Update node.textStyleId from targets. */ node=>node.textStyleId=null));
   }
 
-  function getStyle(id)    { return _getStyles().find(function(s){ return s.id===id; }) || null; }
-  function getUsages(sid)  { return Object.values(State.peekElements()).filter(function(el){ return el.textStyleId===sid; }); }
-
-  function applyStyle(elementId, styleId) {
-    var style = getStyle(styleId); if (!style) return;
-    var r = _resolve(style);
-    var el = State.getElement(elementId);
-    var alreadyLinked = el && el.textStyleId === styleId;
-    // If already linked, this is a re-apply — only push style props,
-    // but preserve any per-element overrides the user set manually.
-    // If freshly applying, push everything from the style.
-    if (alreadyLinked) {
-      // Don't overwrite — just mark linked
-      State.updateElement(elementId, { textStyleId: styleId });
-    } else {
-      State.updateElement(elementId, {
-        textStyleId:styleId, fontFamily:r.fontFamily, fontSize:r.fontSize,
-        fontWeight:r.fontWeight, lineHeight:r.lineHeight, letterSpacing:r.letterSpacing,
-        textColor:r.textColor, textAlign:r.textAlign, italic:r.italic,
-        underline:r.underline, strikethrough:r.strikethrough, textTransform:r.textTransform,
-      });
-    }
-  }
-
-  function detachStyle(elementId) { State.updateElement(elementId, {textStyleId:null}); }
-
+  /** Push overrides to style. */
   function pushOverridesToStyle(elementId) {
     var el = State.getElement(elementId); if (!el||!el.textStyleId) return;
     updateStyle(el.textStyleId, {
@@ -113,56 +112,66 @@ const TextStyles = (() => {
     });
   }
 
+  /** Build segments. Returns a derived array. */
   function buildSegments(el) {
-    var text = el.text||'', spans = (el.textSpans||[]).filter(function(s){return s.start<text.length;});
+    var text = el.text||'', spans = (el.textSpans||[]).filter(/** Complete filter. */ function(s){return s.start<text.length;});
     if (!spans.length) return [{text:text,props:{}}];
     var pts = new Set([0,text.length]);
-    spans.forEach(function(s){pts.add(s.start);pts.add(Math.min(s.end,text.length));});
-    var sorted = Array.from(pts).sort(function(a,b){return a-b;});
-    return sorted.slice(0,-1).map(function(pt,i){
+    spans.forEach(/** Apply pts.add to this entry. */ function(s){pts.add(s.start);pts.add(Math.min(s.end,text.length));});
+    var sorted = Array.from(pts).sort(/** Compare a with b. */ function(a,b){return a-b;});
+    return sorted.slice(0,-1).map(/** Build a result with text, props. */ function(pt,i){
       var end=sorted[i+1], props={};
-      spans.forEach(function(s){if(s.start<=pt&&s.end>=end)Object.assign(props,s);});
+      spans.forEach(/** Visit each entry while preparing build segments. */ function(s){if(s.start<=pt&&s.end>=end)Object.assign(props,s);});
       return {text:text.slice(pt,end),props:props};
-    }).filter(function(seg){return seg.text.length>0;});
+    }).filter(/** Check seg.text.length against 0. */ function(seg){return seg.text.length>0;});
   }
 
+  /** Read spans. */
   function getSpans(elementId) { var el=State.getElement(elementId); return (el&&el.textSpans)||[]; }
-  function setSpans(elementId, spans) { State.updateElement(elementId,{textSpans:spans.filter(function(s){return s.end>s.start;}).sort(function(a,b){return a.start-b.start;})}); }
+  /** Set spans. */
+  function setSpans(elementId, spans) { State.updateElement(elementId,{textSpans:spans.filter(/** Complete spans.filter. */ function(s){return s.end>s.start;}).sort(/** Compare a.start with b.start. */ function(a,b){return a.start-b.start;})}); }
+  /** Add span. */
   function addSpan(elementId, sp) {
     var existing = getSpans(elementId);
     // Collect all style props from any overlapping spans, then overlay new props on top
     var inheritedProps = {};
     var styleKeys = ['bold','italic','underline','strike','code','color','fontSize'];
-    existing.forEach(function(s) {
+    existing.forEach(/** Visit each entry while preparing add span. */ function(s) {
       if (s.start < sp.end && s.end > sp.start) {
-        styleKeys.forEach(function(k){ if (s[k] !== undefined) inheritedProps[k] = s[k]; });
+        styleKeys.forEach(/** Update inheritedProps.k from styleKeys. */ function(k){ if (s[k] !== undefined) inheritedProps[k] = s[k]; });
       }
     });
     // Merged span = inherited props + new props (new wins), clipping out old spans first
     var merged = Object.assign({id:_genId()}, inheritedProps, sp);
     setSpans(elementId, _clipSpans(existing, sp.start, sp.end).concat([merged]));
   }
+  /** Clear spans. */
   function clearSpans(elementId, s, e) { setSpans(elementId, _clipSpans(getSpans(elementId),s,e)); }
+  /** Notify text selection. */
   function notifyTextSelection(elementId, start, end) { _spanSel = {elementId:elementId,start:start,end:end}; }
 
+  /** Compute clip spans. Returns out. */
   function _clipSpans(spans, s, e) {
     var out=[];
-    spans.forEach(function(sp){
+    spans.forEach(/** Collect this entry in out. */ function(sp){
       if(sp.end<=s||sp.start>=e){out.push(sp);}
       else{if(sp.start<s)out.push(Object.assign({},sp,{end:s}));if(sp.end>e)out.push(Object.assign({},sp,{start:e}));}
     });
     return out;
   }
 
+  /** Export as css. Returns the result of _getStyles.map.join. */
   function exportAsCSS() {
-    return _getStyles().map(function(s){
+    return _getStyles().map(/** Complete _getStyles.map; run _resolve and s.name.toLowerCase. */ function(s){
       var r=_resolve(s), cls='.'+s.name.toLowerCase().replace(/\s+/g,'-');
       return cls+' {\n  font-size: '+r.fontSize+'px;\n  font-weight: '+r.fontWeight+';\n  line-height: '+r.lineHeight+';\n  font-family: '+r.fontFamily+';\n}';
     }).join('\n\n');
   }
 
+  /** Export as tailwind config. */
   function exportAsTailwindConfig() { return '// Tailwind config export\nmodule.exports = {};'; }
-  function getStylesForTag(tag) { return _getStyles().filter(function(s){return (s.tags||[]).includes(tag);}); }
+  /** Read styles for tag. Returns a derived array. */
+  function getStylesForTag(tag) { return _getStyles().filter(/** Check membership in. */ function(s){return (s.tags||[]).includes(tag);}); }
 
   // ── Panel ─────────────────────────────────────────────────────────────────
 
@@ -171,13 +180,14 @@ const TextStyles = (() => {
   var _activeTab = 'styles';
   var _spanSel  = null;
 
+  /** Render the supplied value. */
   function render() {
     var panel = document.getElementById('panel-textstyles');
     if (!panel) { console.warn('[TextStyles] panel-textstyles not found'); return; }
 
-    console.log('[TextStyles] render() called, styles:', _getStyles().length);
 
     var styles = _getStyles();
+    if(_editing&&!styles.some(/** Match style.id to editing. */ style=>style.id===_editing))_editing=null;
     var selId  = State.get('selectedElementId');
     var el     = selId ? State.getElement(selId) : null;
 
@@ -190,18 +200,19 @@ const TextStyles = (() => {
     }
   }
 
+  /** Build html. */
   function _buildHTML(styles, el) {
     var q = _search.toLowerCase().trim();
     var filtered = styles;
     if (q) {
       filtered = q[0]==='#'
-        ? styles.filter(function(s){return (s.tags||[]).some(function(t){return t.includes(q.slice(1));});})
-        : styles.filter(function(s){return s.name.toLowerCase().includes(q);});
+        ? styles.filter(/** Compute some. */ function(s){return (s.tags||[]).some(/** Check membership in t. */ function(t){return t.includes(q.slice(1));});})
+        : styles.filter(/** Check membership in s.name.to lower case. */ function(s){return s.name.toLowerCase().includes(q);});
     }
 
     // ── header ──
     var isText = !!(el && (el.type==='text' || (el.text&&el.text.trim())));
-    var tabStyles = function(tab) {
+    var tabStyles = /** Compute tab styles. Returns the value selected by the condition. */ function(tab) {
       return _activeTab===tab
         ? 'flex:1;padding:5px 8px;font-size:11px;font-weight:600;border-radius:5px;border:1px solid var(--border);background:var(--surface-2);color:var(--text-primary);cursor:pointer;'
         : 'flex:1;padding:5px 8px;font-size:11px;font-weight:400;border-radius:5px;border:1px solid var(--border);background:transparent;color:var(--text-secondary);cursor:pointer;';
@@ -237,14 +248,14 @@ const TextStyles = (() => {
       } else {
         // Group by first tag
         var groups = {}, order = [];
-        filtered.forEach(function(s){
+        filtered.forEach(/** Update groups.t from filtered. */ function(s){
           var t = (s.tags&&s.tags[0])||'other';
           if (!groups[t]) { groups[t]=[]; order.push(t); }
           groups[t].push(s);
         });
-        order.forEach(function(tag){
+        order.forEach(/** Update html from order. */ function(tag){
           html += '<div style="font-size:10px;font-weight:600;letter-spacing:0.07em;text-transform:uppercase;color:var(--text-tertiary);margin:12px 0 5px;">'+_esc(tag)+'</div>';
-          groups[tag].forEach(function(s){ html += _buildCard(s, el); });
+          groups[tag].forEach(/** Update html from groups.tag. */ function(s){ html += _buildCard(s, el); });
         });
       }
 
@@ -260,6 +271,7 @@ const TextStyles = (() => {
     return '<div style="display:flex;flex-direction:column;height:100%;overflow:hidden;">' + html + '</div>';
   }
 
+  /** Build card. Returns html. */
   function _buildCard(s, el) {
     var r      = _resolve(s);
     var linked = !!(el && el.textStyleId===s.id);
@@ -314,17 +326,18 @@ const TextStyles = (() => {
     return html;
   }
 
+  /** Build edit form. Returns html. */
   function _buildEditForm(s) {
     var r = _resolve(s);
-    var inp = function(id,type,val,extra){
+    var inp = /** Compute inp. */ function(id,type,val,extra){
       return '<input id="'+id+'" type="'+type+'" value="'+_esc(String(val))+'" '+(extra||'')+
         ' style="width:100%;padding:4px 6px;font-size:12px;border:1px solid var(--border);border-radius:4px;background:var(--surface-2);color:var(--text-primary);box-sizing:border-box;outline:none;" />';
     };
-    var sel = function(id,opts,cur){
+    var sel = /** Compute sel. */ function(id,opts,cur){
       return '<select id="'+id+'" style="width:100%;padding:4px 6px;font-size:12px;border:1px solid var(--border);border-radius:4px;background:var(--surface-2);color:var(--text-primary);box-sizing:border-box;">'+
-        opts.map(function(o){return '<option value="'+_esc(o[0])+'"'+(String(cur)===String(o[0])?' selected':'')+'>'+_esc(o[1])+'</option>';}).join('')+'</select>';
+        opts.map(/** Complete opts.map; run _esc and String. */ function(o){return '<option value="'+_esc(o[0])+'"'+(String(cur)===String(o[0])?' selected':'')+'>'+_esc(o[1])+'</option>';}).join('')+'</select>';
     };
-    var field = function(label, ctrl){
+    var field = /** Compute field. */ function(label, ctrl){
       return '<div style="margin-bottom:6px;"><div style="font-size:10px;color:var(--text-tertiary);margin-bottom:3px;">'+label+'</div>'+ctrl+'</div>';
     };
 
@@ -355,6 +368,7 @@ const TextStyles = (() => {
     return html;
   }
 
+  /** Build spans tab. Returns html. */
   function _buildSpansTab(el) {
     if (!el || (!el.text && el.type!=='text')) {
       return '<div style="padding:24px 0;text-align:center;color:var(--text-tertiary);font-size:12px;">Select a text element to use inline spans.</div>';
@@ -383,7 +397,7 @@ const TextStyles = (() => {
     if (spans.length) {
       html += '<div style="font-size:10px;font-weight:600;text-transform:uppercase;color:var(--text-tertiary);margin-bottom:5px;">Active spans</div>';
       var text = el.text||'';
-      spans.forEach(function(sp){
+      spans.forEach(/** Update html from spans. */ function(sp){
         html += '<div style="display:flex;align-items:center;gap:5px;padding:3px 0;border-bottom:1px solid var(--border);">';
         html += '<span style="font-size:10px;color:var(--text-secondary);font-family:monospace;">['+sp.start+'\u2013'+sp.end+']</span>';
         html += '<span style="flex:1;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">'+_esc(text.slice(sp.start,sp.end))+'</span>';
@@ -399,44 +413,45 @@ const TextStyles = (() => {
 
   // ── Events ────────────────────────────────────────────────────────────────
 
+  /** Bind events. */
   function _bindEvents(panel, el) {
     // Tab switch
-    panel.querySelectorAll('.ts-tab').forEach(function(btn){
-      btn.addEventListener('click', function(){ _activeTab=btn.dataset.tab; render(); });
+    panel.querySelectorAll('.ts-tab').forEach(/** Apply btn.addEventListener to this entry. */ function(btn){
+      btn.addEventListener('click', /** Handle click for btn; run render. */ function(){ _activeTab=btn.dataset.tab; render(); });
     });
 
     if (_activeTab==='styles') {
       var searchEl = panel.querySelector('#ts-search');
-      if (searchEl) searchEl.addEventListener('input', function(){ _search=searchEl.value; render(); });
+      if (searchEl) searchEl.addEventListener('input', /** Handle input for searchEl; run render. */ function(){ _search=searchEl.value; render(); });
 
       var addBtn = panel.querySelector('#ts-add');
-      if (addBtn) addBtn.addEventListener('click', function(){ _editing=createStyle(); render(); });
+      if (addBtn) addBtn.addEventListener('click', /** Handle click for addBtn; run createStyle and _styleProps. */ function(){ _editing=createStyle(el&&(el.type==='text'||el.text?.trim())?_styleProps(el):undefined); render(); });
 
-      panel.querySelectorAll('.ts-apply').forEach(function(btn){
-        btn.addEventListener('click', function(e){
+      panel.querySelectorAll('.ts-apply').forEach(/** Apply btn.addEventListener to this entry. */ function(btn){
+        btn.addEventListener('click', /** Handle click for btn; run e.stopPropagation and detachStyle. */ function(e){
           e.stopPropagation();
           var id=btn.dataset.id;
-          if (el&&el.textStyleId===id) detachStyle(el.id); else if(el) applyStyle(el.id,id);
+          if (el&&el.textStyleId===id) detachStyle(State.getSelectedIds().filter(/** Match state.get element.text style id to id. */ elementId=>State.getElement(elementId)?.textStyleId===id)); else if(el) applyStyle(State.getSelectedIds(),id);
           render();
           if (window.Canvas) Canvas.renderAll();
           if (window.Panel && el) Panel.populateProperties(State.getElement(el.id));
         });
       });
-      panel.querySelectorAll('.ts-push').forEach(function(btn){
-        btn.addEventListener('click', function(e){ e.stopPropagation(); if(el){pushOverridesToStyle(el.id);render();} });
+      panel.querySelectorAll('.ts-push').forEach(/** Apply btn.addEventListener to this entry. */ function(btn){
+        btn.addEventListener('click', /** Handle click for btn; run e.stopPropagation and pushOverridesToStyle. */ function(e){ e.stopPropagation(); if(el){pushOverridesToStyle(el.id);render();} });
       });
-      panel.querySelectorAll('.ts-edit').forEach(function(btn){
-        btn.addEventListener('click', function(e){ e.stopPropagation(); _editing=btn.dataset.id; render(); });
+      panel.querySelectorAll('.ts-edit').forEach(/** Apply btn.addEventListener to this entry. */ function(btn){
+        btn.addEventListener('click', /** Handle click for btn; run e.stopPropagation and render. */ function(e){ e.stopPropagation(); _editing=btn.dataset.id; render(); });
       });
-      panel.querySelectorAll('.ts-dupe').forEach(function(btn){
-        btn.addEventListener('click', function(e){ e.stopPropagation(); duplicateStyle(btn.dataset.id); render(); });
+      panel.querySelectorAll('.ts-dupe').forEach(/** Apply btn.addEventListener to this entry. */ function(btn){
+        btn.addEventListener('click', /** Handle click for btn; run e.stopPropagation and duplicateStyle. */ function(e){ e.stopPropagation(); duplicateStyle(btn.dataset.id); render(); });
       });
-      panel.querySelectorAll('.ts-del').forEach(function(btn){
-        btn.addEventListener('click', function(e){ e.stopPropagation(); deleteStyle(btn.dataset.id); render(); });
+      panel.querySelectorAll('.ts-del').forEach(/** Apply btn.addEventListener to this entry. */ function(btn){
+        btn.addEventListener('click', /** Handle click for btn; run e.stopPropagation and deleteStyle. */ function(e){ e.stopPropagation(); deleteStyle(btn.dataset.id); render(); });
       });
 
       var saveBtn = panel.querySelector('#ts-e-save');
-      if (saveBtn) saveBtn.addEventListener('click', function(){
+      if (saveBtn) saveBtn.addEventListener('click', /** Handle click for saveBtn; run updateStyle and trim. */ function(){
         var id=saveBtn.dataset.id;
         updateStyle(id, {
           name:     (panel.querySelector('#ts-e-name').value||'Style').trim(),
@@ -450,7 +465,7 @@ const TextStyles = (() => {
           italic: panel.querySelector('#ts-e-italic').checked,
           underline: panel.querySelector('#ts-e-underline').checked,
           strikethrough: panel.querySelector('#ts-e-strike').checked,
-          tags: (panel.querySelector('#ts-e-tags').value||'').split(',').map(function(t){return t.trim();}).filter(Boolean),
+          tags: (panel.querySelector('#ts-e-tags').value||'').split(',').map(/** Trim the supplied value. */ function(t){return t.trim();}).filter(Boolean),
         });
         _editing=null; render();
         if (window.Canvas) Canvas.renderAll();
@@ -458,48 +473,49 @@ const TextStyles = (() => {
       });
 
       var cancelBtn = panel.querySelector('#ts-e-cancel');
-      if (cancelBtn) cancelBtn.addEventListener('click', function(){ _editing=null; render(); });
+      if (cancelBtn) cancelBtn.addEventListener('click', /** Handle click for cancelBtn; run render. */ function(){ _editing=null; render(); });
 
       var cssBtn = panel.querySelector('#ts-export-css');
-      if (cssBtn) cssBtn.addEventListener('click', function(){
-        navigator.clipboard.writeText(exportAsCSS()).then(function(){ if(window.UI) UI.showToast('CSS copied!'); });
+      if (cssBtn) cssBtn.addEventListener('click', /** Handle click for cssBtn; run navigator.clipboard.writeText.then and navigator.clipboard.writeText. */ function(){
+        navigator.clipboard.writeText(exportAsCSS()).then(/** Continue the bind events workflow after completion. */ function(){ if(window.UI) UI.showToast('CSS copied!'); });
       });
       var twBtn = panel.querySelector('#ts-export-tw');
-      if (twBtn) twBtn.addEventListener('click', function(){
-        navigator.clipboard.writeText(exportAsTailwindConfig()).then(function(){ if(window.UI) UI.showToast('Tailwind config copied!'); });
+      if (twBtn) twBtn.addEventListener('click', /** Handle click for twBtn; run navigator.clipboard.writeText.then and navigator.clipboard.writeText. */ function(){
+        navigator.clipboard.writeText(exportAsTailwindConfig()).then(/** Continue the bind events workflow after completion. */ function(){ if(window.UI) UI.showToast('Tailwind config copied!'); });
       });
     }
 
     if (_activeTab==='spans' && el) {
-      panel.querySelectorAll('.ts-span-tool').forEach(function(btn){
-        btn.addEventListener('click', function(){
+      panel.querySelectorAll('.ts-span-tool').forEach(/** Apply btn.addEventListener to this entry. */ function(btn){
+        btn.addEventListener('click', /** Handle click for btn; run _applySpan. */ function(){
           var prop={};prop[btn.dataset.prop]=true;
           _applySpan(el.id, prop, panel);
         });
       });
       var applyBtn = panel.querySelector('#ts-span-apply');
       var colorInputEl = panel.querySelector('#ts-span-color');
-      if (colorInputEl) colorInputEl.addEventListener('change', function(){ colorInputEl.setAttribute('data-dirty', 'true'); });
-      if (applyBtn) applyBtn.addEventListener('click', function(){ _applySpan(el.id, null, panel); });
+      if (colorInputEl) colorInputEl.addEventListener('change', /** Handle change for colorInputEl; run colorInputEl.setAttribute. */ function(){ colorInputEl.setAttribute('data-dirty', 'true'); });
+      if (applyBtn) applyBtn.addEventListener('click', /** Handle click for applyBtn; run _applySpan. */ function(){ _applySpan(el.id, null, panel); });
       var clearBtn = panel.querySelector('#ts-span-clear');
-      if (clearBtn) clearBtn.addEventListener('click', function(){
+      if (clearBtn) clearBtn.addEventListener('click', /** Handle click for clearBtn; run _getTextSel and clearSpans. */ function(){
         var sel=_getTextSel(el.id);
         if (sel) clearSpans(el.id, sel.start, sel.end);
         render(); if(window.Canvas) Canvas.renderAll();
       });
-      panel.querySelectorAll('.ts-span-del').forEach(function(btn){
-        btn.addEventListener('click', function(){
-          State.updateElement(el.id, {textSpans: getSpans(el.id).filter(function(s){return s.id!==btn.dataset.id;})});
+      panel.querySelectorAll('.ts-span-del').forEach(/** Apply btn.addEventListener to this entry. */ function(btn){
+        btn.addEventListener('click', /** Handle click for btn; run State.updateElement and getSpans. */ function(){
+          State.updateElement(el.id, {textSpans: getSpans(el.id).filter(/** Exclude matching s.id and btn.dataset.id. */ function(s){return s.id!==btn.dataset.id;})});
           render(); if(window.Canvas) Canvas.renderAll();
         });
       });
       var clearAllBtn = panel.querySelector('#ts-spans-clear-all');
-      if (clearAllBtn) clearAllBtn.addEventListener('click', function(){
+      if (clearAllBtn) clearAllBtn.addEventListener('click', /** Handle click for clearAllBtn; run State.updateElement and render. */ function(){
         State.updateElement(el.id, {textSpans:[]}); render(); if(window.Canvas) Canvas.renderAll();
       });
     }
   }
 
+  /** Apply span. */
   function _applySpan(elementId, forceProp, panel) {
     var sel = _getTextSel(elementId);
     if (!sel || sel.start===sel.end) { if(window.UI) UI.showToast('Select text on canvas first'); return; }
@@ -519,6 +535,7 @@ const TextStyles = (() => {
     render(); if(window.Canvas) Canvas.renderAll();
   }
 
+  /** Read text sel. Returns an object containing start, end. */
   function _getTextSel(elementId) {
     if (_spanSel&&_spanSel.elementId===elementId) return _spanSel;
     var sel = window.getSelection&&window.getSelection();
@@ -533,35 +550,36 @@ const TextStyles = (() => {
     return {start:start, end:start+range.toString().length};
   }
 
+  /** Check whether overrides. Returns the result of some. */
   function _hasOverrides(el, r) {
     return ['fontFamily','fontSize','fontWeight','lineHeight','letterSpacing','textColor','textAlign','italic','underline','strikethrough','textTransform']
-      .some(function(k){ return el[k]!==undefined&&el[k]!==r[k]; });
+      .some(/** Exclude matching el.k and undefined and exclude matching el.k and r.k. */ function(k){ return el[k]!==undefined&&el[k]!==r[k]; });
   }
 
   // ── Init ──────────────────────────────────────────────────────────────────
 
+  /** Initialize the supplied value. */
   function init() {
-    console.log('[TextStyles] init() called');
 
     if (!State.get('textStyles') || State.get('textStyles').length===0) {
-      State.set('textStyles', BUILT_IN_STYLES.map(function(s){ return Object.assign({},STYLE_DEFAULTS,s); }));
-      console.log('[TextStyles] seeded', BUILT_IN_STYLES.length, 'built-in styles');
+      State.set('textStyles', BUILT_IN_STYLES.map(/** Compute assign. */ function(s){ return Object.assign({},STYLE_DEFAULTS,s); }));
     } else {
       console.log('[TextStyles] loaded', State.get('textStyles').length, 'existing styles');
     }
 
-    State.on('selectedElementId', function(){
+    State.on('selectedElementId', /** Handle selectedElementId for State; run render and _syncHint. */ function(){
       if (State.get('panelTab')==='textstyles') render();
       _syncHint();
     });
-    State.on('textStylesTs', function(){
+    State.on('textStylesTs', /** Handle textStylesTs for State; run render. */ function(){
       if (State.get('panelTab')==='textstyles') render();
     });
-    State.on('panelTab', function(tab){
+    State.on('panelTab', /** Handle panelTab for State; run render. */ function(tab){
       if (tab==='textstyles') render();
     });
   }
 
+  /** Synchronize hint. */
   function _syncHint() {
     var el   = State.getSelectedElement ? State.getSelectedElement() : null;
     var hint = document.getElementById('ts-current-style-hint');

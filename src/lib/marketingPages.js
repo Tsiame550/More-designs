@@ -16,7 +16,7 @@ const MARKETING_PAGES = {
   pricing: {
     file: 'pricing.html',
     path: '/pricing',
-    title: 'more — Pricing & Plans',
+    title: 'More Pricing & Plans',
     description: 'Free, Pro, and Team plans for designers and agencies. Start free, upgrade when you ship.',
     ogType: 'website',
     index: true,
@@ -25,7 +25,7 @@ const MARKETING_PAGES = {
   templates: {
     file: 'templates.html',
     path: '/templates.html',
-    title: 'more — Templates',
+    title: 'More Templates',
     description: 'Browse landing pages, SaaS, and web app templates. Open in the editor and customize.',
     ogType: 'website',
     index: true,
@@ -34,7 +34,7 @@ const MARKETING_PAGES = {
   'release-notes': {
     file: 'release-notes.html',
     path: '/release-notes',
-    title: 'more — Release Notes',
+    title: 'More Release Notes',
     description: 'What is new in more — features, fixes, and improvements.',
     ogType: 'article',
     index: true,
@@ -43,7 +43,7 @@ const MARKETING_PAGES = {
   security: {
     file: 'security.html',
     path: '/security',
-    title: 'more — Security',
+    title: 'More Security',
     description: 'How more protects your data, authentication, and hosted sites.',
     ogType: 'website',
     index: true,
@@ -52,7 +52,7 @@ const MARKETING_PAGES = {
   support: {
     file: 'support.html',
     path: '/support',
-    title: 'more — Support',
+    title: 'More Support',
     description: 'Contact the more team for help with billing, bugs, and product questions.',
     ogType: 'website',
     index: true,
@@ -61,7 +61,7 @@ const MARKETING_PAGES = {
   login: {
     file: 'login.html',
     path: '/login',
-    title: 'more — Sign in',
+    title: 'More Sign in',
     description: 'Sign in or create your more account.',
     ogType: 'website',
     noindex: true,
@@ -71,7 +71,7 @@ const MARKETING_PAGES = {
   privacy: {
     file: 'privacy.html',
     path: '/privacy',
-    title: 'more — Privacy Policy',
+    title: 'More Privacy Policy',
     description: 'more privacy policy — what we collect and how we use it.',
     ogType: 'website',
     index: true,
@@ -80,7 +80,7 @@ const MARKETING_PAGES = {
   terms: {
     file: 'terms.html',
     path: '/terms',
-    title: 'more — Terms of Service',
+    title: 'More Terms of Service',
     description: 'more terms of service.',
     ogType: 'website',
     index: true,
@@ -89,7 +89,7 @@ const MARKETING_PAGES = {
   cookies: {
     file: 'cookies.html',
     path: '/cookies',
-    title: 'more — Cookie Policy',
+    title: 'More Cookie Policy',
     description: 'How more uses cookies and similar technologies.',
     ogType: 'website',
     index: true,
@@ -98,7 +98,7 @@ const MARKETING_PAGES = {
   status: {
     file: 'status.html',
     path: '/status',
-    title: 'more — Status',
+    title: 'More Status',
     description: 'more platform status and uptime.',
     ogType: 'website',
     index: true,
@@ -107,7 +107,7 @@ const MARKETING_PAGES = {
   onboarding: {
     file: 'onboarding.html',
     path: '/onboarding',
-    title: 'more — Workspace setup',
+    title: 'More Workspace setup',
     description: 'Set up your more profile and workspace after signing up.',
     ogType: 'website',
     noindex: true,
@@ -117,7 +117,7 @@ const MARKETING_PAGES = {
   verify: {
     file: 'verify.html',
     path: '/verify',
-    title: 'more — Signing you in',
+    title: 'More Signing you in',
     description: 'Complete sign-in to your more account.',
     ogType: 'website',
     noindex: true,
@@ -127,7 +127,7 @@ const MARKETING_PAGES = {
   'forgot-password': {
     file: 'forgot-password.html',
     path: '/forgot-password',
-    title: 'more — Reset your password',
+    title: 'More Reset your password',
     description: 'Request a password reset link for your more account.',
     ogType: 'website',
     noindex: true,
@@ -137,7 +137,7 @@ const MARKETING_PAGES = {
   'reset-password': {
     file: 'reset-password.html',
     path: '/reset-password',
-    title: 'more — Choose a new password',
+    title: 'More Choose a new password',
     description: 'Set a new password for your more account.',
     ogType: 'website',
     noindex: true,
@@ -147,7 +147,7 @@ const MARKETING_PAGES = {
   billing: {
     file: 'billing.html',
     path: '/billing',
-    title: 'more — Billing',
+    title: 'More Billing',
     description: 'Manage your more subscription, invoices, and payment method.',
     ogType: 'website',
     noindex: true,
@@ -157,7 +157,7 @@ const MARKETING_PAGES = {
   dashboard: {
     file: 'dashboard.html',
     path: '/dashboard',
-    title: 'more — Dashboard',
+    title: 'More Dashboard',
     description: 'Your more projects and workspace.',
     ogType: 'website',
     noindex: true,
@@ -167,7 +167,7 @@ const MARKETING_PAGES = {
   invite: {
     file: 'invite.html',
     path: '/invite',
-    title: 'more — Team invite',
+    title: 'More Team invite',
     description: 'Accept an invitation to join a more team workspace.',
     ogType: 'website',
     noindex: true,
@@ -177,7 +177,7 @@ const MARKETING_PAGES = {
   checkout: {
     file: 'checkout.html',
     path: '/checkout',
-    title: 'more — Checkout',
+    title: 'More Checkout',
     description: 'Complete your more Pro or Team subscription.',
     ogType: 'website',
     noindex: true,
@@ -187,7 +187,7 @@ const MARKETING_PAGES = {
   'checkout-success': {
     file: 'checkout-success.html',
     path: '/checkout/success',
-    title: 'more — Subscription active',
+    title: 'More Subscription active',
     description: 'Your more subscription is active. Return to the editor to start designing.',
     ogType: 'website',
     noindex: true,
@@ -197,7 +197,7 @@ const MARKETING_PAGES = {
   'checkout-cancel': {
     file: 'checkout-cancel.html',
     path: '/checkout/cancel',
-    title: 'more — Checkout cancelled',
+    title: 'More Checkout cancelled',
     description: 'Your checkout was cancelled. You can upgrade anytime from billing.',
     ogType: 'website',
     noindex: true,
@@ -207,7 +207,7 @@ const MARKETING_PAGES = {
   team: {
     file: 'team.html',
     path: '/team',
-    title: 'more — Team',
+    title: 'More Team',
     description: 'Manage your more team workspace, members, and shared projects.',
     ogType: 'website',
     noindex: true,
@@ -217,7 +217,7 @@ const MARKETING_PAGES = {
   profile: {
     file: 'profile.html',
     path: '/profile',
-    title: 'more — Profile & Settings',
+    title: 'More Profile & Settings',
     description: 'Update your more profile, avatar, and account preferences.',
     ogType: 'website',
     noindex: true,
@@ -227,7 +227,7 @@ const MARKETING_PAGES = {
   library: {
     file: 'library.html',
     path: '/library.html',
-    title: 'more — Components',
+    title: 'More Components',
     description: 'Private reusable components for your more workspace.',
     ogType: 'website',
     noindex: true,
@@ -237,7 +237,7 @@ const MARKETING_PAGES = {
   community: {
     file: 'community.html',
     path: '/community.html',
-    title: 'more — Library',
+    title: 'More Library',
     description: 'Discover and share creative work made in more.',
     ogType: 'website',
     noindex: true,
@@ -247,7 +247,7 @@ const MARKETING_PAGES = {
   trash: {
     file: 'trash.html',
     path: '/trash',
-    title: 'more — Trash',
+    title: 'More Trash',
     description: 'Restore or permanently delete deleted more projects.',
     ogType: 'website',
     noindex: true,
@@ -257,7 +257,7 @@ const MARKETING_PAGES = {
   settings: {
     file: 'settings.html',
     path: '/settings',
-    title: 'more — Settings',
+    title: 'More Settings',
     description: 'more account settings, appearance, deploy integrations, and billing.',
     ogType: 'website',
     noindex: true,
@@ -267,7 +267,7 @@ const MARKETING_PAGES = {
   notifications: {
     file: 'notifications.html',
     path: '/notifications.html',
-    title: 'more — Notifications',
+    title: 'More Notifications',
     description: 'Comments, invites, and activity notifications for your more account.',
     ogType: 'website',
     noindex: true,
@@ -276,11 +276,13 @@ const MARKETING_PAGES = {
   },
 };
 
+/** Read marketing origin. Returns the transformed text. */
 function getMarketingOrigin() {
   const raw = process.env.MARKETING_ORIGIN || process.env.APP_ORIGIN || 'http://localhost:3001';
   return String(raw).replace(/\/$/, '');
 }
 
+/** Compute esc attr. Returns the transformed text. */
 function escAttr(s) {
   return String(s || '')
     .replace(/&/g, '&amp;')
@@ -288,6 +290,7 @@ function escAttr(s) {
     .replace(/</g, '&lt;');
 }
 
+/** Build client config. Returns an object containing origin, gaId, gtmId, metaPixelId, plausibleDomain. */
 function buildClientConfig() {
   return {
     origin: getMarketingOrigin(),
@@ -298,6 +301,7 @@ function buildClientConfig() {
   };
 }
 
+/** Build meta block. Returns the result of lines.join. */
 function buildMetaBlock(pageId) {
   const page = MARKETING_PAGES[pageId];
   if (!page) return '';
@@ -328,6 +332,7 @@ function buildMetaBlock(pageId) {
   return lines.join('\n');
 }
 
+/** Build og block. Returns the result of filter.join. */
 function buildOgBlock(pageId) {
   const page = MARKETING_PAGES[pageId];
   if (!page) return '';
@@ -350,6 +355,7 @@ function buildOgBlock(pageId) {
   ].filter(Boolean).join('\n');
 }
 
+/** Compute strip injected seo duplicates. Returns the transformed text. */
 function stripInjectedSeoDuplicates(html) {
   return html
     .replace(/<meta name="description"[^>]*>\s*/gi, '')
@@ -360,6 +366,7 @@ function stripInjectedSeoDuplicates(html) {
     .replace(/<meta name="more-marketing-page"[^>]*>\s*/gi, '');
 }
 
+/** Compute inject marketing html. Returns html. */
 function injectMarketingHtml(html, pageId) {
   const page = MARKETING_PAGES[pageId];
   if (!page) return html;
@@ -381,6 +388,7 @@ function injectMarketingHtml(html, pageId) {
   return html;
 }
 
+/** Build robots txt. Returns the result of join. */
 function buildRobotsTxt() {
   const origin = getMarketingOrigin();
   return [
@@ -396,13 +404,14 @@ function buildRobotsTxt() {
   ].join('\n');
 }
 
+/** Build sitemap xml. Returns the result of join. */
 function buildSitemapXml() {
   const origin = getMarketingOrigin();
   const today = new Date().toISOString().slice(0, 10);
   const urls = Object.entries(MARKETING_PAGES)
-    .filter(([, p]) => p.index !== false)
-    .sort((a, b) => (b[1].priority || 0) - (a[1].priority || 0))
-    .map(([, p]) => {
+    .filter(/** Exclude p.index against false. */ ([, p]) => p.index !== false)
+    .sort(/** Complete Object.entries.filter.sort. */ (a, b) => (b[1].priority || 0) - (a[1].priority || 0))
+    .map(/** Compute join. */ ([, p]) => {
       return [
         '  <url>',
         `    <loc>${origin}${p.path}</loc>`,

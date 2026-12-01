@@ -61,32 +61,35 @@
  *  • PluginMarketplace.init() is called automatically at the end of Plugins.init()
  */
 
-const Plugins = (() => {
+const Plugins = (/** Initialize the plugins module in its private scope. */ () => {
 
   const STORE_KEY = 'more_plugins_v2';
   const PERM_ALL = ['read', 'write', 'ui', 'network', 'export'];
   const PERM_DEFAULT = ['read', 'write', 'ui'];
 
+  /** Normalize permissions. Returns the result of PERM_DEFAULT.slice. */
   function _normalizePermissions(perms) {
     if (!perms) return PERM_DEFAULT.slice();
-    if (Array.isArray(perms)) return perms.filter(p => PERM_ALL.includes(p));
+    if (Array.isArray(perms)) return perms.filter(/** Check membership in perm all. */ p => PERM_ALL.includes(p));
     if (typeof perms === 'string') {
-      const list = perms.split(',').map(s => s.trim()).filter(Boolean);
-      const out = list.filter(p => PERM_ALL.includes(p));
+      const list = perms.split(',').map(/** Trim the supplied value. */ s => s.trim()).filter(Boolean);
+      const out = list.filter(/** Check membership in perm all. */ p => PERM_ALL.includes(p));
       return out.length ? out : PERM_DEFAULT.slice();
     }
     return PERM_DEFAULT.slice();
   }
 
+  /** Normalize domains. Returns an array. */
   function _normalizeDomains(domains) {
     if (!domains) return [];
     if (Array.isArray(domains)) return domains.map(String);
     if (typeof domains === 'string') {
-      return domains.split(',').map(s => s.trim()).filter(Boolean);
+      return domains.split(',').map(/** Trim the supplied value. */ s => s.trim()).filter(Boolean);
     }
     return [];
   }
 
+  /** Finalize manifest. Returns m. */
   function _finalizeManifest(m) {
     if (!m || typeof m !== 'object') return m;
     m.permissions = _normalizePermissions(m.permissions);
@@ -96,19 +99,22 @@ const Plugins = (() => {
 
   // ── Persistence ──────────────────────────────────────────────────────────
 
+  /** Load the supplied value. Returns an array. */
   function _load() {
     try { return JSON.parse(localStorage.getItem(STORE_KEY) || '[]'); } catch(e) { return []; }
   }
 
+  /** Save list. Updates browser storage. */
   function _save(list) {
     try { localStorage.setItem(STORE_KEY, JSON.stringify(list)); } catch(e) {}
   }
 
   // ── Parse manifest from plugin code ─────────────────────────────────────
 
+  /** Parse manifest. Returns the result of _finalizeManifest. */
   function _parseManifest(code, fallbackName) {
     const lineMeta = {};
-    code.replace(/\/\/\s*@([\w-]+)\s+(.+)/g, (_, key, value) => {
+    code.replace(/\/\/\s*@([\w-]+)\s+(.+)/g, /** Complete code.replace. */ (_, key, value) => {
       lineMeta[key] = value.trim();
     });
 
@@ -158,6 +164,7 @@ const Plugins = (() => {
   // Falls back to the legacy unsafe runner ONLY in environments where
   // Workers are unavailable (e.g. some file:// origins) — flagged in console.
 
+  /** Compute run code. Returns the result of Promise.resolve. */
   function _runCode(pluginRecord, commandName) {
     if (typeof PluginSandbox !== 'undefined' && typeof Worker !== 'undefined') {
       // Async — returns Promise<{ok, error?}>
@@ -171,10 +178,11 @@ const Plugins = (() => {
 
   // ── Install from URL ──────────────────────────────────────────────────────
 
+  /** Compute install from url. Returns an object containing ok, error. Performs a network request. */
   async function installFromURL(url) {
     if (!url) return { ok: false, error: 'No URL provided' };
     const list = _load();
-    if (list.find(p => p.url === url)) return { ok: false, error: 'Plugin already installed' };
+    if (list.find(/** Match p.url to url. */ p => p.url === url)) return { ok: false, error: 'Plugin already installed' };
     try {
       const res = await fetch(url);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -207,10 +215,11 @@ const Plugins = (() => {
 
   // ── Install from file ─────────────────────────────────────────────────────
 
+  /** Compute install from file. Returns a new Promise value. */
   async function installFromFile(file) {
-    return new Promise(resolve => {
+    return new Promise(/** Connect completion and rejection for the install from file promise. */ resolve => {
       const reader = new FileReader();
-      reader.onload = async e => {
+      reader.onload = /** Compute reader.onload. */ async e => {
         const code = e.target.result;
         const fallback = file.name.replace(/\.js$/, '');
         const manifest = _parseManifest(code, fallback);
@@ -234,7 +243,7 @@ const Plugins = (() => {
         render();
         resolve({ ok: true, name: entry.name });
       };
-      reader.onerror = () => resolve({ ok: false, error: 'Could not read file' });
+      reader.onerror = /** Compute reader.onerror. Returns the result of resolve. */ () => resolve({ ok: false, error: 'Could not read file' });
       reader.readAsText(file);
     });
   }
@@ -244,10 +253,11 @@ const Plugins = (() => {
   // Persists `_registryId` and `_registryVersion` so the marketplace can
   // detect when a newer registry version is available.
 
+  /** Compute install from registry. Returns an object containing ok, name. Performs a network request. */
   async function installFromRegistry(entry) {
     if (!entry || !entry.id) return { ok: false, error: 'Invalid registry entry' };
     const list = _load();
-    if (list.find(p => p._registryId === entry.id)) {
+    if (list.find(/** Match p. registry id to entry.id. */ p => p._registryId === entry.id)) {
       return { ok: false, error: 'Already installed' };
     }
     // Fetch plugin code from the registry URL (registry entries carry a url, not inline code)
@@ -318,9 +328,10 @@ const Plugins = (() => {
 
   // ── Toggle / uninstall / run ──────────────────────────────────────────────
 
+  /** Toggle plugin. */
   function togglePlugin(id, enabled) {
     const list = _load();
-    const p = list.find(p => p.id === id);
+    const p = list.find(/** Match p.id to id. */ p => p.id === id);
     if (p) { p.enabled = enabled; _save(list); render(); }
   }
 
@@ -331,12 +342,12 @@ const Plugins = (() => {
   function uninstallPlugin(id) {
     const list = _load();
     const before = list.length;
-    const filtered = list.filter(p => p.id !== id && p._registryId !== id);
+    const filtered = list.filter(/** Exclude matching p.id and id and exclude matching p. registry id and id. */ p => p.id !== id && p._registryId !== id);
     if (filtered.length === before) return false;
     // Terminate Worker if it's running
     if (typeof PluginSandbox !== 'undefined') {
       // Match by local id or registryId
-      const removed = list.find(p => p.id === id || p._registryId === id);
+      const removed = list.find(/** Match p.id to id or match p. registry id to id. */ p => p.id === id || p._registryId === id);
       if (removed) PluginSandbox.terminate(removed.id);
     }
     _save(filtered);
@@ -345,9 +356,10 @@ const Plugins = (() => {
     return true;
   }
 
+  /** Compute run plugin. Returns result. */
   async function runPlugin(id, commandName) {
     const list = _load();
-    const p = list.find(p => p.id === id);
+    const p = list.find(/** Match p.id to id. */ p => p.id === id);
     if (!p || !p.code) return { ok: false, error: 'Plugin not found' };
     // Terminate any existing run of this plugin before starting a new one
     if (typeof PluginSandbox !== 'undefined' && PluginSandbox.isRunning(p.id)) {
@@ -360,9 +372,10 @@ const Plugins = (() => {
 
   // ── Auto-run enabled plugins on startup ───────────────────────────────────
 
+  /** Compute run all enabled. */
   function runAllEnabled() {
-    _load().filter(p => p.enabled && p.code && p.autostart === true).forEach(p => {
-      _runCode(p).catch(e => console.error(`[Plugin "${p.name}"] startup error:`, e));
+    _load().filter(/** Select p.enabled and select p.code and check p.autostart against true. */ p => p.enabled && p.code && p.autostart === true).forEach(/** Apply _runCode.catch and _runCode to this entry. */ p => {
+      _runCode(p).catch(/** Handle a rejected run all enabled operation. */ e => console.error(`[Plugin "${p.name}"] startup error:`, e));
     });
   }
 
@@ -370,6 +383,7 @@ const Plugins = (() => {
   // Delegates to PluginSandbox.promptPermissions if available, otherwise
   // auto-grants the default set (safe fallback for environments without sandbox).
 
+  /** Prompt for and store. Returns the result of PluginSandbox.promptPermissions. */
   async function _promptAndStore(manifest) {
     if (typeof PluginSandbox === 'undefined') {
       return _normalizePermissions(manifest.permissions);
@@ -384,7 +398,7 @@ const Plugins = (() => {
    * Returns true if a plugin from this registry entry is currently installed.
    */
   function isInstalled(registryId) {
-    return _load().some(p => p._registryId === registryId || p.id === registryId);
+    return _load().some(/** Match p. registry id to registry id or match p.id to registry id. */ p => p._registryId === registryId || p.id === registryId);
   }
 
   /**
@@ -394,7 +408,7 @@ const Plugins = (() => {
    * the "Update available" badge.
    */
   function getInstalledVersion(registryId) {
-    const found = _load().find(p => p._registryId === registryId || p.id === registryId);
+    const found = _load().find(/** Match p. registry id to registry id or match p.id to registry id. */ p => p._registryId === registryId || p.id === registryId);
     return found ? (found._registryVersion || found.version || null) : null;
   }
 
@@ -403,6 +417,7 @@ const Plugins = (() => {
   // Registry-sourced plugins show an "Update" button when a newer version
   // exists in the marketplace registry.
 
+  /** Render the supplied value. */
   function render() {
     const el = document.getElementById('plugin-list');
     if (!el) return;
@@ -423,12 +438,14 @@ const Plugins = (() => {
     }
 
     // Check for available updates by looking up each plugin's registry entry
+    /** Compute registry version. Returns the value selected by the condition. */
     function _registryVersion(registryId) {
       if (!registryId || typeof PluginMarketplace === 'undefined') return null;
-      const reg = PluginMarketplace.getRegistry().find(r => r.id === registryId);
+      const reg = PluginMarketplace.getRegistry().find(/** Match r.id to registry id. */ r => r.id === registryId);
       return reg ? reg.version : null;
     }
 
+    /** Check whether update. */
     function _hasUpdate(p) {
       if (!p._registryId) return false;
       const regVer = _registryVersion(p._registryId);
@@ -436,10 +453,10 @@ const Plugins = (() => {
       return regVer !== (p._registryVersion || p.version);
     }
 
-    el.innerHTML = list.map(p => {
+    el.innerHTML = list.map(/** Build the formatted text. */ p => {
       const hasMenu    = p.menu && p.menu.length > 0;
       const updateAvail = _hasUpdate(p);
-      const menuItems  = hasMenu ? p.menu.map(item =>
+      const menuItems  = hasMenu ? p.menu.map(/** Build the formatted text. */ item =>
         `<button onclick="Plugins.runPlugin('${p.id}','${_esc(item.command || item.name)}')"
           style="display:block;width:100%;text-align:left;padding:6px 12px;background:none;border:none;cursor:pointer;font-size:12px;color:var(--text-primary);border-radius:0;"
           onmouseenter="this.style.background='var(--surface-2)'" onmouseleave="this.style.background='none'">
@@ -510,12 +527,14 @@ const Plugins = (() => {
     if (typeof PluginMarketplace !== 'undefined') PluginMarketplace.render();
   }
 
+  /** Escape text before inserting it into generated markup. Returns the transformed text. */
   function _esc(s) {
     return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   }
 
   // ── Update settings.html plugin API reference section ────────────────────
 
+  /** Update api reference. */
   function _updateAPIReference() {
     const ref = document.getElementById('plugin-api-reference');
     if (!ref) return;
@@ -596,7 +615,7 @@ const Plugins = (() => {
       ['more.closePlugin(msg?)',           'close plugin + panel'],
     ];
 
-    ref.innerHTML = methods.map(([m, d]) =>
+    ref.innerHTML = methods.map(/** Build the formatted text. */ ([m, d]) =>
       `<div style="display:flex;gap:8px;padding:2.5px 0;border-bottom:1px solid var(--border,#f0f0f0);"><span style="color:var(--accent,#7c3aed);flex-shrink:0;font-size:11.5px;">${_esc(m)}</span><span style="color:var(--text-tertiary);font-size:11px;">${_esc(d)}</span></div>`
     ).join('');
   }
@@ -644,20 +663,21 @@ more.notify('Created ' + r.id);`,
     },
   ];
 
+  /** Connect api test buttons. */
   function _wireApiTestButtons(runSandbox) {
     const container = document.getElementById('plugin-api-test-btns');
     if (!container || container.dataset.wired) return;
     container.dataset.wired = '1';
 
     const sandboxCode = document.getElementById('plugin-sandbox-code');
-    API_QUICK_TESTS.forEach(test => {
+    API_QUICK_TESTS.forEach(/** Update btn.type, btn.className, btn.textContent from API_QUICK_TESTS. */ test => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'btn-secondary';
       btn.textContent = test.label;
       btn.style.cssText = 'font-size:11px;padding:4px 10px;';
       btn.title = 'Load test into sandbox and run';
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', /** Handle click for btn; run runSandbox. */ () => {
         if (sandboxCode) sandboxCode.value = test.code;
         if (typeof runSandbox === 'function') runSandbox();
       });
@@ -667,6 +687,7 @@ more.notify('Created ' + r.id);`,
 
   // ── Init ──────────────────────────────────────────────────────────────────
 
+  /** Initialize the supplied value. */
   function init() {
     render();
     _updateAPIReference();
@@ -675,6 +696,7 @@ more.notify('Created ' + r.id);`,
     const urlInput   = document.getElementById('plugin-url-input');
     const msgEl      = document.getElementById('plugin-install-msg');
 
+    /** Set msg. */
     function _setMsg(text, ok) {
       if (!msgEl) return;
       msgEl.style.display = 'block';
@@ -683,7 +705,7 @@ more.notify('Created ' + r.id);`,
     }
 
     if (installBtn) {
-      installBtn.addEventListener('click', async () => {
+      installBtn.addEventListener('click', /** Handle click for installBtn; run _setMsg and installFromURL. */ async () => {
         const url = urlInput && urlInput.value.trim();
         if (!url) { _setMsg('Please enter a plugin URL.', false); return; }
         installBtn.disabled = true; installBtn.textContent = 'Installing…';
@@ -704,8 +726,8 @@ more.notify('Created ' + r.id);`,
     const fileBtn   = document.getElementById('btn-install-plugin-file');
     const fileInput = document.getElementById('plugin-file-input');
     if (fileBtn && fileInput) {
-      fileBtn.addEventListener('click', () => fileInput.click());
-      fileInput.addEventListener('change', async () => {
+      fileBtn.addEventListener('click', /** Handle click for fileBtn; run fileInput.click. */ () => fileInput.click());
+      fileInput.addEventListener('change', /** Handle change for fileInput; run installFromFile and _setMsg. */ async () => {
         const file = fileInput.files[0];
         if (!file) return;
         const result = await installFromFile(file);
@@ -724,6 +746,7 @@ more.notify('Created ' + r.id);`,
     const sandboxCode     = document.getElementById('plugin-sandbox-code');
     const sandboxOutput   = document.getElementById('plugin-sandbox-output');
 
+    /** Compute run sandbox. */
     async function _runSandbox() {
       const code = sandboxCode && sandboxCode.value.trim();
       if (!code) {
@@ -754,7 +777,7 @@ more.notify('Created ' + r.id);`,
     _wireApiTestButtons(_runSandbox);
 
     if (clearSandboxBtn) {
-      clearSandboxBtn.addEventListener('click', () => {
+      clearSandboxBtn.addEventListener('click', /** Handle click for clearSandboxBtn; update sandboxCode.value and sandboxOutput.textContent. */ () => {
         if (sandboxCode) sandboxCode.value = '';
         if (sandboxOutput) sandboxOutput.textContent = '';
       });
@@ -764,7 +787,7 @@ more.notify('Created ' + r.id);`,
     if (typeof PluginSandbox !== 'undefined') {
       PluginSandbox.init();
     } else {
-      window.addEventListener('load', () => {
+      window.addEventListener('load', /** Handle load for window; run PluginSandbox.init. */ () => {
         if (typeof PluginSandbox !== 'undefined') PluginSandbox.init();
       }, { once: true });
     }
@@ -774,7 +797,7 @@ more.notify('Created ' + r.id);`,
     if (typeof PluginMarketplace !== 'undefined') {
       PluginMarketplace.init();
     } else {
-      window.addEventListener('load', () => {
+      window.addEventListener('load', /** Handle load for window; run PluginMarketplace.init. */ () => {
         if (typeof PluginMarketplace !== 'undefined') PluginMarketplace.init();
       }, { once: true });
     }
@@ -795,7 +818,7 @@ more.notify('Created ' + r.id);`,
     uninstallPlugin,
     runPlugin,
     // Registry / marketplace helpers
-    getList()              { return _load(); },
+    /** Read list. Returns the result of _load. */ getList()              { return _load(); },
     isInstalled,
     getInstalledVersion,
   };

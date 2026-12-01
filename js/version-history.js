@@ -32,7 +32,7 @@
  *   3. Call VersionHistory.snapshot() from the autosave routine to persist local snapshots.
  */
 
-const VersionHistory = (() => {
+const VersionHistory = (/** Initialize the version history module in its private scope. */ () => {
 
   // ─────────────────────────────────────────────
   // Local snapshot store (offline fallback)
@@ -41,16 +41,19 @@ const VersionHistory = (() => {
   const LOCAL_KEY     = 'more_version_history';
   const MAX_LOCAL     = 30;  // keep last 30 auto-saves in localStorage
 
+  /** Load local. Returns an array. */
   function _loadLocal() {
     try { return JSON.parse(localStorage.getItem(LOCAL_KEY) || '[]'); }
     catch { return []; }
   }
 
+  /** Save local. Updates browser storage. */
   function _saveLocal(versions) {
     try { localStorage.setItem(LOCAL_KEY, JSON.stringify(versions.slice(0, MAX_LOCAL))); }
     catch { /* storage full — silently ignore */ }
   }
 
+  /** Add local snapshot. Returns entry. */
   function _addLocalSnapshot(label, isAuto = false) {
     if (typeof State === 'undefined') return null;
 
@@ -87,6 +90,7 @@ const VersionHistory = (() => {
   // API helpers
   // ─────────────────────────────────────────────
 
+  /** Read file id. Returns the value selected by the condition. */
   function _getFileId() {
     if (typeof ApiBridge !== 'undefined' && ApiBridge.fileId) return ApiBridge.fileId;
     const params = new URLSearchParams(window.location.search);
@@ -97,15 +101,18 @@ const VersionHistory = (() => {
     return m ? m[1] : null;
   }
 
+  /** Compute api client. Returns the value selected by the condition. */
   function _apiClient() {
     return (typeof API !== 'undefined') ? API : (typeof moreAPI !== 'undefined' ? moreAPI : null);
   }
 
+  /** Check whether api. */
   function _hasAPI() {
     const client = _apiClient();
     return !!(client && client.versions);
   }
 
+  /** Fetch versions. Returns the result of _loadLocal. */
   async function _fetchVersions() {
     const fileId = _getFileId();
     const api    = _apiClient();
@@ -121,6 +128,7 @@ const VersionHistory = (() => {
     return _loadLocal();
   }
 
+  /** Restore version. */
   async function _restoreVersion(version) {
     // Server restore
     const fileId = _getFileId();
@@ -156,6 +164,7 @@ const VersionHistory = (() => {
     return false;
   }
 
+  /** Delete version. */
   async function _deleteVersion(version) {
     const fileId = _getFileId();
     const api    = _apiClient();
@@ -163,7 +172,7 @@ const VersionHistory = (() => {
       try { await api.versions.delete(fileId, version.id); } catch { /* ignore */ }
     }
     // Also remove from local store
-    const local = _loadLocal().filter(v => v.id !== version.id);
+    const local = _loadLocal().filter(/** Exclude matching v.id and version.id. */ v => v.id !== version.id);
     _saveLocal(local);
   }
 
@@ -171,6 +180,7 @@ const VersionHistory = (() => {
   // Format helpers
   // ─────────────────────────────────────────────
 
+  /** Compute relative time. Returns the result of d.toLocaleDateString. */
   function _relativeTime(iso) {
     const d = new Date(iso);
     const now = Date.now();
@@ -182,6 +192,7 @@ const VersionHistory = (() => {
     return d.toLocaleDateString();
   }
 
+  /** Format date. Returns iso. */
   function _formatDate(iso) {
     try {
       return new Date(iso).toLocaleString(undefined, {
@@ -203,6 +214,7 @@ const VersionHistory = (() => {
   // Render
   // ─────────────────────────────────────────────
 
+  /** Render version list. */
   function _renderVersionList() {
     const list = document.getElementById('vh-list');
     if (!list) return;
@@ -225,7 +237,7 @@ const VersionHistory = (() => {
       return;
     }
 
-    list.innerHTML = _versions.map((v, i) => {
+    list.innerHTML = _versions.map(/** Build the formatted text. */ (v, i) => {
       const isFirst = i === 0;
       return `
         <div class="vh-row" data-id="${v.id}"
@@ -294,9 +306,9 @@ const VersionHistory = (() => {
     }).join('');
 
     // Bind buttons
-    list.querySelectorAll('.vh-restore-btn').forEach(btn => {
-      btn.addEventListener('click', async () => {
-        const v = _versions.find(v => v.id === btn.dataset.id);
+    list.querySelectorAll('.vh-restore-btn').forEach(/** Apply btn.addEventListener to this entry. */ btn => {
+      btn.addEventListener('click', /** Handle click for btn; run _versions.find and MoreDialog.confirm. */ async () => {
+        const v = _versions.find(/** Match v.id to btn.dataset.id. */ v => v.id === btn.dataset.id);
         if (!v) return;
         const confirmed = await MoreDialog.confirm(`Restore "${v.label}"?\n\nYour current canvas will be replaced. A safety snapshot is created automatically.`);
         if (!confirmed) return;
@@ -304,24 +316,24 @@ const VersionHistory = (() => {
         btn.textContent = '…';
         await _restoreVersion(v);
         btn.textContent = 'Restored ✓';
-        setTimeout(() => close(), 1200);
+        setTimeout(/** Defer close until this scheduled callback. */ () => close(), 1200);
       });
     });
 
-    list.querySelectorAll('.vh-delete-btn').forEach(btn => {
-      btn.addEventListener('click', async () => {
-        const v = _versions.find(v => v.id === btn.dataset.id);
+    list.querySelectorAll('.vh-delete-btn').forEach(/** Apply btn.addEventListener to this entry. */ btn => {
+      btn.addEventListener('click', /** Handle click for btn; run _versions.find and MoreDialog.confirm. */ async () => {
+        const v = _versions.find(/** Match v.id to btn.dataset.id. */ v => v.id === btn.dataset.id);
         if (!v) return;
         if (!await MoreDialog.confirm(`Delete version "${v.label}"? This cannot be undone.`)) return;
         await _deleteVersion(v);
-        _versions = _versions.filter(ver => ver.id !== v.id);
+        _versions = _versions.filter(/** Exclude matching ver.id and v.id. */ ver => ver.id !== v.id);
         _renderVersionList();
       });
     });
 
-    list.querySelectorAll('.vh-compare-btn').forEach(btn => {
-      btn.addEventListener('click', async () => {
-        const v = _versions.find(ver => ver.id === btn.dataset.id);
+    list.querySelectorAll('.vh-compare-btn').forEach(/** Apply btn.addEventListener to this entry. */ btn => {
+      btn.addEventListener('click', /** Handle click for btn; run _versions.find and CanvasFeatures.showVersionDiff. */ async () => {
+        const v = _versions.find(/** Match ver.id to btn.dataset.id. */ ver => ver.id === btn.dataset.id);
         if (!v) return;
         if (typeof CanvasFeatures !== 'undefined' && CanvasFeatures.showVersionDiff) {
           CanvasFeatures.showVersionDiff(v);
@@ -336,6 +348,7 @@ const VersionHistory = (() => {
   // Open / close
   // ─────────────────────────────────────────────
 
+  /** Open the supplied value. */
   async function open() {
     if (typeof PlanGate !== 'undefined') {
       const ok = await PlanGate.require('version_history');
@@ -434,12 +447,12 @@ const VersionHistory = (() => {
     document.getElementById('vh-close').addEventListener('click', close);
 
     const labelInput = document.getElementById('vh-label-input');
-    labelInput.addEventListener('keydown', e => {
+    labelInput.addEventListener('keydown', /** Handle keydown for labelInput; run document.getElementById.click and document.getElementById. */ e => {
       if (e.key === 'Enter') document.getElementById('vh-save-btn').click();
       if (e.key === 'Escape') close();
     });
 
-    document.getElementById('vh-save-btn').addEventListener('click', async () => {
+    document.getElementById('vh-save-btn').addEventListener('click', /** Handle click for document.getElementById; run snapshot and _renderVersionList. */ async () => {
       const label = labelInput.value.trim() || 'Manual checkpoint';
       labelInput.value = '';
       await snapshot(label);
@@ -459,10 +472,11 @@ const VersionHistory = (() => {
     _renderVersionList();
 
     // Escape key
-    _panel._escHandler = (e) => { if (e.key === 'Escape') close(); };
+    _panel._escHandler = /** Compute panel. esc handler. */ (e) => { if (e.key === 'Escape') close(); };
     document.addEventListener('keydown', _panel._escHandler);
   }
 
+  /** Close the supplied value. */
   function close() {
     if (!_panel) return;
     if (_panel._escHandler) document.removeEventListener('keydown', _panel._escHandler);
@@ -474,6 +488,7 @@ const VersionHistory = (() => {
   // Public: snapshot
   // ─────────────────────────────────────────────
 
+  /** Capture label and input. */
   async function snapshot(label, isAuto = false) {
     const fileId = _getFileId();
     const api    = _apiClient();
@@ -490,6 +505,7 @@ const VersionHistory = (() => {
   // Helpers
   // ─────────────────────────────────────────────
 
+  /** Escape text before inserting it into generated markup. Returns the transformed text. */
   function _esc(s) {
     return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   }
@@ -498,9 +514,10 @@ const VersionHistory = (() => {
   // Init: hook into autosave
   // ─────────────────────────────────────────────
 
+  /** Initialize the supplied value. */
   function init() {
     // Intercept Ctrl+Alt+S for quick named save
-    document.addEventListener('keydown', e => {
+    document.addEventListener('keydown', /** Handle keydown for document; run e.preventDefault and open. */ e => {
       if (!(e.ctrlKey || e.metaKey)) return;
       if (!e.altKey) return;
       if (e.key === 's' || e.key === 'S') {

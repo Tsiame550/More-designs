@@ -28,11 +28,11 @@
  *   PluginMarketplace.refresh()     — re-fetch registry from server
  */
 
-const PluginMarketplace = (() => {
+const PluginMarketplace = (/** Initialize the plugin marketplace module in its private scope. */ () => {
 
   // ── Registry endpoint ─────────────────────────────────────────────────────
   // Resolved against the same API_BASE the rest of the app uses.
-  const REGISTRY_URL = (() => {
+  const REGISTRY_URL = (/** Initialize the plugin marketplace module in its private scope. */ () => {
     const base = (typeof API_BASE !== 'undefined' && API_BASE)
       ? API_BASE
       : window.location.origin;
@@ -52,7 +52,6 @@ const PluginMarketplace = (() => {
     { id: 'content',    label: 'Content & Data'  },
     { id: 'export',     label: 'Export & Dev'    },
     { id: 'utilities',  label: 'Utilities'       },
-    { id: 'ai',         label: 'AI-Powered'      },
   ];
 
   // ── Registry state ────────────────────────────────────────────────────────
@@ -71,23 +70,26 @@ const PluginMarketplace = (() => {
 
   // ── Helpers ───────────────────────────────────────────────────────────────
 
+  /** Escape text before inserting it into generated markup. Returns the transformed text. */
   function _esc(s) {
     return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   }
 
+  /** Compute filtered. Returns a derived array. */
   function _filtered() {
-    return _registry.filter(p => {
+    return _registry.filter(/** Reuse cat ok and reuse text ok. */ p => {
       const catOk  = _activeCategory === 'all' || p.category === _activeCategory;
       const q      = _searchQuery.toLowerCase();
       const textOk = !q
         || p.name.toLowerCase().includes(q)
         || (p.description || '').toLowerCase().includes(q)
-        || (p.tags || []).some(t => t.toLowerCase().includes(q))
+        || (p.tags || []).some(/** Check membership in t.to lower case. */ t => t.toLowerCase().includes(q))
         || (p.author || '').toLowerCase().includes(q);
       return catOk && textOk;
     });
   }
 
+  /** Compute install state. */
   function _installState(entry) {
     if (typeof Plugins === 'undefined') return 'not-installed';
     if (!Plugins.isInstalled(entry.id)) return 'not-installed';
@@ -98,6 +100,7 @@ const PluginMarketplace = (() => {
 
   // ── Remote fetch ──────────────────────────────────────────────────────────
 
+  /** Fetch registry. Performs a network request and writes the HTTP response. */
   async function _fetchRegistry(force = false) {
     const now = Date.now();
     if (!force && _fetchState === 'ok' && (now - _fetchedAt) < CACHE_TTL_MS) return;
@@ -141,7 +144,7 @@ const PluginMarketplace = (() => {
       if (!Array.isArray(plugins)) throw new Error('Registry response is not an array');
 
       // Skip entries missing required fields
-      _registry   = plugins.filter(p => p && p.id && p.name && p.url);
+      _registry   = plugins.filter(/** Reuse p and select p.id and select p.name and select p.url. */ p => p && p.id && p.name && p.url);
       _fetchedAt  = Date.now();
       _fetchState = 'ok';
       _fetchError = '';
@@ -156,12 +159,13 @@ const PluginMarketplace = (() => {
 
   // ── Render ────────────────────────────────────────────────────────────────
 
+  /** Render the supplied value. */
   function render() {
     const container = document.getElementById('marketplace-container');
     if (!container) return;
 
     // Update Installed badge
-    const installedCount = _registry.filter(p => _installState(p) !== 'not-installed').length;
+    const installedCount = _registry.filter(/** Exclude install state against not-installed. */ p => _installState(p) !== 'not-installed').length;
     const installedBadge = document.getElementById('installed-tab-badge');
     if (installedBadge) installedBadge.textContent = installedCount || '';
     const mpBadge = document.getElementById('mp-tab-badge');
@@ -253,7 +257,7 @@ const PluginMarketplace = (() => {
 
         <!-- Category pills -->
         <div style="display:flex;gap:4px;flex-wrap:wrap;">
-          ${CATEGORIES.map(cat => `
+          ${CATEGORIES.map(/** Build the formatted text. */ cat => `
             <button onclick="PluginMarketplace._setCategory('${cat.id}')"
               style="padding:3px 9px;border-radius:20px;font-size:11px;cursor:pointer;white-space:nowrap;
                      transition:all .15s;
@@ -279,10 +283,11 @@ const PluginMarketplace = (() => {
           ? `<div style="text-align:center;padding:32px 0;color:var(--text-tertiary);font-size:13px;">
                No plugins match your search.
              </div>`
-          : list.map(p => _renderCard(p)).join('')}
+          : list.map(/** Render card. */ p => _renderCard(p)).join('')}
       </div>`;
   }
 
+  /** Render card. */
   function _renderCard(p) {
     const state      = _installState(p);
     const installing = _installing.has(p.id);
@@ -371,18 +376,21 @@ const PluginMarketplace = (() => {
 
   // ── Actions ───────────────────────────────────────────────────────────────
 
+  /** Set category. */
   function _setCategory(id) {
     _activeCategory = id;
     render();
   }
 
+  /** Handle search. */
   function _onSearch(q) {
     _searchQuery = q;
     render();
   }
 
+  /** Compute install. */
   async function _install(registryId) {
-    const entry = _registry.find(p => p.id === registryId);
+    const entry = _registry.find(/** Match p.id to registry id. */ p => p.id === registryId);
     if (!entry) return;
     if (typeof Plugins === 'undefined') { await MoreDialog.alert('Plugin system not loaded'); return; }
 
@@ -403,12 +411,13 @@ const PluginMarketplace = (() => {
     if (typeof Plugins !== 'undefined') Plugins.render();
   }
 
+  /** Update registry id. */
   async function _update(registryId) {
-    const entry = _registry.find(p => p.id === registryId);
+    const entry = _registry.find(/** Match p.id to registry id. */ p => p.id === registryId);
     if (!entry || typeof Plugins === 'undefined') return;
 
     const list = Plugins.getList();
-    const old  = list.find(p => p._registryId === registryId || p.id === registryId);
+    const old  = list.find(/** Match p. registry id to registry id or match p.id to registry id. */ p => p._registryId === registryId || p.id === registryId);
     if (old) Plugins.uninstallPlugin(old.id);
 
     await _install(registryId);
@@ -417,6 +426,7 @@ const PluginMarketplace = (() => {
 
   // ── Tab management ────────────────────────────────────────────────────────
 
+  /** Compute switch tab. */
   function _switchTab(tab) {
     const installed   = document.getElementById('installed-section');
     const marketplace = document.getElementById('marketplace-container');
@@ -444,12 +454,14 @@ const PluginMarketplace = (() => {
 
   // ── Init ──────────────────────────────────────────────────────────────────
 
+  /** Initialize the supplied value. */
   function init() {
     _injectMarketplaceTab();
     // Pre-fetch in background so the grid is ready when the user opens the tab
     _fetchRegistry();
   }
 
+  /** Compute inject marketplace tab. */
   function _injectMarketplaceTab() {
     const panel = document.getElementById('panel-plugins');
     if (!panel || document.getElementById('marketplace-container')) return;
@@ -487,7 +499,7 @@ const PluginMarketplace = (() => {
     const installedSection = document.createElement('div');
     installedSection.id = 'installed-section';
 
-    Array.from(panel.children).forEach(child => {
+    Array.from(panel.children).forEach(/** Apply installedSection.appendChild to this entry. */ child => {
       if (child.tagName === 'H2' || (child.tagName === 'P' && !child.id)) return;
       installedSection.appendChild(child);
     });
@@ -502,9 +514,9 @@ const PluginMarketplace = (() => {
   return {
     init,
     render,
-    refresh()        { return _fetchRegistry(true); },
-    getRegistry()    { return _registry; },
-    search(q)        { _searchQuery = q; render(); return _filtered(); },
+    /** Refresh the supplied value. Returns the result of _fetchRegistry. */ refresh()        { return _fetchRegistry(true); },
+    /** Read registry. Returns registry. */ getRegistry()    { return _registry; },
+    /** Compute search. Returns the result of _filtered. */ search(q)        { _searchQuery = q; render(); return _filtered(); },
     // Inline onclick targets
     _install,
     _update,

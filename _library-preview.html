@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Library preview (design QA)</title>
+  <title>More Library preview (design QA)</title>
+<link rel="icon" type="image/svg+xml" href="/img/more-favicon.svg?v=cube-2">
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Fraunces:opsz,wght@9..144,300&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/account-pages.css" />
@@ -66,7 +67,7 @@
 <script src="/js/account-pages.js"></script>
 <script>
 const CATS = ['All','Magazine','Poster','Presentation','Logo','Social','Photo','UI','Website','Brand'];
-document.getElementById('cats').innerHTML = CATS.map((c,i) =>
+document.getElementById('cats').innerHTML = CATS.map(/** Complete CATS.map. */ (c,i) =>
   '<button type="button" class="docs-pill'+(i===0?' active':'')+'">'+c+'</button>').join('');
 
 const CREATORS = [
@@ -76,7 +77,7 @@ const CREATORS = [
   ['Jonas Meyer','jonasm','5 pieces'],
   ['Lin Wei','linwei','17 pieces'],
 ];
-document.getElementById('creators').innerHTML = CREATORS.map(([n,u,c],i) =>
+document.getElementById('creators').innerHTML = CREATORS.map(/** Complete CREATORS.map. */ ([n,u,c],i) =>
   '<div class="community-creator-chip">' +
     '<div class="community-creator-ph">'+n[0]+'</div>' +
     '<div class="community-creator-meta"><strong>'+n+'</strong><span>@'+u+' · '+c+'</span></div>' +
@@ -95,7 +96,7 @@ const ITEMS = [
   ['Studio identity','Brand','Showcase',null,'Theo Lindqvist','theo',44,3,false,false],
 ];
 
-document.getElementById('grid').innerHTML = ITEMS.map(([t,cat,badge,img,author,handle,views,likes,liked,saved]) =>
+document.getElementById('grid').innerHTML = ITEMS.map(/** Complete ITEMS.map. */ ([t,cat,badge,img,author,handle,views,likes,liked,saved]) =>
   '<div class="community-card" role="button" tabindex="0">' +
     '<div class="community-cover">' +
       (img ? '<img src="/template-previews/'+img+'.png" alt="">'

@@ -1,0 +1,2087 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MORE Flow · Workflow Studio</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;450;500;550;600;650;700&display=swap');
+:root{font-family:'DM Sans',Inter,Arial,sans-serif;color:#222529;background:#fff;font-size:12px;--line:#e9ebee;--sub:#858b94;--muted:#f5f6f7;--primary:#25282c}
+*{box-sizing:border-box}body{margin:0}button,input,textarea,select{font:inherit}button{cursor:pointer}button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:2px solid #6f88a1;outline-offset:2px}
+header{height:60px;border-bottom:1px solid var(--line);background:#fff;display:flex;align-items:center;gap:0;padding:0 19px}
+.brand{font-weight:750;font-size:15px;letter-spacing:-.7px;color:#14171a;text-decoration:none;padding-right:15px;border-right:1px solid var(--line);line-height:25px}
+.product{font-weight:650;font-size:12px;margin-left:15px;margin-right:22px;color:#363a3e}
+.product .ico{margin-right:6px;color:#68717a;vertical-align:middle}
+header .name{border:0;font-size:12px;font-weight:600;min-width:90px;max-width:360px;outline:0;flex:1;background:transparent;color:#262a30;text-overflow:ellipsis;padding:8px 10px}
+.header-actions{display:flex;align-items:center;gap:4px;margin-left:auto}
+.header-divider{height:20px;border-left:1px solid var(--line);margin:0 8px}
+.layout{display:grid;grid-template-columns:236px minmax(400px,1fr) 318px;height:calc(100vh - 60px)}
+aside{background:#fff;overflow:auto}aside.left{border-right:1px solid var(--line);padding:0;display:flex;flex-direction:column}aside.right{border-left:1px solid var(--line);display:flex;flex-direction:column}
+.left-head{padding:22px 19px 12px;border-bottom:1px solid var(--line)}
+.left-head strong{display:block;font-size:12px;letter-spacing:-.1px}.left-head small{display:block;color:#989fa7;font-size:11px;margin-top:5px}
+.palette-wrap{padding:16px 11px 8px}
+h2{font-size:10px;text-transform:uppercase;letter-spacing:.095em;color:#999fa7;margin:6px 10px 12px;font-weight:700}
+.palette{width:100%;display:flex;align-items:center;gap:10px;padding:10px;border:0;background:transparent;text-align:left;border-radius:6px;margin-bottom:3px;color:#34383f;transition:background .13s}
+.palette:hover{background:#f3f5f6}
+.glyph{display:grid;place-items:center;width:32px;height:32px;border-radius:7px;background:#f2f4f5;flex-shrink:0;color:#444c54}
+.glyph .ico{width:16px;height:16px}.palette strong{display:block;font-size:11.5px;font-weight:650}.palette small{display:block;color:#a0a5ac;margin-top:4px;font-size:10px}
+.automation-panel{padding:13px 16px 16px;border-top:1px solid var(--line)}
+.automation-panel h3{font-size:11px;font-weight:700;margin:2px 0 10px}
+.automation-panel label{display:block;color:#757e88;font-size:10px;margin:10px 0 5px}
+.automation-panel input,.automation-panel select{width:100%;min-width:0;border:1px solid #e3e6e9;background:#fff;border-radius:5px;padding:8px;color:#292e33;font-size:11px}
+#scheduleWeekdays{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin-top:8px}
+.automation-panel #scheduleWeekdays label{display:flex;align-items:center;gap:5px;margin:0;padding:5px 4px;font-size:10px;color:#49535d;white-space:nowrap}
+.automation-panel #scheduleWeekdays input{width:13px;height:13px;min-width:13px;padding:0;margin:0;accent-color:#5a6a57}
+#scheduleCalendarOptions .muted{font-size:10px;line-height:1.55;margin:8px 0;color:#68737b}
+.automation-panel .btn{font-size:10.5px}.automation-panel .actions{margin:9px 0}
+.automation-panel .status{color:#737e87;line-height:1.6;font-size:10.5px;overflow-wrap:anywhere}
+.automation-panel .status.error{color:#a63c3c}
+.automation-panel .status.good{color:#28734a}
+.automation-panel .run-list{font-size:10px;max-height:150px;overflow:auto;line-height:1.7;color:#66717c}
+.automation-panel [hidden]{display:none!important}
+.helper{font-size:10.5px;line-height:1.8;color:#999fa7;margin:auto 17px 15px;border-top:1px solid var(--line);padding-top:15px}
+.btn{border:0;border-radius:6px;background:transparent;color:#626a72;padding:9px 10px;white-space:nowrap;font-size:11.5px;font-weight:600;display:inline-flex;align-items:center;gap:7px;justify-content:center}
+.btn:hover{background:#f2f3f4;color:#23272b}
+.btn.primary{background:#25282c;color:#fff;padding:9px 15px;margin-left:6px}
+.btn.primary:hover{background:#41464c}.btn:disabled{opacity:.4;cursor:not-allowed}
+.ico{display:inline-block;vertical-align:middle;width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+main{position:relative;overflow:hidden;background-color:#fbfbfa;background-image:radial-gradient(#d6d9db .75px,transparent .75px);background-size:19px 19px}
+.canvas{position:absolute;inset:0;overflow:auto}.stage{position:relative;min-width:1500px;min-height:1000px}
+svg.wires{position:absolute;inset:0;width:1500px;height:1000px;pointer-events:none}
+.wire{fill:none;stroke:#acb2b8;stroke-width:2}.wire{pointer-events:stroke;cursor:pointer}.wire:hover,.wire:focus-visible{stroke-width:4;outline:none}.wire.true{stroke:#529878}.wire.false{stroke:#c79667}
+.node{position:absolute;width:216px;min-height:104px;background:#fff;border:1px solid #e1e4e8;border-radius:9px;box-shadow:0 6px 18px #29313e0a,0 1px 2px #29313e08;cursor:grab;user-select:none}
+.node.validation-error{border-color:#bd6868;box-shadow:0 0 0 2px #bd68681f}.node.selected{border-color:#525c67;box-shadow:0 0 0 2px #4c566418,0 8px 23px #29313e13}.node.dragging{cursor:grabbing}
+.node-title{display:flex;align-items:center;gap:9px;padding:13px 13px 12px;border-bottom:1px solid #f2f3f4}.node-title b{font-size:11.5px;letter-spacing:-.1px}
+.node-icon{display:grid;place-items:center;background:#f1f4f5;padding:7px;border-radius:6px;color:#47505a}
+.node-icon .ico{width:15px;height:15px}
+.node-detail{font-size:10.5px;color:#9299a2;padding:12px 13px;line-height:1.6;overflow-wrap:anywhere;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.port{position:absolute;top:44px;height:11px;width:11px;border:2px solid #fff;background:#8c97a1;border-radius:50%;box-shadow:0 0 0 1px #aeb6be}
+.port.in{left:-6px}.port.out{right:-6px}.node[data-type=trigger] .port.in{display:none}
+/* Connection handles are keyboard accessible and distinct for branch paths. */
+.port{cursor:crosshair;padding:0;z-index:2;touch-action:none}
+.port:focus-visible{outline:2px solid #344c65;outline-offset:3px}
+.port.out[data-branch=true]{top:29px;background:#628d74}
+.port.out[data-branch=false]{top:67px;background:#b27a65}
+.port.armed{box-shadow:0 0 0 5px #506d9633}
+.node.connect-target .port.in{background:#497f9b;box-shadow:0 0 0 4px #497f9b33}
+.wires .connection-preview{fill:none;stroke:#70879c;stroke-width:2;stroke-dasharray:5 4;pointer-events:none}
+
+.canvas-top{position:absolute;top:18px;left:20px;display:flex;align-items:center;gap:5px;z-index:2;background:#fff;border:1px solid #edf0f1;box-shadow:0 2px 8px #25303b08;border-radius:7px;padding:4px}
+.canvas-top .btn{padding:7px 10px}
+.tag{font-size:10px;color:#89909a;padding:6px 10px;border-right:1px solid var(--line);font-weight:600}
+.canvas-bottom{position:absolute;bottom:18px;left:20px;color:#9aa1a8;font-size:10.5px;background:#ffffffeb;padding:9px 12px;border-radius:6px;border:1px solid #f0f1f1}
+.panel-header{padding:20px 18px;border-bottom:1px solid var(--line);font-size:12px;font-weight:700;letter-spacing:-.1px}
+.panel-body{padding:16px 18px;overflow:auto;flex:1}
+.flow-validation{padding:12px 17px;border-bottom:1px solid #e7ebef;background:#f8fafb;max-height:240px;overflow:auto}
+.flow-validation h3{font-size:11px;margin:0 0 6px;color:#394550}
+.flow-validation p{font-size:10px;margin:0 0 8px;color:#677582}
+.flow-validation button{display:block;text-align:left;border:0;border-top:1px solid #e6eaee;background:transparent;width:100%;padding:8px 0;font-size:10px;color:#475766}
+.flow-validation button:hover,.flow-validation button:focus-visible{color:#1d4662;text-decoration:underline}
+.flow-validation [data-level=error]::before{content:"Error · ";font-weight:700;color:#a14949}
+.flow-validation [data-level=warning]::before{content:"Warning · ";font-weight:700;color:#8b692d}
+
+.field{margin:14px 0 18px}.field label{display:block;font-size:10.5px;font-weight:650;margin:0 0 8px;color:#656d75}
+.field input,.field select,.field textarea{display:block;width:100%;border:1px solid #e5e8eb;border-radius:6px;background:#fafafa;padding:10px 11px;outline:0;font-size:11px;color:#333b44}
+.field textarea{min-height:82px;resize:vertical;font-family:ui-monospace,Consolas,monospace;line-height:1.6}
+.field input:focus,.field textarea:focus,.field select:focus{border-color:#87939f;background:#fff}
+.flow-variable-picker{margin:5px 0 11px;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.flow-variable-picker label{font-size:10px;color:#77838d}
+.flow-variable-picker select{max-width:185px;width:auto;padding:5px 6px;font-size:10px;border:1px solid #dde3e7;background:#fff;border-radius:4px}
+.flow-variable-picker button{padding:5px 8px;font-size:10px;background:#f3f5f6;border:1px solid #e2e6e9;border-radius:4px;color:#33444e}
+.flow-variable-picker button:hover{background:#e6ecef}
+.flow-mapping-tools{margin:5px 0 12px;border-left:2px solid #dce5ec;padding-left:8px;overflow-wrap:anywhere}
+.flow-mapping-tools small{display:block;color:#687683;font-size:10px;line-height:1.6}
+.flow-mapping-tools .btn{font-size:10px;padding:5px 7px}
+.flow-mapping-dialog{width:min(850px,94vw);max-height:90vh;overflow:auto;border:1px solid #dce3e8;border-radius:12px;padding:22px;color:#29313a}
+.flow-mapping-dialog::backdrop{background:#1a25344d}
+.mapping-head{display:flex;justify-content:space-between;gap:16px}.mapping-head h2{font-size:17px;text-transform:none;color:#29313a;margin:0}
+.mapping-grid{display:grid;grid-template-columns:1fr 1fr;gap:24px}.mapping-grid section{min-width:0}
+.mapping-grid label{display:block;margin:14px 0 6px;font-weight:600}.mapping-grid input,.mapping-grid select,.mapping-grid textarea{width:100%;padding:9px;border:1px solid #dce3e8;border-radius:5px;background:#fff}
+.mapping-grid p{font-size:11px;line-height:1.6;color:#677583}.mapping-grid pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:150px;overflow:auto;background:#f4f6f8;padding:10px}
+@media(max-width:650px){.mapping-grid{grid-template-columns:1fr}.flow-mapping-dialog{padding:15px}}
+
+.muted{font-size:11px;line-height:1.7;color:#939ba3}
+.actions{display:flex;gap:5px;flex-wrap:wrap;margin:15px 0}.actions .btn{background:#f3f4f5;color:#4a535d}.actions .btn:hover{background:#e9ebed}
+.actions .btn.primary{background:#292c31;color:white}
+.sep{height:1px;background:var(--line);margin:21px 0}
+.fork-history{border-top:1px solid var(--line);padding-top:10px;margin-top:13px;font-size:10.5px;color:#58626b}
+.fork-history>summary{cursor:pointer;font-weight:650;font-size:11px;color:#3d4851}
+.fork-history p{margin:10px 0 6px;line-height:1.55}
+.fork-family-list{margin:6px 0 10px;max-height:180px;overflow:auto;border-top:1px solid #eef0f2}
+.fork-family-list button{display:flex;align-items:center;justify-content:space-between;gap:7px;width:100%;border:0;border-bottom:1px solid #eef0f2;background:transparent;text-align:left;font-size:10.5px;padding:9px 0;color:#39434e;cursor:pointer}
+.fork-family-list button:hover,.fork-family-list button:focus-visible{color:#1e5a7d;text-decoration:underline}
+.fork-family-list small{color:#8b949d;font-size:9.5px;white-space:nowrap}
+.fork-history .link-btn{border:0;background:none;padding:0;color:#255e7c;font:inherit;cursor:pointer;text-align:left;text-decoration:underline}
+.fork-history .link-btn:hover,.fork-history .link-btn:focus-visible{color:#173f57}
+.fork-history .refresh-btn{font-size:10px;padding:5px 8px;border:1px solid #e1e6e9;border-radius:4px;background:#f7f8f8;color:#47525a;cursor:pointer}
+.console{height:215px;border-top:1px solid var(--line);display:flex;flex-direction:column;background:#fcfcfc}
+.console .panel-header{padding:14px 18px;font-size:11px}
+.console pre{padding:14px 18px;margin:0;overflow:auto;font:10.5px/1.7 ui-monospace,Consolas,monospace;white-space:pre-wrap;flex:1;color:#66707b}
+.toast{position:absolute;bottom:24px;right:334px;background:#262b31;color:white;border-radius:6px;padding:11px 16px;display:none;z-index:20;box-shadow:0 8px 30px #0002;font-size:11px}
+input[type=file]{display:none}
+@media(max-width:1080px){.layout{grid-template-columns:190px minmax(320px,1fr) 280px}.header-actions .optional{display:none}}
+@media(max-width:760px){.layout{grid-template-columns:60px minmax(300px,1fr)}aside.right{position:absolute;right:0;top:60px;bottom:0;width:280px;z-index:5;box-shadow:-8px 0 26px #0001}.left-head,.palette strong,.palette small,.helper,h2{display:none}.palette-wrap{padding:12px 6px}.palette{justify-content:center;padding:8px}.product{margin-right:8px}header .name{min-width:60px}.header-actions{gap:0}}
+
+.brand{display:inline-flex;align-items:center;justify-content:center;height:34px;min-width:38px;max-width:90px;padding:0 18px 0 0}
+.brand-logo{width:37px;height:32px;display:block;object-fit:contain}
+.account-wrap{position:relative;margin-left:14px;padding-left:14px;border-left:1px solid var(--line)}
+.account-button{display:flex;align-items:center;gap:8px;padding:4px;border:0;border-radius:7px;background:transparent;color:#7c848c}
+.account-button:hover,.account-button[aria-expanded="true"]{background:#f3f4f5}
+.avatar{width:30px;height:30px;border-radius:50%;background:#272b30;color:#fff;display:grid;place-items:center;font-size:12px;font-weight:650;overflow:hidden}
+.avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.account-caret{width:13px;height:13px}
+.account-menu{position:absolute;right:0;top:calc(100% + 10px);width:224px;background:#fff;border:1px solid #e8eaed;box-shadow:0 12px 35px #1e28321b;border-radius:9px;z-index:50;padding:6px}
+.account-menu[hidden]{display:none}
+.account-head{padding:12px 11px 13px;border-bottom:1px solid var(--line);margin-bottom:6px;display:flex;flex-direction:column;gap:4px}
+.account-name{font-size:12px;color:#252a30;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.account-email{font-size:10.5px;color:#8b939b;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.account-menu a{display:block;color:#505862;text-decoration:none;padding:10px 11px;font-size:11.5px;font-weight:550;border-radius:6px}
+.account-menu a:hover{background:#f3f4f5}
+@media(max-width:900px){.account-wrap{margin-left:8px;padding-left:8px}.account-caret{display:none}}
+
+/* Execution debugging: unobtrusive, per-node status with selectable output. */
+.node.run-active{border-color:#65869d;box-shadow:0 0 0 2px #65869d22,0 5px 18px #0000000a}
+.node.run-success{border-color:#71a689}
+.node.run-error{border-color:#cd7474;box-shadow:0 0 0 2px #cd747420}
+.node.run-success .node-icon{color:#31764d;background:#ebf7ef}
+.node.run-error .node-icon{color:#a43c3c;background:#fff0f0}
+.node-run-status{position:absolute;top:-10px;right:10px;border-radius:4px;background:#fff;box-shadow:0 1px 5px #2222;padding:3px 7px;font-size:9px;color:#557064;font-weight:700;display:none}
+.node.run-active .node-run-status,.node.run-success .node-run-status,.node.run-error .node-run-status{display:block}
+.node.run-error .node-run-status{color:#a43c3c}
+.debugger-steps{display:flex;flex-direction:column;gap:5px;margin:8px 0 15px}
+.debugger-step{border:1px solid #e5e9ec;border-radius:5px;background:#fff;text-align:left;padding:9px 10px;font:10px/1.6 ui-monospace,Consolas,monospace;color:#4b5662;overflow-wrap:anywhere;cursor:pointer}
+.debugger-step:hover,.debugger-step[aria-selected="true"]{background:#f2f5f7;border-color:#a6b5c2}
+.debugger-step:focus-visible{outline:2px solid #5e7d9b;outline-offset:2px}
+.trace-heading{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:#858d96;margin:0 0 9px}
+.trace-output{font:10px/1.7 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow:auto;max-height:210px;padding:10px;background:#f7f8f9;border-radius:6px;color:#525e67;overflow-wrap:anywhere}
+.trace-note{font-size:10px;color:#929aa3;line-height:1.6;margin-top:8px}
+
+/* Canvas navigation controls */
+.canvas-nav{position:absolute;right:20px;bottom:18px;z-index:4;display:flex;align-items:center;gap:2px;padding:5px;background:#fff;border:1px solid #e8eaee;border-radius:8px;box-shadow:0 3px 16px #1c29320f}
+.canvas-nav button{border:0;background:none;color:#616973;padding:7px 9px;border-radius:5px;cursor:pointer;font:600 11px 'DM Sans',Arial,sans-serif}
+.canvas-nav button:hover{background:#f2f4f6;color:#21262c}
+.canvas-nav button:focus-visible{outline:2px solid #667e9e;outline-offset:1px}
+.canvas-nav .zoom-value{min-width:45px;text-align:center;font-variant-numeric:tabular-nums;color:#4d5660;font-size:11px}
+.canvas-nav .nav-divider{height:18px;width:1px;background:#e9ecef;margin:0 4px}
+.canvas.panning{cursor:grabbing;user-select:none}
+.canvas.pan-ready{cursor:grab}
+.canvas .stage{transform-origin:top left}
+@media(max-width:760px){.canvas-nav{right:8px;bottom:12px}.canvas-bottom{display:none}}
+
+.template-panel{padding:15px 17px;border-bottom:1px solid var(--line)}
+.template-panel label{display:block;font-size:10px;font-weight:700;letter-spacing:.07em;color:#87909b;margin-bottom:9px}
+.template-panel select{width:100%;background:#fff;border:1px solid #e0e4e7;border-radius:5px;padding:8px;color:#303840;font-size:11px}
+.template-panel p{margin:8px 0 10px;color:#929ba4;font-size:10px;line-height:1.6}
+.template-panel .btn{width:100%;background:#f1f3f4;color:#353c44;padding:8px}
+.template-panel .btn:not(:disabled):hover{background:#e5e9ed}
+@media(max-width:760px){.template-panel{padding:10px 6px}.template-panel label,.template-panel p{display:none}.template-panel select{font-size:9px;padding:4px}.template-panel .btn{font-size:9px;white-space:normal}}
+
+.run-section-heading{display:flex;align-items:center;justify-content:space-between}
+.run-section-heading h3{margin:0}
+.run-section-heading .btn{padding:5px 7px;font-size:10px}
+.run-history-dialog{position:fixed;inset:4vh 4vw;margin:auto;width:min(1120px,92vw);height:min(760px,92vh);max-height:92vh;padding:0;border:1px solid #dde2e6;border-radius:10px;color:#29313a;background:#fff;box-shadow:0 25px 75px #11192233}
+.run-history-dialog::backdrop{background:#141b25a6}
+/* Run inspection stays visible without browser zoom. Monitoring is optional. */
+.operations-drawer{flex:0 1 auto;min-height:0;max-height:min(42vh,330px);overflow:auto;border-bottom:1px solid #e9ebee}
+.operations-drawer:not([open]){overflow:visible}
+.operations-drawer>summary{cursor:pointer;list-style:none;padding:11px 24px;color:#4b5660;font-size:11px;font-weight:650;display:flex;align-items:center;justify-content:space-between;background:#fafbfc}
+.operations-drawer>summary::-webkit-details-marker{display:none}
+.operations-drawer>summary span{font-size:10px;color:#87929d;font-weight:500}
+.operations-drawer>summary:focus-visible{outline:2px solid #4b5868;outline-offset:-2px}
+.run-history-body{min-height:180px}
+@media(max-width:760px){.run-history-dialog{inset:2vh 2vw;width:96vw;height:94vh}.run-history-header{padding:13px 16px}.operations-drawer>summary{padding:9px 14px}.run-metrics>div{padding:10px 12px}.run-history-body{grid-template-columns:minmax(130px,40%) minmax(0,1fr)}.history-detail{padding:12px}.history-detail dl{grid-template-columns:1fr;gap:5px}}
+
+.run-history-shell{display:flex;flex-direction:column;height:100%;min-height:0}
+.run-history-header{padding:21px 25px 16px;display:flex;justify-content:space-between;align-items:flex-start;gap:14px;border-bottom:1px solid #e8ebee}
+.run-history-eyebrow{font-size:9px;color:#87919c;letter-spacing:.11em;font-weight:750}
+.run-history-header h2{font-size:19px;letter-spacing:-.045em;color:#232a31;margin:5px 0}
+.run-history-header p{margin:0;font-size:11px;color:#9199a3}
+.run-history-header-actions{display:flex;gap:5px}
+.run-metrics{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid #e9ebee}
+.run-metrics>div{padding:17px 25px;border-right:1px solid #e9ebee;display:flex;flex-direction:column;gap:7px}
+.run-metrics>div:last-child{border-right:0}
+.run-metrics span{color:#8e97a0;font-size:10px}
+.run-metrics strong{color:#2a323b;font-size:19px;font-weight:700;letter-spacing:-.03em}
+.run-history-body{display:grid;grid-template-columns:minmax(280px,41%) minmax(0,1fr);flex:1;min-height:0}
+.history-runs{display:flex;flex-direction:column;min-height:0;border-right:1px solid #e9ebee}
+.history-toolbar{display:flex;gap:9px;align-items:center;padding:13px 17px;border-bottom:1px solid #edf0f2}
+.history-toolbar label,.history-toolbar span{color:#9099a3;font-size:10px}
+.history-toolbar select{border:1px solid #e2e6e9;border-radius:5px;padding:6px;background:#fff;font-size:10px;color:#434c55}
+.history-toolbar span{margin-left:auto}
+.history-run-rows{overflow:auto;flex:1}
+.history-run-row{width:100%;border:0;border-bottom:1px solid #eff1f3;background:#fff;text-align:left;padding:13px 17px;display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer}
+.history-run-row:hover,.history-run-row[aria-selected="true"]{background:#f4f6f7}
+.history-run-row[aria-selected="true"]{box-shadow:inset 3px 0 #4b5868}
+.history-run-row .run-date{font-size:11px;color:#333c45;font-weight:650}
+.history-run-row .run-id{font:9px ui-monospace,Consolas,monospace;color:#9ca4ad;margin-top:5px}
+.history-run-row .run-time{color:#89919a;font-size:10px;margin-top:4px}
+.run-status-pill{font-size:9px;font-weight:700;text-transform:capitalize;padding:5px 7px;border-radius:4px;background:#edf0f2;color:#66707b;white-space:nowrap}
+.run-status-pill.succeeded{background:#e8f4ec;color:#36754e}
+.run-status-pill.failed{background:#fbecec;color:#aa4242}
+.run-status-pill.running{background:#edf2f9;color:#496b90}
+.history-detail{padding:19px 21px;overflow:auto;min-width:0}
+.history-detail h3{font-size:14px;margin:0 0 15px;color:#313942}
+.history-detail dl{display:grid;grid-template-columns:120px minmax(0,1fr);margin:0 0 18px;gap:9px;font-size:11px}
+.history-detail dt{color:#8c96a0}.history-detail dd{margin:0;color:#3e4750;overflow-wrap:anywhere}
+.history-detail h4{font-size:11px;margin:18px 0 9px}
+.history-detail pre{background:#f7f8fa;border:1px solid #edf0f2;border-radius:5px;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere;font:10px/1.65 ui-monospace,Consolas,monospace;max-height:260px;overflow:auto;color:#4a5561}
+.history-detail .error-text{color:#a33d3d}
+.operations-alerts{padding:9px 24px;border-bottom:1px solid #f0f1f3;display:flex;flex-direction:column;gap:5px}
+.operations-alert-empty{margin:0;font-size:10px;color:#77818b}
+.operations-alert{display:flex;align-items:baseline;gap:8px;font-size:10px;padding:7px 9px;background:#f5f6f7;border-left:2px solid #9ca9b4}
+.operations-alert.warning{border-left-color:#bd9555}
+.operations-alert.critical{border-left-color:#bd6964}
+.operations-alert strong{font-weight:700;color:#36424b;min-width:180px}
+.operations-alert span{color:#63717b}
+.operations-notification-settings{padding:10px 24px;border-bottom:1px solid #eff1f3}
+.operations-email-toggle{display:inline-flex;align-items:center;gap:7px;color:#35414b;font-size:11px;font-weight:600}
+.operations-email-toggle input{accent-color:#566e7b}
+#operationsEmailStatus{margin-left:12px;color:#85909a;font-size:10px}
+.operations-history-head{display:flex;justify-content:space-between;margin:12px 0 7px;color:#67737e;font-size:9px;letter-spacing:.04em}
+.operations-history-head span{font-weight:400;color:#9aa2ab;letter-spacing:0}
+.operations-alert-history{max-height:95px;overflow:auto;font-size:10px;color:#63717b}
+.operations-history-item{display:flex;gap:9px;padding:6px 0;border-top:1px solid #f0f1f3;align-items:baseline}
+.operations-history-item strong{color:#394652;font-weight:650;flex:1}
+.operations-history-item time{white-space:nowrap;color:#959da5}
+.operations-history-item small{font-size:9px;min-width:48px;text-align:right}
+.operations{border-bottom:1px solid #e9ebee;background:#fff}
+.operations-toolbar{display:flex;gap:11px;align-items:center;padding:10px 24px;border-bottom:1px solid #f0f1f3;font-size:10px;color:#7d8993}
+.operations-toolbar strong{font-size:10px;letter-spacing:.08em;color:#4b5660;margin-right:auto}
+.operations-toolbar select{padding:5px 7px;border:1px solid #e3e6e9;background:#fff;border-radius:5px;color:#39434d;font-size:10px}
+.operations-toolbar #operationsStatus{min-width:120px;text-align:right}
+.operations-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.operations-kpis>div{padding:11px 24px;display:flex;flex-direction:column;gap:5px;border-right:1px solid #eff1f3}
+.operations-kpis>div:last-child{border-right:0}
+.operations-kpis span{color:#85909a;font-size:10px}
+.operations-kpis strong{font-size:18px;color:#303a44;font-variant-numeric:tabular-nums}
+.operations-detail{display:grid;grid-template-columns:2fr 1fr;border-top:1px solid #eff1f3}
+.operations-detail>div{padding:10px 24px;min-width:0}
+.operations-detail>div+div{border-left:1px solid #eff1f3}
+.operations-detail h3{font-size:10px;margin:0 0 9px;color:#424e59;font-weight:700}
+.operations-legend{font-size:9px;font-weight:400;color:#8b949e;margin-left:5px}
+.operations-trend{display:flex;align-items:flex-end;gap:3px;height:64px;overflow:hidden}
+.operations-day{flex:1;min-width:3px;height:100%;display:flex;flex-direction:column;justify-content:flex-end;gap:0;position:relative}
+.operations-day span{display:block;min-height:0}
+.operations-day .success{background:#7d9d8a}.operations-day .failed{background:#c58b83}.operations-day .other{background:#bfc7cf}
+.operations-day:focus-visible{outline:2px solid #667e9e}
+.operations-failures{font-size:10px;color:#707d89;max-height:70px;overflow:auto}
+.operations-failure{display:flex;justify-content:space-between;gap:6px;margin-bottom:5px}
+@media(max-width:760px){.operations-toolbar{padding:8px 12px;flex-wrap:wrap}.operations-kpis>div{padding:9px}.operations-kpis strong{font-size:13px}.operations-detail{grid-template-columns:1fr 1fr}.operations-detail>div{padding:8px}}
+.history-footnote{margin:0;padding:10px 24px;border-top:1px solid #eff1f2;color:#9099a3;font-size:10px}
+@media(max-width:760px){.run-history-dialog{inset:1vh 1vw;width:98vw;height:98vh;max-height:98vh}.run-history-body{grid-template-columns:1fr;grid-template-rows:42% 58%}.history-runs{border-right:0;border-bottom:1px solid #e9ebee}.run-metrics>div{padding:10px}.run-metrics strong{font-size:14px}.run-history-header{padding:12px}.run-history-header h2{font-size:15px}.history-detail{padding:12px}}
+
+.worker-health-header{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.worker-health-header h3{margin:0}
+.worker-health-header .btn{padding:4px 7px;font-size:10px}
+.worker-health-status{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin-top:9px;font-size:10px}
+.worker-health-status strong{font-size:10px;color:#434e59}
+.worker-health-status>span:last-child{font-size:9px;color:#949da5}
+.worker-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#b6bec6}
+.worker-dot.online{background:#35885d}.worker-dot.offline{background:#c47741}
+.worker-queue-stats{display:flex;justify-content:space-between;gap:7px;margin:11px 0;font-size:9.5px;color:#87929d}
+.worker-queue-stats b{font-weight:700;color:#343d46;margin-left:3px}
+.worker-health-help{font-size:9.5px;line-height:1.5;color:#8b959f;margin:5px 0 0}
+
+.palette-search{padding:14px 17px 9px;border-bottom:1px solid #eff1f2}
+.palette-search label{display:block;font-size:10px;font-weight:700;letter-spacing:.07em;color:#87909b;margin-bottom:8px}
+.palette-search input{width:100%;border:1px solid #e0e4e7;background:#fff;border-radius:5px;font-size:11px;color:#303840;padding:9px}
+.palette-search input:focus{outline:2px solid #73899c33;border-color:#879cad}
+.palette-search #nodeSearchEmpty{font-size:10px;color:#8a929c;padding:9px 0}
+.palette-wrap .palette[hidden]{display:none}
+@media(max-width:760px){.palette-search{padding:8px 5px}.palette-search label{display:none}.palette-search input{font-size:9px;padding:5px}}
+
+.api-credential-panel{padding:12px 16px;border-top:1px solid var(--line)}
+.api-credential-panel summary{cursor:pointer;font-size:11px;font-weight:700;color:#343d46;list-style-position:outside}
+.api-credential-panel summary span{color:#87919a;font-size:10px;padding-left:6px}
+.api-credential-panel details>p{font-size:10px;color:#929aa3;line-height:1.6}
+.api-credential-panel label{display:block;font-size:10px;color:#7b8691;margin:10px 0 5px}
+.api-credential-panel input{width:100%;padding:8px;border:1px solid #e3e7ea;border-radius:5px;font-size:11px}
+.api-credential-panel .btn{background:#f2f4f5;margin-top:9px;width:100%;font-size:10px}
+.api-credential-panel .status{font-size:10px;margin-top:8px;color:#717b85;line-height:1.5}
+.api-connection-list{margin:10px 0;font-size:10px;color:#87909a}
+.api-connection-row{padding:8px 0;border-bottom:1px solid #eff1f3;display:flex;flex-wrap:wrap;justify-content:flex-start;gap:6px;align-items:center}
+.api-connection-row>div{flex:1 0 100%;min-width:0;overflow-wrap:anywhere}
+.api-connection-row strong{color:#424b54;font-size:10px;display:block}
+.api-connection-row small{color:#929ca5;display:block;font-size:9px;margin-top:3px;overflow-wrap:anywhere}
+.api-connection-row button{border:0;background:none;color:#a24646;cursor:pointer;font-size:10px}
+#airtableTriggerFields{max-height:180px;overflow:auto;margin:8px 0}
+
+.integration-entry{padding:15px 16px;border-top:1px solid var(--line)}
+.integration-entry p{font-size:10px;color:#959da6;line-height:1.5;margin:7px 2px 0}
+.integration-open{width:100%;border:1px solid #e3e8eb;border-radius:6px;background:#fff;display:flex;justify-content:space-between;align-items:center;color:#343c45;font-size:11px;font-weight:650;padding:11px}
+.integration-open:hover{background:#f4f5f6}
+.integration-dialog{position:fixed;inset:4vh 4vw;margin:auto;width:min(990px,92vw);height:min(680px,92vh);max-height:92vh;padding:0;border:1px solid #e0e4e7;border-radius:10px;background:#fff;color:#303840;box-shadow:0 23px 75px #0e192544}
+.integration-dialog::backdrop{background:#15202c99}
+.integration-shell{height:100%;display:flex;flex-direction:column;min-height:0}
+.integration-header{padding:23px 26px 16px;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;border-bottom:1px solid #edf0f2}
+.integration-kicker{font-size:9px;font-weight:700;letter-spacing:.11em;color:#89929c}
+.integration-header h2{font-size:21px;text-transform:none;letter-spacing:-.04em;color:#27313a;margin:6px 0;font-weight:700}
+.integration-header p{font-size:11px;color:#8d97a1;margin:0}
+.integration-controls{display:flex;gap:10px;padding:16px 26px;border-bottom:1px solid #eff1f3}
+.integration-controls input,.integration-controls select{padding:10px;border:1px solid #e1e5e9;border-radius:6px;background:#fff;color:#46515b;font-size:11px}
+.integration-controls input{flex:1;min-width:0}
+.integration-body{min-height:0;display:grid;grid-template-columns:minmax(250px,46%) minmax(0,1fr);flex:1}
+.integration-results{overflow:auto;padding:11px;border-right:1px solid #edf0f2}
+.integration-item{display:flex;width:100%;text-align:left;border:1px solid transparent;border-radius:7px;background:#fff;padding:13px;gap:12px;align-items:center;cursor:pointer}
+.integration-item:hover,.integration-item[aria-selected="true"]{background:#f5f7f8;border-color:#edf0f2}
+.integration-monogram{width:38px;height:38px;border-radius:8px;display:grid;place-items:center;background:#e9edef;color:#44505b;font-size:13px;font-weight:750;flex-shrink:0}
+.integration-item-main{flex:1;min-width:0}
+.integration-item-main strong{display:block;font-size:11.5px;color:#303941}
+.integration-item-main small{display:block;font-size:10px;margin-top:5px;color:#8a949e;line-height:1.45}
+.integration-kind{font-size:9px;font-weight:600;color:#77828c;white-space:nowrap}
+.integration-details{padding:22px;overflow:auto}
+.integration-details h3{font-size:16px;color:#2c353e;margin:0 0 9px}
+.integration-details p{font-size:11px;color:#7a858f;line-height:1.75;margin:0 0 12px}
+.integration-details .integration-method{font-size:10px;color:#626e79;font-weight:700;margin:14px 0 8px}
+.integration-details .integration-action{display:block;width:100%;padding:11px;border:0;border-radius:6px;background:#262d34;color:#fff;font-size:11px;font-weight:650;cursor:pointer;margin-top:12px}
+.integration-details .integration-action:disabled{opacity:.5}
+.integration-details code{font:10.5px ui-monospace,Consolas,monospace;background:#f2f4f5;border-radius:4px;padding:3px 5px}
+.integration-details .integration-note{background:#f7f8f9;border-radius:6px;padding:11px;color:#7a858f;font-size:10px;line-height:1.7}
+.integration-footer{border-top:1px solid #eff1f2;padding:12px 26px;font-size:10px;color:#8c969f}
+@media(max-width:760px){.integration-dialog{inset:1vh 1vw;width:98vw;height:98vh;max-height:98vh}.integration-body{grid-template-columns:1fr;grid-template-rows:44% 56%}.integration-results{border-right:0;border-bottom:1px solid #edf0f2}.integration-header{padding:14px}.integration-controls{padding:10px}.integration-details{padding:14px}.integration-footer{padding:9px}}
+/* Testing Lab: dense, neutral, and read-only by design. */
+.simulation-dialog{width:min(1000px,96vw);max-height:92vh;border:1px solid #dce2e7;border-radius:9px;padding:0;color:#27323a;background:#fff;box-shadow:0 24px 60px #10182030;font-family:inherit}
+.simulation-dialog::backdrop{background:#101a2680}
+.simulation-head{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:19px 24px;border-bottom:1px solid #e7eaed}
+.simulation-head h2{font-size:18px;letter-spacing:-.025em;margin:4px 0 3px}
+.simulation-head p{font-size:11px;color:#73808a;margin:0}
+.simulation-kicker{font-size:9px;letter-spacing:.16em;font-weight:700;color:#84939e}
+.simulation-layout{display:grid;grid-template-columns:330px minmax(0,1fr);min-height:410px;max-height:calc(92vh - 100px)}
+.simulation-setup{border-right:1px solid #e9ecef;padding:18px 21px;overflow:auto}
+.simulation-setup label{display:block;font-size:10.5px;font-weight:700;color:#35444f;margin:12px 0 7px}
+.simulation-setup select{display:block;width:100%;box-sizing:border-box;padding:8px;border:1px solid #d9dee3;border-radius:5px;font:inherit;font-size:11px;color:#28333b;background:#fcfcfd}
+.simulation-setup textarea{display:block;width:100%;box-sizing:border-box;resize:vertical;min-height:94px;border:1px solid #d9dee3;border-radius:5px;font:10.5px/1.55 ui-monospace,Consolas,monospace;padding:9px;color:#28333b;background:#fcfcfd}
+.simulation-setup p{font-size:10px;line-height:1.6;color:#75838d}
+.simulation-provider-list{margin:0;padding:0;list-style:none;font-size:10px;color:#596671;line-height:1.7}
+.simulation-provider-list li{border-bottom:1px solid #f0f1f3;padding:4px 0}
+.simulation-run{margin-top:15px}
+#simulationError{color:#a33c3c;font-size:10.5px;line-height:1.5;margin:9px 0 0}
+.simulation-report{padding:19px 23px;min-width:0;overflow:auto}
+.simulation-report h3{font-size:13px;margin:0 0 8px}
+.simulation-summary{font-size:11px;color:#596773;line-height:1.8;margin:0 0 10px}
+.simulation-warning{font-size:10.5px;line-height:1.6;border-top:1px solid #e9ecef;border-bottom:1px solid #e9ecef;padding:9px 0;color:#7b5f29;margin:10px 0}
+.simulation-list{list-style:none;margin:0;padding:0}
+.simulation-list li{border-bottom:1px solid #eaedf0}
+.simulation-list button{display:flex;align-items:center;gap:10px;width:100%;padding:10px 0;background:none;border:0;text-align:left;cursor:pointer;font:inherit;font-size:11px;color:#35434d}
+.simulation-step-no{font:10px ui-monospace,Consolas,monospace;color:#98a1a8;min-width:20px}
+.simulation-step-label{min-width:0;flex:1;overflow-wrap:anywhere}
+.simulation-step-state{font-size:10px;color:#78858e;text-transform:capitalize}
+.simulation-step-branch{font-size:10px;color:#58697b}
+.simulation-suite-details{border-top:1px solid #e8ebef;margin-top:16px;padding-top:12px}
+.simulation-suite-details summary{cursor:pointer;font-size:11px;font-weight:700;color:#414c56}
+.simulation-suite-details button{margin-top:9px}
+.simulation-coverage{margin:12px 0;padding:10px 0;border-top:1px solid #e9ecef;border-bottom:1px solid #e9ecef;font-size:10.5px;color:#50616c;line-height:1.65}
+.simulation-suite-label{font-weight:650}
+.simulation-foot{font-size:10px;line-height:1.65;color:#7b8992;margin:10px 0 0}
+.simulation-report[hidden]{display:none!important}
+@media(max-width:720px){.simulation-layout{grid-template-columns:1fr;max-height:calc(92vh - 86px)}.simulation-setup{border-right:0;border-bottom:1px solid #e9ecef}.simulation-head{padding:14px}}
+/* Published Flow version history: compact, read-only list and explicit restore. */
+.flow-versions-dialog{width:min(900px,95vw);max-height:88vh;padding:0;border:1px solid #e0e4e7;border-radius:8px;color:#2a323a;background:#fff;box-shadow:0 18px 52px #1a273027}
+.flow-versions-dialog::backdrop{background:#1a25337d}
+.flow-versions-head{display:flex;align-items:flex-start;justify-content:space-between;padding:20px 24px;border-bottom:1px solid #eceff1;gap:15px}
+.flow-versions-head h2{font-size:18px;margin:4px 0 5px}
+.flow-versions-head p{font-size:11px;color:#73818c;margin:0}
+.flow-versions-kicker{font-size:9px;font-weight:700;letter-spacing:.14em;color:#82919d}
+.flow-versions-body{display:grid;grid-template-columns:48% minmax(0,1fr);height:min(580px,65vh)}
+.flow-versions-list{border-right:1px solid #eef0f2;padding:4px 0;overflow-y:auto}
+.flow-versions-list button{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;width:100%;gap:6px;padding:12px 21px;border:0;border-bottom:1px solid #edf0f2;background:transparent;color:#3d4953;text-align:left;cursor:pointer}
+.flow-versions-list button[aria-selected="true"]{background:#f1f4f3;border-left:2px solid #566b5c;padding-left:19px}
+.flow-versions-list strong{font-size:11px;font-weight:700}
+.flow-versions-list small{font-size:10px;color:#85909a}
+.flow-versions-detail{padding:21px 25px;overflow:auto}
+.flow-versions-detail h3{font-size:12px;margin:0 0 10px}
+.flow-versions-detail p{font-size:11px;line-height:1.7;color:#6d7a85}
+.flow-versions-detail dl{display:grid;grid-template-columns:1fr auto;gap:11px;font-size:11px;margin:19px 0}
+.flow-versions-detail dt{color:#798691}
+.flow-versions-detail dd{margin:0;color:#34404a;text-align:right;font-weight:650}
+.flow-versions-note{border-top:1px solid #e7eaed;margin:14px 0 10px;padding-top:12px;color:#8a6940!important}
+.flow-checkpoint-tools{padding:12px 0;border-top:1px solid #e7eaed;margin:0 0 14px}
+.flow-checkpoint-tools label{font-size:10px;color:#73818c;font-weight:650;display:block;margin-bottom:6px}
+.flow-checkpoint-tools input{width:100%;max-width:360px;border:1px solid #dce3e7;border-radius:5px;padding:8px;font:inherit;font-size:11px;margin-bottom:7px}
+.flow-checkpoint-buttons{display:flex;gap:7px;flex-wrap:wrap}
+#flowVersionsStatus{margin-top:12px;min-height:20px}
+@media(max-width:680px){.flow-versions-body{grid-template-columns:1fr;height:min(670px,72vh)}.flow-versions-list{max-height:230px;border-right:0;border-bottom:1px solid #eee}}
+/* Account-wide Flow usage: operational figures without billing claims. */
+.flow-usage-dialog{width:min(690px,94vw);max-height:87vh;overflow:auto;padding:0;border:1px solid #dfe4e7;border-radius:8px;color:#28343d;background:#fff;box-shadow:0 20px 55px #1e2b3426}
+.flow-usage-dialog::backdrop{background:#1b27357d}
+.flow-usage-head{display:flex;justify-content:space-between;gap:15px;align-items:flex-start;border-bottom:1px solid #e8edf0;padding:20px 24px}
+.flow-usage-head h2{font-size:18px;margin:4px 0}
+.flow-usage-head p{font-size:11px;color:#687984;margin:0;line-height:1.65}
+.flow-usage-body{padding:18px 24px 24px}
+.flow-usage-controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:16px}
+.flow-usage-controls label{font-size:11px;color:#52616b}
+.flow-usage-controls select{border:1px solid #dbe1e4;border-radius:5px;padding:7px;font-size:11px;background:#fff}
+.flow-usage-values{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;padding:14px 0;border-top:1px solid #ecf0f1;border-bottom:1px solid #ecf0f1;font-size:11px}
+.flow-usage-values dt{color:#6a7982}
+.flow-usage-values dd{margin:0;font-weight:650;text-align:right}
+.flow-usage-cols{display:grid;grid-template-columns:1fr 1fr;gap:25px;margin-top:21px}
+.flow-usage-cols h3{font-size:12px;margin:0 0 8px}
+.flow-usage-cols table{width:100%;border-collapse:collapse;font-size:11px}
+.flow-usage-cols th{text-align:left;color:#7a8993;font-weight:650;border-bottom:1px solid #edf0f1;padding:8px 0}
+.flow-usage-cols td{border-bottom:1px solid #f0f2f3;padding:9px 0}
+.flow-usage-cols td:last-child,.flow-usage-cols th:last-child{text-align:right}
+.flow-usage-note{font-size:10.5px;color:#73818b;line-height:1.75;margin:16px 0 0}
+#flowUsageStatus{font-size:11px;color:#576a72;min-height:16px}
+@media(max-width:590px){.flow-usage-cols{grid-template-columns:1fr}.flow-usage-head{padding:16px}.flow-usage-body{padding:15px}}
+
+/* Compact left navigation: progressively disclose advanced controls. */
+aside.left .left-menu{border-bottom:1px solid var(--line);flex-shrink:0}
+aside.left .left-menu>summary{list-style:none;display:flex;align-items:center;gap:8px;padding:13px 17px;cursor:pointer;font-size:11.5px;font-weight:650;color:#39414a;user-select:none}
+aside.left .left-menu>summary::-webkit-details-marker{display:none}
+aside.left .left-menu>summary:before{content:'›';font-size:17px;font-weight:400;color:#89929b;line-height:12px;transition:transform .15s}
+aside.left .left-menu[open]>summary:before{transform:rotate(90deg)}
+aside.left .left-menu>summary:hover{background:#f6f7f8}
+aside.left .left-menu>summary:focus-visible{outline:2px solid #6f88a1;outline-offset:-2px}
+aside.left .menu-hint{margin-left:auto;color:#9ba2a9;font-size:9.5px;font-weight:450}
+aside.left .left-menu .palette-wrap{padding-top:3px}
+aside.left .left-menu .automation-panel{border-top:0;padding-top:3px}
+aside.left .left-menu .template-panel{border-top:0}
+@media(max-width:760px){aside.left .left-menu>summary{padding:12px 6px;justify-content:center;font-size:0}aside.left .left-menu>summary:before{font-size:20px}aside.left .menu-hint{display:none}aside.left .left-menu:not([open]){min-height:39px}}
+
+/* Three clear sidebar groups; advanced controls are nested and quiet. */
+aside.left .primary-menu>.menu-content{padding-bottom:7px}
+aside.left .left-submenu{margin:0 10px;border-bottom:1px solid #f0f1f2}
+aside.left .left-submenu:last-child{border-bottom:0}
+aside.left .left-submenu>summary{list-style:none;cursor:pointer;padding:10px 9px;font-size:10.5px;font-weight:600;color:#606973;display:flex;align-items:center;gap:7px}
+aside.left .left-submenu>summary::-webkit-details-marker{display:none}
+aside.left .left-submenu>summary:before{content:'›';font-size:15px;color:#9ca3ab;transition:transform .15s}
+aside.left .left-submenu[open]>summary:before{transform:rotate(90deg)}
+aside.left .left-submenu>summary:hover{background:#f7f8f9}
+aside.left .left-submenu>summary:focus-visible{outline:2px solid #6f88a1;outline-offset:-2px}
+aside.left .primary-menu .palette-search{padding:8px 15px 11px}
+aside.left .primary-menu .integration-entry{margin-top:7px}
+aside.left .primary-menu .automation-panel{padding:7px 14px 14px}
+aside.left .primary-menu .api-credential-panel{padding:4px 10px 12px}
+
+/* Keep sidebar controls usable at narrow viewport sizes. */
+@media(max-width:760px){
+ .layout{grid-template-columns:190px minmax(300px,1fr)}
+ aside.left .left-head{display:block;padding:14px 12px 9px}
+ aside.left .left-menu>summary{justify-content:flex-start;padding:12px;font-size:11.5px}
+ aside.left .left-menu>summary:before{font-size:17px}
+ aside.left .menu-hint{display:block;font-size:9px}
+ aside.left .palette strong,aside.left .palette small{display:block}
+ aside.left .palette{justify-content:flex-start;padding:8px}
+ aside.left .palette-search label{display:block}
+ aside.left .palette-search input{font-size:11px;padding:8px}
+ aside.left .palette-wrap{padding:6px 4px}
+ aside.left h2{display:block}
+ aside.left .helper{display:block;margin:12px}
+}
+</style>
+</head>
+<body>
+<header>
+<a class="brand" href="/dashboard.html" title="Back to MORE dashboard"><img class="brand-logo" src="/img/more-logo.svg?v=cube-1" alt="MORE"></a>
+<span class="product"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="3" width="6" height="6" rx="1.3"/><rect x="15.5" y="15" width="6" height="6" rx="1.3"/><path d="M8.5 6h5a5 5 0 0 1 5 5v4"/></svg> Flow</span>
+<input class="name" id="flowName" aria-label="Workflow name" value="Untitled workflow">
+<div class="header-actions">
+<button class="btn optional" id="newFlow"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg> New</button>
+<span class="header-divider"></span>
+<button class="btn optional" id="importFlow"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V9m-5 5 5-5 5 5M4 6V3h16v3"/></svg> Import</button>
+<button class="btn optional" id="exportFlow"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 18v3h16v-3"/></svg> Export</button>
+<button class="btn" id="saveFlow"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h14l3 3v15H3V3zM7 3v7h10V3M7 21v-8h10v8"/></svg> Save</button>
+<span class="header-divider"></span>
+<button class="btn" id="testFlow" type="button" title="Simulate all steps with no external requests, messages or records">Test safely</button>
+<button class="btn primary" id="runFlow"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 11 7-11 7z"/></svg> Preview locally</button>
+</div>
+<div class="account-wrap">
+  <button class="account-button" id="accountButton" type="button" aria-label="Account menu" aria-expanded="false" aria-controls="accountMenu"><span class="avatar" id="profileAvatar">?</span><svg class="ico account-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button>
+  <div class="account-menu" id="accountMenu" hidden>
+    <div class="account-head"><span class="account-name" id="profileName">Account</span><span class="account-email" id="profileEmail"></span></div>
+    <a href="/dashboard.html">Dashboard</a><a href="/settings.html?panel=profile">Profile settings</a><a href="/settings.html">Settings</a>
+  </div>
+</div>
+<input type="file" id="filePicker" accept=".json,application/json">
+</header>
+<div class="layout">
+<aside class="left">
+<div class="left-head"><strong>Workflow tools</strong><small>Build, automate and connect</small></div>
+<section class="automation-panel" aria-label="Ready-made automations"><h3>Start with an automation already built</h3><p>Turn customer emails into tasks. Connect Gmail, choose what matters, and preview your first task.</p><a class="btn primary" href="/automations.html">Explore ready-made automations</a></section>
+<div id="slackReconnectNotice" class="automation-panel" role="alert" hidden>
+<strong>Slack needs attention</strong><p id="slackReconnectMessage"></p>
+<button class="btn" id="slackReviewConnection" type="button">Review connection</button>
+</div>
+<div id="airtableReconnectNotice" class="automation-panel" role="alert" hidden>
+<strong>Airtable needs attention</strong><p id="airtableReconnectMessage"></p>
+<button class="btn" id="airtableReviewConnection" type="button">Review Airtable connections</button>
+</div>
+<details class="left-menu primary-menu" id="menuBuild" open><summary>Build <span class="menu-hint">Steps & templates</span></summary><div class="menu-content"><div class="palette-search"><label for="nodeSearch">FIND A STEP</label><input id="nodeSearch" type="search" autocomplete="off" placeholder="Search nodes ( / )" aria-label="Search available workflow nodes"><div id="nodeSearchEmpty" hidden>No matching steps</div></div>
+<details class="left-submenu" open><summary>Core steps</summary><div class="palette-wrap"><h2>CORE</h2>
+<button class="palette" data-add="trigger"><span class="glyph"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m13 2-9 12h7l-1 8 10-12h-7l1-8"/></svg></span><span><strong>Manual trigger</strong><small>Workflow entry point</small></span></button>
+<button class="palette" data-add="set"><span class="glyph"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5h9M12 12h9M12 19h9"/><path d="M3 5h4M5 3v4M3 12h4M5 10v4M3 19h4M5 17v4"/></svg></span><span><strong>Set value</strong><small>Define or transform data</small></span></button>
+<button class="palette" data-add="condition"><span class="glyph"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v12"/><circle cx="6" cy="3" r="2"/><circle cx="18" cy="18" r="2"/><circle cx="6" cy="20" r="2"/><path d="M6 8c0 5 12 3 12 8M6 15v3"/></svg></span><span><strong>Condition</strong><small>True / false routing</small></span></button>
+<button class="palette" data-add="approval"><span class="glyph">✓</span><span><strong>Owner approval</strong><small>Pause for an authorized decision</small></span></button>
+<button class="palette" data-add="wait"><span class="glyph">◷</span><span><strong>Wait</strong><small>Resume after a durable delay</small></span></button>
+<button class="palette" data-add="log"><span class="glyph"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM8 9h8M8 13h8M8 17h5"/></svg></span><span><strong>Log message</strong><small>Write an execution event</small></span></button></div>
+</details>
+<details class="left-submenu"><summary>App actions</summary><div class="palette-wrap"><h2>INTEGRATIONS</h2>
+<button class="palette" data-add="http"><span class="glyph"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a16 16 0 0 1 0 18M12 3a16 16 0 0 0 0 18"/></svg></span><span><strong>HTTP request</strong><small>POST JSON to an approved API</small></span></button>
+<button class="palette" data-add="github_issue"><span class="glyph"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 11h8M8 15h5M12 4v3"/></svg></span><span><strong>GitHub issue</strong><small>Create a repository issue</small></span></button>
+<button class="palette" data-add="airtable_create"><span class="glyph"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M10 10v10"/></svg></span><span><strong>Airtable record</strong><small>Create a table record</small></span></button>
+<button class="palette" data-add="notion_page"><span class="glyph"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM9 9h6M9 13h6M9 17h3"/></svg></span><span><strong>Notion page</strong><small>Create a child page</small></span></button>
+<button class="palette" data-add="slack_message"><span class="glyph"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v11m4-8H3m18 5H10m4-8v11M3 17h11m-8-7v11m11-8v8m4-14H10"/></svg></span><span><strong>Slack message</strong><small>Send to a workspace channel</small></span></button>
+</div>
+</details>
+<details class="left-submenu"><summary>Workflow templates</summary><section class="template-panel" aria-label="Workflow templates">
+<button id="openGuided" type="button" style="border:0;background:none;padding:0 0 14px;text-align:left;font-weight:700;color:inherit">Help me build an automation</button>
+<label for="templatePicker">START FROM A TEMPLATE</label>
+<select id="templatePicker"><option value="">Choose a workflow...</option>
+<option value="welcome">Customer follow-up</option>
+<option value="lead">Lead qualification</option>
+<option value="order">Order confirmation</option>
+<option value="report">Scheduled report outline</option></select>
+<p id="templateDescription">Ready-made workflows you can edit before publishing.</p>
+<button id="useTemplate" class="btn" type="button" disabled>Use template</button>
+</section></details>
+<section class="integration-entry"><button type="button" id="openIntegrationCatalog" class="integration-open"><span>Explore integrations</span><span aria-hidden="true">↗</span></button><p>Browse connected services and API setup options.</p></section>
+</div></details>
+<details class="left-menu primary-menu" id="menuManage"><summary>Automate <span class="menu-hint">Save & monitor</span></summary><div class="menu-content"><section class="automation-panel" aria-label="Cloud automation">
+<h3>Automation</h3>
+<label for="cloudFlows">Saved workflows</label>
+<select id="cloudFlows"><option value="">Local draft · not published</option></select>
+<details id="flowForkHistory" class="fork-history" hidden aria-label="Fork history">
+  <summary>Fork history</summary>
+  <p id="flowForkOrigin"></p>
+  <div id="flowForkChildren" class="fork-family-list"></div>
+  <button class="refresh-btn" type="button" id="flowForkRefresh">Refresh history</button>
+</details>
+<label for="triggerMode">Trigger</label>
+<select id="triggerMode"><option value="manual">Manual</option><option value="schedule">Schedule</option><option value="webhook">Webhook</option><option value="airtable">New Airtable record</option></select>
+<section id="airtableTriggerOptions" hidden aria-label="Airtable record trigger">
+<p>Starts with records created after first activation. Pausing and changing selected fields keep the saved position. Changing the connection, base or table starts a new watch on re-enable.</p>
+<label for="airtableTriggerConnection">Airtable connection</label><select id="airtableTriggerConnection"><option value="">Choose a connection</option></select>
+<p>OAuth connections need record-reading permission. Enable it in Connections and reconnect if needed.</p>
+<label for="airtableTriggerBase">Base ID</label><input id="airtableTriggerBase" placeholder="app…" autocomplete="off">
+<label for="airtableTriggerTable">Table ID</label><input id="airtableTriggerTable" placeholder="tbl…" autocomplete="off">
+<div id="airtableTriggerDestinations"></div>
+<button class="btn" type="button" id="airtableTriggerLoadFields">Choose fields</button>
+<div id="airtableTriggerFields" role="group" aria-label="Fields included in Airtable triggers"></div>
+<label for="airtableTriggerMinutes">Check every (minutes)</label><input id="airtableTriggerMinutes" type="number" min="1" max="60" value="1">
+<button class="btn" type="button" id="airtableTriggerExample">Use example input for testing</button>
+<p id="airtableTriggerSetupStatus" role="status"></p>
+<p id="airtableTriggerHealth" role="status">Save to cloud, then enable to start watching.</p>
+<button class="btn" type="button" id="airtableTriggerRefresh">Refresh trigger health</button>
+</section>
+<div id="scheduleOptions" hidden>
+<label for="scheduleStyle">Scheduling type</label>
+<select id="scheduleStyle"><option value="interval">Every X minutes</option><option value="calendar">At a specific time</option></select>
+<div id="scheduleIntervalOptions"><label for="scheduleMinutes">Run every (minutes)</label>
+<input id="scheduleMinutes" type="number" min="1" max="43200" step="1" value="60"></div>
+<div id="scheduleCalendarOptions" hidden>
+<label for="scheduleFrequency">Repeat</label><select id="scheduleFrequency"><option value="daily">Every day</option><option value="weekly">Selected weekdays</option><option value="monthly">Monthly</option></select>
+<div id="scheduleWeekdays" hidden aria-label="Run on weekdays">
+<label><input type="checkbox" value="1" checked> Mon</label>
+<label><input type="checkbox" value="2" checked> Tue</label>
+<label><input type="checkbox" value="3" checked> Wed</label>
+<label><input type="checkbox" value="4" checked> Thu</label>
+<label><input type="checkbox" value="5" checked> Fri</label>
+<label><input type="checkbox" value="6"> Sat</label>
+<label><input type="checkbox" value="0"> Sun</label>
+</div>
+<div id="scheduleMonthlyOptions" hidden>
+<label for="scheduleDayOfMonth">Day of month (1–28)</label>
+<input id="scheduleDayOfMonth" type="number" min="1" max="28" step="1" value="1">
+</div>
+<label for="scheduleTime">Time of day</label>
+<input id="scheduleTime" type="time" value="08:00" required>
+<label for="scheduleTimezone">Time zone (IANA)</label>
+<input id="scheduleTimezone" type="text" maxlength="64" placeholder="Africa/Maseru" value="Africa/Maseru" spellcheck="false">
+<p class="muted">Runs at the selected local time, even if the server uses another time zone. Missing times during daylight saving are skipped.</p>
+</div></div>
+<p class="muted" id="nextScheduledRun" aria-live="polite"></p>
+<div class="actions"><button class="btn primary" id="cloudSave">Save to cloud</button><button class="btn" id="cloudRefresh">Refresh</button></div>
+<details><summary>Connection readiness</summary>
+<button type="button" class="btn" id="checkFlowReadiness" disabled>Check published connections</button>
+<p>Checks up to six actions using read-only provider requests. Unpublished edits are excluded. It does not send messages, create records or enable the automation.</p>
+<p id="flowReadinessStatus" role="status"></p><ul id="flowReadinessChecks"></ul>
+</details>
+<div class="actions"><button class="btn" type="button" id="openFlowVersions" disabled>Version history</button><button class="btn" type="button" id="forkPublishedFlow" disabled title="Create an independent paused copy of the last published workflow">Fork published</button><button class="btn" type="button" id="openFlowUsage">Usage & limits</button></div>
+<div class="actions"><button class="btn" id="cloudToggle" disabled>Enable automation</button><button class="btn" id="cloudRun" disabled>Run in cloud</button><button class="btn" id="openFlowBulk" type="button" disabled>Bulk runs</button><button class="btn" id="openFlowPauses" type="button" disabled>Approvals &amp; waits</button><button class="btn" id="openOperationsInbox" type="button">Operations inbox</button></div>
+<section aria-label="Reusable components" style="border-top:1px solid var(--line);padding-top:12px;margin-top:12px">
+<h3 style="font-size:12px;margin:0 0 8px">Reusable components</h3>
+<div class="actions"><button class="btn" type="button" id="componentRefresh">Refresh library</button></div>
+<label for="componentName">Component name</label>
+<input id="componentName" maxlength="100" placeholder="e.g. Customer notification">
+<div class="actions"><button class="btn" type="button" id="componentSelectRefresh">Choose steps from canvas</button></div>
+<div id="componentStepChoices" role="group" aria-label="Steps to save" style="max-height:180px;overflow:auto;margin:6px 0"></div>
+<button class="btn" type="button" id="componentSave">Save selected steps</button>
+<label for="componentPicker">Saved components</label>
+<select id="componentPicker"><option value="">Select a saved component</option></select>
+<div class="actions"><button class="btn" type="button" id="componentInsert">Insert into draft</button><button class="btn" type="button" id="componentRename">Rename</button><button class="btn" type="button" id="componentDelete">Delete</button></div>
+<p id="componentStatus" role="status" class="status">Components are private to your account. Insertion does not publish or run a workflow.</p>
+</section>
+<div id="webhookOptions" hidden>
+<label for="webhookUrl">Webhook URL · shown once at creation</label>
+<input id="webhookUrl" readonly type="password" placeholder="Create a webhook automation first">
+<div class="actions"><button class="btn" id="copyWebhook" disabled>Copy webhook URL</button></div>
+<button id="openWebhookGuide" type="button" style="border:0;background:none;padding:8px 0;color:inherit;text-align:left">How to connect another app</button>
+</div>
+<div class="status" id="cloudStatus" role="status">Save a workflow to use cloud triggers. The worker must be running.</div>
+<div class="sep"></div>
+<section class="worker-health-panel" aria-label="Background worker health">
+<div class="worker-health-header"><h3>Worker health</h3><div class="actions"><button class="btn" type="button" id="openOperations" disabled title="Select a saved cloud automation first">Metrics</button><button class="btn" type="button" id="workerHealthRefresh">Check</button></div></div>
+<div class="worker-health-status"><span class="worker-dot" id="workerDot"></span><strong id="workerState">Not checked</strong><span id="workerSeen">Select a saved automation</span></div>
+<div class="worker-queue-stats"><span>Queued <b id="workerQueued">—</b></span><span>Running <b id="workerRunning">—</b></span><span>Stalled <b id="workerStalled">—</b></span></div>
+<p class="worker-health-help" id="workerHelp">Monitoring is read-only. Stalled jobs are not restarted automatically.</p>
+</section>
+<div class="sep"></div><div class="run-section-heading"><h3>Recent runs</h3><button class="btn" id="openRunHistory" type="button" disabled>View all</button></div>
+<div class="run-list" id="cloudRuns">No cloud runs loaded.</div>
+</section>
+</div></details>
+<details class="left-menu primary-menu" id="menuConnect"><summary>Connections <span class="menu-hint">Accounts & services</span></summary><div class="menu-content">
+<section class="automation-panel" aria-label="Airtable OAuth connection">
+<h3>Connect Airtable</h3>
+<p class="muted">Approve access in Airtable without copying a token. Allow record writes and base/table browsing for the bases you choose.</p>
+<label for="airtableConnectionName">Connection name</label>
+<input id="airtableConnectionName" maxlength="80" value="Airtable" autocomplete="off">
+<label style="display:flex;align-items:center;gap:6px"><input id="airtableAllowRecordReads" type="checkbox" style="width:auto"> Allow record reading in approved bases (needed for triggers)</label>
+<button class="btn" id="airtableConnect" type="button">Connect Airtable</button>
+<p id="airtableOAuthStatus" class="status" role="status"></p>
+</section>
+<details class="left-submenu" id="apiConnectionsMenu"><summary>Saved connections</summary><section class="api-credential-panel" aria-label="API connections">
+<details id="apiConnectionDetails"><summary>Saved connections <span id="apiConnectionCount">0</span></summary>
+<p>Stored securely on the server. Only approved HTTPS hosts can be connected.</p>
+<div class="api-connection-list" id="apiConnectionList">Sign in to load connections.</div>
+<form id="apiConnectionForm" autocomplete="off">
+<label for="apiConnectionName">Connection name</label><input id="apiConnectionName" required maxlength="80" placeholder="My service">
+<label for="apiConnectionHost">Approved hostname</label><input id="apiConnectionHost" required placeholder="api.example.com" autocapitalize="none" spellcheck="false">
+<label for="apiConnectionToken">API bearer token</label><input id="apiConnectionToken" type="password" required autocomplete="new-password" placeholder="Token (never shown again)">
+<button class="btn" type="submit" id="apiConnectionCreate">Save connection</button>
+</form>
+<div class="status" id="apiConnectionStatus" role="status"></div>
+</details>
+</section>
+</details>
+<details class="left-submenu" id="slackConnectionMenu"><summary>Slack workspace</summary><section class="automation-panel" aria-label="Slack integration">
+<h3>Slack connection</h3>
+<p class="muted">Channel browsing shows public channels the bot has joined. Reconnect to allow browsing; private channel IDs can still be entered manually.</p>
+<div class="status" id="slackStatus" role="status">Checking workspace connection…</div>
+<p class="muted" id="slackConnectionDetails"></p>
+<div class="actions"><button class="btn primary" id="slackConnect" type="button">Connect Slack</button><button id="slackCheck" type="button" disabled style="border:0;background:none;padding:8px;color:inherit">Check access</button><button class="btn" id="slackDisconnect" type="button" disabled>Disconnect</button></div>
+</section></details>
+</div></details>
+<p class="helper">Select a step to edit its configuration. Drag steps to reposition them. Connect a node from the inspector to define execution order.<br><br>The Run workflow button executes locally. Cloud triggers require the background worker. Slack actions require a connected workspace and run in the cloud.</p>
+</aside>
+<main>
+<div class="canvas-top"><span class="tag" id="statusLabel">Local workspace</span><button class="btn" id="loadSample"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7"/></svg> Example</button><button class="btn" id="autoLayout" type="button" title="Arrange connected steps">Auto layout</button><button class="btn" id="validateFlow" type="button" title="Check workflow for missing connections and settings">Validate</button><button class="btn" id="flowUndo" type="button" disabled title="Undo workflow edit (Ctrl+Z)">Undo</button><button class="btn" id="flowRedo" type="button" disabled title="Redo workflow edit (Ctrl+Shift+Z)">Redo</button><button class="btn" id="clearLog"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg> Clear log</button></div>
+<div class="canvas" id="canvas"><div class="stage" id="stage"><svg class="wires" id="wires" viewBox="0 0 1500 1000" aria-hidden="true"></svg><div id="nodes"></div></div></div>
+<div class="canvas-bottom">MORE Flow workspace <span style="padding:0 9px;color:#c6cbd0">·</span> Drag nodes to arrange · Connect outputs to inputs <span style="padding:0 9px;color:#c6cbd0">·</span> Export JSON for backup</div>
+<div class="canvas-nav" aria-label="Canvas navigation">
+<button id="zoomOut" type="button" title="Zoom out" aria-label="Zoom out">−</button>
+<span class="zoom-value" id="zoomLabel" aria-live="polite">100%</span>
+<button id="zoomIn" type="button" title="Zoom in" aria-label="Zoom in">+</button>
+<span class="nav-divider"></span>
+<button id="fitCanvas" type="button" title="Fit all nodes in view">Fit</button>
+<button id="resetZoom" type="button" title="Reset zoom to 100%">1:1</button>
+</div>
+</main>
+<aside class="right">
+<section id="flowValidation" class="flow-validation" hidden aria-live="polite"></section>
+<div class="panel-header" id="inspectorTitle">Workflow settings</div>
+<div class="panel-body" id="inspector"></div>
+<div class="console"><div class="panel-header">Execution log</div><pre id="console" aria-live="polite">No executions yet.</pre></div>
+</aside>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<script src="/js/more-api-base.js"></script>
+<dialog id="flowSimulationDialog" class="simulation-dialog" aria-labelledby="flowSimulationTitle">
+<div class="simulation-head">
+  <div><div class="simulation-kicker">MORE FLOW / TESTING LAB</div>
+  <h2 id="flowSimulationTitle">Test workflow safely</h2>
+  <p>No real HTTP requests, messages, issues, or records will be created.</p></div>
+  <button type="button" class="btn" id="simulationClose">Close</button>
+</div>
+<div class="simulation-layout">
+  <section class="simulation-setup" aria-label="Simulation setup">
+    <label for="simulationInput">Sample trigger input (JSON)</label>
+    <textarea id="simulationInput" spellcheck="false" rows="5" placeholder='{"name":"Example"}'></textarea>
+    <p>Temporary test data only. Input values are not saved to cloud history.</p>
+    <label for="simulationMocks">Simulated provider responses (optional JSON)</label>
+    <textarea id="simulationMocks" spellcheck="false" rows="6" placeholder='{"action_id":{"ok":true}}'>{}</textarea>
+    <p>Use action node IDs as keys. Each value is a JSON object that substitutes for one provider response. Without a mock, a placeholder is used.</p>
+    <details><summary>Simulate provider failures</summary>
+      <label for="simulationFailures">Failures by action node ID (JSON)</label>
+      <textarea id="simulationFailures" rows="3" spellcheck="false" placeholder='{"action_id":"timeout"}'>{}</textarea>
+      <p>Use error, timeout or rate_limit. These fail locally without waiting or contacting a provider. The current engine stops at the failed step; it does not retry automatically.</p>
+    </details>
+    <label for="simulationExpected">Expected final step (optional)</label>
+    <select id="simulationExpected"><option value="">No assertion</option></select>
+    <p>Passes only when the simulation completes and finishes on the selected node.</p>
+    <div class="simulation-kicker">EXTERNAL ACTIONS IN THIS FLOW</div>
+    <ul class="simulation-provider-list" id="simulationProviders"></ul>
+    <button type="button" class="btn" id="simulationFillMocks">Insert example mock responses</button>
+    <button type="button" class="btn primary simulation-run" id="simulationRun">Run safe simulation</button>
+    <details class="simulation-suite-details">
+      <summary>Multiple test cases and branch coverage</summary>
+      <label for="simulationCases">Test cases (JSON array, up to 10)</label>
+      <details><summary>Step assertions</summary><p>Each case can include an assertions array. Check visited or notVisited with {"node":"stepId","check":"visited"}. Check a condition with {"node":"conditionId","check":"branch","value":"true"}, or an action with {"node":"actionId","check":"status","value":"mocked"}. Up to 50 checks per case. Checks inspect execution metadata only.</p></details>
+      <textarea id="simulationCases" rows="7" spellcheck="false" placeholder='[{"name":"Approval","input":{},"mocks":{"request":{"approved":true}},"expected":"accepted"}]'></textarea>
+      <p>Each case accepts name, input, mocks, optional failures, expectedStatus (completed or failed), expected final node ID, and step assertions. This session is temporary, not saved or uploaded.</p>
+      <button type="button" class="btn" id="simulationRunSuite">Run all test cases</button>
+    </details>
+    <p id="simulationError" role="alert" hidden></p>
+  </section>
+  <section class="simulation-report" aria-label="Simulation results">
+    <h3>Step-by-step results</h3>
+    <p class="simulation-summary" id="simulationSummary" aria-live="polite">Choose sample input, then run the simulation. Only step metadata will be shown.</p>
+    <p class="simulation-warning" id="simulationWarning" hidden></p>
+    <div id="simulationCoverage" class="simulation-coverage" hidden aria-live="polite"></div>
+    <ol id="simulationSuiteResults" class="simulation-list" aria-label="Test case results"></ol>
+    <ol class="simulation-list" id="simulationSteps"></ol>
+    <p class="simulation-foot" id="simulationFooter">Each case explores one path. The prefilled examples use only synthetic values; edit them to exercise your workflow’s actual conditions.</p>
+  </section>
+</div>
+</dialog>
+<dialog id="integrationCatalog" class="integration-dialog" aria-labelledby="integrationTitle">
+<div class="integration-shell">
+  <div class="integration-header"><div><div class="integration-kicker">MORE FLOW / CONNECTIONS</div><h2 id="integrationTitle">Integrations</h2><p>Connect services or configure an approved API endpoint.</p></div><button id="closeIntegrationCatalog" type="button" class="btn">Close</button></div>
+  <div class="integration-controls"><input id="integrationSearch" type="search" autocomplete="off" placeholder="Search integrations" aria-label="Search integrations"><select id="integrationFilter" aria-label="Filter integrations"><option value="all">All services</option><option value="native">Native integration</option><option value="api">API setup</option></select></div>
+  <div class="integration-body"><div id="integrationResults" class="integration-results" aria-live="polite"></div><section id="integrationDetails" class="integration-details" aria-label="Integration instructions"><p>Select a service to see the available actions and setup requirements.</p></section></div>
+  <div class="integration-footer">An API setup is not a native integration. It requires a permitted destination hostname and a credential issued by the provider.</div>
+</div>
+</dialog>
+<script src="/js/flow-account.js"></script>
+<script src="/js/flow-publication.js"></script>
+<script src="/js/flow-draft-settings.js"></script>
+<script src="/js/flow-airtable-trigger.js"></script>
+<script src="/js/flow-pause-config.js"></script>
+<script src="/js/flow-iteration.js"></script>
+<script src="/js/flow-mappings.js"></script>
+<script src="/js/flow-engine.js"></script>
+<script src="/js/flow-simulation.js"></script>
+<script src="/js/flow-test-plan.js"></script>
+<script src="/js/flow-guided.js"></script>
+<script src="/js/flow-connections.js"></script>
+<script src="/js/flow-history.js"></script>
+<script src="/js/flow-diagnostics.js"></script>
+<script src="/js/flow-variables.js"></script>
+<script src="/js/flow-variable-checks.js"></script>
+<script src="/js/flow-debug-view.js"></script>
+<script>
+(function(){
+'use strict';
+const $=id=>document.getElementById(id);
+const icons={"trigger":"<svg class=\"ico\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"m13 2-9 12h7l-1 8 10-12h-7l1-8\"/></svg>","set":"<svg class=\"ico\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M12 5h9M12 12h9M12 19h9\"/><path d=\"M3 5h4M5 3v4M3 12h4M5 10v4M3 19h4M5 17v4\"/></svg>","condition":"<svg class=\"ico\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M6 3v12\"/><circle cx=\"6\" cy=\"3\" r=\"2\"/><circle cx=\"18\" cy=\"18\" r=\"2\"/><circle cx=\"6\" cy=\"20\" r=\"2\"/><path d=\"M6 8c0 5 12 3 12 8M6 15v3\"/></svg>","log":"<svg class=\"ico\" viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 4h16v16H4zM8 9h8M8 13h8M8 17h5\"/></svg>"};
+icons.http='<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a16 16 0 0 1 0 18M12 3a16 16 0 0 0 0 18"/></svg>';
+icons.airtable_create='<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M10 10v10"/></svg>';
+icons.notion_page='<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM9 9h6M9 13h6M9 17h3"/></svg>';
+icons.github_issue='<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 11h8M8 15h5M12 4v3"/></svg>';
+icons.slack_message='<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v11m4-8H3m18 5H10m4-8v11M3 17h11m-8-7v11m11-8v8m4-14H10"/></svg>';
+icons.approval='<svg class="ico" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></svg>';icons.wait='<svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg>';
+const labels={approval:'Owner approval',wait:'Wait',notion_page:'Notion page',airtable_create:'Airtable record',github_issue:'GitHub issue',slack_message:'Slack message',http:'HTTP request',trigger:'Manual trigger',set:'Set value',condition:'Condition',log:'Log message'};
+let store=null, account=null, hasLocalDraft=false, editGeneration=0, sampleNeedsReview=false;
+let publicationGuard=()=>false;
+function mustConfirmReplacement(){return dirty||publicationGuard();}
+document.body.inert=true;
+// Real trigger values are never backed up. Only a matching guided draft can regenerate synthetic input.
+function restoreGuidedSample(){
+ sampleNeedsReview=false;
+ try{
+  const raw=localStorage.getItem(store+'.guided-sample');
+  if(!raw){
+   // Earlier guided drafts saved reviewed choices but no sample-recovery record.
+   const choices=localStorage.getItem(store+'.guided');
+   if(!choices)return;
+   const generated=MoreFlowGuided.build(JSON.parse(choices));
+   const legacy={definition:generated.definition,mapping:generated.sampleMapping};
+   const recovered=MoreFlowGuided.recoverSample(legacy,flow,MoreFlowPublication);
+   if(recovered){window.flowInput=JSON.stringify(recovered,null,2);localStorage.setItem(store+'.guided-sample',JSON.stringify(legacy));return;}
+  }else{
+   const sample=MoreFlowGuided.recoverSample(JSON.parse(raw),flow,MoreFlowPublication);
+   if(sample){window.flowInput=JSON.stringify(sample,null,2);return;}
+  }
+ }catch(_){}
+ window.flowInput='{}';sampleNeedsReview=true;
+ $('console').textContent='Sample input needs review for this changed draft. Select the trigger and enter test input before testing.';
+}
+function requireAccount(){if(!account)throw Error('Your account is not ready. Reload or sign in again.');account.assertCurrent();}
+const sample=()=>({name:'Customer follow-up',nodes:[
+{id:'start',type:'trigger',x:100,y:225,config:{}},
+{id:'customer',type:'set',x:390,y:225,config:{key:'customer',value:'{{name}}'}},
+{id:'check',type:'condition',x:680,y:225,config:{field:'customer',operator:'exists',value:''}},
+{id:'yes',type:'log',x:1000,y:140,config:{message:'Welcome, {{customer}}!'}},
+{id:'no',type:'log',x:1000,y:330,config:{message:'Missing customer name.'}}
+],edges:[{from:'start',to:'customer'},{from:'customer',to:'check'},{from:'check',to:'yes',branch:'true'},{from:'check',to:'no',branch:'false'}]});
+
+const templates={
+  welcome:{
+    description:'Greet a customer when a name is provided. Otherwise log that the name is missing.',
+    input:{name:'Alex'},
+    build:sample
+  },
+  lead:{
+    description:'Qualify an incoming lead by interest, then prepare a follow-up message.',
+    input:{name:'Jordan',interest:'yes'},
+    build:()=>({name:'Lead qualification',nodes:[
+      {id:'start',type:'trigger',x:80,y:225,config:{}},
+      {id:'check',type:'condition',x:360,y:225,config:{field:'interest',operator:'equals',value:'yes'}},
+      {id:'qualified',type:'log',x:720,y:125,config:{message:'Qualified lead: {{name}}. Prepare a personal follow-up.'}},
+      {id:'pending',type:'log',x:720,y:330,config:{message:'Lead {{name}} needs more information before follow-up.'}}
+    ],edges:[{from:'start',to:'check'},{from:'check',to:'qualified',branch:'true'},{from:'check',to:'pending',branch:'false'}]})
+  },
+  order:{
+    description:'Check whether an order includes an ID and prepare a confirmation message.',
+    input:{customer:'Alex',order_id:'ORD-1001'},
+    build:()=>({name:'Order confirmation',nodes:[
+      {id:'start',type:'trigger',x:80,y:220,config:{}},
+      {id:'check',type:'condition',x:370,y:220,config:{field:'order_id',operator:'exists',value:''}},
+      {id:'confirmed',type:'log',x:735,y:120,config:{message:'Order {{order_id}} received for {{customer}}.'}},
+      {id:'missing',type:'log',x:735,y:320,config:{message:'Missing order ID. Confirmation not prepared.'}}
+    ],edges:[{from:'start',to:'check'},{from:'check',to:'confirmed',branch:'true'},{from:'check',to:'missing',branch:'false'}]})
+  },
+  report:{
+    description:'Prepare a report note from supplied project and summary values. Schedule after publishing.',
+    input:{project:'MORE',summary:'Weekly review ready'},
+    build:()=>({name:'Scheduled report outline',nodes:[
+      {id:'start',type:'trigger',x:90,y:220,config:{}},
+      {id:'heading',type:'set',x:370,y:220,config:{key:'report_title',value:'Report: {{project}}'}},
+      {id:'log',type:'log',x:700,y:220,config:{message:'{{report_title}} — {{summary}}'}}
+    ],edges:[{from:'start',to:'heading'},{from:'heading',to:'log'}]})
+  }
+};
+$('templatePicker').addEventListener('change',()=>{
+  const choice=templates[$('templatePicker').value];
+  $('templateDescription').textContent=choice?choice.description:'Ready-made workflows you can edit before publishing.';
+  $('useTemplate').disabled=!choice;
+});
+$('useTemplate').addEventListener('click',()=>{
+  const key=$('templatePicker').value,choice=templates[key];if(!choice)return;
+  if(mustConfirmReplacement()&&!confirm('Replace unsaved workflow changes with this template?'))return;
+  const value=choice.build();
+  MoreFlowEngine.validate(value);
+  window.dispatchEvent(new Event('more-flow-new'));
+  flow=value;selected=null;window.flowInput=JSON.stringify(choice.input,null,2);
+  $('flowName').value=flow.name;mark();draw();fitCanvas();
+  $('templatePicker').value='';$('useTemplate').disabled=true;
+  $('templateDescription').textContent='Ready-made workflows you can edit before publishing.';
+  notify('Template loaded as a local draft. Review it before saving to cloud.');
+});
+let flow=sample();
+let selected=null,dirty=false,connectFrom=null,seq=0;const history=[];
+const editHistory=MoreFlowHistory.create(flow);
+let lastTrace=new Map();
+let zoom=1;
+const MIN_ZOOM=0.45,MAX_ZOOM=1.75;
+function setZoom(value,point){
+  const canvas=$('canvas'),stage=$('stage');
+  const next=Math.max(MIN_ZOOM,Math.min(MAX_ZOOM,Math.round(value*100)/100));
+  if(next===zoom)return;
+  const rect=canvas.getBoundingClientRect();
+  const px=point?point.x-rect.left:rect.width/2,py=point?point.y-rect.top:rect.height/2;
+  const contentX=(canvas.scrollLeft+px)/zoom,contentY=(canvas.scrollTop+py)/zoom;
+  zoom=next;stage.style.zoom=String(zoom);
+  canvas.scrollLeft=contentX*zoom-px;canvas.scrollTop=contentY*zoom-py;
+  $('zoomLabel').textContent=Math.round(zoom*100)+'%';
+}
+function fitCanvas(){
+  if(!flow.nodes.length)return;
+  const canvas=$('canvas');
+  const xs=flow.nodes.map(n=>n.x),ys=flow.nodes.map(n=>n.y);
+  const left=Math.max(0,Math.min(...xs)-70),top=Math.max(0,Math.min(...ys)-90);
+  const right=Math.max(...xs)+216+70,bottom=Math.max(...ys)+104+90;
+  const width=right-left,height=bottom-top;
+  const next=Math.max(MIN_ZOOM,Math.min(1.25,Math.min(canvas.clientWidth/width,canvas.clientHeight/height)));
+  setZoom(next);
+  canvas.scrollLeft=(left+width/2)*zoom-canvas.clientWidth/2;
+  canvas.scrollTop=(top+height/2)*zoom-canvas.clientHeight/2;
+}
+$('zoomIn').addEventListener('click',()=>setZoom(zoom+0.1));
+$('zoomOut').addEventListener('click',()=>setZoom(zoom-0.1));
+$('resetZoom').addEventListener('click',()=>setZoom(1));
+$('fitCanvas').addEventListener('click',fitCanvas);
+$('canvas').addEventListener('wheel',e=>{
+  if(!e.ctrlKey&&!e.metaKey)return;
+  e.preventDefault();
+  setZoom(zoom*(e.deltaY>0?0.9:1.1),{x:e.clientX,y:e.clientY});
+},{passive:false});
+let spaceDown=false;
+document.addEventListener('keydown',e=>{
+  const editable=e.target.closest?.('input,textarea,select,[contenteditable="true"]');
+  if(!editable&&e.code==='Space'){spaceDown=true;$('canvas').classList.add('pan-ready');e.preventDefault()}
+});
+document.addEventListener('keyup',e=>{if(e.code==='Space'){spaceDown=false;$('canvas').classList.remove('pan-ready')}});
+window.addEventListener('blur',()=>{spaceDown=false;$('canvas').classList.remove('pan-ready')});
+$('canvas').addEventListener('pointerdown',e=>{
+  if(e.button!==1&&!(spaceDown&&e.button===0))return;
+  e.preventDefault();
+  e.stopPropagation();
+  const canvas=$('canvas'),startX=e.clientX,startY=e.clientY,startLeft=canvas.scrollLeft,startTop=canvas.scrollTop;
+  canvas.classList.add('panning');
+  function move(p){canvas.scrollLeft=startLeft-(p.clientX-startX);canvas.scrollTop=startTop-(p.clientY-startY)}
+  function stop(){canvas.classList.remove('panning');window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',stop)}
+  window.addEventListener('pointermove',move);window.addEventListener('pointerup',stop);
+},true);
+
+function escapeHTML(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function notify(s){$('toast').textContent=s;$('toast').style.display='block';clearTimeout(notify.timer);notify.timer=setTimeout(()=>$('toast').style.display='none',2600)}
+function updateHistoryControls(){
+ $('flowUndo').disabled=!editHistory.canUndo;
+ $('flowRedo').disabled=!editHistory.canRedo;
+}
+function clearValidation(){
+ $('flowValidation').hidden=true;
+ $('flowValidation').replaceChildren();
+ document.querySelectorAll('#nodes .node.validation-error').forEach(el=>el.classList.remove('validation-error'));
+}
+function validateCurrent({focus=false,cloud=false,inputOverride=null}={}){
+ // The sample input is an example, not a promise about webhook payloads.
+ // Report uncertain variable references as warnings rather than hard errors.
+ let sampleInput={};
+ try{
+   const candidate=JSON.parse((inputOverride!==null?inputOverride:window.flowInput)||'{}');
+   if(candidate&&typeof candidate==='object'&&!Array.isArray(candidate))
+     sampleInput=candidate;
+ }catch(_){}
+ const report=MoreFlowDiagnostics.inspect(flow,MoreFlowEngine,{
+   input:sampleInput,variableChecks:MoreFlowVariableChecks,cloud,
+   credentials:window.moreFlowCredentials,slackConnected:window.moreFlowSlackConnected
+ });
+ const panel=$('flowValidation');
+ panel.replaceChildren();
+ panel.hidden=false;
+ const heading=document.createElement('h3');
+ heading.textContent=report.ready?'Workflow checks completed':'Workflow needs attention';
+ panel.appendChild(heading);
+ const summary=document.createElement('p');
+ const errors=report.issues.filter(item=>item.level==='error').length;
+ const warnings=report.issues.length-errors;
+ summary.textContent=errors+' errors · '+warnings+' warnings';
+ panel.appendChild(summary);
+ for(const issue of report.issues){
+   const item=document.createElement('button');
+   item.type='button';
+   item.dataset.level=issue.level;
+   item.textContent=issue.message+(issue.nodeId?' ('+(node(issue.nodeId)?.label||issue.nodeId)+')':'');
+   item.addEventListener('click',()=>{
+     if(issue.code.startsWith('connection_')){
+       $('apiConnectionDetails').open=true;
+       $('apiConnectionDetails').scrollIntoView({block:'nearest'});
+     }
+     if(issue.code==='slack_connection')$('slackConnect').focus();
+     if(issue.nodeId){select(issue.nodeId);
+       const el=[...document.querySelectorAll('#nodes .node')].find(x=>x.dataset.nodeId===issue.nodeId);
+       el?.scrollIntoView({block:'nearest',inline:'nearest',behavior:'smooth'});
+     }
+   });
+   panel.appendChild(item);
+ }
+ if(!report.issues.length){
+   const good=document.createElement('p');
+   good.textContent='No structural or configuration issues detected.';
+   panel.appendChild(good);
+ }
+ document.querySelectorAll('#nodes .node').forEach(el=>{
+   el.classList.toggle('validation-error',report.issues.some(issue=>issue.level==='error'&&issue.nodeId===el.dataset.nodeId));
+ });
+ if(focus&&errors){
+   const first=report.issues.find(issue=>issue.level==='error'&&issue.nodeId);
+   if(first)select(first.nodeId);
+ }
+ return report;
+}
+$('validateFlow').addEventListener('click',()=>validateCurrent({focus:true}));
+function mark(){
+ requireAccount();editGeneration++;hasLocalDraft=true;
+ clearValidation();
+ editHistory.record(flow);
+ updateHistoryControls();
+ clearTrace();dirty=true;$('statusLabel').textContent='Unsaved changes';
+ // Keep a recoverable local draft without publishing to cloud.
+ try { localStorage.setItem(store,JSON.stringify(flow)); }
+ catch (_) { $('statusLabel').textContent='Unsaved changes (browser backup unavailable)'; }
+ window.dispatchEvent(new Event('more-flow-changed'));
+}
+function restoreEdit(snapshot){
+ if(!snapshot)return;
+ requireAccount();editGeneration++;hasLocalDraft=true;
+ cancelCanvasConnection();
+ flow=snapshot;
+ clearValidation();
+ selected=node(selected)?.id||null;
+ $('flowName').value=flow.name||'Untitled workflow';
+ updateHistoryControls();
+ clearTrace();dirty=true;$('statusLabel').textContent='Unsaved changes';
+ // Keep a recoverable local draft without publishing to cloud.
+ try { localStorage.setItem(store,JSON.stringify(flow)); }
+ catch (_) { $('statusLabel').textContent='Unsaved changes (browser backup unavailable)'; }
+ draw();
+ window.dispatchEvent(new Event('more-flow-changed'));
+}
+$('flowUndo').addEventListener('click',()=>restoreEdit(editHistory.undo()));
+$('flowRedo').addEventListener('click',()=>restoreEdit(editHistory.redo()));
+document.addEventListener('keydown',e=>{
+ if(!(e.ctrlKey||e.metaKey)||e.altKey)return;
+ const key=e.key.toLowerCase();
+ const redo=(key==='z'&&e.shiftKey)||(key==='y'&&!e.shiftKey);
+ if(key!=='z'&&key!=='y')return;
+ // Respect native undo/redo for text fields. Canvas shortcuts work elsewhere.
+ if(e.target.closest?.('input,textarea,select,[contenteditable="true"]'))return;
+ e.preventDefault();
+ restoreEdit(redo?editHistory.redo():editHistory.undo());
+});
+function persist(silent=false){requireAccount();hasLocalDraft=true;flow.name=$('flowName').value.trim()||'Untitled workflow';try{localStorage.setItem(store,JSON.stringify(flow));dirty=false;$('statusLabel').textContent='Saved in this browser';if(!silent)notify('Workflow saved locally')}catch(e){if(!silent)notify('Could not save: '+e.message);throw e}}
+function node(id){return flow.nodes.find(n=>n.id===id)}
+function clearTrace(){
+  lastTrace=new Map();
+  document.querySelectorAll('#nodes .node').forEach(el=>{
+    el.classList.remove('run-active','run-success','run-error');
+    const badge=el.querySelector('.node-run-status');if(badge)badge.textContent='';
+  });
+}
+function applyTrace(event){
+  const el=[...document.querySelectorAll('#nodes .node')].find(x=>x.dataset.nodeId===event.nodeId);
+  if(!el)return;
+  el.classList.remove('run-active','run-success','run-error');
+  el.classList.add('run-'+(event.status==='running'?'active':event.status));
+  const badge=el.querySelector('.node-run-status');
+  if(badge)badge.textContent=event.status==='running'?'Running':event.simulated?'Simulated':event.status==='success'?'Succeeded':'Failed';
+  if(event.status!=='running'){
+    lastTrace.set(event.nodeId,event);
+    if(selected===event.nodeId)inspector();
+  }
+}
+
+// Route forward edges directly; send backward edges below the nodes to avoid overlaps.
+function drawWires(){
+  const out=[];
+  const maxBottom=Math.max(0,...flow.nodes.map(n=>n.y+104));
+  for(const e of flow.edges){
+    const a=node(e.from),b=node(e.to);if(!a||!b)continue;
+    const sx=a.x+216,
+      sy=a.y+(e.branch==='true'?34:e.branch==='false'?72:49),
+      ex=b.x,ey=b.y+49;
+    let d,labelX,labelY;
+    if(ex>=sx+45){
+      const bend=Math.max(35,(ex-sx)*0.45);
+      d='M '+sx+' '+sy+' C '+(sx+bend)+' '+sy+', '+(ex-bend)+' '+ey+', '+ex+' '+ey;
+      labelX=(sx+ex)/2;labelY=(sy+ey)/2-9;
+    }else{
+      // A dedicated lower lane makes reverse connections visually unambiguous.
+      const lane=Math.max(maxBottom+44,sy+65,ey+65);
+      const ax=sx+32,bx=Math.max(14,ex-32),r=11;
+      d='M '+sx+' '+sy+' L '+(ax-r)+' '+sy+
+        ' Q '+ax+' '+sy+' '+ax+' '+(sy+r)+
+        ' L '+ax+' '+(lane-r)+
+        ' Q '+ax+' '+lane+' '+(ax-r)+' '+lane+
+        ' L '+(bx+r)+' '+lane+
+        ' Q '+bx+' '+lane+' '+bx+' '+(lane-r)+
+        ' L '+bx+' '+(ey+r)+
+        ' Q '+bx+' '+ey+' '+(bx+r)+' '+ey+' L '+ex+' '+ey;
+      labelX=(ax+bx)/2;labelY=lane-8;
+    }
+    out.push('<path class="wire '+(e.branch||'')+'" d="'+d+'" data-from="'+escapeHTML(e.from)+'" data-to="'+escapeHTML(e.to)+'" data-branch="'+escapeHTML(e.branch||'')+'" tabindex="0" role="button" aria-label="Select connection for removal"/>');
+    if(e.branch)out.push('<text x="'+labelX+'" y="'+labelY+'" text-anchor="middle" fill="#858d94" font-size="11">'+e.branch+'</text>');
+  }
+  $('wires').innerHTML=out.join('');
+  // Selecting a wire brings its exact removal action into view.
+  const chooseWire=path=>{
+    const source=path.dataset.from,target=path.dataset.to,branch=path.dataset.branch||undefined;
+    select(source);
+    const index=flow.edges.filter(e=>e.from===source).findIndex(
+      e=>e.to===target&&e.branch===branch);
+    const button=$('inspector').querySelector('[data-remove="'+index+'"]');
+    if(button){
+      button.focus();
+      button.scrollIntoView({block:'nearest',behavior:'smooth'});
+      notify('Connection selected. Use Remove in the inspector.');
+    }
+  };
+  $('wires').querySelectorAll('path.wire').forEach(path=>{
+    path.addEventListener('click',()=>chooseWire(path));
+    path.addEventListener('keydown',e=>{
+      if(e.key==='Enter'||e.key===' '){e.preventDefault();chooseWire(path);}
+    });
+  });
+}
+// Recalculate workspace size from node positions so imported and saved layouts remain intact.
+function sizeStageToNodes(){
+  const width=Math.max(1500,...flow.nodes.map(n=>n.x+300));
+  const height=Math.max(1000,...flow.nodes.map(n=>n.y+180));
+  const stage=$('stage'),wires=$('wires');
+  stage.style.minWidth=width+'px';stage.style.minHeight=height+'px';
+  wires.style.width=width+'px';wires.style.height=height+'px';
+  wires.setAttribute('viewBox','0 0 '+width+' '+height);
+}
+/**
+ * Draw a temporary wire while dragging from an output port, or allow users to
+ * click an output and then click an input. Both use the same graph planner as
+ * the inspector so connection rules cannot diverge.
+ */
+function cancelCanvasConnection(){
+  connectFrom=null;
+  $('wires').querySelector('.connection-preview')?.remove();
+  document.querySelectorAll('#nodes .node.connect-target').forEach(el=>el.classList.remove('connect-target'));
+  document.querySelectorAll('#nodes .port.armed').forEach(el=>el.classList.remove('armed'));
+}
+function finishCanvasConnection(targetId){
+  if(!connectFrom)return;
+  const {from,branch}=connectFrom;
+  cancelCanvasConnection();
+  try{
+    const edges=MoreFlowConnections.connect(flow,from,targetId,branch,MoreFlowEngine);
+    if(JSON.stringify(edges)!==JSON.stringify(flow.edges)){
+      flow.edges=edges;mark();draw();
+      notify('Connection updated');
+    }else notify('Connection already exists');
+  }catch(error){notify(error.message)}
+}
+function armCanvasConnection(from,branch,port){
+  if(connectFrom?.from===from&&connectFrom?.branch===branch){
+    cancelCanvasConnection();return false;
+  }
+  cancelCanvasConnection();
+  connectFrom={from,branch};
+  port.classList.add('armed');
+  notify('Choose a destination input. Esc cancels.');
+  return true;
+}
+function beginCanvasConnection(from,branch,port,event){
+  if(!armCanvasConnection(from,branch,port))return;
+  const startX=node(from).x+216,startY=node(from).y+(branch==='true'?34:branch==='false'?72:49);
+  const preview=document.createElementNS('http://www.w3.org/2000/svg','path');
+  preview.classList.add('connection-preview');
+  $('wires').appendChild(preview);
+  const position=e=>{
+    const rect=$('stage').getBoundingClientRect();
+    return {x:(e.clientX-rect.left)/zoom,y:(e.clientY-rect.top)/zoom};
+  };
+  let moved=false;
+  const move=e=>{
+    if(Math.abs(e.clientX-event.clientX)+Math.abs(e.clientY-event.clientY)>5)moved=true;
+    const end=position(e);
+    preview.setAttribute('d','M '+startX+' '+startY+' C '+(startX+65)+' '+startY+', '+(end.x-65)+' '+end.y+', '+end.x+' '+end.y);
+    const hover=document.elementFromPoint(e.clientX,e.clientY)?.closest('#nodes .node');
+    document.querySelectorAll('#nodes .node.connect-target').forEach(el=>el.classList.remove('connect-target'));
+    if(hover&&hover.dataset.nodeId!==from&&node(hover.dataset.nodeId)?.type!=='trigger')
+      hover.classList.add('connect-target');
+  };
+  const end=e=>{
+    window.removeEventListener('pointermove',move);
+    window.removeEventListener('pointerup',end);
+    window.removeEventListener('pointercancel',cancel);
+    if(!moved)return;
+    const hover=document.elementFromPoint(e.clientX,e.clientY)?.closest('#nodes .node');
+    if(hover)finishCanvasConnection(hover.dataset.nodeId);
+    else cancelCanvasConnection();
+  };
+  const cancel=()=>{
+    window.removeEventListener('pointermove',move);
+    window.removeEventListener('pointerup',end);
+    window.removeEventListener('pointercancel',cancel);
+    cancelCanvasConnection();
+  };
+  window.addEventListener('pointermove',move);
+  window.addEventListener('pointerup',end);
+  window.addEventListener('pointercancel',cancel,{once:true});
+}
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&connectFrom)cancelCanvasConnection();
+});
+function draw(){sizeStageToNodes();const wrap=$('nodes');wrap.innerHTML='';for(const n of flow.nodes){const el=document.createElement('div');el.className='node'+(selected===n.id?' selected':'');el.dataset.type=n.type;el.dataset.nodeId=n.id;el.style.left=n.x+'px';el.style.top=n.y+'px';
+const summary=n.type==='approval'?'Wait for workflow owner':n.type==='wait'?'Wait '+(n.config.duration_seconds||60)+' seconds':n.type==='notion_page'?'Create child page: '+(n.config.title||'Untitled'):n.type==='airtable_create'?'Create record in '+(n.config.table_id||'table'):n.type==='github_issue'?'Create issue in '+(n.config.owner||'owner')+'/'+(n.config.repository||'repo'):n.type==='slack_message'?'Send to '+(n.config.channel||'channel'):n.type==='http'?(n.config.method||'POST')+' '+(n.config.url||'Configure endpoint'):n.type==='trigger'?'Starts when Run is clicked':n.type==='set'?((n.config.key||'field')+' = '+(n.config.value||'...')):n.type==='condition'?((n.config.field||'field')+' '+(n.config.operator||'equals')+' '+(n.config.value||'')):(n.config.message||'Write a message');
+const outputPorts=n.type==='condition'
+ ? '<button type="button" class="port out" data-branch="true" aria-label="Connect True output" title="True"></button><button type="button" class="port out" data-branch="false" aria-label="Connect False output" title="False"></button>'
+ : '<button type="button" class="port out" aria-label="Connect next step" title="Connect next step"></button>';
+el.innerHTML='<span class="node-run-status"></span>'+
+ (n.type==='trigger'?'':'<button type="button" class="port in" aria-label="Connect input" title="Connect input"></button>')+
+ '<div class="node-title"><span class="node-icon">'+icons[n.type]+'</span><b>'+escapeHTML(n.label||labels[n.type])+'</b></div><div class="node-detail">'+escapeHTML(summary).slice(0,110)+'</div>'+outputPorts;
+el.querySelectorAll('.port.out').forEach(port=>port.addEventListener('pointerdown',ev=>{
+  if(ev.button!==0)return;
+  ev.preventDefault();ev.stopPropagation();
+  beginCanvasConnection(n.id,port.dataset.branch,port,ev);
+}));
+el.querySelectorAll('.port.out').forEach(port=>port.addEventListener('keydown',ev=>{
+  if(ev.key==='Enter'||ev.key===' '){
+    ev.preventDefault();ev.stopPropagation();
+    armCanvasConnection(n.id,port.dataset.branch,port);
+  }
+}));
+el.querySelector('.port.in')?.addEventListener('click',ev=>{
+  ev.preventDefault();ev.stopPropagation();
+  if(connectFrom)finishCanvasConnection(n.id);
+});
+el.querySelectorAll('.port').forEach(port=>port.addEventListener('click',ev=>{
+  ev.stopPropagation();
+}));
+el.addEventListener('pointerdown',ev=>{if(ev.button!==0)return;select(n.id);const x=ev.clientX,y=ev.clientY,ox=n.x,oy=n.y;let moved=false;const move=e=>{if(Math.abs(e.clientX-x)+Math.abs(e.clientY-y)>4)moved=true;if(!moved)return;n.x=Math.max(15,Math.min(12000,ox+(e.clientX-x)/zoom));n.y=Math.max(75,Math.min(12000,oy+(e.clientY-y)/zoom));sizeStageToNodes();el.style.left=n.x+'px';el.style.top=n.y+'px';drawWires()};const end=()=>{window.removeEventListener('pointermove',move);window.removeEventListener('pointerup',end);if(moved)mark()};window.addEventListener('pointermove',move);window.addEventListener('pointerup',end)});
+wrap.appendChild(el)}drawWires();for(const event of lastTrace.values())applyTrace(event);inspector()}
+// Update selection in place: replacing a node during pointerdown breaks dragging.
+function select(id){
+  selected=id;
+  document.querySelectorAll('#nodes .node').forEach(el=>{
+    el.classList.toggle('selected',el.dataset.nodeId===id);
+  });
+  inspector();
+}
+function field(label,key,value,type='text',choices){const v=escapeHTML(value??'');let inp;
+if(type==='notion_credentials'){
+  const credentials=(window.moreFlowCredentials||[]).filter(c=>c.hostname==='api.notion.com');
+  inp='<select data-prop="'+key+'"><option value="">Choose Notion connection</option>'+
+    credentials.map(c=>'<option value="'+escapeHTML(c.id)+'"'+(c.id===value?' selected':'')+'>'+escapeHTML(c.name)+'</option>').join('')+
+    (value&&!credentials.some(c=>c.id===value)?'<option value="'+v+'" selected>Unavailable connection</option>':'')+
+    '</select>';
+}else if(type==='airtable_credentials'){
+  const credentials=(window.moreFlowCredentials||[]).filter(c=>c.hostname==='api.airtable.com');
+  inp='<select data-prop="'+key+'"><option value="">Choose Airtable connection</option>'+
+    credentials.map(c=>'<option value="'+escapeHTML(c.id)+'"'+(c.id===value?' selected':'')+'>'+escapeHTML(c.name)+'</option>').join('')+
+    (value&&!credentials.some(c=>c.id===value)?'<option value="'+v+'" selected>Unavailable connection</option>':'')+
+    '</select>';
+}else if(type==='github_credentials'){
+  const credentials=(window.moreFlowCredentials||[]).filter(c=>c.hostname==='api.github.com');
+  inp='<select data-prop="'+key+'"><option value="">Choose GitHub connection</option>'+
+    credentials.map(c=>'<option value="'+escapeHTML(c.id)+'"'+(c.id===value?' selected':'')+'>'+
+      escapeHTML(c.name)+'</option>').join('')+
+    (value&&!credentials.some(c=>c.id===value)?'<option value="'+v+'" selected>Unavailable connection</option>':'')+
+    '</select>';
+}else if(type==='credentials'){
+  const credentials=window.moreFlowCredentials||[];
+  inp='<select data-prop="'+key+'"><option value="">No authentication</option>'+
+    credentials.map(c=>'<option value="'+escapeHTML(c.id)+'"'+(c.id===value?' selected':'')+'>'+
+      escapeHTML(c.name+' ('+c.hostname+')')+'</option>').join('')+
+    (value&&!credentials.some(c=>c.id===value)?'<option value="'+v+'" selected>Unavailable connection</option>':'')+
+    '</select>';
+}else if(type==='select')inp='<select data-prop="'+key+'">'+choices.map(c=>'<option value="'+escapeHTML(c)+'"'+(c===value?' selected':'')+'>'+escapeHTML(c.replaceAll('_',' '))+'</option>').join('')+'</select>';else if(type==='textarea')inp='<textarea data-prop="'+key+'">'+v+'</textarea>';else inp='<input data-prop="'+key+'" value="'+v+'">';return '<div class="field"><label>'+escapeHTML(label)+'</label>'+inp+'</div>'}
+function inspector(){const n=node(selected);$('inspectorTitle').textContent=n?'Node settings · '+labels[n.type]:'Workflow settings';let html='';
+if(!n){html='<p class="muted">Select a node to configure its behavior, or use the palette to add a new step.</p>'+field('Manual trigger input (JSON)','input',window.flowInput||'{"name":"Alex"}','textarea')+'<p class="muted">Values provided here become available as {{field}} in actions. Only JSON objects are accepted.</p>'; }
+else {
+const trace=lastTrace.get(n.id);
+if(trace){
+  const summary=trace.simulated?'Simulated · no action sent':trace.status==='error'?'Failed':trace.branch?'Succeeded · '+trace.branch+' branch':'Succeeded';
+  html+='<section class="trace-section"><div class="trace-heading">Last local execution · '+escapeHTML(summary)+'</div>';
+  if(trace.status==='error')html+='<div class="trace-output">Step failed. Review the node configuration.</div>';
+  const shape=trace.fields||MoreFlowDebugView.dataShape(trace.snapshot);
+  if(shape.length)html+='<div class="trace-output">'+shape.map(item=>
+    escapeHTML(item.field)+' : '+escapeHTML(item.type)).join(' | ')+'</div>';
+  html+='<p class="trace-note">Field names and types only. Workflow values are hidden.</p></section><div class="sep"></div>';
+}
+html+=field('Node name','label',n.label||labels[n.type]);
+if(n.type==='approval')html+=field('Approval prompt (static text)','prompt',n.config.prompt||'Review and approve this run')+field('Approver','approver','owner','select',['owner'])+field('Optional review fields (JSON paths)','review_fields',typeof n.config.review_fields==='string'?n.config.review_fields:JSON.stringify(n.config.review_fields||[]),'textarea')+field('Decision deadline (seconds, 1–604800)','deadline_seconds',n.config.deadline_seconds??86400)+field('In-app reminder interval (seconds, 60–604800)','reminder_seconds',n.config.reminder_seconds??3600)+'<p class="muted">Cloud-only. The workflow owner must approve. Rejection or expiry cancels remaining work. Reminders appear in Approvals &amp; waits; no messages are sent externally. The original workflow version resumes after this step.</p>';
+if(n.type==='wait')html+=field('Wait duration (seconds, 1–604800)','duration_seconds',n.config.duration_seconds??60)+'<p class="muted">Cloud-only. State is encrypted while waiting. The worker resumes after the delay, starting at the next step without repeating earlier actions.</p>';
+if(n.type==='trigger')html+=field('Test input (JSON)','input',window.flowInput||'{}','textarea')+'<p class="muted">Test values stay in memory. They are not backed up to browser storage.</p>';
+if(n.type==='set')html+=field('Output field name','key',n.config.key||'')+field('Value (supports {{field}})','value',n.config.value||'','textarea');
+if(n.type==='condition')html+=field('Input field','field',n.config.field||'')+field('Operator','operator',n.config.operator||'equals','select',['equals','not_equals','contains','exists','not_exists','greater','less'])+field('Compare with','value',n.config.value||'');
+if(n.type==='log')html+=field('Message','message',n.config.message||'','textarea');
+if(n.type==='http')html+=
+  field('Idempotency header (only for APIs that support it)','idempotency_mode',n.config.idempotency_mode||'off','select',['off','key'])+
+  field('HTTP method','method',n.config.method||'POST','select',['GET','POST','PUT','PATCH'])+
+  field('API connection','credential_id',n.config.credential_id||'','credentials')+
+  field('Approved HTTPS URL','url',n.config.url||'')+
+  field('Safe headers (JSON, optional)','headers',n.config.headers||'{}','textarea')+
+  field('JSON request body (POST, PUT, PATCH)','body',n.config.body||'{}','textarea')+
+  field('Response output field','output',n.config.output||'http_result')+
+  '<p class="muted">Cloud-only. Allowed headers: Accept, X-Request-ID, X-Correlation-ID. Never paste credentials here. Hosts require server approval via MORE_FLOW_HTTP_ALLOWED_HOSTS. Redirects are blocked.</p>';
+if(n.type==='github_issue')html+=
+  field('GitHub API connection','credential_id',n.config.credential_id||'','github_credentials')+
+  field('Repository owner','owner',n.config.owner||'')+
+  field('Repository name','repository',n.config.repository||'')+
+  field('Issue title','title',n.config.title||'','textarea')+
+  field('Issue description','body',n.config.body||'','textarea')+
+  field('Result output field','output',n.config.output||'github_issue')+
+  '<p class="muted">Cloud-only. Requires an api.github.com credential with permission to create issues. This action creates a new issue each time it executes, including retries.</p>';
+if(n.type==='airtable_create')html+=
+  field('Airtable API connection','credential_id',n.config.credential_id||'','airtable_credentials')+
+  field('Base ID (app...)','base_id',n.config.base_id||'')+
+  field('Table ID (tbl...)','table_id',n.config.table_id||'')+
+  field('Write mode','write_mode',n.config.write_mode||'single','select',['single','batch'])+
+  (n.config.write_mode==='batch'?field('Batch record fields (JSON array, 1–10)','records',n.config.records||'[]','textarea'):field('Record fields (JSON)','fields',n.config.fields||'{"Name":"{{name}}"}','textarea'))+
+  field('Result output field','output',n.config.output||'airtable_record')+
+  '<p class="muted">Cloud-only. Requires an api.airtable.com token with data.records:write and access to this base. Single mode creates one record. Batch mode creates 1–10 records in one request and uses the shared Airtable rate budget. Failed or uncertain writes are never automatically replayed; review external records before retrying.</p>';
+if(n.type==='notion_page')html+=
+  field('Notion API connection','credential_id',n.config.credential_id||'','notion_credentials')+
+  field('Parent page ID','parent_page_id',n.config.parent_page_id||'')+
+  field('Page title','title',n.config.title||'','textarea')+
+  field('First paragraph (optional)','body',n.config.body||'','textarea')+
+  field('Result output field','output',n.config.output||'notion_page')+
+  '<p class="muted">Cloud-only. Creates a child under an existing Notion page shared with your integration. Requires permission to insert content. A repeated run can create duplicate pages.</p>';
+if(['github_issue','notion_page'].includes(n.type))html+=
+  '<button type="button" data-destination-check="'+escapeHTML(n.id)+'" style="border:0;background:none;padding:8px 0;color:inherit;text-align:left">Check destination visibility</button><p data-destination-status role="status" class="muted"></p><div data-destination-picker="'+escapeHTML(n.id)+'"></div>';
+if(['airtable_create','slack_message'].includes(n.type))html+='<div data-destination-picker="'+escapeHTML(n.id)+'"></div>';
+if(n.type==='slack_message')html+=
+  field('Slack channel ID','channel',n.config.channel||'')+
+  field('Message (supports {{field}})','message',n.config.message||'','textarea')+
+  field('Result output field','output',n.config.output||'slack_result')+
+  '<p class="muted">Connect your Slack workspace on the left. Invite your Slack app bot to the destination channel before sending. Requires cloud execution.</p>';
+if(n.type==='trigger')html+='<p class="muted">A manual trigger starts when the Run workflow button is clicked. Configure the input in Workflow settings.</p>';
+html+='<div class="sep"></div><p class="muted">Connect this node to another step. Condition nodes have True and False paths.</p>';
+const available=flow.nodes.filter(x=>x.id!==n.id&&x.type!=='trigger');
+html+='<div class="field"><label>Connect to…</label><select id="target"><option value="">Choose a node</option>'+available.map(x=>'<option value="'+escapeHTML(x.id)+'">'+escapeHTML(x.label||labels[x.type])+' · '+escapeHTML(x.id)+'</option>').join('')+'</select></div>';
+if(n.type==='condition')html+='<div class="field"><label>Path</label><select id="branch"><option value="true">True</option><option value="false">False</option></select></div>';
+html+='<div class="actions"><button class="btn primary" id="connect">Add connection</button><button class="btn" id="deleteNode" '+(n.type==='trigger'?'disabled':'')+'>Delete node</button><button class="btn" id="duplicateNode" '+(n.type==='trigger'?'disabled':'')+'>Duplicate</button></div>';
+const edges=flow.edges.filter(e=>e.from===n.id);
+if(edges.length)html+='<div class="sep"></div><p class="muted">Outgoing connections</p>'+edges.map((e,i)=>'<div class="actions"><span>'+escapeHTML(e.branch||'Next')+' → '+escapeHTML(node(e.to)?.label||node(e.to)?.type||e.to)+'</span><button class="btn" data-remove="'+i+'">Remove</button></div>').join('');
+}
+$('inspector').innerHTML=html;
+// Suggested values come only from trigger fields and upstream action outputs.
+// Insert variables at the caret without overwriting existing text.
+if(n){
+ const templatable=new Set(['value','message','title','body','fields','headers','url']);
+ let input={};
+ try{
+   const parsed=JSON.parse(window.flowInput||'{}');
+   if(parsed&&typeof parsed==='object'&&!Array.isArray(parsed))input=parsed;
+ }catch(_){}
+ const variables=MoreFlowVariables.suggestions(flow,n.id,input);
+ if(variables.length){
+   $('inspector').querySelectorAll('[data-prop]').forEach(fieldEl=>{
+     if(!templatable.has(fieldEl.dataset.prop)||fieldEl.tagName==='SELECT')return;
+     const wrap=document.createElement('div');
+     wrap.className='flow-variable-picker';
+     const labelEl=document.createElement('label');
+     labelEl.textContent='Insert variable';
+     const chooser=document.createElement('select');
+     chooser.setAttribute('aria-label','Variable for '+fieldEl.dataset.prop);
+     for(const item of variables){
+       const option=document.createElement('option');
+       option.value=item.path;
+       option.textContent=item.path+' · '+item.source;
+       chooser.appendChild(option);
+     }
+     const insertButton=document.createElement('button');
+     insertButton.type='button';
+     insertButton.textContent='Insert';
+     insertButton.addEventListener('click',()=>{
+       const start=fieldEl.selectionStart??fieldEl.value.length;
+       const end=fieldEl.selectionEnd??start;
+       const variable='{{'+chooser.value+'}}';
+       fieldEl.value=MoreFlowVariables.insert(fieldEl.value,variable,start,end);
+       fieldEl.dispatchEvent(new Event('input',{bubbles:true}));
+       fieldEl.focus();
+       fieldEl.setSelectionRange(start+variable.length,start+variable.length);
+     });
+     wrap.appendChild(labelEl);
+     wrap.appendChild(chooser);
+     wrap.appendChild(insertButton);
+     fieldEl.parentElement?.appendChild(wrap);
+   });
+ }
+}
+$('inspector').querySelectorAll('[data-prop]').forEach(el=>el.addEventListener('input',()=>{if(el.dataset.prop==='input'){window.flowInput=el.value;try{const input=JSON.parse(el.value);sampleNeedsReview=!input||typeof input!=='object'||Array.isArray(input);}catch(_){sampleNeedsReview=true;}return;}if(!n)return;const key=el.dataset.prop;if(key==='label')n.label=el.value;else n.config[key]=el.value;mark();if(key==='write_mode')inspector();const active=document.querySelector('.node.selected');if(active){active.querySelector('b').textContent=n.label||labels[n.type];active.querySelector('.node-detail').textContent=n.type==='approval'?'Wait for workflow owner':n.type==='wait'?'Wait '+(n.config.duration_seconds||60)+' seconds':n.type==='set'?(n.config.key+' = '+n.config.value):n.type==='condition'?(n.config.field+' '+n.config.operator+' '+n.config.value):n.type==='log'?n.config.message:n.type==='http'?(n.config.method||'POST')+' '+(n.config.url||'Configure endpoint'):n.type==='slack_message'?'Send to '+(n.config.channel||'channel'):n.type==='github_issue'?'Create issue in '+(n.config.owner||'owner')+'/'+(n.config.repository||'repo'):n.type==='airtable_create'?'Create Airtable record':n.type==='notion_page'?'Create Notion page':'Starts when Run is clicked'}}));
+$('connect')?.addEventListener('click',()=>{
+ const target=$('target').value;
+ if(!target)return notify('Choose a destination');
+ try{
+   const edges=MoreFlowConnections.connect(flow,n.id,target,
+     n.type==='condition'?$('branch').value:undefined,MoreFlowEngine);
+   if(JSON.stringify(edges)!==JSON.stringify(flow.edges)){flow.edges=edges;mark();draw();}
+   else notify('Connection already exists');
+ }catch(error){notify(error.message)}
+});
+$('duplicateNode')?.addEventListener('click',duplicateSelectedNode);
+$('deleteNode')?.addEventListener('click',()=>{flow.nodes=flow.nodes.filter(x=>x.id!==n.id);flow.edges=flow.edges.filter(x=>x.from!==n.id&&x.to!==n.id);selected=null;mark();draw()});
+$('inspector').querySelectorAll('[data-remove]').forEach(btn=>btn.addEventListener('click',()=>{const list=flow.edges.filter(x=>x.from===n.id);flow.edges=flow.edges.filter(e=>e!==list[Number(btn.dataset.remove)]);mark();draw()}));
+window.dispatchEvent(new Event('more-flow-inspector-rendered'));
+}
+
+function searchNodes(value) {
+  const query=String(value||'').trim().toLowerCase();
+  if(query){
+    const build=$('menuBuild');
+    if(build)build.open=true;
+    document.querySelectorAll('#menuBuild .left-submenu').forEach(group=>{
+      if(group.querySelector('.palette[data-add]'))group.open=true;
+    });
+  }
+  let count=0;
+  document.querySelectorAll('.palette[data-add]').forEach(button=>{
+    const content=(button.textContent+' '+button.dataset.add).toLowerCase();
+    const matches=!query||content.includes(query);
+    button.hidden=!matches;
+    if(matches)count++;
+  });
+  $('nodeSearchEmpty').hidden=count!==0;
+}
+$('nodeSearch').addEventListener('input',e=>searchNodes(e.target.value));
+document.addEventListener('keydown',e=>{
+  const editable=e.target.closest?.('input,textarea,select,[contenteditable="true"]');
+  if(e.key==='/'&&!editable&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+    e.preventDefault();$('menuBuild').open=true;$('nodeSearch').focus();$('nodeSearch').select();return;
+  }
+  if(e.key==='Escape'&&document.activeElement===$('nodeSearch')){
+    $('nodeSearch').value='';searchNodes('');$('nodeSearch').blur();return;
+  }
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='d'&&!editable){
+    if(node(selected)?.type==='trigger'||!selected)return;
+    e.preventDefault();duplicateSelectedNode();
+  }
+});
+function duplicateSelectedNode(){
+  const original=node(selected);
+  if(!original||original.type==='trigger')return;
+  if(flow.nodes.length>=150)return notify('Workflow limit is 150 nodes.');
+  let id;do{id='step_'+(++seq)}while(node(id));
+  const copy=JSON.parse(JSON.stringify(original));
+  copy.id=id;
+  copy.label=(original.label||labels[original.type])+' copy';
+  copy.x=Math.min(12000,original.x+50);
+  copy.y=Math.min(12000,original.y+130);
+  // A duplicate has no copied connections; users explicitly connect it.
+  flow.nodes.push(copy);selected=id;mark();draw();
+  notify('Node duplicated without connections.');
+}
+function autoArrange(){
+  const byId=new Map(flow.nodes.map(n=>[n.id,n]));
+  const children=new Map(flow.nodes.map(n=>[n.id,[]]));
+  const indegree=new Map(flow.nodes.map(n=>[n.id,0]));
+  for(const edge of flow.edges){
+    if(!children.has(edge.from)||!indegree.has(edge.to))continue;
+    children.get(edge.from).push(edge.to);
+    indegree.set(edge.to,indegree.get(edge.to)+1);
+  }
+  // Use topological order so disconnected draft nodes also get positions.
+  const level=new Map(),queue=[];
+  for(const n of flow.nodes)if(indegree.get(n.id)===0){queue.push(n.id);level.set(n.id,0)}
+  let cursor=0;
+  while(cursor<queue.length){
+    const id=queue[cursor++];
+    for(const child of children.get(id)){
+      level.set(child,Math.max(level.get(child)||0,(level.get(id)||0)+1));
+      indegree.set(child,indegree.get(child)-1);
+      if(indegree.get(child)===0)queue.push(child);
+    }
+  }
+  if(queue.length!==flow.nodes.length)return notify('Cannot arrange a workflow with a cycle.');
+  const columns=new Map();
+  for(const id of queue){
+    const rank=level.get(id)||0;
+    if(!columns.has(rank))columns.set(rank,[]);
+    columns.get(rank).push(byId.get(id));
+  }
+  const maxRows=Math.max(1,...[...columns.values()].map(nodes=>nodes.length));
+  const spacingY=150,spacingX=270,top=95,left=70;
+  for(const [rank,nodes] of columns){
+    const offset=(maxRows-nodes.length)*spacingY/2;
+    nodes.forEach((n,index)=>{
+      n.x=left+rank*spacingX;
+      n.y=top+offset+index*spacingY;
+    });
+  }
+  mark();draw();fitCanvas();
+  notify('Workflow arranged.');
+}
+$('autoLayout').addEventListener('click',autoArrange);
+document.querySelectorAll('[data-add]').forEach(btn=>btn.addEventListener('click',()=>{const type=btn.dataset.add;if(type==='trigger'&&flow.nodes.some(n=>n.type==='trigger'))return notify('Only one trigger allowed');let id;do{id='step_'+(++seq)}while(node(id));const n={id,type,x:250+flow.nodes.length*45,y:170+flow.nodes.length*34,config:type==='approval'?{approver:'owner',prompt:'Review and approve this run',deadline_seconds:86400,reminder_seconds:3600}:type==='wait'?{duration_seconds:60}:type==='set'?{key:'result',value:'{{name}}'}:type==='condition'?{field:'result',operator:'exists',value:''}:type==='log'?{message:'Result: {{result}}'}:type==='http'?{method:'POST',url:'https://api.example.com/hook',headers:'{}',body:'{"value":"{{result}}"}',output:'http_result'}:type==='slack_message'?{channel:'',message:'{{result}}',output:'slack_result'}:type==='github_issue'?{credential_id:'',owner:'',repository:'',title:'New task: {{name}}',body:'Created by MORE Flow',output:'github_issue'}:type==='airtable_create'?{credential_id:'',base_id:'',table_id:'',fields:'{"Name":"{{name}}"}',output:'airtable_record'}:type==='notion_page'?{credential_id:'',parent_page_id:'',title:'New page: {{name}}',body:'Created by MORE Flow',output:'notion_page'}:{}};flow.nodes.push(n);selected=id;mark();draw()}));
+$('flowName').value=flow.name||'Untitled workflow';$('flowName').addEventListener('input',()=>{flow.name=$('flowName').value;mark()});
+$('saveFlow').onclick=persist;
+$('newFlow').onclick=()=>{if(mustConfirmReplacement()&&!confirm('Discard unsaved changes?'))return;window.dispatchEvent(new Event('more-flow-new'));flow={name:'Untitled workflow',nodes:[{id:'start',type:'trigger',x:120,y:220,config:{}}],edges:[]};selected=null;window.flowInput='{"name":"Alex"}';$('flowName').value=flow.name;mark();draw()};
+$('loadSample').onclick=()=>{if(mustConfirmReplacement()&&!confirm('Replace unsaved workflow with example?'))return;window.dispatchEvent(new Event('more-flow-new'));flow=sample();selected=null;$('flowName').value=flow.name;mark();draw()};
+$('exportFlow').onclick=()=>{flow.name=$('flowName').value;const blob=new Blob([JSON.stringify(flow,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='more-flow.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+$('importFlow').onclick=()=>$('filePicker').click();
+$('filePicker').onchange=async e=>{const file=e.target.files[0];if(!file)return;try{if(file.size>1024*1024)throw Error('File is too large');const value=JSON.parse(await file.text());MoreFlowEngine.validate(value,{allowDisconnected:true});for(const n of value.nodes){if(!Number.isFinite(n.x)||!Number.isFinite(n.y))throw Error('Missing node positions');n.x=Math.max(0,Math.min(12000,n.x));n.y=Math.max(0,Math.min(12000,n.y));n.config=n.config&&typeof n.config==='object'&&!Array.isArray(n.config)?n.config:{}}flow=value;window.dispatchEvent(new Event('more-flow-new'));selected=null;$('flowName').value=flow.name||'Imported workflow';mark();draw();notify('Workflow imported')}catch(err){notify('Import failed: '+err.message)}finally{e.target.value=''}};
+$('clearLog').onclick=()=>{$('console').textContent='No executions yet.';history.length=0};
+// The Testing Lab is deliberately client-only. No provider callback, server
+// endpoint or credential lookup is available to this simulation.
+const simulationDialog=$('flowSimulationDialog');
+let simulationRecords=[]; // metadata-only; never store test inputs or mocks
+function simulationText(id,message){$(id).textContent=message;}
+function clearSimulation(){
+ $('simulationInput').value='';
+ $('simulationMocks').value='';
+ $('simulationCases').value='';
+ $('simulationFailures').value='';
+ simulationRecords=[];
+ $('simulationProviders').replaceChildren();
+ $('simulationSuiteResults').replaceChildren();
+ $('simulationCoverage').hidden=true;
+ simulationText('simulationCoverage','');
+ $('simulationExpected').replaceChildren(new Option('No assertion',''));
+ $('simulationSteps').replaceChildren();
+ $('simulationError').hidden=true;
+ simulationText('simulationError','');
+ simulationText('simulationSummary','Choose sample input, then run the simulation. Only step metadata will be shown.');
+ $('simulationWarning').hidden=true;
+ simulationText('simulationWarning','');
+}
+function showSimulationCoverage(){
+ const summary=MoreFlowSimulation.coverage(flow,simulationRecords);
+ const missing=summary.untestedBranches.slice(0,8).map(item=>
+  item.nodeId+' '+item.outcome.toUpperCase()+
+   (item.connected?' (untested)':' (not connected)')).join(', ');
+ simulationText('simulationCoverage',
+  'Session coverage: '+summary.nodesCovered+'/'+summary.nodesTotal+' nodes, '+
+  summary.branchOutcomesCovered+'/'+summary.branchOutcomesTotal+
+  ' possible condition outcomes.'+
+  (missing?' Untested: '+missing+(summary.untestedBranches.length>8?'…':''):'')+
+  ' Coverage does not prove real provider behavior.');
+ $('simulationCoverage').hidden=false;
+}
+$('simulationFillMocks').onclick=()=>{
+ const target=$('simulationMocks');
+ let previous;
+ try{previous=JSON.parse(target.value||'{}');}catch(_){previous=null;}
+ if(previous&&(typeof previous==='object')&&!Array.isArray(previous)&&Object.keys(previous).length&&
+   !confirm('Replace your current mock responses with synthetic examples?'))return;
+ target.value=JSON.stringify(MoreFlowSimulation.exampleMocks(flow),null,2);
+};
+$('simulationClose').onclick=()=>simulationDialog.close();
+simulationDialog.addEventListener('close',clearSimulation);
+$('testFlow').onclick=()=>{
+ clearSimulation();
+ $('simulationInput').value=window.flowInput||'{}';
+ $('simulationMocks').value='{}';
+ $('simulationFailures').value='{}';
+ $('simulationCases').value=JSON.stringify(MoreFlowSimulation.exampleSuite(flow),null,2);
+ const effects=MoreFlowTestPlan.inspect(flow);
+ const expected=$('simulationExpected');
+ for(const node of flow.nodes){
+  expected.add(new Option((node.label||labels[node.type]||node.type)+' · '+node.id,node.id));
+ }
+ const list=$('simulationProviders');
+ if(!effects.length){
+  const li=document.createElement('li');
+  li.textContent='No external actions in this workflow.';
+  list.appendChild(li);
+ }else for(const effect of effects){
+  const li=document.createElement('li');
+  li.textContent=effect.id+' · '+effect.action;
+  list.appendChild(li);
+ }
+ if(sampleNeedsReview)simulationText('simulationSummary',
+  'This draft needs sample input. Enter a JSON example on the left before running.');
+ simulationDialog.showModal();
+};
+// A shared privacy-safe renderer for a single case and saved metadata-only
+// batch results. Labels are written with textContent, never parsed as HTML.
+function renderSimulationSteps(report){
+ $('simulationSteps').replaceChildren();
+  const results=$('simulationSteps');
+  for(const step of report.steps){
+   const li=document.createElement('li');
+   const link=document.createElement('button');link.type='button';
+   link.title='Select this step in the workflow canvas';
+   const number=document.createElement('span');number.className='simulation-step-no';
+   number.textContent=String(step.number).padStart(2,'0');
+   const label=document.createElement('span');label.className='simulation-step-label';
+   label.textContent=step.label+' · '+step.nodeId;
+   const state=document.createElement('span');state.className='simulation-step-state';
+   state.textContent=step.status+(step.failureKind?' · '+step.failureKind:'');
+   link.append(number,label,state);
+   if(step.branch!==null){
+    const branch=document.createElement('span');branch.className='simulation-step-branch';
+    branch.textContent='branch '+step.branch;link.appendChild(branch);
+   }
+   link.onclick=()=>{
+    simulationDialog.close();
+    select(step.nodeId);
+   };
+   li.appendChild(link);results.appendChild(li);
+  }
+  for(const skipped of report.skipped){
+   const li=document.createElement('li');
+   const line=document.createElement('button');line.type='button';
+   line.title='Select unvisited step on the canvas';
+   const number=document.createElement('span');number.className='simulation-step-no';
+   number.textContent='–';
+   const label=document.createElement('span');label.className='simulation-step-label';
+   label.textContent=skipped.label+' · '+skipped.nodeId;
+   const state=document.createElement('span');state.className='simulation-step-state';
+   state.textContent='not visited';
+   line.append(number,label,state);
+   line.onclick=()=>{simulationDialog.close();select(skipped.nodeId);};
+   li.appendChild(line);results.appendChild(li);
+  }
+
+}
+$('simulationRun').onclick=async()=>{
+ const button=$('simulationRun');button.disabled=true;
+ $('simulationError').hidden=true;
+ simulationText('simulationError','');
+ $('simulationSteps').replaceChildren();
+ try{
+  const input=MoreFlowSimulation.parseInput($('simulationInput').value);
+  const mocks=MoreFlowSimulation.parseMocks($('simulationMocks').value,flow);
+  const check=validateCurrent({focus:false,inputOverride:$('simulationInput').value});
+  if(!check.ready)throw Error('Resolve the workflow checks before testing.');
+  clearTrace();inspector();
+  // Safety is enforced in the shared engine's dryRun path. Never pass
+  // integration callbacks, auth tokens or cloud API clients to this run.
+  const result=await MoreFlowEngine.run(flow,input,{dryRun:true,snapshots:false,
+   mockOutputs:mocks,mockFailures:MoreFlowSimulation.parseFailures($('simulationFailures').value,flow),onEvent:e=>applyTrace(e)});
+  const report=MoreFlowSimulation.report(flow,result);
+  simulationRecords.push({report});
+  simulationRecords=simulationRecords.slice(-10);
+  showSimulationCoverage();
+  $('simulationSuiteResults').replaceChildren();
+  const expectation=MoreFlowSimulation.expectation(report,$('simulationExpected').value);
+  simulationText('simulationSummary',
+   (report.status==='completed'?'Simulation completed':'Simulation failed')+
+   ' · '+report.visited+'/'+report.total+' steps visited · '+
+   report.mocked+' mocked responses · '+report.placeholders+' placeholders · '+
+   report.branchCount+' conditional decisions.'+
+   (expectation.checked?(expectation.passed?' · Expected final step: PASS':' · Expected final step: FAIL'):''));
+  simulationText('simulationWarning',
+   report.warning+(report.placeholders?
+    ' Mock outputs are placeholders unless explicitly supplied; downstream branches may differ in real runs.':''));
+  $('simulationWarning').hidden=false;
+  renderSimulationSteps(report);
+  const fieldSummary=report.fields.map(x=>x.field+' ('+x.type+')').join(', ');
+  $('console').textContent=[
+   'SAFE SIMULATION — no external actions performed',
+   'Result: '+report.status,
+   'Visited: '+report.visited+'/'+report.total+' steps',
+   'External steps: '+report.mocked+' mocked, '+report.placeholders+' placeholders',
+   ...(expectation.checked?['Expected final step: '+(expectation.passed?'PASS':'FAIL')]:[]),
+   'Fields (names and types only): '+fieldSummary,
+   'Test values and provider outputs are not shown or saved.'
+  ].join('\\n');
+  const summary=MoreFlowDebugView.summarize(result);
+  history.unshift({at:Date.now(),status:result.status,dryRun:true,events:summary.events});
+  history.length=Math.min(20,history.length);
+  notify(expectation.checked&&!expectation.passed?
+   'Test assertion failed. Review the expected ending step.':
+   report.status==='completed'?
+   'Safe simulation finished. Review individual steps in the Testing Lab.':
+   'Simulation failed. Review the highlighted step.');
+ }catch(error){
+  // Input parser returns generic errors; never print raw JSON or provider data.
+  const allowed=/^(Sample input|Mock failures|Mock response|Mock outputs|Each mock|All mock|A mock|Resolve the workflow)/.test(error.message);
+  simulationText('simulationError',allowed?error.message:
+   'Simulation could not start. Check the sample inputs and workflow configuration.');
+  $('simulationError').hidden=false;
+  simulationText('simulationSummary','The simulation was not completed.');
+ }finally{button.disabled=false;}
+};
+// Run up to ten independent, memory-only scenarios. Aggregate reports keep
+// only structural metadata; fixtures and mock outputs are never persisted.
+$('simulationRunSuite').onclick=async()=>{
+ const button=$('simulationRunSuite');button.disabled=true;
+ $('simulationError').hidden=true;
+ simulationText('simulationError','');
+ $('simulationSteps').replaceChildren();
+ $('simulationSuiteResults').replaceChildren();
+ try{
+  const cases=MoreFlowSimulation.parseSuite($('simulationCases').value,flow);
+  const check=validateCurrent({focus:false,inputOverride:JSON.stringify(cases[0].input)});
+  if(!check.ready)throw Error('Resolve the workflow checks before testing.');
+  clearTrace();inspector();
+  const completed=[];
+  for(const scenario of cases){
+   let report;
+   try{
+    const result=await MoreFlowEngine.run(flow,scenario.input,{
+     dryRun:true,snapshots:false,mockOutputs:scenario.mocks,mockFailures:scenario.failures
+     // No action callbacks or API clients are ever passed to the engine.
+    });
+    report=MoreFlowSimulation.report(flow,result);
+   }catch(_){
+    // Do not show raw errors: invalid fixture values may appear inside them.
+    report={status:'failed',simulationError:true,steps:[],skipped:[],fields:[],
+      visited:0,total:flow.nodes.length,mocked:0,placeholders:0,branchCount:0,
+      warning:'A scenario could not be simulated. Check its configuration.'};
+   }
+   completed.push({name:scenario.name,expected:scenario.expected,expectedStatus:scenario.expectedStatus,assertions:scenario.assertions,report});
+  }
+  simulationRecords.push(...completed.map(item=>({report:item.report})));
+  simulationRecords=simulationRecords.slice(-30);
+  const aggregate=MoreFlowSimulation.suiteSummary(flow,completed);
+  const coverage=aggregate.coverage;
+  showSimulationCoverage();
+  simulationText('simulationSummary',
+   'Test suite: '+aggregate.passed+'/'+aggregate.count+' passed, '+
+   aggregate.failed+' failed. Observed '+coverage.nodesCovered+'/'+coverage.nodesTotal+
+   ' nodes and '+coverage.branchOutcomesCovered+'/'+coverage.branchOutcomesTotal+
+   ' condition outcomes.');
+  simulationText('simulationWarning',
+   'Simulated outputs cannot verify real provider behavior. Branch coverage measures only the scenarios you ran.');
+  $('simulationWarning').hidden=false;
+  const list=$('simulationSuiteResults');
+  aggregate.cases.forEach((item,i)=>{
+   const li=document.createElement('li');
+   const link=document.createElement('button');
+   link.type='button';
+   link.title='Inspect this test case without showing its private inputs';
+   const label=document.createElement('span');label.className='simulation-step-label simulation-suite-label';
+   label.textContent=item.name;
+   const state=document.createElement('span');state.className='simulation-step-state';
+   state.textContent=item.passed?'PASS':'FAIL';
+   const finish=document.createElement('span');finish.className='simulation-step-branch';
+   finish.textContent='last: '+(item.finishedAt||'none')+
+    (item.assertions.length?' · checks '+item.assertions.filter(check=>check.passed).length+'/'+item.assertions.length:'');
+   link.append(label,finish,state);
+   link.onclick=()=>{
+    const chosen=completed[i].report;
+    renderSimulationSteps(chosen);
+    clearTrace();
+    for(const step of chosen.steps){
+     applyTrace({nodeId:step.nodeId,
+      status:step.status==='failed'?'error':'success',
+      simulated:step.status==='mocked'||step.status==='placeholder',
+      mocked:step.status==='mocked',branch:step.branch||undefined});
+    }
+    simulationText('simulationSummary',item.name+' · '+(item.passed?'PASS':'FAIL')+
+     ' · '+chosen.visited+'/'+chosen.total+' steps visited. '+
+     (item.assertions.some(check=>!check.passed)?
+      'Failed checks: '+item.assertions.filter(check=>!check.passed)
+       .map(check=>check.node+' '+check.check+(check.value?' '+check.value:'')).join(', ')+'. ':
+      'Select a step below to find it on the canvas.'));
+   };
+   li.appendChild(link);list.appendChild(li);
+  });
+  if(completed.length){
+   const firstFailure=aggregate.cases.findIndex(item=>!item.passed);
+   renderSimulationSteps(completed[firstFailure>=0?firstFailure:0].report);
+  }
+  $('console').textContent=[
+   'SAFE TEST SUITE — no external provider calls',
+   'Cases: '+aggregate.count+' · Passed: '+aggregate.passed+' · Failed: '+aggregate.failed,
+   'Observed nodes: '+coverage.nodesCovered+'/'+coverage.nodesTotal,
+   'Condition outcomes: '+coverage.branchOutcomesCovered+'/'+coverage.branchOutcomesTotal,
+   'Mock response values and sample inputs were not saved.'
+  ].join('\\n');
+  notify(aggregate.failed?'Some simulated scenarios failed. Review each case.':
+   'All simulated cases passed. Real provider actions were not performed.');
+ }catch(error){
+  const safe=/^(Test suite|Each test|Expected final|Sample input|Mock failures|Mock response|Mock outputs|Each mock|All mock|A mock|Resolve the workflow)/.test(error.message);
+  simulationText('simulationError',safe?error.message:
+   'Test suite could not run. Review the scenario JSON and workflow checks.');
+  $('simulationError').hidden=false;
+  simulationText('simulationSummary','Test suite was not completed.');
+ }finally{button.disabled=false;}
+};
+$('runFlow').onclick=async()=>{if(sampleNeedsReview){notify('Select the trigger and enter sample input before previewing.');return;}if(MoreFlowTestPlan.inspect(flow).length){notify('This workflow uses connected services. Save to cloud and choose Run in cloud to review a real test.');$('console').textContent='Local preview did not run. Connected service steps require cloud execution; no external actions were performed.';return;}const check=validateCurrent({focus:true});if(!check.ready){notify('Fix workflow errors before running');return;}const btn=$('runFlow');btn.disabled=true;clearTrace();inspector();try{const input=JSON.parse(window.flowInput||'{"name":"Alex"}');const lines=['Started '+new Date().toLocaleTimeString()];const result=await MoreFlowEngine.run(flow,input,{onEvent:e=>{applyTrace(e);if(e.status!=='running')lines.push(e.nodeId+' · '+e.status+(e.branch?' ('+e.branch+')':'')+(e.status==='error'?' · Step failed':'') );$('console').textContent=lines.join('\n')}});lines.push('Status: '+result.status);const summary=MoreFlowDebugView.summarize(result);
+lines.push('Output fields: '+summary.fields.map(item=>item.field+' ('+item.type+')').join(', '));
+lines.push('Raw data and log values are hidden in the debugger.');$('console').textContent=lines.join('\n');history.unshift({at:Date.now(),status:result.status,events:MoreFlowDebugView.summarize(result).events});history.length=Math.min(20,history.length);notify(result.status==='success'?'Workflow completed':'Workflow failed')}catch(err){$('console').textContent='Execution failed: '+err.message;notify(err.message)}finally{btn.disabled=false}};
+window.moreFlowEditor={
+  validateDefinition(options={}){return validateCurrent({focus:true,...options});},
+  createGuidedDraft(value){
+    requireAccount();
+    MoreFlowEngine.validate(value.definition);
+    if(hasLocalDraft&&!confirm('Replace the current draft with this guided workflow? Manual edits will be replaced.'))return false;
+    window.dispatchEvent(new Event('more-flow-new'));
+    flow=JSON.parse(JSON.stringify(value.definition));selected='action';
+    window.flowInput=JSON.stringify(value.input,null,2);sampleNeedsReview=false;
+    if(value.sampleMapping)try{localStorage.setItem(store+'.guided-sample',JSON.stringify({definition:value.definition,mapping:value.sampleMapping}));}catch(_){$('console').textContent='Synthetic sample recovery is unavailable in this browser.';}
+    $('flowName').value=flow.name;editHistory.reset(flow);mark();draw();fitCanvas();
+    return true;
+  },
+  getDefinition(){const definition=JSON.parse(JSON.stringify(flow));definition.name=$('flowName').value.trim()||'Untitled workflow';return definition;},
+  getEditGeneration(){return editGeneration;},
+  getSelectedNodeId(){return selected;},
+  refreshInspector(){inspector();},
+  setFieldMappings(id,list,generation){
+    requireAccount();if(generation!==editGeneration)throw Error('Workflow changed. Reopen field mapping.');
+    const next=JSON.parse(JSON.stringify(flow)),target=next.nodes.find(node=>node.id===id);
+    if(!target)throw Error('The selected step no longer exists.');
+    target.config={...(target.config||{})};
+    if(list.length)target.config.field_mappings=JSON.parse(JSON.stringify(list));else delete target.config.field_mappings;
+    const graph=JSON.parse(JSON.stringify(next));graph.nodes.forEach(node=>{if(node.config)delete node.config.field_mappings;});
+    MoreFlowEngine.validate(graph,{allowDisconnected:true});MoreFlowMappings.validate(next,id);
+    flow=next;mark();draw();
+  },
+  hasLocalDraft(){return hasLocalDraft;},
+  sampleInputReady(){return !sampleNeedsReview;},
+  setAirtableTrigger(value){
+    requireAccount();const start=flow.nodes.find(node=>node.type==='trigger');
+    start.config={...(start.config||{}),airtable_source:JSON.parse(JSON.stringify(value))};mark();draw();
+  },
+  setAirtableTriggerExample(value){requireAccount();window.flowInput=JSON.stringify(value,null,2);sampleNeedsReview=false;notify('Example trigger input is ready. Review the values before testing.');},
+  applyDraftDefinition(value){
+    requireAccount();MoreFlowEngine.validate(value);
+    flow=JSON.parse(JSON.stringify(value));selected=null;
+    $('flowName').value=flow.name||'Untitled workflow';
+    mark();draw();
+  },
+  loadDefinition(value){requireAccount();MoreFlowEngine.validate(value);editGeneration++;hasLocalDraft=true;flow=JSON.parse(JSON.stringify(value));restoreGuidedSample();clearValidation();editHistory.reset(flow);updateHistoryControls();selected=null;dirty=false;$('flowName').value=flow.name||'Untitled workflow';try{localStorage.setItem(store,JSON.stringify(flow))}catch(_){}draw();$('statusLabel').textContent='Cloud workflow loaded';window.dispatchEvent(new Event('more-flow-definition-loaded'));},
+  saveLocal(silent=false){persist(silent)},
+  isDirty(){return dirty},
+  setPublicationGuard(guard){publicationGuard=guard;},
+  // Run-history trace is metadata-only. The current canvas may not match the
+  // historical definition, so unknown node IDs are silently ignored.
+  showCloudTrace(events, focusId){
+    clearTrace();
+    for (const event of Array.isArray(events) ? events : []) {
+      if (event && node(event.nodeId) && ['success','error'].includes(event.status)) applyTrace(event);
+    }
+    if (focusId && node(focusId)) {
+      select(focusId);
+      for (const event of events || []) {
+        if (event.nodeId === focusId) applyTrace(event);
+      }
+    }
+  }
+};
+window.addEventListener('more-flow-credentials-changed',()=>{
+  if(['http','github_issue','airtable_create','notion_page'].includes(node(selected)?.type))inspector();
+});
+window.addEventListener('more-flow-new',()=>{
+ sampleNeedsReview=false;
+ if(store)try{localStorage.removeItem(store+'.guided-sample');}catch(_){}
+});
+window.flowInput='{"name":"Alex"}';draw();$('canvas').scrollLeft=0;
+// A shared legacy draft has no verified owner and must never be restored into another account.
+window.moreFlowEditorReady=window.moreFlowAccountReady.then(owner=>{
+  account=owner;store=owner.storageKey;
+  try{
+    const raw=localStorage.getItem(store);
+    if(raw){const saved=JSON.parse(raw);MoreFlowEngine.validate(saved,{allowDisconnected:true});flow=saved;hasLocalDraft=true;}
+  }catch(_){$('statusLabel').textContent='Browser draft could not be restored. Its backup was kept.';}
+  if(hasLocalDraft)restoreGuidedSample();
+  editHistory.reset(flow);$('flowName').value=flow.name||'Untitled workflow';draw();
+  document.body.inert=false;
+  return window.moreFlowEditor;
+}).catch(error=>{
+  document.body.inert=false;
+  $('statusLabel').textContent=error.message;
+  $('cloudStatus').textContent=error.message;
+  ['saveFlow','cloudSave','cloudRun','cloudToggle'].forEach(id=>{if($(id))$(id).disabled=true;});
+  return null;
+});
+})();
+</script>
+<dialog id="flowUsageDialog" class="flow-usage-dialog" aria-labelledby="flowUsageTitle">
+  <div class="flow-usage-head">
+    <div><div class="flow-versions-kicker">MORE FLOW / ACCOUNT</div>
+      <h2 id="flowUsageTitle">Cloud-run usage</h2>
+      <p>Account-wide usage for newly queued runs. This is not a payment statement.</p></div>
+    <button class="btn" id="flowUsageClose" type="button">Close</button>
+  </div>
+  <div class="flow-usage-body">
+    <div class="flow-usage-controls">
+      <label for="flowUsageMonth">UTC month</label>
+      <select id="flowUsageMonth" aria-label="Select usage month"></select>
+      <button class="btn" id="flowUsageRefresh" type="button">Refresh</button>
+    </div>
+    <p id="flowUsageStatus" role="status">Loading usage…</p>
+    <dl class="flow-usage-values">
+      <dt>New cloud runs queued</dt><dd id="flowUsageTotal">—</dd>
+      <dt>Configured monthly run allowance</dt><dd id="flowUsageLimit">—</dd>
+      <dt>Runs remaining under allowance</dt><dd id="flowUsageRemaining">—</dd>
+    </dl>
+    <p id="flowUsageWarning" role="status" hidden></p>
+    <details><summary>Usage by workflow</summary>
+      <table><thead><tr><th>Workflow</th><th>Queued runs</th></tr></thead>
+      <tbody id="flowUsageWorkflows"></tbody></table>
+      <p>Shows the 50 busiest workflows using their current names. Deleted workflows remain counted.</p>
+    </details>
+    <div class="flow-usage-cols">
+      <section><h3>Run sources</h3>
+        <table><thead><tr><th>Source</th><th>Queued runs</th></tr></thead>
+          <tbody id="flowUsageSources"></tbody></table>
+      </section>
+      <section><h3>Daily run activity (UTC)</h3>
+        <table><thead><tr><th>Date</th><th>Queued runs</th></tr></thead>
+          <tbody id="flowUsageDays"></tbody></table>
+      </section>
+    </div>
+    <p class="flow-usage-note" id="flowUsageNote">Metering starts when this feature is installed. Older runs aren't included. No payment is collected here.</p>
+  </div>
+</dialog>
+<dialog id="flowVersionsDialog" class="flow-versions-dialog" aria-labelledby="flowVersionsTitle">
+  <div class="flow-versions-head">
+    <div><div class="flow-versions-kicker">MORE FLOW / PUBLISHED VERSIONS</div>
+      <h2 id="flowVersionsTitle">Workflow version history</h2>
+      <p id="flowVersionsName">Saved versions of the selected workflow</p></div>
+    <button id="flowVersionsClose" class="btn" type="button">Close</button>
+  </div>
+  <div class="flow-versions-body">
+    <div id="flowVersionsList" class="flow-versions-list" role="listbox" aria-label="Saved workflow versions"></div>
+    <section class="flow-versions-detail" aria-label="Selected version details">
+      <h3 id="flowVersionsSelected">Select a version</h3>
+      <p>Only published saves appear here. Unsaved local drafts are never stored in version history.</p>
+      <p id="flowVersionsImpact" role="status">Select a version to preview restore impact.</p>
+      <details><summary>Detailed changes</summary><dl id="flowVersionsChanges"></dl></details>
+      <div class="flow-checkpoint-tools">
+        <label for="flowCheckpointName">Checkpoint name · up to 10 per workflow</label>
+        <input id="flowCheckpointName" type="text" maxlength="60" placeholder="Before launch" disabled autocomplete="off">
+        <div class="flow-checkpoint-buttons">
+          <button class="btn" id="flowCheckpointSave" type="button" disabled>Pin checkpoint</button>
+          <button class="btn" id="flowCheckpointUnpin" type="button" disabled>Unpin</button>
+        </div>
+        <p>Checkpoints survive the latest 30 saves. Unpinning an old version may permanently prune it.</p>
+      </div>
+      <p class="flow-versions-note">Restoring does not run any actions. It pauses this automation, and saves the current published version so it can be recovered.</p>
+      <div class="flow-checkpoint-buttons"><button class="btn" type="button" id="flowVersionsFork" disabled>Fork this version</button>
+        <button class="btn primary" type="button" id="flowVersionsRestore" disabled>Restore this version</button></div>
+      <p id="flowVersionsStatus" role="status"></p>
+    </section>
+  </div>
+</dialog>
+<dialog id="runHistoryDialog" class="run-history-dialog" aria-labelledby="runHistoryTitle">
+<div class="run-history-shell">
+  <div class="run-history-header">
+    <div><div class="run-history-eyebrow">MORE FLOW / MONITORING</div><h2 id="runHistoryTitle">Execution history</h2><p id="historyWorkflowName">Select a saved automation</p></div>
+    <div class="run-history-header-actions"><button type="button" class="btn" id="historyRefresh">Refresh</button><button type="button" class="btn" id="historyClose" aria-label="Close execution history">Close</button></div>
+  </div>
+  <div class="run-metrics"><div><span>Recent runs listed</span><strong id="historyTotal">0</strong></div><div><span>Succeeded</span><strong id="historySuccess">0</strong></div><div><span>Failed</span><strong id="historyFailed">0</strong></div><div><span>Avg. finished time</span><strong id="historyDuration">—</strong></div></div>
+  <details id="operationsDrawer" class="operations-drawer">
+    <summary>Performance overview and operational alerts <span>Expand monitoring</span></summary>
+  <section class="operations" aria-label="Automation operations overview">
+    <div class="operations-toolbar">
+      <strong>PERFORMANCE OVERVIEW</strong>
+      <label for="operationsPeriod">Period</label>
+      <select id="operationsPeriod"><option value="7">Last 7 days</option><option value="30">Last 30 days</option></select>
+      <span id="operationsStatus" role="status">Select an automation</span>
+    </div>
+    <div id="operationsAlerts" class="operations-alerts" aria-live="polite">
+    <p class="operations-alert-empty">Checking workflow health…</p>
+  </div>
+  <section class="operations-notification-settings" aria-label="Operational notifications">
+    <label class="operations-email-toggle"><input id="operationsEmailEnabled" type="checkbox" disabled> Email operational alerts</label>
+    <span id="operationsEmailStatus">Email alerts are off by default.</span>
+    <div class="operations-history-head"><strong>ALERT HISTORY</strong><span>Latest 50 incidents</span></div>
+    <div id="operationsAlertHistory" class="operations-alert-history">Select a saved automation to see history.</div>
+  </section>
+  <div class="operations-kpis">
+      <div><span>Executions</span><strong id="operationsTotal">—</strong></div>
+      <div><span>Success rate</span><strong id="operationsSuccess">—</strong></div>
+      <div><span>Avg. elapsed</span><strong id="operationsElapsed">—</strong></div>
+      <div><span>Pending / running</span><strong id="operationsPressure">—</strong></div>
+    </div>
+    <div class="operations-detail">
+      <div>
+        <h3>Daily executions <span class="operations-legend">Succeeded / Failed / Other</span></h3>
+        <div id="operationsTrend" class="operations-trend" role="img" aria-label="Daily execution status chart"></div>
+      </div>
+      <div>
+        <h3>Failure categories</h3>
+        <div id="operationsFailures" class="operations-failures">No execution data yet.</div>
+      </div>
+    </div>
+  </section>
+  </details>
+  <div class="run-history-body">
+    <section class="history-runs">
+      <div class="history-toolbar"><label for="historyStatusFilter">Status</label><select id="historyStatusFilter"><option value="all">All runs</option><option value="succeeded">Succeeded</option><option value="failed">Failed</option><option value="running">Running</option><option value="queued">Queued</option><option value="waiting">Waiting</option><option value="cancelled">Cancelled</option></select><span id="historyCount"></span></div>
+      <div id="historyRunRows" class="history-run-rows" aria-label="Execution runs"></div>
+    </section>
+    <section class="history-detail" aria-label="Selected execution details">
+      <div id="historyDetail"><p class="muted">Select a run to inspect its result.</p></div>
+    </section>
+  </div>
+  <p class="history-footnote">Showing the latest 100 runs for the selected automation. Execution details show sanitized step metadata. Protect your account access and avoid sharing private run information.</p>
+</div>
+</dialog>
+<dialog id="cloudTestReview" aria-labelledby="cloudTestTitle" style="border:0;padding:28px;width:min(520px,90vw);color:inherit">
+<h2 id="cloudTestTitle">Review cloud test</h2>
+<p>This runs the published workflow with your sample input. Connected actions can create real messages, records or pages.</p>
+<p>Conditions determine which steps run. This list includes every possible service action. Cancelling here queues nothing; starting a test cannot undo completed actions.</p>
+<ul id="cloudTestActions"></ul>
+<form method="dialog" style="display:flex;justify-content:flex-end;gap:24px;margin-top:24px">
+<button value="cancel" style="border:0;background:none;padding:8px">Cancel</button>
+<button value="run" style="border:0;background:none;padding:8px;font-weight:700">Start real test</button>
+</form>
+</dialog>
+<dialog id="guidedBuilder" aria-labelledby="guidedTitle" style="border:0;padding:28px;width:min(520px,90vw);color:inherit">
+<h2 id="guidedTitle">What would you like to automate?</h2>
+<p>Choose an outcome. We will prepare the steps; you connect your service and review the details.</p>
+<form id="guidedForm" style="display:flex;flex-direction:column;gap:18px">
+<label>My goal<br><select id="guidedGoal" style="border:0;background:none;padding:8px 0;width:100%"><option value="notify">Notify my team</option><option value="capture">Save a new enquiry</option><option value="task">Create a follow-up task</option></select></label>
+<label>Use this service<br><select id="guidedDestination" style="border:0;background:none;padding:8px 0;width:100%"></select></label>
+<label>Start when<br><select id="guidedTrigger" style="border:0;background:none;padding:8px 0;width:100%"><option value="manual">I start it myself</option><option value="webhook">Another app sends an event</option></select></label>
+<details id="guidedSetup"><summary>Set up the destination (optional)</summary>
+<p id="guidedConnectionStatus" role="status"></p>
+<label id="guidedConnectionLabel">Saved connection<br><select id="guidedConnection" style="border:0;background:none;padding:8px 0;width:100%"></select></label>
+<div id="guidedDestinationPicker" hidden></div>
+<button id="guidedManageConnections" type="button" style="border:0;background:none;padding:8px 0;text-align:left">Manage connections</button>
+<div id="guidedDestinationFields" style="display:flex;flex-direction:column;gap:14px;margin-top:14px"></div>
+<p id="guidedDestinationNote"></p>
+</details>
+<details id="guidedMoreActions"><summary>Then do something else (optional)</summary>
+<div id="guidedAdditionalActions" style="display:flex;flex-direction:column;gap:24px;margin-top:16px"></div>
+<button id="guidedAddAction" type="button" style="border:0;background:none;padding:10px 0;text-align:left">Add another action</button>
+<p>Up to five actions run in order. If one fails, later actions stop. A retry starts from the beginning and can repeat earlier actions.</p>
+</details>
+<details id="guidedMapping"><summary>Choose incoming fields (optional)</summary>
+<p>Use the field names from your app. A dot means a field inside another object, such as customer.name. Leave these unchanged if your event already uses name, email and message.</p>
+<details><summary>Find fields from a sample event</summary>
+<p>Paste a small JSON event without credentials. This stays in your browser. Finding fields clears the pasted values; only field paths are kept, and previews use synthetic data.</p>
+<label>Sample JSON<textarea id="guidedSampleEvent" rows="5" maxlength="16384" style="display:block;width:100%;border:0;padding:10px 0;background:none" placeholder='{"customer":{"name":"Example"}}'></textarea></label>
+<button id="guidedFindFields" type="button" style="border:0;background:none;padding:8px 0">Find available fields</button>
+<p id="guidedSampleStatus" role="status"></p>
+</details>
+<label>Name comes from<select id="guidedPickName" aria-label="Choose name field from sample" hidden style="width:100%;border:0;background:none;padding:8px 0"></select><input id="guidedMapName" value="name" maxlength="160" aria-label="Incoming name field" style="display:block;border:0;padding:10px 0;width:100%;background:none"></label>
+<label>Email comes from<select id="guidedPickEmail" aria-label="Choose email field from sample" hidden style="width:100%;border:0;background:none;padding:8px 0"></select><input id="guidedMapEmail" value="email" maxlength="160" aria-label="Incoming email field" style="display:block;border:0;padding:10px 0;width:100%;background:none"></label>
+<label>Message comes from<select id="guidedPickMessage" aria-label="Choose message field from sample" hidden style="width:100%;border:0;background:none;padding:8px 0"></select><input id="guidedMapMessage" value="message" maxlength="160" aria-label="Incoming message field" style="display:block;border:0;padding:10px 0;width:100%;background:none"></label>
+<p>Your draft includes synthetic sample input matching these paths. Real incoming events must use the same structure; arrays are not supported here.</p>
+</details>
+<details id="guidedRule"><summary>Only run when… (optional)</summary>
+<label><input type="checkbox" id="guidedRuleEnabled"> Add a rule before the action sequence</label>
+<label>Incoming field<input id="guidedRuleField" value="message" list="guidedAvailablePaths" maxlength="160" style="display:block;width:100%;border:0;background:none;padding:10px 0"></label>
+<datalist id="guidedAvailablePaths"></datalist>
+<label>Rule<select id="guidedRuleOperator" style="display:block;width:100%;border:0;background:none;padding:10px 0"><option value="exists">Has a value</option><option value="equals">Equals</option><option value="contains">Contains</option></select></label>
+<label id="guidedRuleValueLabel" hidden>Compare with<input id="guidedRuleValue" maxlength="500" style="display:block;width:100%;border:0;background:none;padding:10px 0"></label>
+<p>Text comparisons are case-sensitive. Events that do not match finish without running any service actions.</p>
+</details>
+<section id="guidedReview" hidden aria-labelledby="guidedReviewTitle" tabindex="-1">
+<h3 id="guidedReviewTitle">Review your automation</h3>
+<p id="guidedReviewSummary"></p>
+<p id="guidedReviewRule" hidden></p>
+<p>This preview uses synthetic sample data. No service has been contacted and no workflow has been replaced.</p>
+<dl id="guidedReviewContent" style="margin:0;overflow-wrap:anywhere"></dl>
+<p id="guidedReviewReadiness"></p>
+<ul id="guidedReviewIssues"></ul>
+<p>Creating a draft does not save it to cloud or enable it. Review a real cloud test after setup.</p>
+</section>
+<p id="guidedError" role="alert" hidden></p>
+<p id="guidedHelp">This creates a local draft. Nothing is sent or enabled. Sample input is illustrative. For app events, map the incoming fields to the names used by your steps.</p>
+<div style="display:flex;justify-content:flex-end;gap:24px"><button id="guidedCancel" type="button" style="border:0;background:none;padding:8px">Cancel</button><button type="submit" style="border:0;background:none;padding:8px;font-weight:700" id="guidedSubmit">Review draft</button></div>
+</form>
+</dialog>
+<script src="/js/flow-destination-picker.js"></script>
+<script src="/js/flow-guided-actions.js"></script>
+<script src="/js/flow-guided-ui.js"></script>
+<dialog id="webhookGuide" aria-labelledby="webhookGuideTitle" style="border:0;padding:28px;width:min(580px,90vw);color:inherit">
+<h2 id="webhookGuideTitle">Connect an incoming event</h2>
+<p id="webhookGuideState" role="status"></p>
+<ol>
+<li>Choose Webhook, finish setup, and save to cloud. Copy the newly created URL into your app’s webhook destination. The URL is shown only at creation; keep it private.</li>
+<li>Configure your app to send an HTTP POST with <code>Content-Type: application/json</code>. Send an object matching your mapped fields.</li>
+<li>Enable the saved automation and check worker health. Send a test event from your app. This can perform real service actions.</li>
+<li>A <code>202</code> response means the event was queued, not that every action succeeded. Find the returned job ID in run history and inspect the outcome.</li>
+</ol>
+<p>Optional: send an <code>Idempotency-Key</code> header. Use a unique event ID (1–128 letters, numbers, underscores, dots, colons or hyphens), and reuse it only when redelivering that same event. This reduces duplicate jobs while delivery records are retained.</p>
+<details><summary>Synthetic JSON example</summary><p>Generated from the current editor’s sample input. Values are replaced and secret-like fields omitted. Review it for your app; it is not a captured event.</p><pre id="webhookGuideSample" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre><button id="copyWebhookSample" type="button" style="border:0;background:none;padding:8px 0">Copy example JSON</button></details>
+<details><summary>If the event is not arriving</summary><p>A 404 can mean the URL is incorrect or the automation is paused. A 400 means the JSON or delivery key was rejected. For 429, wait for the Retry-After period. Queued runs need an available worker. A localhost URL is not reachable by most external apps; use a reachable HTTPS deployment.</p><p>If the URL was lost or exposed, create a new webhook automation and update the sender. Pause the old one. Saving the existing workflow does not reveal its secret again.</p></details>
+<div style="display:flex;justify-content:flex-end;gap:24px;margin-top:20px"><button id="webhookGuideRuns" type="button" style="border:0;background:none;padding:8px">View runs</button><button id="webhookGuideClose" type="button" style="border:0;background:none;padding:8px">Close</button></div>
+</dialog>
+<script src="/js/flow-webhook-guide.js"></script>
+<script src="/js/flow-recovery.js"></script>
+<script src="/js/flow-version-diff.js"></script>
+<script src="/src/lib/flowComponents.js"></script>
+<script src="/js/flow-cloud.js"></script>
+<script src="/js/flow-airtable-trigger-ui.js"></script>
+<script src="/js/flow-mapping-ui.js"></script>
+<script src="/js/flow-api-credentials.js"></script>
+<script src="/js/flow-destination-check-ui.js"></script>
+<script src="/js/flow-integrations.js"></script>
+<script src="/js/flow-slack-ui.js"></script>
+<script>
+(function(){
+  'use strict';
+  const button=document.getElementById('accountButton');
+  const menu=document.getElementById('accountMenu');
+  const avatar=document.getElementById('profileAvatar');
+  function close(){menu.hidden=true;button.setAttribute('aria-expanded','false')}
+  button.addEventListener('click',function(e){e.stopPropagation();const open=menu.hidden;menu.hidden=!open;button.setAttribute('aria-expanded',String(open))});
+  document.addEventListener('click',function(e){if(!e.target.closest('.account-wrap'))close()});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')close()});
+  async function loadProfile(){
+    let token;try{token=localStorage.getItem('more_api_token')}catch(_){}
+    if(!token){document.getElementById('profileName').textContent='Not signed in';document.getElementById('profileEmail').textContent='Sign in to MORE to view account details';return}
+    try {
+      const base=typeof window.moreApiBase==='function'?window.moreApiBase():location.origin;
+      const response=await fetch(new URL('/auth/me',base).href,{headers:{Authorization:'Bearer '+token}});
+      if(!response.ok)throw new Error('Session unavailable');
+      const payload=await response.json();
+      const user=payload.user;
+      if(!user||typeof user!=='object')throw new Error('Missing account');
+      const name=String(user.name||user.email||'Account');
+      document.getElementById('profileName').textContent=name;
+      document.getElementById('profileEmail').textContent=String(user.email||'');
+      avatar.textContent=name[0].toUpperCase();
+      if(typeof user.avatar_url==='string'&&user.avatar_url){
+        const img=document.createElement('img');
+        img.alt='';
+        img.referrerPolicy='no-referrer';
+        img.addEventListener('error',()=>img.remove());
+        img.src=user.avatar_url;
+        avatar.appendChild(img);
+      }
+    }catch(_){document.getElementById('profileName').textContent='Account unavailable';document.getElementById('profileEmail').textContent='Open the dashboard to check your session'}
+  }
+  loadProfile();
+})();
+</script>
+
+
+</body>
+</html>

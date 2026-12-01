@@ -1,0 +1,34 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('fs'),vm=require('vm');
+const sandbox={console,setTimeout,clearTimeout,performance,document:{readyState:'complete',addEventListener(){}}};sandbox.window=sandbox;vm.runInNewContext(fs.readFileSync('js/state.js','utf8')+';this.State=State;',sandbox);const state=sandbox.State;
+const label={id:'label',type:'text',x:20,y:30,width:200,height:50,text:'Desktop',link:'#more-photo'},photo={id:'photo',type:'image',x:20,y:100,width:200,height:140,src:'data:image/png;base64,AA=='};
+const source=state.addElement({type:'frame',label:'Card',x:80,y:100,width:600,height:400,children:[label,photo],responsive:{tablet:{x:40,y:90,width:500,children:[{...label,text:'Tablet'},photo]},mobile:{x:24,y:80,width:320,children:[{...label,text:'Mobile'},photo,{id:'mobile-only',type:'text',x:20,y:260,width:220,height:40,text:'Only on mobile'}]}}});
+state.addProtoLink({sourceId:'label',action:'scroll',scrollTargetId:'photo'});
+const before=JSON.stringify(state.peekElements()),copy=state.duplicateElement(source.id);
+assert.equal(copy.responsive.mobile.x,44,'mobile copy is offset instead of covering the original');assert.equal(copy.responsive.tablet.y,110);
+assert.notEqual(copy.children[0].id,'label');assert.equal(copy.responsive.mobile.children[0].id,copy.children[0].id,'all device variants address the copied layer');
+assert.equal(copy.responsive.tablet.children[1].id,copy.children[1].id);
+assert.notEqual(copy.responsive.mobile.children[2].id,'mobile-only','device-only layers also get a new identity');
+assert.equal(copy.responsive.mobile.children[0].text,'Mobile');assert.equal(copy.children[0].link,'#more-'+copy.children[1].id,'copied anchors point inside the copy');
+assert.equal(state.getProtoLinksFrom(copy.children[0].id)[0].scrollTargetId,copy.children[1].id);
+assert.equal(state.getElement(source.id).responsive.mobile.children[0].id,'label');
+state.undo();assert.equal(JSON.stringify(state.peekElements()),before);state.redo();assert(state.getElement(copy.id));
+const second=state.duplicateElement(copy.id);assert.notEqual(second.responsive.mobile.children[0].id,copy.responsive.mobile.children[0].id);
+// Desktop text edits must preserve intentionally different device copy.
+const frames=require('../js/frame-edit'),actions=require('../js/layer-actions');
+const root={id:'frame',type:'frame',x:0,y:0,width:500,height:300,children:[{id:'heading',type:'text',x:20,y:20,width:300,height:50,text:'Desktop heading'},{id:'shared',type:'text',x:20,y:100,width:300,height:50,text:'Shared copy'}],responsive:{mobile:{width:300,children:[{id:'heading',type:'text',x:20,y:20,width:250,height:50,text:'Mobile heading'},{id:'shared',type:'text',x:20,y:100,width:250,height:50,text:'Shared copy'}]}}};
+const opened=frames.open({frame:root},'frame','frame','desktop',root,actions.describe({elements:{frame:root},order:['frame']}));
+opened.elements[opened.ids[0]].text='Updated desktop heading';opened.elements[opened.ids[1]].text='Updated shared copy';
+const committed=frames.commit(opened.elements,opened.session);
+assert.equal(committed.frame.responsive.mobile.children[0].text,'Mobile heading','desktop editing preserves existing device-specific text');
+assert.equal(committed.frame.responsive.mobile.children[1].text,'Updated shared copy','inherited content still follows desktop edits');
+
+const form={id:'nested-form',type:'form-container',formName:'enquiry',children:[{id:'email',type:'form-input',formRef:'enquiry',fieldLabel:'Email',required:true}]};
+state.addElement({type:'frame',children:[{id:'reserved-form',type:'form-container',formName:'enquiry-copy',children:[]}]});
+const formCard=state.addElement({type:'frame',children:[form],responsive:{mobile:{children:[JSON.parse(JSON.stringify(form))]}}});
+const formCopy=state.duplicateElement(formCard.id);
+assert.equal(formCopy.children[0].formName,'enquiry-copy-2','nested form names cannot collide with existing frames');
+assert.equal(formCopy.responsive.mobile.children[0].formName,formCopy.children[0].formName);
+assert.equal(formCopy.responsive.mobile.children[0].children[0].formRef,formCopy.children[0].formName);
+assert.equal(formCopy.responsive.mobile.children[0].children[0].id,formCopy.children[0].children[0].id);
+console.log('PASS: responsive copies, unique nested form/layer identities, local anchors, remapped interactions, exact Undo/Redo and desktop/device text isolation.');

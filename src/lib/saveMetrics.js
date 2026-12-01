@@ -8,12 +8,14 @@
 const MAX = 500;
 const _ring = [];
 
+/** Compute percentile. Returns idx from sorted. */
 function percentile(sorted, p) {
   if (!sorted.length) return 0;
   const idx = Math.min(sorted.length - 1, Math.max(0, Math.ceil((p / 100) * sorted.length) - 1));
   return sorted[idx];
 }
 
+/** Record save. Returns row. */
 function recordSave(entry) {
   const row = {
     at: new Date().toISOString(),
@@ -37,11 +39,13 @@ function recordSave(entry) {
   return row;
 }
 
+/** Compute recent. Returns the result of _ring.slice. */
 function recent(limit = 20) {
   const n = Math.max(1, Math.min(MAX, Number(limit) || 20));
   return _ring.slice(-n);
 }
 
+/** Compute summary. Returns an object containing count, avgMs, avgBytes, conflicts, idempotent, p50Ms. */
 function summary() {
   const n = _ring.length;
   if (!n) {
@@ -68,7 +72,7 @@ function summary() {
     if (r.conflict) conflicts++;
     if (r.idempotent) idempotent++;
   }
-  msList.sort((a, b) => a - b);
+  msList.sort(/** Compare a with b. */ (a, b) => a - b);
   return {
     count: n,
     avgMs: Math.round(ms / n),

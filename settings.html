@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Settings — More</title>
-  <link rel="icon" type="image/svg+xml" href="/img/more-favicon.svg" />
+  <title>More Settings</title>
+<link rel="icon" type="image/svg+xml" href="/img/more-favicon.svg?v=cube-2">
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/reset.css" />
@@ -149,8 +149,7 @@
 <!-- TOPBAR -->
 <header class="sp-topbar">
   <a class="sp-brand" href="dashboard.html">
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M3 21L12 3L21 12L12 21L10 16L5 14L3 21Z" fill="currentColor"/></svg>
-    <span class="sp-brand-name">More</span>
+    <span class="more-logo sv-logo" aria-label="More"><img class="more-logo-mark" src="/img/more-logo.svg?v=cube-1" alt="MORE" draggable="false"></span>
   </a>
   <div class="sp-topbar-center">
     <span class="sp-topbar-title">Settings</span>
@@ -175,20 +174,27 @@
         <button class="icon-action-btn" id="btn-close-settings" style="display:none"><i data-lucide="x"></i></button>
       </div>
 
-      <div class="settings-nav-section">ACCOUNT</div>
+      <label class="settings-search-label" for="settings-search">Find a setting</label>
+      <input id="settings-search" type="search" placeholder="Search settings" autocomplete="off" />
+      <details class="settings-category" open>
+        <summary>Account</summary>
       <button class="settings-nav-item active" data-panel="profile"><i data-lucide="user"></i>Profile</button>
       <button class="settings-nav-item" type="button" onclick="window.location.href='billing.html'"><i data-lucide="credit-card"></i>Billing</button>
       <button class="settings-nav-item" data-panel="login"><i data-lucide="log-in"></i>Login &amp; Security</button>
       <button class="settings-nav-item" data-panel="awards"><i data-lucide="trophy"></i>Awards</button>
 
-      <div class="settings-nav-section">WORKSPACE</div>
+      </details>
+      <details class="settings-category">
+        <summary>Workspace</summary>
       <button class="settings-nav-item" data-panel="backgrounds"><i data-lucide="image"></i>Backgrounds</button>
       <button class="settings-nav-item" data-panel="library"><i data-lucide="book-open"></i>Library</button>
       <button class="settings-nav-item" data-panel="snapgrid"><i data-lucide="grid-3x3"></i>Snap &amp; Grid</button>
       <button class="settings-nav-item" data-panel="autosave"><i data-lucide="save"></i>Auto-save</button>
       <button class="settings-nav-item" data-panel="units"><i data-lucide="ruler"></i>Units &amp; Scale</button>
 
-      <div class="settings-nav-section">EDITOR</div>
+      </details>
+      <details class="settings-category">
+        <summary>Editor</summary>
       <button class="settings-nav-item" data-panel="appearance"><i data-lucide="sun"></i>Appearance</button>
       <button class="settings-nav-item" data-panel="fonts"><i data-lucide="type"></i>Fonts</button>
       <button class="settings-nav-item" data-panel="cursors"><i data-lucide="mouse-pointer-2"></i>Cursors</button>
@@ -199,19 +205,25 @@
       <button class="settings-nav-item" data-panel="panels"><i data-lucide="panel-left"></i>Panels</button>
       <button class="settings-nav-item" data-panel="tooltips"><i data-lucide="info"></i>Tooltips</button>
 
-      <div class="settings-nav-section">CODE</div>
+      </details>
+      <details class="settings-category">
+        <summary>Code and export</summary>
       <button class="settings-nav-item" data-panel="codegen"><i data-lucide="code-2"></i>Code Generation</button>
       <button class="settings-nav-item" data-panel="codeformat"><i data-lucide="file-code"></i>Code Formatting</button>
       <button class="settings-nav-item" data-panel="export"><i data-lucide="download"></i>Export Defaults</button>
       <button class="settings-nav-item" data-panel="plugins"><i data-lucide="plug"></i>Plugins</button>
 
-      <div class="settings-nav-section">COLLABORATION</div>
+      </details>
+      <details class="settings-category">
+        <summary>Collaboration</summary>
       <button class="settings-nav-item" data-panel="sharing"><i data-lucide="share-2"></i>Sharing</button>
       <button class="settings-nav-item" data-panel="notifications"><i data-lucide="bell"></i>Notifications</button>
       <button class="settings-nav-item" data-panel="presence"><i data-lucide="users"></i>Presence</button>
       <button class="settings-nav-item" data-panel="comments"><i data-lucide="message-circle"></i>Comments</button>
 
-      <div class="settings-nav-section">SYSTEM</div>
+      </details>
+      <details class="settings-category">
+        <summary>System</summary>
       <button class="settings-nav-item" data-panel="performance"><i data-lucide="cpu"></i>Performance</button>
       <button class="settings-nav-item" data-panel="accessibility"><i data-lucide="accessibility"></i>Accessibility</button>
       <button class="settings-nav-item" data-panel="language"><i data-lucide="globe"></i>Language</button>
@@ -220,14 +232,8 @@
       <button class="settings-nav-item" data-panel="privacy"><i data-lucide="shield"></i>Privacy</button>
       <button class="settings-nav-item" data-panel="about"><i data-lucide="info"></i>About</button>
 
-      <div class="settings-nav-section">DEPLOY</div>
-      <button class="settings-nav-item" data-panel="deploy-overview"><i data-lucide="rocket"></i>Overview</button>
-      <button class="settings-nav-item" data-panel="deploy-vercel"><i data-lucide="triangle"></i>Vercel</button>
-      <button class="settings-nav-item" data-panel="deploy-netlify"><i data-lucide="cloud"></i>Netlify</button>
-      <button class="settings-nav-item" data-panel="deploy-github"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style="flex-shrink:0"><path d="M12 2C6.477 2 2 6.477 2 12c0 4.418 2.865 8.166 6.839 9.489.5.092.682-.217.682-.482 0-.237-.009-.868-.013-1.703-2.782.604-3.369-1.34-3.369-1.34-.454-1.156-1.11-1.463-1.11-1.463-.908-.62.069-.608.069-.608 1.003.07 1.531 1.03 1.531 1.03.892 1.529 2.341 1.087 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.11-4.555-4.943 0-1.091.39-1.984 1.029-2.683-.103-.253-.446-1.27.098-2.647 0 0 .84-.269 2.75 1.025A9.578 9.578 0 0 1 12 6.836a9.59 9.59 0 0 1 2.504.337c1.909-1.294 2.747-1.025 2.747-1.025.546 1.377.203 2.394.1 2.647.64.699 1.028 1.592 1.028 2.683 0 3.842-2.339 4.687-4.566 4.935.359.309.678.919.678 1.852 0 1.336-.012 2.415-.012 2.741 0 .267.18.578.688.48C19.138 20.163 22 16.418 22 12c0-5.523-4.477-10-10-10z"/></svg>GitHub Pages</button>
-      <button class="settings-nav-item" data-panel="deploy-cloudflare"><i data-lucide="shield-check"></i>Cloudflare</button>
-      <button class="settings-nav-item" data-panel="deploy-custom"><i data-lucide="server"></i>Custom / FTP</button>
-      <button class="settings-nav-item" data-panel="deploy-history"><i data-lucide="history"></i>Deploy History</button>
+      </details>
+
       <div class="settings-nav-section" id="admin-nav-section" style="display:none">ADMIN</div>
       <button class="settings-nav-item" data-panel="announcements" id="admin-nav-announcements" style="display:none"><i data-lucide="megaphone"></i>Announcements</button>
 
@@ -247,17 +253,16 @@
           <div class="settings-avatar-row">
             <div class="settings-avatar" id="settings-avatar-preview">?</div>
             <div>
-              <div class="settings-avatar-hint">Your initials are shown until you connect Google</div>
+              <div class="settings-avatar-hint">Your profile information is synced with your MORE account</div>
               <div style="display:flex;gap:8px;margin-top:6px;align-items:center;flex-wrap:wrap;">
                 <button class="btn-secondary" id="btn-google-signin" style="display:flex;align-items:center;gap:6px;">
                   <svg width="14" height="14" viewBox="0 0 48 48"><path fill="#4285F4" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.1 8 2.9l5.7-5.7C34.1 6.7 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.2-.1-2.4-.4-3.5z"/><path fill="#34A853" d="M6.3 14.7l6.6 4.8C14.5 15.1 18.9 12 24 12c3.1 0 5.8 1.1 8 2.9l5.7-5.7C34.1 6.7 29.3 4 24 4c-7.7 0-14.4 4.4-17.7 10.7z"/><path fill="#FBBC05" d="M24 44c5.2 0 9.9-1.8 13.5-4.7l-6.2-5.2C29.4 35.7 26.8 36 24 36c-5.2 0-9.6-3.2-11.3-7.8l-6.5 5c3.2 6.5 9.9 11 17.8 11z"/><path fill="#EA4335" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.3-2.3 4.3-4.3 5.8l6.2 5.2C41 36.2 44 30.6 44 24c0-1.2-.1-2.4-.4-3.5z"/></svg>
                   Sign in with Google
                 </button>
-                <button class="btn-secondary" id="btn-google-disconnect" style="display:none;color:var(--danger);">Disconnect Google</button>
                 <span class="settings-badge" id="s-google-badge" style="display:none;"></span>
               </div>
               <div id="google-config-notice" style="display:none;margin-top:8px;padding:8px 10px;background:var(--surface-2);border-radius:6px;font-size:11px;color:var(--text-tertiary);">
-                Google sign-in requires an OAuth 2.0 Client ID configured in settings.js. See <code>CLIENT_ID</code>.
+                Google sign-in is configured on the MORE backend.
               </div>
             </div>
           </div>
@@ -281,13 +286,14 @@
             <div class="settings-row"><label class="settings-label">New password</label><input class="settings-input" id="s-new-password" type="password" placeholder="••••••••" style="flex:1;" /></div>
             <div class="settings-row"><label class="settings-label">Confirm password</label><input class="settings-input" id="s-confirm-password" type="password" placeholder="••••••••" style="flex:1;" /></div>
             <button class="btn-primary" id="btn-change-password" style="margin-top:8px;">Update password</button>
+            <p class="settings-hint" style="margin-top:10px;">Use Google or email links to sign in? <a href="forgot-password.html">Set or reset your password by email</a>.</p>
             <div id="password-msg" style="margin-top:6px;font-size:12px;display:none;"></div>
           </div>
           <div class="settings-group">
             <div class="settings-group-label">Two-factor authentication</div>
             <div class="settings-toggle-row">
-              <div><div class="settings-toggle-label">Enable 2FA</div><div class="settings-toggle-hint">Adds an extra layer of security to your account</div></div>
-              <label class="settings-toggle"><input type="checkbox" id="s-2fa" /><span class="settings-toggle-track"></span></label>
+              <div><div class="settings-toggle-label">Two-factor authentication</div><div class="settings-toggle-hint">Setup for regular accounts is not available yet. This control does not enable 2FA.</div></div>
+              <label class="settings-toggle"><input type="checkbox" id="s-2fa" disabled /><span class="settings-toggle-track"></span></label>
             </div>
           </div>
           <div class="settings-group">
@@ -406,7 +412,7 @@
           <h2 class="settings-panel-title">Auto-save</h2>
           <div class="settings-group">
             <div class="settings-toggle-row">
-              <div><div class="settings-toggle-label">Enable auto-save</div><div class="settings-toggle-hint">Automatically save your work to the browser</div></div>
+              <div><div class="settings-toggle-label">Enable auto-save</div><div class="settings-toggle-hint">Save Webworks work to this browser after the selected delay when idle. Recovery copies are still kept when closing the page.</div></div>
               <label class="settings-toggle"><input type="checkbox" id="s-autosave" /><span class="settings-toggle-track"></span></label>
             </div>
             <div class="settings-row">
@@ -920,9 +926,9 @@ more.notify('Created: ' + rect.id);"></textarea>
           <div class="settings-group">
             <div class="settings-session-item">
               <div><div class="settings-toggle-label">more Design</div><div class="settings-toggle-hint">Version 1.0.0</div></div>
-              <span class="settings-badge green">Up to date</span>
+              <span class="settings-badge">Web app</span>
             </div>
-            <button class="btn-secondary" style="margin-top:10px;" id="btn-check-updates">Check for updates</button>
+            <button class="btn-secondary" style="margin-top:10px;" id="btn-check-updates">Update information</button>
           </div>
         </div>
 
@@ -935,7 +941,7 @@ more.notify('Created: ' + rect.id);"></textarea>
               <div class="settings-storage-label" id="s-storage-label">Calculating…</div>
             </div>
             <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
-              <button class="btn-secondary" id="btn-clear-cache">Clear canvas cache</button>
+              <button class="btn-secondary" id="btn-clear-cache">Clear downloaded asset cache</button>
               <button class="btn-secondary" style="color:var(--danger);" id="btn-clear-all">Clear all local data…</button>
             </div>
           </div>
@@ -963,7 +969,7 @@ more.notify('Created: ' + rect.id);"></textarea>
         <div class="settings-panel" id="panel-about">
           <h2 class="settings-panel-title">About more</h2>
           <div class="settings-about-block">
-            <svg width="48" height="48" viewBox="128 38 205 270" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="ab-lp" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#9b95ff"/><stop offset="40%" stop-color="#6C63FF"/><stop offset="100%" stop-color="#3d36c4"/></linearGradient><linearGradient id="ab-lt" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#4dffd9"/><stop offset="40%" stop-color="#00C9A7"/><stop offset="100%" stop-color="#007a65"/></linearGradient></defs><path d="M150,130 L160,140 Q160,190 200,190 Q240,190 250,140 L260,130 Q260,180 250,190 Q230,200 200,200 Q170,200 150,190 Q140,180 150,130 Z" fill="url(#ab-lp)"/><path d="M190,230 L200,240 Q200,290 240,290 Q280,290 290,240 L300,230 Q300,280 290,290 Q270,300 240,300 Q210,300 200,290 Q190,280 190,230 Z" fill="url(#ab-lt)"/></svg>
+            <img class="more-logo-mark" src="/img/more-logo.svg?v=cube-1" alt="MORE logo" style="height:48px;width:auto;max-width:180px;object-fit:contain" draggable="false">
             <div class="settings-about-name">more Design</div>
             <div class="settings-about-version">Version 1.0.0</div>
           </div>
@@ -975,382 +981,6 @@ more.notify('Created: ' + rect.id);"></textarea>
           </div>
         </div>
 
-
-        <!-- ═══════════ DEPLOY: OVERVIEW ═══════════ -->
-        <div class="settings-panel" id="panel-deploy-overview">
-          <h2 class="settings-panel-title">Deploy</h2>
-          <p class="settings-hint">Export your design as a live website. Choose a platform below to get started. All deployments are generated from your current canvas state.</p>
-
-          <div class="deploy-platform-grid">
-
-            <button class="deploy-platform-card" data-panel="deploy-vercel">
-              <div class="deploy-platform-logo">
-                <svg viewBox="0 0 76 65" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M37.5274 0L75.0548 65H0L37.5274 0Z" fill="currentColor"/></svg>
-              </div>
-              <div class="deploy-platform-name">Vercel</div>
-              <div class="deploy-platform-desc">Zero-config, instant global CDN</div>
-              <div class="deploy-platform-badge deploy-platform-badge--popular">Popular</div>
-            </button>
-
-            <button class="deploy-platform-card" data-panel="deploy-netlify">
-              <div class="deploy-platform-logo deploy-platform-logo--netlify">
-                <svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M20.793 12.516l-.88-.88-6.386 6.386.88.88 6.386-6.386z" fill="#05BDBA"/><path d="M14.41 17.93l-.88.88 6.386 6.386.88-.88-6.386-6.386z" fill="#05BDBA"/><path d="M18 0C8.059 0 0 8.059 0 18s8.059 18 18 18 18-8.059 18-18S27.941 0 18 0zm0 33.75C9.305 33.75 2.25 26.695 2.25 18S9.305 2.25 18 2.25 33.75 9.305 33.75 18 26.695 33.75 18 33.75z" fill="#05BDBA"/><path d="M23.625 17.156h-2.48l-1.69-1.69v-2.48l1.69 1.69h2.48v2.48zm-9.75 0h2.48l1.69-1.69v-2.48l-1.69 1.69h-2.48v2.48zm9.75 1.688h-2.48l-1.69 1.69v2.48l1.69-1.69h2.48v-2.48zm-9.75 0h2.48l1.69 1.69v2.48l-1.69-1.69h-2.48v-2.48z" fill="#05BDBA"/></svg>
-              </div>
-              <div class="deploy-platform-name">Netlify</div>
-              <div class="deploy-platform-desc">Drag-and-drop or CLI deploy</div>
-            </button>
-
-            <button class="deploy-platform-card" data-panel="deploy-github">
-              <div class="deploy-platform-logo">
-                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.374 0 0 5.373 0 12c0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23A11.509 11.509 0 0112 5.803c1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576C20.566 21.797 24 17.3 24 12c0-6.627-5.373-12-12-12z"/></svg>
-              </div>
-              <div class="deploy-platform-name">GitHub Pages</div>
-              <div class="deploy-platform-desc">Free hosting from your repo</div>
-            </button>
-
-            <button class="deploy-platform-card" data-panel="deploy-cloudflare">
-              <div class="deploy-platform-logo deploy-platform-logo--cloudflare">
-                <svg viewBox="0 0 100 39" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M68.5 31.5c.4-1.3.2-2.5-.5-3.4-.7-.8-1.7-1.3-2.9-1.3l-31.8-.4c-.2 0-.4-.1-.5-.3-.1-.2-.1-.4 0-.6l1.2-3.6c.4-1.3.2-2.5-.5-3.4-.7-.8-1.7-1.3-2.9-1.3H16.8c-1.9 0-3.7 1.4-4.3 3.4L9.4 31.5H68.5z" fill="#F6821F"/><path d="M75.5 17.5c-.2 0-.4 0-.6.1l-.5.1-.2-.5C73.1 14 70 12 66.5 12c-1.6 0-3.1.4-4.5 1.2-.9-3.3-3.9-5.7-7.5-5.7-1.2 0-2.4.3-3.4.8C49.5 5.5 46.2 3.5 42.5 3.5c-5.5 0-10 4.3-10.3 9.7h-.2c-4.4 0-8 3.4-8 7.6 0 .2 0 .5.1.7h51.4c-.2 0-.4 0-.6 0h.6z" fill="#FBAD41"/></svg>
-              </div>
-              <div class="deploy-platform-name">Cloudflare Pages</div>
-              <div class="deploy-platform-desc">Edge network, blazing fast</div>
-            </button>
-
-            <button class="deploy-platform-card" data-panel="deploy-custom">
-              <div class="deploy-platform-logo">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
-              </div>
-              <div class="deploy-platform-name">Custom / FTP</div>
-              <div class="deploy-platform-desc">Any host, your own server</div>
-            </button>
-
-          </div>
-
-          <div class="settings-group" style="margin-top:20px;">
-            <div class="settings-group-label">Deploy scope</div>
-            <div class="format-options" style="display:flex;flex-direction:column;gap:8px;">
-              <label class="format-option" style="display:flex;align-items:center;gap:8px;font-size:13px;">
-                <input type="radio" name="deploy-scope" value="full" checked /> Full site (all pages)
-              </label>
-              <label class="format-option" style="display:flex;align-items:center;gap:8px;font-size:13px;">
-                <input type="radio" name="deploy-scope" value="current" /> Current page only
-              </label>
-            </div>
-            <p class="settings-hint" style="margin-top:8px;">Open the design in the editor so Deploy can build the live HTML site ZIP. Template multi-page sites ship all pages with working nav.</p>
-          </div>
-
-          <div class="settings-group" style="margin-top:20px;">
-            <div class="settings-group-label">Last deployment</div>
-            <div id="deploy-last-summary" class="deploy-last-summary">
-              <span style="color:var(--text-tertiary);font-size:13px;">No deployments yet</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- ═══════════ DEPLOY: VERCEL ═══════════ -->
-        <div class="settings-panel" id="panel-deploy-vercel">
-          <div class="deploy-panel-header">
-            <div class="deploy-provider-title">
-              <div class="deploy-provider-icon deploy-provider-icon--dark">
-                <svg viewBox="0 0 76 65" fill="none"><path d="M37.5274 0L75.0548 65H0L37.5274 0Z" fill="currentColor"/></svg>
-              </div>
-              <div>
-                <h2 class="settings-panel-title" style="margin:0;border:none;padding:0;">Vercel</h2>
-                <div class="deploy-provider-sub">Deploy to Vercel's global edge network</div>
-              </div>
-            </div>
-            <span class="deploy-status-pill" id="vercel-status-pill">Not connected</span>
-          </div>
-
-          <div class="settings-group">
-            <div class="settings-group-label">Authentication</div>
-            <div class="settings-row">
-              <label class="settings-label">Access Token</label>
-              <input class="settings-input" id="vercel-token" type="password" placeholder="xxxxxxxxxxxxxxxxxxxxxxxx" style="flex:1;" />
-            </div>
-            <div class="deploy-hint-link">
-              Get your token at <a href="https://vercel.com/account/tokens" target="_blank" rel="noopener">vercel.com/account/tokens</a>
-            </div>
-            <div class="settings-row" style="margin-top:10px;">
-              <label class="settings-label">Project Name</label>
-              <input class="settings-input" id="vercel-project" type="text" placeholder="my-more-design" style="flex:1;" />
-            </div>
-          </div>
-
-          <div class="settings-group">
-            <div class="settings-group-label">Build options</div>
-            <div class="settings-row">
-              <label class="settings-label">Export format</label>
-              <select class="settings-input" id="vercel-format" style="width:160px;">
-                <option value="html">HTML / CSS</option>
-                <option value="react">React (JSX)</option>
-                <option value="tailwind">Tailwind</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="deploy-action-row">
-            <button class="btn-primary deploy-btn" id="btn-deploy-vercel">
-              <svg width="13" height="13" viewBox="0 0 76 65" fill="currentColor"><path d="M37.5274 0L75.0548 65H0L37.5274 0Z"/></svg>
-              Deploy to Vercel
-            </button>
-            <button class="btn-secondary" id="btn-vercel-open" style="display:none;">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-              Open live site
-            </button>
-          </div>
-
-          <div class="deploy-log hidden" id="vercel-log"></div>
-        </div>
-
-        <!-- ═══════════ DEPLOY: NETLIFY ═══════════ -->
-        <div class="settings-panel" id="panel-deploy-netlify">
-          <div class="deploy-panel-header">
-            <div class="deploy-provider-title">
-              <div class="deploy-provider-icon deploy-provider-icon--netlify">
-                <svg viewBox="0 0 36 36" fill="none"><path d="M18 0C8.059 0 0 8.059 0 18s8.059 18 18 18 18-8.059 18-18S27.941 0 18 0zm0 33.75C9.305 33.75 2.25 26.695 2.25 18S9.305 2.25 18 2.25 33.75 9.305 33.75 18 26.695 33.75 18 33.75z" fill="#05BDBA"/><path d="M23.625 17.156h-2.48l-1.69-1.69v-2.48l1.69 1.69h2.48v2.48zm-9.75 0h2.48l1.69-1.69v-2.48l-1.69 1.69h-2.48v2.48zm9.75 1.688h-2.48l-1.69 1.69v2.48l1.69-1.69h2.48v-2.48zm-9.75 0h2.48l1.69 1.69v2.48l-1.69-1.69h-2.48v-2.48z" fill="#05BDBA"/></svg>
-              </div>
-              <div>
-                <h2 class="settings-panel-title" style="margin:0;border:none;padding:0;">Netlify</h2>
-                <div class="deploy-provider-sub">Deploy with drag-and-drop ease</div>
-              </div>
-            </div>
-            <span class="deploy-status-pill" id="netlify-status-pill">Not connected</span>
-          </div>
-
-          <div class="settings-group">
-            <div class="settings-group-label">Authentication</div>
-            <div class="settings-row">
-              <label class="settings-label">Personal Access Token</label>
-              <input class="settings-input" id="netlify-token" type="password" placeholder="xxxxxxxxxxxxxxxxxxxxxxxx" style="flex:1;" />
-            </div>
-            <div class="deploy-hint-link">
-              Get your token at <a href="https://app.netlify.com/user/applications" target="_blank" rel="noopener">app.netlify.com/user/applications</a>
-            </div>
-            <div class="settings-row" style="margin-top:10px;">
-              <label class="settings-label">Site name</label>
-              <input class="settings-input" id="netlify-site" type="text" placeholder="my-more-design" style="flex:1;" />
-            </div>
-          </div>
-
-          <div class="settings-group">
-            <div class="settings-group-label">Build options</div>
-            <div class="settings-row">
-              <label class="settings-label">Export format</label>
-              <select class="settings-input" id="netlify-format" style="width:160px;">
-                <option value="html">HTML / CSS</option>
-                <option value="react">React (JSX)</option>
-                <option value="tailwind">Tailwind</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="deploy-action-row">
-            <button class="btn-primary deploy-btn" id="btn-deploy-netlify">
-              <svg width="13" height="13" viewBox="0 0 36 36" fill="none"><path d="M18 0C8.059 0 0 8.059 0 18s8.059 18 18 18 18-8.059 18-18S27.941 0 18 0zm0 33.75C9.305 33.75 2.25 26.695 2.25 18S9.305 2.25 18 2.25 33.75 9.305 33.75 18 26.695 33.75 18 33.75z" fill="#05BDBA"/></svg>
-              Deploy to Netlify
-            </button>
-            <button class="btn-secondary" id="btn-netlify-open" style="display:none;">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-              Open live site
-            </button>
-          </div>
-
-          <div class="deploy-log hidden" id="netlify-log"></div>
-        </div>
-
-        <!-- ═══════════ DEPLOY: GITHUB PAGES ═══════════ -->
-        <div class="settings-panel" id="panel-deploy-github">
-          <div class="deploy-panel-header">
-            <div class="deploy-provider-title">
-              <div class="deploy-provider-icon deploy-provider-icon--dark">
-                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.374 0 0 5.373 0 12c0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23A11.509 11.509 0 0112 5.803c1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576C20.566 21.797 24 17.3 24 12c0-6.627-5.373-12-12-12z"/></svg>
-              </div>
-              <div>
-                <h2 class="settings-panel-title" style="margin:0;border:none;padding:0;">GitHub Pages</h2>
-                <div class="deploy-provider-sub">Free hosting direct from your repository</div>
-              </div>
-            </div>
-            <span class="deploy-status-pill" id="github-status-pill">Not connected</span>
-          </div>
-
-          <div class="settings-group">
-            <div class="settings-group-label">Authentication</div>
-            <div class="settings-row">
-              <label class="settings-label">Personal Access Token</label>
-              <input class="settings-input" id="github-token" type="password" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx" style="flex:1;" />
-            </div>
-            <div class="deploy-hint-link">
-              Create at <a href="https://github.com/settings/tokens" target="_blank" rel="noopener">github.com/settings/tokens</a> — needs <code>repo</code> scope
-            </div>
-          </div>
-
-          <div class="settings-group">
-            <div class="settings-group-label">Repository</div>
-            <div class="settings-row">
-              <label class="settings-label">GitHub username</label>
-              <input class="settings-input" id="github-user" type="text" placeholder="yourusername" style="flex:1;" />
-            </div>
-            <div class="settings-row">
-              <label class="settings-label">Repository name</label>
-              <input class="settings-input" id="github-repo" type="text" placeholder="my-design" style="flex:1;" />
-            </div>
-            <div class="settings-row">
-              <label class="settings-label">Branch</label>
-              <input class="settings-input" id="github-branch" type="text" placeholder="gh-pages" value="gh-pages" style="width:120px;" />
-            </div>
-            <div class="settings-row">
-              <label class="settings-label">Export format</label>
-              <select class="settings-input" id="github-format" style="width:160px;">
-                <option value="html">HTML / CSS</option>
-                <option value="tailwind">Tailwind</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="deploy-action-row">
-            <button class="btn-primary deploy-btn" id="btn-deploy-github">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.374 0 0 5.373 0 12c0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23A11.509 11.509 0 0112 5.803c1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576C20.566 21.797 24 17.3 24 12c0-6.627-5.373-12-12-12z"/></svg>
-              Push to GitHub Pages
-            </button>
-            <button class="btn-secondary" id="btn-github-open" style="display:none;">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-              Open live site
-            </button>
-          </div>
-
-          <div class="deploy-log hidden" id="github-log"></div>
-        </div>
-
-        <!-- ═══════════ DEPLOY: CLOUDFLARE ═══════════ -->
-        <div class="settings-panel" id="panel-deploy-cloudflare">
-          <div class="deploy-panel-header">
-            <div class="deploy-provider-title">
-              <div class="deploy-provider-icon deploy-provider-icon--cloudflare">
-                <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M42.3 37.8c.3-.9.1-1.8-.4-2.4-.5-.6-1.2-.9-2-.9l-21.9-.3c-.1 0-.3-.1-.4-.2-.1-.1-.1-.3 0-.4l.8-2.5c.3-.9.1-1.8-.4-2.4-.5-.6-1.2-.9-2-.9H9.7c-1.3 0-2.5 1-3 2.4l-2 6.6h37.6z" fill="#F6821F"/><path d="M47.2 29c-.1 0-.3 0-.4.1l-.3.1-.1-.4c-1-2.9-3.7-4.8-6.8-4.8-1.1 0-2.2.3-3.1.8-.6-2.3-2.7-3.9-5.2-3.9-.9 0-1.7.2-2.4.6-1.2-3.3-4.3-5.6-7.9-5.6-5.5 0-9.9 4.5-9.9 10h-.1c-3 0-5.4 2.4-5.4 5.3 0 .2 0 .3.1.5h41.5c-.1 0-.3 0-.4 0h.4z" fill="#FBAD41"/></svg>
-              </div>
-              <div>
-                <h2 class="settings-panel-title" style="margin:0;border:none;padding:0;">Cloudflare Pages</h2>
-                <div class="deploy-provider-sub">Deploy to Cloudflare's global edge network</div>
-              </div>
-            </div>
-            <span class="deploy-status-pill" id="cloudflare-status-pill">Not connected</span>
-          </div>
-
-          <div class="settings-group">
-            <div class="settings-group-label">Authentication</div>
-            <div class="settings-row">
-              <label class="settings-label">API Token</label>
-              <input class="settings-input" id="cloudflare-token" type="password" placeholder="xxxxxxxxxxxxxxxxxxxxxxxx" style="flex:1;" />
-            </div>
-            <div class="settings-row">
-              <label class="settings-label">Account ID</label>
-              <input class="settings-input" id="cloudflare-account" type="text" placeholder="abc123def456..." style="flex:1;" />
-            </div>
-            <div class="deploy-hint-link">
-              Get tokens at <a href="https://dash.cloudflare.com/profile/api-tokens" target="_blank" rel="noopener">dash.cloudflare.com/profile/api-tokens</a>
-            </div>
-          </div>
-
-          <div class="settings-group">
-            <div class="settings-group-label">Project</div>
-            <div class="settings-row">
-              <label class="settings-label">Project name</label>
-              <input class="settings-input" id="cloudflare-project" type="text" placeholder="my-more-design" style="flex:1;" />
-            </div>
-            <div class="settings-row">
-              <label class="settings-label">Export format</label>
-              <select class="settings-input" id="cloudflare-format" style="width:160px;">
-                <option value="html">HTML / CSS</option>
-                <option value="tailwind">Tailwind</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="deploy-action-row">
-            <button class="btn-primary deploy-btn" id="btn-deploy-cloudflare">
-              <svg width="13" height="13" viewBox="0 0 64 64" fill="none"><path d="M42.3 37.8c.3-.9.1-1.8-.4-2.4-.5-.6-1.2-.9-2-.9l-21.9-.3c-.1 0-.3-.1-.4-.2-.1-.1-.1-.3 0-.4l.8-2.5c.3-.9.1-1.8-.4-2.4-.5-.6-1.2-.9-2-.9H9.7c-1.3 0-2.5 1-3 2.4l-2 6.6h37.6z" fill="#F6821F"/></svg>
-              Deploy to Cloudflare
-            </button>
-            <button class="btn-secondary" id="btn-cloudflare-open" style="display:none;">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-              Open live site
-            </button>
-          </div>
-
-          <div class="deploy-log hidden" id="cloudflare-log"></div>
-        </div>
-
-        <!-- ═══════════ DEPLOY: CUSTOM / FTP ═══════════ -->
-        <div class="settings-panel" id="panel-deploy-custom">
-          <div class="deploy-panel-header">
-            <div class="deploy-provider-title">
-              <div class="deploy-provider-icon deploy-provider-icon--neutral">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
-              </div>
-              <div>
-                <h2 class="settings-panel-title" style="margin:0;border:none;padding:0;">Custom / FTP</h2>
-                <div class="deploy-provider-sub">Upload to any server via FTP or download ZIP</div>
-              </div>
-            </div>
-          </div>
-
-          <div class="settings-group">
-            <div class="settings-group-label">Download package</div>
-            <p class="settings-hint" style="margin-bottom:10px;">Export your full multi-page site as a ZIP ready to upload to any web host.</p>
-            <div class="settings-row">
-              <label class="settings-label">Format</label>
-              <select class="settings-input" id="custom-format" style="width:160px;">
-                <option value="html">HTML / CSS</option>
-                <option value="react">React (JSX)</option>
-                <option value="tailwind">Tailwind</option>
-              </select>
-            </div>
-            <div style="margin-top:10px;">
-              <button class="btn-primary deploy-btn" id="btn-deploy-custom-zip">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                Download ZIP
-              </button>
-            </div>
-          </div>
-
-          <div class="settings-group">
-            <div class="settings-group-label">FTP upload</div>
-            <div class="settings-row"><label class="settings-label">Host</label><input class="settings-input" id="ftp-host" type="text" placeholder="ftp.example.com" style="flex:1;" /></div>
-            <div class="settings-row"><label class="settings-label">Username</label><input class="settings-input" id="ftp-user" type="text" placeholder="ftpuser" style="flex:1;" /></div>
-            <div class="settings-row"><label class="settings-label">Password</label><input class="settings-input" id="ftp-pass" type="password" placeholder="••••••••" style="flex:1;" /></div>
-            <div class="settings-row"><label class="settings-label">Remote path</label><input class="settings-input" id="ftp-path" type="text" placeholder="/public_html" style="flex:1;" /></div>
-            <div class="settings-row">
-              <label class="settings-label">Format</label>
-              <select class="settings-input" id="ftp-format" style="width:160px;">
-                <option value="html">HTML / CSS</option>
-                <option value="react">React (JSX)</option>
-                <option value="tailwind">Tailwind</option>
-              </select>
-            </div>
-            <p class="settings-hint" style="margin:6px 0 10px;">Credentials are saved locally. Uploads are proxied through a secure SFTP bridge — your password is never stored in plaintext.</p>
-            <div style="display:flex;gap:8px;align-items:center;">
-              <button class="btn-primary deploy-btn" id="btn-deploy-ftp">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                Upload via FTP
-              </button>
-              <span class="deploy-status-pill" id="ftp-status-pill" style="display:none;"></span>
-            </div>
-          </div>
-
-          <div class="deploy-log hidden" id="custom-log"></div>
-        </div>
-
-        <!-- ═══════════ DEPLOY: HISTORY ═══════════ -->
-        <div class="settings-panel" id="panel-deploy-history">
-          <h2 class="settings-panel-title">Deploy History</h2>
-          <div id="deploy-history-list">
-            <p style="color:var(--text-tertiary);font-size:13px;padding:20px 0;text-align:center;">No deployments yet.</p>
-          </div>
-          <div style="margin-top:8px;">
-            <button class="btn-secondary" id="btn-clear-deploy-history" style="font-size:12px;">Clear history</button>
-          </div>
-        </div>
 
       </div><!-- /settings-content -->
         <div class="settings-panel" id="panel-announcements">
@@ -1419,49 +1049,51 @@ more.notify('Created: ' + rect.id);"></textarea>
 <script src="/js/account-pages.js"></script>
 <script src="/js/i18n.js"></script>
 <script src="/js/settings.js"></script>
-<script src="/js/deploy.js"></script>
+<script src="/js/settings-navigation.js"></script>
+
 
 <!-- Plugin system: needs State as a minimal stub, then the real plugins.js -->
 <script>
 // Minimal State stub so plugins.js works on this page without the canvas.
 // Uses an in-memory element store so sandbox create/get/findAll all work.
-window.State = window.State || (function() {
+window.State = window.State || (/** Initialize the settings.html module in its private scope. */ function() {
   const _els = {}, _order = [], _vars = [];
+  /** Generate id. */
   function _genId() { return 'stub-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2,5); }
   return {
-    getAllElements()        { return JSON.parse(JSON.stringify(_els)); },
-    getElement(id)         { return _els[id] ? JSON.parse(JSON.stringify(_els[id])) : null; },
-    getSelectedIds()       { return []; },
-    getLayerOrder()        { return [..._order]; },
-    getVariables()         { return JSON.parse(JSON.stringify(_vars)); },
-    getVariableCollections(){ return ['Default Collection']; },
-    get()                  { return null; },
-    on()                   { return function(){}; },
-    addElement(props) {
+    /** Read all elements. Returns the parsed JSON value. */ getAllElements()        { return JSON.parse(JSON.stringify(_els)); },
+    /** Read element. Returns the value selected by the condition. */ getElement(id)         { return _els[id] ? JSON.parse(JSON.stringify(_els[id])) : null; },
+    /** Read selected ids. Returns an array. */ getSelectedIds()       { return []; },
+    /** Read layer order. Returns an array. */ getLayerOrder()        { return [..._order]; },
+    /** Read variables. Returns the parsed JSON value. */ getVariables()         { return JSON.parse(JSON.stringify(_vars)); },
+    /** Read variable collections. Returns an array. */ getVariableCollections(){ return ['Default Collection']; },
+    /** Read the supplied value. */ get()                  { return null; },
+    /** Handle the supplied value. */ on()                   { return /** Use an empty fallback when this callback has no work. */ function(){}; },
+    /** Add element. Returns el. */ addElement(props) {
       const id = props.id || _genId();
       const el = { ...props, id };
       _els[id] = el;
       if (!_order.includes(id)) _order.push(id);
       return el;
     },
-    updateElement(id, p)   { if (_els[id]) Object.assign(_els[id], p); },
-    deleteElement(id)      { delete _els[id]; const i = _order.indexOf(id); if (i > -1) _order.splice(i,1); },
-    duplicateElement(id)   { if (!_els[id]) return null; const c = {..._els[id], id: _genId()}; _els[c.id] = c; _order.push(c.id); return c; },
-    groupElements()        { return null; },
-    reorderLayer()         {},
-    setSelectedIds()       {},
-    selectElement()        {},
-    addVariable(v)         { const vr = {...v, id:'var-'+Date.now()}; _vars.push(vr); return vr; },
-    updateVariable(id, p)  { const v = _vars.find(v=>v.id===id); if(v) Object.assign(v,p); },
-    deleteVariable(id)     { const i = _vars.findIndex(v=>v.id===id); if(i>-1) _vars.splice(i,1); },
-    createInstance()       { return null; },
-    undo()                 {},
-    redo()                 {},
+    /** Update element. */ updateElement(id, p)   { if (_els[id]) Object.assign(_els[id], p); },
+    /** Delete element. */ deleteElement(id)      { delete _els[id]; const i = _order.indexOf(id); if (i > -1) _order.splice(i,1); },
+    /** Duplicate element. Returns c. */ duplicateElement(id)   { if (!_els[id]) return null; const c = {..._els[id], id: _genId()}; _els[c.id] = c; _order.push(c.id); return c; },
+    /** Compute group elements. */ groupElements()        { return null; },
+    /** Reorder layer. */ reorderLayer()         {},
+    /** Set selected ids. */ setSelectedIds()       {},
+    /** Select element. */ selectElement()        {},
+    /** Add variable. Returns vr. */ addVariable(v)         { const vr = {...v, id:'var-'+Date.now()}; _vars.push(vr); return vr; },
+    /** Update variable. */ updateVariable(id, p)  { const v = _vars.find(/** Match v.id to id. */ v=>v.id===id); if(v) Object.assign(v,p); },
+    /** Delete variable. */ deleteVariable(id)     { const i = _vars.findIndex(/** Match v.id to id. */ v=>v.id===id); if(i>-1) _vars.splice(i,1); },
+    /** Create instance. */ createInstance()       { return null; },
+    /** Compute undo. */ undo()                 {},
+    /** Compute redo. */ redo()                 {},
   };
 })();
-window.Canvas = window.Canvas || { renderAll(){}, selectElement(){}, getZoom(){ return 100; }, setZoom(){}, zoomToSelection(){} };
-window.Panel  = window.Panel  || { refresh(){} };
-window.UI     = window.UI     || { showToast(m, d){ const t = document.createElement('div'); t.textContent = m; t.style.cssText='position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#111;color:#fff;padding:8px 16px;border-radius:8px;font-size:13px;z-index:99999;pointer-events:none;'; document.body.appendChild(t); setTimeout(()=>t.remove(), d||2600); } };
+window.Canvas = window.Canvas || { /** Render all. */ renderAll(){}, /** Select element. */ selectElement(){}, /** Read zoom. */ getZoom(){ return 100; }, /** Set zoom. */ setZoom(){}, /** Compute zoom to selection. */ zoomToSelection(){} };
+window.Panel  = window.Panel  || { /** Refresh the supplied value. */ refresh(){} };
+window.UI     = window.UI     || { /** Show toast. */ showToast(m, d){ const t = document.createElement('div'); t.textContent = m; t.style.cssText='position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#111;color:#fff;padding:8px 16px;border-radius:8px;font-size:13px;z-index:99999;pointer-events:none;'; document.body.appendChild(t); setTimeout(/** Defer t.remove until this scheduled callback. */ ()=>t.remove(), d||2600); } };
 window.CodeGen = window.CodeGen || null;
 window.ToolsExtra = window.ToolsExtra || null;
 </script>
@@ -1471,9 +1103,9 @@ window.ToolsExtra = window.ToolsExtra || null;
 
 <script>
 // ── Standalone settings page bootstrap ──────────────────────────────────────
-(function () {
+(/** Initialize the settings.html module in its private scope. May navigate the current page. */ function () {
   const TOKEN_KEY = 'more_api_token';
-  const API = (function () {
+  const API = (/** Initialize the settings.html module in its private scope. */ function () {
     const h = window.location.hostname;
     if (h === 'localhost' || h === '127.0.0.1') return 'http://localhost:3001';
     const m = document.querySelector('meta[name="more-api"]');
@@ -1485,7 +1117,7 @@ window.ToolsExtra = window.ToolsExtra || null;
   if (!token) { window.location.href = 'login.html'; return; }
 
   // Watch for sign-out from other tabs
-  window.addEventListener('storage', function (e) {
+  window.addEventListener('storage', /** Handle storage for window; update window.location.href. May navigate the current page. */ function (e) {
     if (e.key === TOKEN_KEY && !e.newValue) window.location.href = 'login.html';
   });
 
@@ -1494,12 +1126,13 @@ window.ToolsExtra = window.ToolsExtra || null;
   window.API_BASE = API; // alias for plugin-marketplace.js REGISTRY_URL
 
   // Open to a specific panel if URL has ?panel=xxx
+  /** Read target panel. */
   function getTargetPanel() {
     const p = new URLSearchParams(location.search);
     return p.get('panel') || 'profile';
   }
 
-  document.addEventListener('DOMContentLoaded', function () {
+  document.addEventListener('DOMContentLoaded', /** Handle DOMContentLoaded for document; run Settings.init and getTargetPanel. */ function () {
     // settings.js Settings.init() grabs #settings-modal, #settings-nav, #settings-content
     // which all exist on this page. Call init to wire up everything.
     if (typeof Settings !== 'undefined') {
@@ -1519,7 +1152,6 @@ window.ToolsExtra = window.ToolsExtra || null;
 
     // Initialise plugin UI (list, sandbox, API reference)
     if (typeof Plugins !== 'undefined') Plugins.init();
-    if (typeof Deploy !== 'undefined') Deploy.init();
     // Initialise marketplace tab
     if (typeof PluginMarketplace !== 'undefined') PluginMarketplace.init();
 
@@ -1527,7 +1159,7 @@ window.ToolsExtra = window.ToolsExtra || null;
     if (typeof lucide !== 'undefined') lucide.createIcons();
 
     // Hash-based navigation: settings.html#panel=appearance
-    window.addEventListener('hashchange', function () {
+    window.addEventListener('hashchange', /** Handle hashchange for window; run document.querySelector and navItem.click. */ function () {
       const hash = location.hash.replace('#', '');
       if (hash) {
         const navItem = document.querySelector(`.settings-nav-item[data-panel="${hash}"]`);
@@ -1538,7 +1170,7 @@ window.ToolsExtra = window.ToolsExtra || null;
     if (location.hash) {
       const hash = location.hash.replace('#', '');
       const navItem = document.querySelector(`.settings-nav-item[data-panel="${hash}"]`);
-      if (navItem) setTimeout(() => navItem.click(), 50);
+      if (navItem) setTimeout(/** Defer navItem.click until this scheduled callback. */ () => navItem.click(), 50);
     }
   });
 })();

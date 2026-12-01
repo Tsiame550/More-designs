@@ -14,16 +14,18 @@ const { sendMagicLink } = require('../lib/mailer');
 
 const router = express.Router();
 
+/** Read the current time for admin platform. Returns the transformed text. */
 function now() {
   return new Date().toISOString().replace('T', ' ').replace('Z', '');
 }
 
+/** Hash token. Returns the result of crypto.createHash.update.digest. */
 function hashToken(raw) {
   return crypto.createHash('sha256').update(raw).digest('hex');
 }
 
 // GET /admin/platform/registration
-router.get('/registration', async (_req, res) => {
+router.get('/registration', /** Handle GET /registration requests. Writes the HTTP response. */ async (_req, res) => {
   try {
     const settings = await getRegistrationSettings();
     res.json({ settings });
@@ -33,7 +35,7 @@ router.get('/registration', async (_req, res) => {
 });
 
 // PATCH /admin/platform/registration
-router.patch('/registration', async (req, res) => {
+router.patch('/registration', /** Handle PATCH /registration requests. Writes the HTTP response. */ async (req, res) => {
   try {
     const settings = await saveRegistrationSettings(req.body || {});
     res.json({ settings });
@@ -43,7 +45,7 @@ router.patch('/registration', async (req, res) => {
 });
 
 // GET /admin/platform/invite-codes
-router.get('/invite-codes', async (_req, res) => {
+router.get('/invite-codes', /** Handle GET /invite-codes requests. Accesses database state and writes the HTTP response. */ async (_req, res) => {
   try {
     const codes = await db.all(
       `SELECT id, code, label, max_uses, uses, expires_at, revoked_at, created_at
@@ -56,7 +58,7 @@ router.get('/invite-codes', async (_req, res) => {
 });
 
 // POST /admin/platform/invite-codes
-router.post('/invite-codes', async (req, res) => {
+router.post('/invite-codes', /** Handle POST /invite-codes requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const { label, max_uses, expires_at, code: customCode } = req.body || {};
     const code = customCode
@@ -88,7 +90,7 @@ router.post('/invite-codes', async (req, res) => {
 });
 
 // DELETE /admin/platform/invite-codes/:id
-router.delete('/invite-codes/:id', async (req, res) => {
+router.delete('/invite-codes/:id', /** Handle DELETE /invite-codes/:id requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     await db.run(`UPDATE invite_codes SET revoked_at = ? WHERE id = ?`, [now(), req.params.id]);
     res.json({ ok: true });
@@ -98,7 +100,7 @@ router.delete('/invite-codes/:id', async (req, res) => {
 });
 
 // GET /admin/platform/recovery-requests?status=pending
-router.get('/recovery-requests', async (req, res) => {
+router.get('/recovery-requests', /** Handle GET /recovery-requests requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const status = (req.query.status || '').trim().toLowerCase();
     let sql = `SELECT r.*, u.name AS user_name
@@ -119,7 +121,7 @@ router.get('/recovery-requests', async (req, res) => {
 });
 
 // POST /admin/platform/recovery-requests/:id/approve
-router.post('/recovery-requests/:id/approve', async (req, res) => {
+router.post('/recovery-requests/:id/approve', /** Handle POST /recovery-requests/:id/approve requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const row = await db.get(`SELECT * FROM account_recovery_requests WHERE id = ?`, [req.params.id]);
     if (!row) return res.status(404).json({ error: 'Request not found' });
@@ -169,7 +171,7 @@ router.post('/recovery-requests/:id/approve', async (req, res) => {
 });
 
 // POST /admin/platform/recovery-requests/:id/reject
-router.post('/recovery-requests/:id/reject', async (req, res) => {
+router.post('/recovery-requests/:id/reject', /** Handle POST /recovery-requests/:id/reject requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const row = await db.get(`SELECT id, status FROM account_recovery_requests WHERE id = ?`, [req.params.id]);
     if (!row) return res.status(404).json({ error: 'Request not found' });

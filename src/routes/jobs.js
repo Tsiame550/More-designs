@@ -12,12 +12,13 @@ const objectStorage = require('../lib/objectStorage');
 const router = express.Router();
 router.use(requireAuth);
 
+/** Check whether access. */
 function canAccess(job, userId) {
   return job && job.user_id === userId;
 }
 
 // GET /jobs/:id
-router.get('/:id', async (req, res) => {
+router.get('/:id', /** Handle GET /:id requests. Writes the HTTP response. */ async (req, res) => {
   const job = await jobs.getJob(req.params.id);
   if (!job || !canAccess(job, req.user.id)) {
     return res.status(404).json({ error: 'Job not found' });
@@ -26,7 +27,7 @@ router.get('/:id', async (req, res) => {
 });
 
 // GET /jobs/:id/download — stream artifact when succeeded
-router.get('/:id/download', async (req, res) => {
+router.get('/:id/download', /** Handle GET /:id/download requests. Writes the HTTP response. */ async (req, res) => {
   const job = await jobs.getJob(req.params.id);
   if (!job || !canAccess(job, req.user.id)) {
     return res.status(404).json({ error: 'Job not found' });

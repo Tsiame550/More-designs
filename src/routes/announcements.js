@@ -25,6 +25,7 @@ const VALID_PLACEMENTS = ['topbar', 'landing', 'dashboard', 'app', 'panel', 'mod
 const VALID_AUDIENCES    = ['all', 'free', 'pro', 'team'];
 const TAG_AUDIENCE_PREFIX = 'tag:';
 
+/** Check whether valid audience. */
 function isValidAudience(aud) {
   if (!aud) return true;
   if (VALID_AUDIENCES.includes(aud)) return true;
@@ -32,6 +33,7 @@ function isValidAudience(aud) {
   return false;
 }
 
+/** Parse user tags. Returns an array. */
 function parseUserTags(user) {
   if (!user?.tags) return [];
   try {
@@ -44,20 +46,24 @@ function parseUserTags(user) {
 const VALID_DELIVERY     = ['banner', 'toast', 'both'];
 const VALID_VARIANTS     = ['A', 'B', 'a', 'b'];
 
+/** Read the current time for announcements. Returns the transformed text. */
 function now() {
   return new Date().toISOString().replace('T', ' ').replace('Z', '');
 }
 
+/** Hash seed. Returns the result of parseInt. */
 function hashSeed(str) {
   return parseInt(crypto.createHash('sha256').update(String(str)).digest('hex').slice(0, 8), 16);
 }
 
+/** Compute style from row. */
 function styleFromRow(row) {
   const t = (row.type || 'info').toLowerCase();
   if (STYLE_MAP[t]) return t;
   return 'info';
 }
 
+/** Format announcement. Returns an object containing id, title, body, message, body_html, cta_label. */
 function formatAnnouncement(row, extra = {}) {
   const style = styleFromRow(row);
   const colors = STYLE_MAP[style] || STYLE_MAP.info;
@@ -93,6 +99,7 @@ function formatAnnouncement(row, extra = {}) {
   };
 }
 
+/** Normalize input. Returns an object containing title, body, body_html, cta_label, cta_url, placement. */
 function normalizeInput(body) {
   const style = (body.style || body.type || 'info').toLowerCase();
   const colors = STYLE_MAP[style] || STYLE_MAP.info;
@@ -123,6 +130,7 @@ function normalizeInput(body) {
   };
 }
 
+/** Validate body. Returns errors. */
 function validateBody(body, requireAll = true) {
   const errors = [];
   if (requireAll || body.title !== undefined) {
@@ -149,6 +157,7 @@ function validateBody(body, requireAll = true) {
   return errors;
 }
 
+/** Check whether placement. */
 function matchesPlacement(row, page) {
   if (!page) return true;
   const p = row.placement || 'topbar';
@@ -158,16 +167,18 @@ function matchesPlacement(row, page) {
   return p === page;
 }
 
+/** Check whether audience. */
 function matchesAudience(row, userPlan, userTags = []) {
   const aud = row.audience || 'all';
   if (aud === 'all') return true;
   if (aud.startsWith(TAG_AUDIENCE_PREFIX)) {
     const tag = aud.slice(TAG_AUDIENCE_PREFIX.length).toLowerCase();
-    return userTags.map(t => String(t).toLowerCase()).includes(tag);
+    return userTags.map(/** Convert to lower case. */ t => String(t).toLowerCase()).includes(tag);
   }
   return aud === (userPlan || 'free');
 }
 
+/** Compute pick ab winners. Returns winners. */
 function pickAbWinners(rows, seed) {
   const byTest = {};
   const singles = [];
@@ -185,12 +196,13 @@ function pickAbWinners(rows, seed) {
       winners.push(group[0]);
     } else {
       const idx = hashSeed(seed + group[0].ab_test_id) % group.length;
-      winners.push(group.sort((a, b) => (a.ab_variant || '').localeCompare(b.ab_variant || ''))[idx]);
+      winners.push(group.sort(/** Compute locale compare. */ (a, b) => (a.ab_variant || '').localeCompare(b.ab_variant || ''))[idx]);
     }
   }
   return winners;
 }
 
+/** Push toast to clients. Returns the result of global.wsRelay.broadcastAll. */
 function pushToastToClients(announcement) {
   if (!global.wsRelay || typeof global.wsRelay.broadcastAll !== 'function') return 0;
   return global.wsRelay.broadcastAll({
@@ -199,6 +211,7 @@ function pushToastToClients(announcement) {
   });
 }
 
+/** Insert announcement. Returns the result of db.get. Accesses database state. */
 async function insertAnnouncement(fields, createdBy) {
   const id = uuidv4();
   const ts = now();
@@ -223,7 +236,7 @@ async function insertAnnouncement(fields, createdBy) {
 
 // ── Public GET /announcements?page=landing|dashboard|app ────────────────────
 
-router.get('/', optionalAuth, async (req, res) => {
+router.get('/', optionalAuth, /** Handle GET / requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const page = (req.query.page || '').toLowerCase();
 
@@ -237,8 +250,8 @@ router.get('/', optionalAuth, async (req, res) => {
 
     const userPlan = req.user?.plan || 'free';
     const userTags = parseUserTags(req.user);
-    rows = rows.filter(r => matchesAudience(r, userPlan, userTags));
-    rows = rows.filter(r => matchesPlacement(r, page));
+    rows = rows.filter(/** Check whether audience. */ r => matchesAudience(r, userPlan, userTags));
+    rows = rows.filter(/** Check whether placement. */ r => matchesPlacement(r, page));
 
     const seed = req.user?.id
       || req.cookies?.more_ab
@@ -251,24 +264,24 @@ router.get('/', optionalAuth, async (req, res) => {
         `SELECT announcement_id FROM announcement_dismissals WHERE user_id = ?`,
         [req.user.id]
       );
-      const dismissed = new Set(dismissedRows.map(r => r.announcement_id));
-      rows = rows.filter(r => !dismissed.has(r.id));
+      const dismissed = new Set(dismissedRows.map(/** Select r.announcement id. */ r => r.announcement_id));
+      rows = rows.filter(/** Exclude dismissed.has. */ r => !dismissed.has(r.id));
     }
 
     // Banner delivery only for HTTP fetch (toasts come via WS)
-    rows = rows.filter(r => {
+    rows = rows.filter(/** Check d against banner or check d against both. */ r => {
       const d = r.delivery || 'banner';
       return d === 'banner' || d === 'both';
     });
 
-    res.json({ announcements: rows.map(r => formatAnnouncement(r)) });
+    res.json({ announcements: rows.map(/** Format announcement. */ r => formatAnnouncement(r)) });
   } catch (err) {
     console.error('[announcements] list', err.message);
     res.status(500).json({ error: 'Failed to load announcements' });
   }
 });
 
-router.post('/:id/dismiss', requireAuth, async (req, res) => {
+router.post('/:id/dismiss', requireAuth, /** Handle POST /:id/dismiss requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const ann = await db.get(`SELECT id, dismissible, type FROM announcements WHERE id = ?`, [req.params.id]);
     if (!ann) return res.status(404).json({ error: 'Announcement not found' });
@@ -291,7 +304,7 @@ router.post('/:id/dismiss', requireAuth, async (req, res) => {
 
 // ── Admin ─────────────────────────────────────────────────────────────────────
 
-adminRouter.get('/', async (_req, res) => {
+adminRouter.get('/', /** Handle GET / requests. Accesses database state and writes the HTTP response. */ async (_req, res) => {
   try {
     const rows = await db.all(`
       SELECT a.*, COALESCE(dc.n, 0)::int AS dismiss_count
@@ -304,14 +317,14 @@ adminRouter.get('/', async (_req, res) => {
       ORDER BY a.created_at DESC
     `);
     res.json({
-      announcements: rows.map(r => formatAnnouncement(r, { dismiss_count: r.dismiss_count })),
+      announcements: rows.map(/** Format announcement. */ r => formatAnnouncement(r, { dismiss_count: r.dismiss_count })),
     });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-adminRouter.post('/emergency', requireOwnerOnly, async (req, res) => {
+adminRouter.post('/emergency', requireOwnerOnly, /** Handle POST /emergency requests. Writes the HTTP response. */ async (req, res) => {
   try {
     const message = String(req.body?.message || req.body?.body || '').trim();
     if (!message) return res.status(400).json({ error: 'message is required' });
@@ -345,7 +358,7 @@ adminRouter.post('/emergency', requireOwnerOnly, async (req, res) => {
   }
 });
 
-adminRouter.post('/', async (req, res) => {
+adminRouter.post('/', /** Handle POST / requests. Writes the HTTP response. */ async (req, res) => {
   try {
     const fields = normalizeInput(req.body || {});
     const errors = validateBody({ ...fields, title: fields.title }, true);
@@ -363,7 +376,7 @@ adminRouter.post('/', async (req, res) => {
   }
 });
 
-adminRouter.get('/:id', async (req, res) => {
+adminRouter.get('/:id', /** Handle GET /:id requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const row = await db.get(`
       SELECT a.*, COALESCE(dc.n, 0)::int AS dismiss_count
@@ -382,7 +395,7 @@ adminRouter.get('/:id', async (req, res) => {
   }
 });
 
-adminRouter.put('/:id', async (req, res) => {
+adminRouter.put('/:id', /** Handle PUT /:id requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const existing = await db.get(`SELECT * FROM announcements WHERE id = ?`, [req.params.id]);
     if (!existing) return res.status(404).json({ error: 'Not found' });
@@ -416,7 +429,7 @@ adminRouter.put('/:id', async (req, res) => {
   }
 });
 
-adminRouter.post('/:id/push', async (req, res) => {
+adminRouter.post('/:id/push', /** Handle POST /:id/push requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const row = await db.get(`SELECT * FROM announcements WHERE id = ?`, [req.params.id]);
     if (!row) return res.status(404).json({ error: 'Not found' });
@@ -427,7 +440,7 @@ adminRouter.post('/:id/push', async (req, res) => {
   }
 });
 
-adminRouter.post('/:id/toggle', async (req, res) => {
+adminRouter.post('/:id/toggle', /** Handle POST /:id/toggle requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const row = await db.get(`SELECT * FROM announcements WHERE id = ?`, [req.params.id]);
     if (!row) return res.status(404).json({ error: 'Not found' });
@@ -440,7 +453,7 @@ adminRouter.post('/:id/toggle', async (req, res) => {
   }
 });
 
-adminRouter.delete('/:id', async (req, res) => {
+adminRouter.delete('/:id', /** Handle DELETE /:id requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const row = await db.get(`SELECT id FROM announcements WHERE id = ?`, [req.params.id]);
     if (!row) return res.status(404).json({ error: 'Not found' });

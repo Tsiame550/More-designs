@@ -1,0 +1,73 @@
+name: MORE Flow tests
+
+on:
+  push:
+    branches: [work]
+    paths:
+      - 'js/flow-*'
+      - 'js/email-task-template.js'
+      - 'js/ready-email-tasks.js'
+      - 'scripts/test-email-task-template.js'
+      - 'scripts/test-ready-email-browser.js'
+      - 'flow.html'
+      - 'automations.html'
+      - 'src/lib/flow*'
+      - 'src/lib/jobs.js'
+      - 'src/lib/db.js'
+      - 'src/routes/flow*'
+      - 'scripts/test-flow-*'
+      - 'scripts/flow-postgres-http-checks.js'
+      - 'scripts/flow-postgres-slack-checks.js'
+      - 'scripts/flow-postgres-airtable-checks.js'
+      - 'scripts/flow-postgres-airtable-trigger-checks.js'
+      - 'scripts/flow-postgres-mapping-checks.js'
+      - 'scripts/flow-postgres-bulk-checks.js'
+      - 'scripts/flow-postgres-bulk-source-checks.js'
+      - 'scripts/flow-postgres-iteration-checks.js'
+      - 'scripts/flow-postgres-pause-checks.js'
+      - 'scripts/flow-postgres-operations-checks.js'
+      - 'scripts/flow-postgres-recovery-checks.js'
+      - 'scripts/flow-postgres-email-task-checks.js'
+      - 'scripts/flow-postgres-worker-checks.js'
+      - 'scripts/flow-postgres-crash-checks.js'
+      - 'scripts/flow-postgres-revision-checks.js'
+      - 'scripts/flow-postgres-version-checks.js'
+      - 'scripts/flow-postgres-usage-checks.js'
+      - 'src/worker.js'
+      - 'server.js'
+      - 'package.json'
+      - '.github/workflows/flow-tests.yml'
+  workflow_dispatch:
+
+jobs:
+  flow-unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci
+      - name: Run MORE Flow tests
+        run: npm run test:flow
+      - name: Install browser for publication and account regression checks
+        run: npx playwright install chromium --with-deps
+      - name: Verify Flow account isolation and publication in the browser
+        run: npm run test:flow-browser
+
+  flow-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci
+      - name: Cache isolated database image
+        run: docker pull postgres:16
+      - name: Verify real PostgreSQL concurrency and isolation
+        run: npm run test:flow-postgres

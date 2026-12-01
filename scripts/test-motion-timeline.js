@@ -14,7 +14,7 @@ const MotionCompile = require('../js/motion-compile.js');
 globalThis.MotionTimeline = MotionTimeline;
 globalThis.MotionCompile = MotionCompile;
 globalThis.MotionPresets = {
-  get: function (id) {
+  get: /** Read id. Returns an object containing id, duration, category, protoAnimation, protoDuration. */ function (id) {
     const durations = {
       'fade-in': 400,
       'fade-in-up': 500,
@@ -37,9 +37,9 @@ const up = MotionTimeline.expandPreset('fade-in-up');
 assert.ok(up);
 assert.strictEqual(up.trigger, 'load');
 assert.strictEqual(up.fromPreset, 'fade-in-up');
-assert.ok(up.tracks.some(function (t) { return t.prop === 'opacity'; }));
-assert.ok(up.tracks.some(function (t) { return t.prop === 'y'; }));
-const y = up.tracks.find(function (t) { return t.prop === 'y'; });
+assert.ok(up.tracks.some(/** Check t.prop against opacity. */ function (t) { return t.prop === 'opacity'; }));
+assert.ok(up.tracks.some(/** Check t.prop against y. */ function (t) { return t.prop === 'y'; }));
+const y = up.tracks.find(/** Check t.prop against y. */ function (t) { return t.prop === 'y'; });
 assert.strictEqual(y.keyframes[0].v, 16);
 assert.strictEqual(y.keyframes[y.keyframes.length - 1].v, 0);
 console.log('   OK');
@@ -50,8 +50,8 @@ const ensured = MotionTimeline.ensureMotion(legacy);
 assert.ok(ensured);
 assert.ok(legacy.motion);
 assert.strictEqual(legacy.motion.fromPreset, 'fade-in');
-assert.ok(MotionCompile.cssPropLines(legacy).some(function (l) { return /animation:/.test(l); }));
-const pageCss = MotionCompile.collectPageCSS({ el1: legacy }, function (el) {
+assert.ok(MotionCompile.cssPropLines(legacy).some(/** Test the text against this pattern. */ function (l) { return /animation:/.test(l); }));
+const pageCss = MotionCompile.collectPageCSS({ el1: legacy }, /** Complete MotionCompile.collectPageCSS; build the formatted text. */ function (el) {
   return 'sv-hero';
 });
 assert.ok(pageCss.indexOf('@keyframes') >= 0);
@@ -89,7 +89,7 @@ const inViewEl = {
 assert.ok(MotionCompile.pageNeedsRuntime({ el3: inViewEl }));
 assert.ok(MotionCompile.motionDataAttr(inViewEl).indexOf('inView') >= 0);
 assert.ok(MotionCompile.runtimeScript().indexOf('IntersectionObserver') >= 0);
-assert.ok(MotionCompile.cssPropLines(inViewEl).some(function (l) { return /paused/.test(l); }));
+assert.ok(MotionCompile.cssPropLines(inViewEl).some(/** Test the text against this pattern. */ function (l) { return /paused/.test(l); }));
 
 const hoverEl = {
   id: 'el4',
@@ -111,10 +111,10 @@ let m = MotionTimeline.expandPreset('fade-in');
 assert.strictEqual(m.fromPreset, 'fade-in');
 m = MotionTimeline.addTrack(m, 'blur');
 assert.strictEqual(m.fromPreset, null);
-assert.ok(m.tracks.some(function (t) { return t.prop === 'blur'; }));
-const blurId = m.tracks.find(function (t) { return t.prop === 'blur'; }).id;
+assert.ok(m.tracks.some(/** Check t.prop against blur. */ function (t) { return t.prop === 'blur'; }));
+const blurId = m.tracks.find(/** Check t.prop against blur. */ function (t) { return t.prop === 'blur'; }).id;
 m = MotionTimeline.removeTrack(m, blurId);
-assert.ok(!m.tracks.some(function (t) { return t.prop === 'blur'; }));
+assert.ok(!m.tracks.some(/** Check t.prop against blur. */ function (t) { return t.prop === 'blur'; }));
 console.log('   OK');
 
 console.log('6) boot list loads timeline + compile before presets…');
@@ -140,18 +140,18 @@ console.log('   OK');
 console.log('8) keyframe add/remove + delay + scrub…');
 let kfM = MotionTimeline.expandPreset('fade-in-up');
 kfM = MotionTimeline.addKeyframe(kfM, kfM.tracks[0].id, 0.5, 0.4);
-assert.ok(kfM.tracks[0].keyframes.some(function (k) { return Math.abs(k.t - 0.5) < 0.001 && k.v === 0.4; }));
+assert.ok(kfM.tracks[0].keyframes.some(/** Check math.abs against 0.001 and check k.v against 0.4. */ function (k) { return Math.abs(k.t - 0.5) < 0.001 && k.v === 0.4; }));
 assert.strictEqual(kfM.fromPreset, null);
 const sum = MotionTimeline.scrubSummary(kfM, 0.5);
 assert.ok(sum.indexOf('opacity') >= 0);
 kfM = MotionTimeline.updateTrack(kfM, kfM.tracks[0].id, { delayMs: 120 });
 assert.strictEqual(kfM.tracks[0].delayMs, 120);
 const lines = MotionCompile.cssPropLines({ id: 'd1', label: 'D', motion: kfM });
-assert.ok(lines.some(function (l) { return /animation:/.test(l); }));
+assert.ok(lines.some(/** Test the text against this pattern. */ function (l) { return /animation:/.test(l); }));
 // Delay is baked into span (duration grows), not a separate animation-delay token
 assert.ok(MotionCompile.totalSpanMs(kfM) >= 120 + 400);
 kfM = MotionTimeline.removeKeyframe(kfM, kfM.tracks[0].id, 0.5);
-assert.ok(!kfM.tracks[0].keyframes.some(function (k) { return Math.abs(k.t - 0.5) < 0.001; }));
+assert.ok(!kfM.tracks[0].keyframes.some(/** Check math.abs against 0.001. */ function (k) { return Math.abs(k.t - 0.5) < 0.001; }));
 console.log('   OK');
 
 console.log('9) codegen page string contains keyframes + class rule…');
@@ -167,8 +167,8 @@ const pageEl = {
 };
 const clsName = 'sv-hero';
 const propLines = MotionCompile.cssPropLines(pageEl);
-const pageBundle = MotionCompile.collectPageCSS({ hero1: pageEl }, function () { return clsName; });
-assert.ok(propLines.some(function (l) { return /animation:/.test(l); }));
+const pageBundle = MotionCompile.collectPageCSS({ hero1: pageEl }, /** Complete MotionCompile.collectPageCSS; reuse cls name. */ function () { return clsName; });
+assert.ok(propLines.some(/** Test the text against this pattern. */ function (l) { return /animation:/.test(l); }));
 assert.ok(pageBundle.indexOf('@keyframes') >= 0);
 assert.ok(pageBundle.indexOf('opacity') >= 0 || pageBundle.indexOf('transform') >= 0);
 const fakePage = '<style>\n' + pageBundle + '\n.' + clsName + '{\n  ' + propLines.join('\n  ') + '\n}\n</style>';
@@ -200,7 +200,7 @@ assert.ok(kfCss.indexOf('@keyframes sv-m-delay-test') >= 0);
 const short = MotionCompile.cssPropLines({ id: 'x', label: 'X', motion: delayed }).join(' ');
 assert.ok(/600ms/.test(short));
 assert.ok(!/animation:[^;]*\s200ms\s/.test(short)); // no separate delay token
-const withReduce = MotionCompile.collectPageCSS({ x: { id: 'x', label: 'X', motion: delayed } }, function () { return 'sv-x'; });
+const withReduce = MotionCompile.collectPageCSS({ x: { id: 'x', label: 'X', motion: delayed } }, /** Complete MotionCompile.collectPageCSS; build the formatted text. */ function () { return 'sv-x'; });
 assert.ok(withReduce.indexOf('prefers-reduced-motion') >= 0);
 assert.ok(MotionCompile.reducedMotionCSS().indexOf('animation-duration:.01ms') >= 0);
 console.log('   OK');
@@ -220,7 +220,7 @@ assert.strictEqual(staggered[2].id, 'a');
 assert.strictEqual(staggered[0].delayMs, 0);
 assert.strictEqual(staggered[1].delayMs, 80);
 assert.strictEqual(staggered[2].delayMs, 160);
-assert.ok(staggered[2].patch.motion.tracks.every(function (t) { return t.delayMs === 160; }));
+assert.ok(staggered[2].patch.motion.tracks.every(/** Check t.delay ms against 160. */ function (t) { return t.delayMs === 160; }));
 const bySelection = MotionTimeline.staggerElements(sibs, 50, { order: 'selection', template: 'fade-in' });
 assert.strictEqual(bySelection[0].id, 'a');
 assert.strictEqual(bySelection[0].delayMs, 0);
@@ -249,14 +249,13 @@ assert.ok(center[0].delayMs > 0 && center[2].delayMs > 0);
 const horiz = MotionTimeline.staggerElements(sibs, 40, {
   order: 'position', axis: 'horizontal', template: 'fade-in',
 });
-assert.strictEqual(horiz[0].id, 'b'); // x=40,y=100 vs c x=40,y=40 — horizontal: x then y → b and c same x, c first by y
-assert.ok(horiz[0].id === 'c' || horiz[0].id === 'b');
+assert.strictEqual(horiz[0].id, 'c'); // Same x: the smaller y starts first.
 
 const force = MotionTimeline.staggerElements([
   Object.assign({}, sibs[0], { motion: MotionTimeline.expandPreset('fade-in') }),
   Object.assign({}, sibs[1], { motion: MotionTimeline.expandPreset('scale-in') }),
 ], 80, { order: 'selection', forceTemplate: true, template: 'bounce-in' });
-assert.ok(force[0].patch.motion.tracks.some(function (t) { return t.prop === 'scale'; }));
+assert.ok(force[0].patch.motion.tracks.some(/** Check t.prop against scale. */ function (t) { return t.prop === 'scale'; }));
 
 const html = fs.readFileSync(path.join(__dirname, '../js/motion-presets.js'), 'utf8');
 assert.ok(html.indexOf('motion-stagger-apply') >= 0);

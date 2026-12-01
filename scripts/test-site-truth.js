@@ -24,23 +24,23 @@ const sandbox = {
   setTimeout,
   document: {
     readyState: 'complete',
-    addEventListener() {},
-    body: { classList: { toggle() {} } },
-    getElementById() { return null; },
-    querySelector() { return null; },
-    querySelectorAll() { return []; },
-    createElement() {
-      return { style: {}, classList: { add() {}, remove() {} }, setAttribute() {}, appendChild() {} };
+    /** Add event listener. */ addEventListener() {},
+    body: { classList: { /** Toggle the supplied value. */ toggle() {} } },
+    /** Read element by id. */ getElementById() { return null; },
+    /** Compute query selector. */ querySelector() { return null; },
+    /** Compute query selector all. Returns an array. */ querySelectorAll() { return []; },
+    /** Create element. Returns an object containing style, classList, setAttribute, appendChild. */ createElement() {
+      return { style: {}, classList: { /** Add the supplied value. */ add() {}, /** Remove the supplied value. */ remove() {} }, /** Set attribute. */ setAttribute() {}, /** Append child. */ appendChild() {} };
     },
   },
   window: {},
   State: {
-    get(k) { return state[k]; },
-    set(k, v) { state[k] = v; },
-    getActivePage() { return state.pages[0]; },
-    getActivePageId() { return state.activePageId; },
+    /** Read k. Returns k from state. */ get(k) { return state[k]; },
+    /** Set k and v. */ set(k, v) { state[k] = v; },
+    /** Read active page. Returns from state.pages. */ getActivePage() { return state.pages[0]; },
+    /** Read active page id. Returns active page id from state. */ getActivePageId() { return state.activePageId; },
   },
-  UI: { showToast() {} },
+  UI: { /** Show toast. */ showToast() {} },
 };
 sandbox.window = sandbox;
 vm.runInNewContext(code + '\nthis.SiteTruth = SiteTruth;', sandbox);

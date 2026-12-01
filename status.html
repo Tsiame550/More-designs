@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Status — More</title>
+  <title>More Status</title>
+<link rel="icon" type="image/svg+xml" href="/img/more-favicon.svg?v=cube-2">
   <link rel="stylesheet" href="/css/account-pages.css" />
 </head>
 <body>
@@ -15,7 +16,7 @@
 </div></div>
 <script src="/js/loading-ui.js"></script>
 <script>
-(async function () {
+(/** Initialize the status.html module in its private scope. Performs a network request. */ async function () {
   const el = document.getElementById('status-card');
   LoadingUI.show(el, LoadingUI.block('Checking system status…'));
   const base = window.location.hostname === 'localhost' ? 'http://localhost:3001' : window.location.origin;
@@ -28,8 +29,7 @@
       '<strong>' + (ok ? 'All systems operational' : 'Degraded performance') + '</strong></div>' +
       '<div class="checkout-line"><span>API</span><span>' + (d.ok ? 'Up' : 'Down') + '</span></div>' +
       '<div class="checkout-line"><span>Database</span><span>' + (d.database || '—') + '</span></div>' +
-      '<div class="checkout-line"><span>Payments</span><span>' + (d.payments ? 'Configured' : 'Preview') + '</span></div>' +
-      '<div class="checkout-line"><span>AI proxy</span><span>' + (d.ai ? 'Configured' : 'Off') + '</span></div>';
+      '<div class="checkout-line"><span>Payments</span><span>' + (d.payments ? 'Configured' : 'Preview') + '</span></div>';
     document.getElementById('updated').textContent = 'Updated ' + new Date(d.ts || Date.now()).toLocaleString();
   } catch (e) {
     el.textContent = 'Could not reach status API.';

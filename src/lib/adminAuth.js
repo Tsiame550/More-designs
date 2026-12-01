@@ -18,23 +18,26 @@ const CHALLENGE_TTL_MS = parseInt(process.env.ADMIN_2FA_CHALLENGE_TTL_MS || Stri
 /** @type {Map<string, { count: number, windowStart: number, alerted: boolean }>} */
 const loginFailuresByIp = new Map();
 
+/** Read the current time for admin auth. Returns the transformed text. */
 function now() {
   return new Date().toISOString().replace('T', ' ').replace('Z', '');
 }
 
+/** Hash value. Returns the result of crypto.createHash.update.digest. */
 function hashValue(raw) {
   return crypto.createHash('sha256').update(raw).digest('hex');
 }
 
+/** Read client ip. */
 function getClientIp(req) {
   return (
     req.ip ||
-    req.headers['x-forwarded-for']?.split(',')[0]?.trim() ||
     req.socket?.remoteAddress ||
     'unknown'
   );
 }
 
+/** Record login failure. */
 function recordLoginFailure(ip, email, req) {
   const ts = Date.now();
   let state = loginFailuresByIp.get(ip) || { count: 0, windowStart: ts, alerted: false };
@@ -47,16 +50,18 @@ function recordLoginFailure(ip, email, req) {
   if (state.count >= LOGIN_FAIL_ALERT_THRESHOLD && !state.alerted) {
     state.alerted = true;
     loginFailuresByIp.set(ip, state);
-    notifyFailedLoginAlert(ip, email, state.count, req).catch(err => {
+    notifyFailedLoginAlert(ip, email, state.count, req).catch(/** Handle a rejected record login failure operation. */ err => {
       console.error('[adminAuth] failed login alert:', err.message);
     });
   }
 }
 
+/** Clear login failures. */
 function clearLoginFailures(ip) {
   loginFailuresByIp.delete(ip);
 }
 
+/** Notify failed login alert. */
 async function notifyFailedLoginAlert(ip, email, count, req) {
   const ownerEmail = process.env.ADMIN_EMAIL || process.env.ADMIN_ALERT_EMAIL;
   if (!ownerEmail) {
@@ -70,9 +75,10 @@ async function notifyFailedLoginAlert(ip, email, count, req) {
   });
 }
 
+/** Create admin session. Returns token. Accesses database state. */
 async function createAdminSession(userId, req) {
   const { sign } = require('./jwt');
-  const { token, jti, expiresAt } = sign(userId);
+  const { token, jti, expiresAt } = sign(userId, { audience: 'more-admin' });
   const ip = getClientIp(req);
   const ua = (req.headers['user-agent'] || '').slice(0, 500);
   await db.run(
@@ -83,6 +89,7 @@ async function createAdminSession(userId, req) {
   return token;
 }
 
+/** Compute touch admin session. Accesses database state. */
 async function touchAdminSession(jti) {
   if (!jti) return;
   await db.run(
@@ -91,6 +98,7 @@ async function touchAdminSession(jti) {
   );
 }
 
+/** Check whether admin session idle. Accesses database state. */
 async function isAdminSessionIdle(jti) {
   const idleMs = parseInt(process.env.ADMIN_IDLE_TIMEOUT_MS || String(30 * 60 * 1000), 10);
   if (!idleMs) return false;
@@ -103,23 +111,28 @@ async function isAdminSessionIdle(jti) {
   return Date.now() - last > idleMs;
 }
 
+/** Read totp record. Returns the result of db.get. Accesses database state. */
 async function getTotpRecord(userId) {
   return db.get(`SELECT * FROM admin_totp WHERE user_id = ? AND enabled = 1`, [userId]);
 }
 
+/** Read totp setup. Returns the result of db.get. Accesses database state. */
 async function getTotpSetup(userId) {
   return db.get(`SELECT * FROM admin_totp WHERE user_id = ?`, [userId]);
 }
 
+/** Generate totp secret. Returns the result of generateSecret. */
 function generateTotpSecret() {
   return generateSecret();
 }
 
+/** Compute totp uri. Returns the result of generateURI. */
 function totpUri(email, secret) {
   const issuer = process.env.ADMIN_TOTP_ISSUER || 'more Admin';
   return generateURI({ issuer, label: email, secret });
 }
 
+/** Verify totp code. */
 async function verifyTotpCode(secret, code) {
   if (!secret || !code) return false;
   try {
@@ -134,6 +147,7 @@ async function verifyTotpCode(secret, code) {
   }
 }
 
+/** Save totp setup. Accesses database state. */
 async function saveTotpSetup(userId, secret) {
   const existing = await db.get(`SELECT user_id FROM admin_totp WHERE user_id = ?`, [userId]);
   if (existing) {
@@ -149,35 +163,34 @@ async function saveTotpSetup(userId, secret) {
   }
 }
 
+/** Compute enable totp. Accesses database state. */
 async function enableTotp(userId) {
   await db.run(`UPDATE admin_totp SET enabled = 1, updated_at = ? WHERE user_id = ?`, [now(), userId]);
 }
 
+/** Compute disable totp. Accesses database state. */
 async function disableTotp(userId) {
   await db.run(`DELETE FROM admin_totp WHERE user_id = ?`, [userId]);
 }
 
-function ownerRequires2fa(user) {
-  if (user.role !== 'owner') return false;
+/** Compute owner requires2fa. */
+function adminRequires2fa(user) {
+  if (!['owner', 'admin'].includes(user.role)) return false;
   const mode = (process.env.ADMIN_2FA_MODE || 'totp').toLowerCase();
-  if (mode === 'off') return false;
+  if (mode === 'off' && process.env.NODE_ENV !== 'production') return false;
   return true;
 }
 
-async function needs2faStep(user) {
-  if (!ownerRequires2fa(user)) return false;
-  const mode = (process.env.ADMIN_2FA_MODE || 'totp').toLowerCase();
-  if (mode === 'email') return true;
-  const totp = await getTotpRecord(user.id);
-  if (totp) return true;
-  // Owner without TOTP configured — require email OTP until they set up TOTP
-  return mode === 'totp' || mode === 'auto';
+/** Compute needs2fa step. */
+function needs2faStep(user) {
+  return adminRequires2fa(user);
 }
 
+/** Compute create2fa challenge. Returns an object containing challengeId, method. Accesses database state. */
 async function create2faChallenge(user, req) {
   const challengeId = uuidv4();
   const totp = await getTotpRecord(user.id);
-  const mode = totp ? 'totp' : 'email';
+  const mode = totp && (process.env.ADMIN_2FA_MODE || '').toLowerCase() !== 'email' ? 'totp' : 'email';
 
   let code = null;
   if (mode === 'email') {
@@ -210,23 +223,19 @@ async function create2faChallenge(user, req) {
   );
 
   // Best-effort cleanup of expired challenges
-  db.run(`DELETE FROM admin_2fa_challenges WHERE expires_at_ms < ?`, [Date.now() - 60000]).catch(() => {});
+  db.run(`DELETE FROM admin_2fa_challenges WHERE expires_at_ms < ?`, [Date.now() - 60000]).catch(/** Ignore this rejected optional operation. */ () => {});
 
   return { challengeId, method: mode };
 }
 
+/** Compute verify2fa challenge. Returns an object containing ok, userId, method, codeHash. Accesses database state. */
 async function verify2faChallenge(challengeId, code, req) {
-  const ch = await db.get(`SELECT * FROM admin_2fa_challenges WHERE id = ?`, [challengeId]);
+  const ch = await db.get(
+    "DELETE FROM admin_2fa_challenges WHERE id = ? AND expires_at_ms >= ? AND (ip IS NULL OR ip = ?) RETURNING *",
+    [challengeId, Date.now(), getClientIp(req)]
+  );
   if (!ch) return { ok: false, error: 'Challenge expired or invalid' };
-  if (Date.now() > Number(ch.expires_at_ms)) {
-    await db.run(`DELETE FROM admin_2fa_challenges WHERE id = ?`, [challengeId]);
-    return { ok: false, error: 'Challenge expired' };
-  }
-  if (ch.ip && ch.ip !== getClientIp(req)) {
-    return { ok: false, error: 'Challenge IP mismatch' };
-  }
 
-  await db.run(`DELETE FROM admin_2fa_challenges WHERE id = ?`, [challengeId]);
   return {
     ok: true,
     userId: ch.user_id,
@@ -235,6 +244,7 @@ async function verify2faChallenge(challengeId, code, req) {
   };
 }
 
+/** Compute verify2fa code. Returns the result of verifyTotpCode. */
 async function verify2faCode(user, challenge, code) {
   if (challenge.method === 'email') {
     if (!challenge.codeHash || hashValue(String(code).trim()) !== challenge.codeHash) {
@@ -247,6 +257,7 @@ async function verify2faCode(user, challenge, code) {
   return verifyTotpCode(totp.secret, code);
 }
 
+/** Validate api key. Returns row. Accesses database state. */
 async function validateApiKey(rawKey) {
   if (!rawKey || !rawKey.startsWith('sav_')) return null;
   const keyHash = hashValue(rawKey);
@@ -265,6 +276,7 @@ async function validateApiKey(rawKey) {
   return row;
 }
 
+/** Compute list api keys. Returns the result of db.all. Accesses database state. */
 async function listApiKeys(userId) {
   return db.all(
     `SELECT id, label, key_prefix, created_at, last_used_at, expires_at, revoked_at
@@ -273,6 +285,7 @@ async function listApiKeys(userId) {
   );
 }
 
+/** Create api key. Returns an object containing id, key, label. Accesses database state. */
 async function createApiKey(userId, label, expiresAt = null) {
   const raw = 'sav_' + crypto.randomBytes(32).toString('hex');
   const id = uuidv4();
@@ -284,6 +297,7 @@ async function createApiKey(userId, label, expiresAt = null) {
   return { id, key: raw, label: label || 'API key' };
 }
 
+/** Revoke api key. Accesses database state. */
 async function revokeApiKey(userId, keyId) {
   const row = await db.get(`SELECT id FROM admin_api_keys WHERE id = ? AND user_id = ?`, [keyId, userId]);
   if (!row) return false;
@@ -291,6 +305,7 @@ async function revokeApiKey(userId, keyId) {
   return true;
 }
 
+/** Compute list admin sessions. Returns the result of db.all. Accesses database state. */
 async function listAdminSessions() {
   return db.all(
     `SELECT s.id, s.user_id, s.jwt_jti, s.created_at, s.expires_at, s.ip_address, s.user_agent, s.last_active_at,
@@ -304,6 +319,7 @@ async function listAdminSessions() {
   );
 }
 
+/** Revoke admin session. Accesses database state. */
 async function revokeAdminSession(sessionId, requesterId) {
   const row = await db.get(`SELECT id, user_id FROM sessions WHERE id = ? AND session_kind = 'admin'`, [sessionId]);
   if (!row) return false;
@@ -311,6 +327,7 @@ async function revokeAdminSession(sessionId, requesterId) {
   return true;
 }
 
+/** Revoke other admin sessions. Accesses database state. */
 async function revokeOtherAdminSessions(userId, currentJti) {
   if (currentJti) {
     await db.run(
@@ -337,7 +354,7 @@ module.exports = {
   saveTotpSetup,
   enableTotp,
   disableTotp,
-  ownerRequires2fa,
+  adminRequires2fa,
   needs2faStep,
   create2faChallenge,
   verify2faChallenge,

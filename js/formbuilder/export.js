@@ -1,9 +1,10 @@
 /**
  * formbuilder/export.js — Fillable HTML with live submit + site ZIP for Deploy.
  */
-const FormBuilderExport = (() => {
+const FormBuilderExport = (/** Initialize the export module in its private scope. */ () => {
   'use strict';
 
+  /** Escape text before inserting it into generated markup. Returns the transformed text. */
   function esc(s) {
     return String(s || '')
       .replace(/&/g, '&amp;')
@@ -12,6 +13,7 @@ const FormBuilderExport = (() => {
       .replace(/"/g, '&quot;');
   }
 
+  /** Normalize settings. Returns an object containing notifyEmail, webhookUrl, thankYouMessage, redirectUrl, submitLabel. */
   function normalizeSettings(s) {
     s = s || {};
     return {
@@ -23,10 +25,11 @@ const FormBuilderExport = (() => {
     };
   }
 
+  /** Normalize envelope. Returns an object containing product, version, title, source, fields, index. */
   function normalizeEnvelope(doc) {
     doc = doc || {};
     const fields = Array.isArray(doc.fields)
-      ? doc.fields.map(function (f) {
+      ? doc.fields.map(/** Normalize the supplied value or reuse f. */ function (f) {
           return (typeof WriterForms !== 'undefined' && WriterForms.normalize)
             ? WriterForms.normalize(f)
             : f;
@@ -38,7 +41,7 @@ const FormBuilderExport = (() => {
       title: doc.title || 'Untitled form',
       source: doc.source || { product: 'writer', title: '' },
       fields: fields,
-      index: Array.isArray(doc.index) ? doc.index : fields.map(function (f) {
+      index: Array.isArray(doc.index) ? doc.index : fields.map(/** Build a result with id, name, kind, label. */ function (f) {
         return { id: f.id, name: f.name, kind: f.kind, label: f.label };
       }),
       settings: normalizeSettings(doc.settings),
@@ -47,6 +50,7 @@ const FormBuilderExport = (() => {
     };
   }
 
+  /** Compute brand css. Returns an object containing accent, bg, text, soft. */
   function brandCss(brand) {
     const pink = '#000000';
     const soft = '#000000';
@@ -61,6 +65,7 @@ const FormBuilderExport = (() => {
     };
   }
 
+  /** Compute field control. */
   function fieldControl(field) {
     const name = esc(field.name || field.id || 'field');
     const req = field.required ? ' required' : '';
@@ -76,7 +81,7 @@ const FormBuilderExport = (() => {
         (field.value ? ' checked' : '') + req + ' /> ' + esc(field.label) + '</label>' + wrapClose;
     }
     if (field.kind === 'select') {
-      const opts = (field.options || []).map(function (o) {
+      const opts = (field.options || []).map(/** Complete map; run String and esc. */ function (o) {
         const sel = String(field.value) === String(o) ? ' selected' : '';
         return '<option value="' + esc(o) + '"' + sel + '>' + esc(o) + '</option>';
       }).join('');
@@ -84,7 +89,7 @@ const FormBuilderExport = (() => {
         '<select name="' + name + '"' + req + '>' + opts + '</select></label>' + wrapClose;
     }
     if (field.kind === 'multiselect') {
-      const opts = (field.options || []).map(function (o) {
+      const opts = (field.options || []).map(/** Complete map; run field.value.indexOf and esc. */ function (o) {
         const checked = Array.isArray(field.value) && field.value.indexOf(o) >= 0 ? ' checked' : '';
         return '<label class="fb-check"><input type="checkbox" name="' + name + '" value="' + esc(o) + '"' +
           checked + ' /> ' + esc(o) + '</label>';
@@ -125,6 +130,7 @@ const FormBuilderExport = (() => {
       '" placeholder="' + ph + '"' + req + ' /></label>' + wrapClose;
   }
 
+  /** Convert to html. */
   function toHtml(doc, opts) {
     opts = opts || {};
     const env = normalizeEnvelope(doc);
@@ -234,6 +240,7 @@ const FormBuilderExport = (() => {
       '</body>\n</html>';
   }
 
+  /** Compute crc32. */
   function crc32(data) {
     let c = ~0;
     for (let i = 0; i < data.length; i++) {
@@ -243,6 +250,7 @@ const FormBuilderExport = (() => {
     return ~c >>> 0;
   }
 
+  /** Compute u8. Returns arr. */
   function u8(str) {
     if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(str);
     const s = String(str || '');
@@ -251,11 +259,12 @@ const FormBuilderExport = (() => {
     return arr;
   }
 
+  /** Compute zip store. Returns out. */
   function zipStore(files) {
     const locals = [];
     const centrals = [];
     let offset = 0;
-    files.forEach(function (f) {
+    files.forEach(/** Update offset from files. */ function (f) {
       const name = u8(f.name);
       const data = f.data instanceof Uint8Array ? f.data : u8(String(f.data));
       const crc = crc32(data);
@@ -284,7 +293,7 @@ const FormBuilderExport = (() => {
       centrals.push(central);
       offset += local.length;
     });
-    const centralSize = centrals.reduce(function (n, b) { return n + b.length; }, 0);
+    const centralSize = centrals.reduce(/** Combine n and b.length. */ function (n, b) { return n + b.length; }, 0);
     const end = new Uint8Array(22);
     const ev = new DataView(end.buffer);
     ev.setUint32(0, 0x06054b50, true);
@@ -294,18 +303,20 @@ const FormBuilderExport = (() => {
     ev.setUint32(16, offset, true);
     const out = new Uint8Array(offset + centralSize + 22);
     let p = 0;
-    locals.forEach(function (b) { out.set(b, p); p += b.length; });
-    centrals.forEach(function (b) { out.set(b, p); p += b.length; });
+    locals.forEach(/** Update p from locals. */ function (b) { out.set(b, p); p += b.length; });
+    centrals.forEach(/** Update p from centrals. */ function (b) { out.set(b, p); p += b.length; });
     out.set(end, p);
     return out;
   }
 
+  /** Convert to site zip. Returns a new Blob value. */
   function toSiteZip(doc, opts) {
     const html = toHtml(doc, opts);
     const bytes = zipStore([{ name: 'index.html', data: html }]);
     return new Blob([bytes], { type: 'application/zip' });
   }
 
+  /** Download bytes or blob and filename and mime. */
   function download(bytesOrBlob, filename, mime) {
     const blob = bytesOrBlob instanceof Blob
       ? bytesOrBlob
@@ -315,12 +326,13 @@ const FormBuilderExport = (() => {
     a.download = filename;
     document.body.appendChild(a);
     a.click();
-    setTimeout(function () {
+    setTimeout(/** Defer URL.revokeObjectURL and a.remove until this scheduled callback. */ function () {
       URL.revokeObjectURL(a.href);
       a.remove();
     }, 500);
   }
 
+  /** Compute slug. */
   function slug(name) {
     return String(name || 'form').replace(/[^\w]+/g, ' ').trim().replace(/\s+/g, '-') || 'form';
   }

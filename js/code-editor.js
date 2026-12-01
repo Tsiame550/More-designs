@@ -6,7 +6,7 @@
  *
  * CodeEditor.create({ host, language, value, onChange, onCursor })
  */
-(function (global) {
+(/** Initialize the code editor module in its private scope. */ function (global) {
   'use strict';
 
   const INDENT = '  ';
@@ -60,12 +60,18 @@
   const VOID_TAGS = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta',
     'param', 'source', 'track', 'wbr']);
 
+  /**
+   * Escape source text before rendering the syntax highlight layer as HTML.
+   */
   function esc(s) {
     return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   }
 
   // ── Tokenizers ──────────────────────────────────────────────────────────────
 
+  /**
+   * Append classified JavaScript tokens to a supplied or new token stream without executing the source.
+   */
   function tokenizeJs(src, out) {
     out = out || [];
     let i = 0;
@@ -169,12 +175,19 @@
     return out;
   }
 
+  /**
+   * Scan CSS into highlight tokens, handling declarations, comments, strings and nested syntax without
+   * rewriting the editor value.
+   */
   function tokenizeCss(src, out) {
     out = out || [];
     let i = 0;
     let depth = 0;
     let inValue = false;
 
+    /**
+     * Tokenize a CSS declaration value into the enclosing output stream while preserving its original text.
+     */
     function pushValue(text) {
       const re = /(\/\*[\s\S]*?\*\/)|("[^"]*"|'[^']*')|(#[0-9a-fA-F]{3,8})|(-?\d*\.?\d+(?:px|rem|em|%|vh|vw|s|ms|deg|fr|ch|ex|pt|vmin|vmax)?)|([a-zA-Z-]+(?=\())|(!important)/g;
       let last = 0;
@@ -255,6 +268,9 @@
     return out;
   }
 
+  /**
+   * Tokenize HTML and delegate embedded script/style content to their language scanners.
+   */
   function tokenizeHtml(src, out) {
     out = out || [];
     let i = 0;
@@ -324,16 +340,27 @@
     return out;
   }
 
+  /**
+   * Dispatch to the configured highlight scanner and return its token sequence; HTML is the fallback scanner.
+   */
   function tokenize(language, src) {
     if (language === 'css') return tokenizeCss(src);
     if (language === 'js') return tokenizeJs(src);
-    return tokenizeHtml(src);
+    if (language === 'html' || language === 'head') return tokenizeHtml(src);
+    if (language === 'json') return tokenizeJs(src);
+    if (language === 'markdown') return src.split(/(\r?\n)/).map(line => {
+      if (/^\s{0,3}#{1,6}\s/.test(line)) return ['kw', line];
+      if (/^\s{0,3}(?:>|[-*+]\s|\d+\.\s)/.test(line)) return ['cmt', line];
+      if (/^\s*(?:\x60{3}|~{3})/.test(line)) return ['str', line];
+      return ['txt', line];
+    });
+    return [['txt', src]];
   }
 
   /** Turn a token stream into one HTML string per source line. */
   function renderLines(tokens) {
     const lines = [''];
-    tokens.forEach(function (tok) {
+    tokens.forEach(/** Update lines from tokens. */ function (tok) {
       const parts = String(tok[1]).split('\n');
       for (let k = 0; k < parts.length; k++) {
         if (k > 0) lines.push('');
@@ -348,12 +375,19 @@
 
   // ── Editor ──────────────────────────────────────────────────────────────────
 
+  /**
+   * Mount a textarea based editor and return its editing/search API. The native textarea owns selection, IME
+   * and undo; the highlight layer only mirrors it.
+   *
+   * @param {Object} options Host element, language, initial value and change/cursor/run callbacks.
+   * @returns {Object} Editor instance API with its element, textarea, editing and search methods.
+   */
   function create(options) {
     const host = options.host;
     let language = options.language || 'html';
-    const onChange = options.onChange || function () {};
-    const onCursor = options.onCursor || function () {};
-    const onRun = options.onRun || function () {};
+    const onChange = options.onChange || /** Use an empty fallback when this callback has no work. */ function () {};
+    const onCursor = options.onCursor || /** Use an empty fallback when this callback has no work. */ function () {};
+    const onRun = options.onRun || /** Use an empty fallback when this callback has no work. */ function () {};
 
     const wrap = document.createElement('div');
     wrap.className = 'ce';
@@ -380,11 +414,15 @@
     ta.value = options.value || '';
 
     // ── Rendering ──
+    /**
+     * Rebuild visible highlighting, gutter markers and line numbers from the textarea value without replacing
+     * that editable value.
+     */
     function render() {
       const value = ta.value;
       const lines = renderLines(tokenize(language, value));
       const byLine = {};
-      markers.forEach(function (m) {
+      markers.forEach(/** Index diagnostics by line and keep errors ahead of less severe markers. */ function (m) {
         const cur = byLine[m.line];
         if (!cur || (cur.severity !== 'error' && m.severity === 'error')) byLine[m.line] = m;
       });
@@ -403,21 +441,37 @@
       syncScroll();
     }
 
+    /**
+     * Coalesce multiple render requests into one animation frame to keep typing responsive.
+     */
     function queueRender() {
       if (renderQueued) return;
       renderQueued = true;
-      requestAnimationFrame(function () {
+      requestAnimationFrame(/** Defer render until this scheduled callback. */ function () {
         renderQueued = false;
         render();
       });
     }
 
+    /**
+     * Keep the highlight layer and gutter aligned with the textarea's current scroll offsets.
+     */
     function syncScroll() {
       highlight.parentNode.style.transform = 'translate(' + -ta.scrollLeft + 'px,' + -ta.scrollTop + 'px)';
       gutter.style.transform = 'translateY(' + -ta.scrollTop + 'px)';
     }
 
     // ── Text editing primitives (execCommand keeps the native undo stack) ──
+    /**
+     * Replace zero based text offsets through the native editing path, apply the requested selection and notify
+     * changes while retaining browser undo where available.
+     *
+     * @param {number} start Inclusive zero based text offset.
+     * @param {number} end Exclusive zero based text offset.
+     * @param {string} text Replacement source.
+     * @param {number} selStart Optional replacement selection start.
+     * @param {number} selEnd Optional replacement selection end.
+     */
     function replaceRange(start, end, text, selStart, selEnd) {
       ta.focus();
       ta.setSelectionRange(start, end);
@@ -435,12 +489,18 @@
       changed();
     }
 
+    /**
+     * Refresh the editor display and notify the host after an edit, then report the current cursor position.
+     */
     function changed() {
       queueRender();
       onChange(ta.value);
       reportCursor();
     }
 
+    /**
+     * Return the containing line's zero based start/end offsets and text for a source position.
+     */
     function lineInfo(pos) {
       const value = ta.value;
       const start = value.lastIndexOf('\n', pos - 1) + 1;
@@ -449,18 +509,27 @@
       return { start: start, end: end, text: value.slice(start, end) };
     }
 
+    /**
+     * Convert a zero based text offset into the one based line number shown by the editor.
+     */
     function cursorLine(pos) {
       let line = 1;
       for (let i = 0; i < pos; i++) if (ta.value.charCodeAt(i) === 10) line++;
       return line;
     }
 
+    /**
+     * Notify the host with one based line/column coordinates and the current selected character count.
+     */
     function reportCursor() {
       const pos = ta.selectionStart;
       const info = lineInfo(pos);
       onCursor({ line: cursorLine(pos), col: pos - info.start + 1, selection: ta.selectionEnd - ta.selectionStart });
     }
 
+    /**
+     * Expand the selection to complete line boundaries and return that source range and text.
+     */
     function selectedLines() {
       const value = ta.value;
       const start = value.lastIndexOf('\n', ta.selectionStart - 1) + 1;
@@ -470,20 +539,29 @@
     }
 
     // ── Language helpers ──
+    /**
+     * Return the line/block comment delimiters supported by the active editor language.
+     */
     function commentTokens() {
       if (language === 'js') return { line: '//', open: '/*', close: '*/' };
       if (language === 'css') return { line: '', open: '/*', close: '*/' };
+      if (!['html', 'head', 'markdown'].includes(language)) return null;
       return { line: '', open: '<!--', close: '-->' };
     }
 
+    /**
+     * Add or remove the active language's comments around the selection using the shared undo preserving
+     * replacement helper.
+     */
     function toggleComment() {
       const block = selectedLines();
       const tokens = commentTokens();
+      if (!tokens) return;
       const lines = block.text.split('\n');
       let next;
       if (tokens.line) {
-        const allCommented = lines.every(function (l) { return !l.trim() || l.trim().indexOf(tokens.line) === 0; });
-        next = lines.map(function (l) {
+        const allCommented = lines.every(/** Exclude l.trim or check l.trim.index of against 0. */ function (l) { return !l.trim() || l.trim().indexOf(tokens.line) === 0; });
+        next = lines.map(/** Replace the supplied value. */ function (l) {
           if (!l.trim()) return l;
           if (allCommented) return l.replace(new RegExp('^(\\s*)' + tokens.line + ' ?'), '$1');
           return l.replace(/^(\s*)/, '$1' + tokens.line + ' ');
@@ -498,16 +576,22 @@
       replaceRange(block.start, block.end, next, block.start, block.start + next.length);
     }
 
+    /**
+     * Indent or outdent the selected source lines while keeping the selection associated with the edited text.
+     */
     function indentSelection(outdent) {
       const block = selectedLines();
       const lines = block.text.split('\n');
-      const next = lines.map(function (l) {
+      const next = lines.map(/** Combine indent and l or reuse l. */ function (l) {
         if (outdent) return l.replace(new RegExp('^' + INDENT + '|^\\t| {1,' + INDENT.length + '}'), '');
         return l.trim() ? INDENT + l : l;
       }).join('\n');
       replaceRange(block.start, block.end, next, block.start, block.start + next.length);
     }
 
+    /**
+     * Move selected lines up or down as one editor replacement rather than reconstructing the entire textarea.
+     */
     function moveLines(dir) {
       const value = ta.value;
       const block = selectedLines();
@@ -528,11 +612,17 @@
       }
     }
 
+    /**
+     * Insert a copy of the selected complete lines using the normal change and undo path.
+     */
     function duplicateLines() {
       const block = selectedLines();
       replaceRange(block.end, block.end, '\n' + block.text, block.end + 1, block.end + 1 + block.text.length);
     }
 
+    /**
+     * Remove the selected complete line range and move the caret to the remaining text.
+     */
     function deleteLines() {
       const value = ta.value;
       const block = selectedLines();
@@ -540,6 +630,9 @@
       replaceRange(block.start, end, '', block.start, block.start);
     }
 
+    /**
+     * Insert a newline with indentation derived from the current line and its surrounding delimiters.
+     */
     function autoIndentOnEnter() {
       const pos = ta.selectionStart;
       const info = lineInfo(pos);
@@ -561,6 +654,10 @@
 
     const OPENERS = { '(': ')', '[': ']', '{': '}', '"': '"', "'": "'", '`': '`' };
 
+    /**
+     * Handle bracket/quote pairing and matching closer skips for a keyboard event; report whether the event was
+     * consumed.
+     */
     function handleAutoPair(e) {
       const key = e.key;
       const start = ta.selectionStart;
@@ -608,6 +705,9 @@
     }
 
     // ── Autocomplete ──
+    /**
+     * Classify the source context around a caret offset to choose relevant completion candidates.
+     */
     function contextAt(pos) {
       const info = lineInfo(pos);
       const before = ta.value.slice(0, pos);
@@ -616,6 +716,10 @@
       return { info: info, before: before, lineBefore: lineBefore, word: word };
     }
 
+    /**
+     * Build the completion list for the current context and prefix using language metadata and identifiers from
+     * the document.
+     */
     function buildSuggestions() {
       const pos = ta.selectionStart;
       const ctx = contextAt(pos);
@@ -628,16 +732,16 @@
         if (openTag) {
           const tags = (global.CodeLint && global.CodeLint.htmlTags) || ['div', 'span', 'p', 'a', 'button'];
           const prefix = openTag[1] || '';
-          items = tags.filter(function (t) { return !prefix || t.indexOf(prefix) === 0; })
+          items = tags.filter(/** Exclude prefix or check t.index of against 0. */ function (t) { return !prefix || t.indexOf(prefix) === 0; })
             .slice(0, 40)
-            .map(function (t) {
+            .map(/** Build a result with label, insert, detail, replace or build a result with label, insert, caret, detail, replace. */ function (t) {
               return VOID_TAGS.has(t)
                 ? { label: t, insert: t + ' />', detail: 'void element', replace: prefix.length }
                 : { label: t, insert: t + '></' + t + '>', caret: -(t.length + 3), detail: 'element', replace: prefix.length };
             });
         } else if (insideTag) {
-          items = HTML_ATTRS.filter(function (a) { return !word || a.indexOf(word) === 0; })
-            .map(function (a) {
+          items = HTML_ATTRS.filter(/** Exclude word or check a.index of against 0. */ function (a) { return !word || a.indexOf(word) === 0; })
+            .map(/** Build a result with label, insert, detail, replace or build a result with label, insert, caret, detail, replace. */ function (a) {
               return a.slice(-1) === '-'
                 ? { label: a, insert: a, detail: 'attribute prefix', replace: word.length }
                 : { label: a, insert: a + '=""', caret: -1, detail: 'attribute', replace: word.length };
@@ -648,33 +752,36 @@
         if (decl) {
           const prop = (/([-a-zA-Z]+)\s*:[^;{}]*$/.exec(ctx.lineBefore) || [])[1];
           const values = (CSS_VALUES[prop] || []).concat(['inherit', 'initial', 'unset', 'var(--)']);
-          items = values.filter(function (v) { return !word || v.indexOf(word) === 0; })
-            .map(function (v) { return { label: v, insert: v, detail: prop || 'value', replace: word.length }; });
+          items = values.filter(/** Exclude word or check v.index of against 0. */ function (v) { return !word || v.indexOf(word) === 0; })
+            .map(/** Build a result with label, insert, detail, replace. */ function (v) { return { label: v, insert: v, detail: prop || 'value', replace: word.length }; });
         } else {
           const props = (global.CodeLint && global.CodeLint.cssProperties) || [];
-          items = props.filter(function (p) { return word && p.indexOf(word) === 0; })
+          items = props.filter(/** Reuse word and check p.index of against 0. */ function (p) { return word && p.indexOf(word) === 0; })
             .slice(0, 40)
-            .map(function (p) { return { label: p, insert: p + ': ;', caret: -1, detail: 'property', replace: word.length }; });
+            .map(/** Build a result with label, insert, caret, detail, replace. */ function (p) { return { label: p, insert: p + ': ;', caret: -1, detail: 'property', replace: word.length }; });
         }
       } else {
         if (!word) return [];
         const locals = harvestWords(word);
-        const base = JS_SNIPPETS.filter(function (s) { return s.label.toLowerCase().indexOf(word.toLowerCase()) === 0; })
-          .map(function (s) { return Object.assign({}, s, { replace: word.length }); });
-        const globals = JS_GLOBALS.concat(Array.from(JS_KEYWORDS)).filter(function (g) { return g.indexOf(word) === 0 && g !== word; })
-          .map(function (g) { return { label: g, insert: g, detail: 'global', replace: word.length }; });
-        items = base.concat(globals, locals.map(function (w) {
+        const base = JS_SNIPPETS.filter(/** Check s.label.to lower case.index of against 0. */ function (s) { return s.label.toLowerCase().indexOf(word.toLowerCase()) === 0; })
+          .map(/** Compute assign. */ function (s) { return Object.assign({}, s, { replace: word.length }); });
+        const globals = JS_GLOBALS.concat(Array.from(JS_KEYWORDS)).filter(/** Check g.index of against 0 and exclude matching g and word. */ function (g) { return g.indexOf(word) === 0 && g !== word; })
+          .map(/** Build a result with label, insert, detail, replace. */ function (g) { return { label: g, insert: g, detail: 'global', replace: word.length }; });
+        items = base.concat(globals, locals.map(/** Build a result with label, insert, detail, replace. */ function (w) {
           return { label: w, insert: w, detail: 'in file', replace: word.length };
         }));
       }
       const seen = Object.create(null);
-      return items.filter(function (item) {
+      return items.filter(/** Report success. */ function (item) {
         if (seen[item.label]) return false;
         seen[item.label] = true;
         return true;
       }).slice(0, 30);
     }
 
+    /**
+     * Collect distinct source identifiers matching a completion prefix instead of requiring a language server.
+     */
     function harvestWords(prefix) {
       const found = [];
       const seen = Object.create(null);
@@ -689,6 +796,9 @@
       return found;
     }
 
+    /**
+     * Measure character and line dimensions used to place completions and scroll source locations into view.
+     */
     function charMetrics() {
       const probe = document.createElement('span');
       probe.textContent = 'M';
@@ -700,6 +810,9 @@
       return { w: rect.width || 7, h: lh };
     }
 
+    /**
+     * Request completions at the current caret and display the list when candidates are available.
+     */
     function showSuggest() {
       suggestions = buildSuggestions();
       if (!suggestions.length) return hideSuggest();
@@ -718,8 +831,11 @@
       suggestBox.hidden = false;
     }
 
+    /**
+     * Render completion candidates and highlight the active suggestion without changing source text.
+     */
     function paintSuggest() {
-      suggestBox.innerHTML = suggestions.map(function (s, i) {
+      suggestBox.innerHTML = suggestions.map(/** Complete suggestions.map; run esc. */ function (s, i) {
         return '<div class="ce-suggest-item' + (i === suggestIndex ? ' is-active' : '') + '" data-i="' + i + '">' +
           '<span class="ce-suggest-label">' + esc(s.label) + '</span>' +
           '<span class="ce-suggest-detail">' + esc(s.detail || '') + '</span></div>';
@@ -735,11 +851,17 @@
       }
     }
 
+    /**
+     * Hide the completion popup and clear its current suggestion state.
+     */
     function hideSuggest() {
       suggestBox.hidden = true;
       suggestions = [];
     }
 
+    /**
+     * Replace the current completion prefix with the chosen candidate and close the popup.
+     */
     function acceptSuggest() {
       const item = suggestions[suggestIndex];
       if (!item) return false;
@@ -751,7 +873,7 @@
       return true;
     }
 
-    suggestBox.addEventListener('mousedown', function (e) {
+    suggestBox.addEventListener('mousedown', /** Handle mousedown for suggestBox; run e.target.closest and e.preventDefault. */ function (e) {
       const row = e.target.closest('.ce-suggest-item');
       if (!row) return;
       e.preventDefault();
@@ -760,7 +882,7 @@
     });
 
     // ── Events ──
-    ta.addEventListener('input', function () {
+    ta.addEventListener('input', /** Handle input for ta; run queueRender and onChange. */ function () {
       queueRender();
       onChange(ta.value);
       reportCursor();
@@ -773,12 +895,12 @@
 
     ta.addEventListener('scroll', syncScroll);
     ta.addEventListener('blur', hideSuggest);
-    ta.addEventListener('click', function () { hideSuggest(); reportCursor(); });
-    ta.addEventListener('keyup', function (e) {
+    ta.addEventListener('click', /** Handle click for ta; run hideSuggest and reportCursor. */ function () { hideSuggest(); reportCursor(); });
+    ta.addEventListener('keyup', /** Handle keyup for ta; run indexOf and reportCursor. */ function (e) {
       if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].indexOf(e.key) >= 0) reportCursor();
     });
 
-    ta.addEventListener('keydown', function (e) {
+    ta.addEventListener('keydown', /** Handle keydown for ta; run e.preventDefault and paintSuggest. */ function (e) {
       const mod = e.ctrlKey || e.metaKey;
 
       if (!suggestBox.hidden) {
@@ -819,6 +941,10 @@
     });
 
     // ── Find / replace ──
+    /**
+     * Build a global literal or regex search matcher with the requested case mode; return null for invalid
+     * regular expressions.
+     */
     function matcher(query, opts) {
       opts = opts || {};
       if (opts.regex) {
@@ -827,6 +953,13 @@
       return new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), opts.caseSensitive ? 'g' : 'gi');
     }
 
+    /**
+     * Select the next query match, wrapping at the document end; reveal it and return the total match count.
+     *
+     * @param {string} query Literal or regex query.
+     * @param {Object} opts Search mode, case sensitivity and optional wrap start.
+     * @returns {number} Total matches after selecting the next match.
+     */
     function find(query, opts) {
       if (!query) return 0;
       const re = matcher(query, opts);
@@ -843,6 +976,9 @@
       return countMatches(query, opts);
     }
 
+    /**
+     * Count occurrences of a literal or regex query in the current editor value without moving its selection.
+     */
     function countMatches(query, opts) {
       if (!query) return 0;
       const re = matcher(query, opts);
@@ -852,6 +988,10 @@
       return n;
     }
 
+    /**
+     * Replace the selected text only when it matches the query, then select the next occurrence and return its
+     * count.
+     */
     function replaceCurrent(query, text, opts) {
       const sel = ta.value.slice(ta.selectionStart, ta.selectionEnd);
       const re = matcher(query, opts);
@@ -861,16 +1001,28 @@
       return find(query, opts);
     }
 
+    /**
+     * Replace every query match as one editing operation and return the number of replacements.
+     *
+     * @param {string} query Search query.
+     * @param {string} text Literal replacement text.
+     * @param {Object} opts Regex/case search options.
+     * @returns {number} Replacements made.
+     */
     function replaceAll(query, text, opts) {
       const re = matcher(query, opts);
       if (!re) return 0;
       const before = ta.value;
       let count = 0;
-      const next = before.replace(re, function (m) { count++; return text; });
+      const next = before.replace(re, /** Complete before.replace; reuse text. */ function (m) { count++; return text; });
       if (count) replaceRange(0, before.length, next, 0, 0);
       return count;
     }
 
+    /**
+     * Scroll a zero based source offset into view using measured line height and synchronize the display
+     * layers.
+     */
     function scrollToPos(pos) {
       const metrics = charMetrics();
       const line = cursorLine(pos);
@@ -881,6 +1033,13 @@
       syncScroll();
     }
 
+    /**
+     * Select and reveal a one based line/optional column from a diagnostic, clamping coordinates to the
+     * existing document.
+     *
+     * @param {number} line One based source line.
+     * @param {number} col Optional one based column.
+     */
     function revealLine(line, col) {
       const lines = ta.value.split('\n');
       const target = Math.max(1, Math.min(line, lines.length));
@@ -898,20 +1057,20 @@
     return {
       el: wrap,
       textarea: ta,
-      get language() { return language; },
-      setLanguage: function (lang) { language = lang; render(); },
-      getValue: function () { return ta.value; },
-      setValue: function (v, silent) {
+      /** Compute language. Returns language. */ get language() { return language; },
+      setLanguage: /** Set language. */ function (lang) { language = lang; render(); },
+      getValue: /** Read value. Returns value from ta. */ function () { return ta.value; },
+      setValue: /** Set value. */ function (v, silent) {
         if (ta.value === v) return;
         ta.value = v == null ? '' : v;
         render();
         if (!silent) onChange(ta.value);
       },
-      setMarkers: function (list) { markers = list || []; queueRender(); },
-      insert: function (text) {
+      setMarkers: /** Set markers. */ function (list) { markers = list || []; queueRender(); },
+      insert: /** Insert text. */ function (text) {
         replaceRange(ta.selectionStart, ta.selectionEnd, text);
       },
-      focus: function () { ta.focus(); },
+      focus: /** Focus the supplied value. */ function () { ta.focus(); },
       refresh: render,
       revealLine: revealLine,
       find: find,
@@ -919,16 +1078,19 @@
       replaceCurrent: replaceCurrent,
       replaceAll: replaceAll,
       toggleComment: toggleComment,
-      lineCount: function () { return ta.value.split('\n').length; },
+      lineCount: /** Compute line count. Returns length from ta.value.split. */ function () { return ta.value.split('\n').length; },
     };
   }
 
   // ── Tidy (indentation-only formatting: never rewrites semantics) ────────────
 
+  /**
+   * Reindent HTML source lines for display; this lightweight formatter does not parse or restructure the DOM.
+   */
   function tidyHtml(src) {
     const tokens = src.replace(/\r/g, '').replace(/>\s*</g, '>\n<').split('\n');
     let depth = 0;
-    return tokens.map(function (raw) {
+    return tokens.map(/** Reuse out. */ function (raw) {
       const line = raw.trim();
       if (!line) return '';
       if (/^<\//.test(line)) depth = Math.max(0, depth - 1);
@@ -936,28 +1098,34 @@
       const isVoid = /^<([A-Za-z][-A-Za-z0-9]*)/.test(line) && VOID_TAGS.has(RegExp.$1.toLowerCase());
       if (/^<[^/!]/.test(line) && !/\/>$/.test(line) && !isVoid && !/<\/[A-Za-z][-A-Za-z0-9]*>\s*$/.test(line)) depth++;
       return out;
-    }).filter(function (l, i, arr) { return l !== '' || arr[i - 1] !== ''; }).join('\n');
+    }).filter(/** Exclude l against or exclude arr against. */ function (l, i, arr) { return l !== '' || arr[i - 1] !== ''; }).join('\n');
   }
 
+  /**
+   * Return an indentation only CSS formatting pass; no stylesheet semantics are intentionally rewritten.
+   */
   function tidyCss(src) {
     const compact = src.replace(/\r/g, '')
       .replace(/\s*\{\s*/g, ' {\n')
       .replace(/\s*;\s*/g, ';\n')
       .replace(/\s*\}\s*/g, '\n}\n');
     let depth = 0;
-    return compact.split('\n').map(function (raw) {
+    return compact.split('\n').map(/** Reuse out. */ function (raw) {
       const line = raw.trim();
       if (!line) return '';
       if (line.charAt(0) === '}') depth = Math.max(0, depth - 1);
       const out = INDENT.repeat(depth) + line;
       if (line.slice(-1) === '{') depth++;
       return out;
-    }).filter(function (l, i, arr) { return l !== '' || (arr[i - 1] || '').slice(-1) === '}'; }).join('\n').replace(/\n{3,}/g, '\n\n').trim() + '\n';
+    }).filter(/** Exclude l against or check slice against }. */ function (l, i, arr) { return l !== '' || (arr[i - 1] || '').slice(-1) === '}'; }).join('\n').replace(/\n{3,}/g, '\n\n').trim() + '\n';
   }
 
+  /**
+   * Return indentation adjusted JavaScript without evaluating or transpiling the supplied source.
+   */
   function tidyJs(src) {
     let depth = 0;
-    return src.replace(/\r/g, '').split('\n').map(function (raw) {
+    return src.replace(/\r/g, '').split('\n').map(/** Reuse out. */ function (raw) {
       const line = raw.trim();
       if (!line) return '';
       const closers = (line.match(/^[)\]}]+/) || [''])[0].length;
@@ -973,7 +1141,7 @@
   const CodeEditor = {
     create: create,
     tokenize: tokenize,
-    tidy: function (language, src) {
+    tidy: /** Compute tidy. Returns src. */ function (language, src) {
       if (language === 'css') return tidyCss(src);
       if (language === 'js') return tidyJs(src);
       if (language === 'html' || language === 'head') return tidyHtml(src);

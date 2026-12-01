@@ -3,12 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>More — Design to Code</title>
+  <title>More Design to Code</title>
+<link rel="icon" type="image/svg+xml" href="/img/more-favicon.svg?v=cube-2">
   <script src="/js/mobile-shell.js"></script>
 
   <!-- Favicon -->
-  <link rel="icon" type="image/svg+xml" href="/img/more-favicon.svg" />
-
   <!-- Fonts -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -22,7 +21,7 @@
   <script>
 // ── MAGIC LINK FORWARD ──
 // If backend redirects here with a token, hand off to verify.html
-(function(){
+(/** Initialize the app.html module in its private scope. */ function(){
   var p = new URLSearchParams(window.location.search);
   // Admin support impersonation passes token directly — skip verify redirect
   if(p.get('auth_token') && !p.get('impersonate')) window.location.replace('verify.html?' + p.toString());
@@ -31,7 +30,9 @@
 <script>
 
 // ── ERROR PAGE HELPER (injected by wiring script) ──
+/** Compute redirect error. May navigate the current page. */
 function redirectError(code){ window.location.href='error.html?code='+code; }
+/** Handle fetch error. */
 function handleFetchError(e, fallback){
   if(e && (e.name==='TypeError' || e.name==='NetworkError' || e.name==='AbortError')){
     redirectError('503'); return;
@@ -50,7 +51,6 @@ function handleFetchError(e, fallback){
   <link rel="stylesheet" href="/css/layout.css" />
   <link rel="stylesheet" href="/css/topbar.css" />
   <link rel="stylesheet" href="/css/settings.css" />
-  <link rel="stylesheet" href="/css/ai.css" />
   <link rel="stylesheet" href="/css/sidebar.css" />
   <link rel="stylesheet" href="/css/canvas.css" />
   <link rel="stylesheet" href="/css/canvas-chrome.css" />
@@ -504,15 +504,11 @@ function handleFetchError(e, fallback){
     .tpl-empty svg { width: 22px; height: 22px; stroke: var(--border-strong); fill: none; stroke-width: 1.4; }
     .tpl-empty p { font-size: 10px; line-height: 1.5; color: var(--text-tertiary); }
 
-    .tpl-ai-banner { margin: 6px 10px 14px; padding: 10px 12px; border-radius: var(--radius-md); background: linear-gradient(135deg, #000000 0%, #999999 60%, #FFFFFF 100%); display: flex; align-items: center; gap: 8px; }
-    .tpl-ai-icon { font-size: 18px; color: #FFFFFF; flex-shrink: 0; }
-    .tpl-ai-text { flex: 1; display: flex; flex-direction: column; gap: 2px; }
-    .tpl-ai-title { font-size: 10px; font-weight: 600; color: #fff; font-family: var(--font-ui); }
-    .tpl-ai-sub { font-size: 9px; color: #FFFFFF; line-height: 1.4; }
-    .tpl-ai-btn { flex-shrink: 0; padding: 4px 10px; border-radius: var(--radius-sm); background: #FFFFFF; color: #000000; font-size: 9px; font-weight: 600; font-family: var(--font-ui); cursor: pointer; transition: background var(--transition-fast); white-space: nowrap; }
-    .tpl-ai-btn:hover { background: #F5F5F5; }
   </style>
 <link rel="stylesheet" href="/css/brand-logo.css">
+<link rel="stylesheet" href="/css/webworks-shell.css" />
+<link rel="stylesheet" href="/css/webworks-assistant.css" />
+<link rel="stylesheet" href="/css/quick-open.css">
 </head>
 
 <body class="ui-clean">
@@ -524,8 +520,8 @@ function handleFetchError(e, fallback){
 
     <!-- LEFT: Dashboard + menus + draw tools -->
     <div class="tb-left">
-    <a href="dashboard.html#design" class="tb-dashboard" id="tb-dashboard" title="Back to dashboard">← Dashboard</a>
-    
+    <a href="dashboard.html#design" class="tb-dashboard editor-project-action" id="tb-dashboard" title="Back to workspace" aria-label="Back to workspace">← Workspace</a>
+
 
     <!-- File Menu -->
     <nav class="tb-group" aria-label="File">
@@ -615,12 +611,13 @@ function handleFetchError(e, fallback){
       </div>
 
     </div><!-- /tb-left -->
+    <button type="button" class="editor-project-action" id="ww-quick-open" data-quick-open aria-label="Quick Open" aria-keyshortcuts="Control+K Meta+K" title="Quick Open (Ctrl+K or ⌘K)"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5"/><path d="m12.2 12.2 4 4"/></svg></button>
 
     <!-- Document title fills the mid topbar; deferred tools stay mounted for listeners -->
     <div id="tb-center" class="tb-center" role="group" aria-label="Document">
-      <div class="tb-doc-title" id="file-chip" title="Rename file">
+      <div class="tb-doc-title" id="file-chip" title="Rename project">
         <div id="file-dot" class="file-dot saved" aria-hidden="true"></div>
-        <span id="file-name" class="file-name" contenteditable="true" spellcheck="false" role="textbox" aria-label="File name">Untitled</span>
+        <span id="file-name" class="file-name" contenteditable="true" spellcheck="false" role="textbox" aria-label="Rename project">Untitled</span>
         <span id="file-saved-label" class="tb-doc-saved" aria-live="polite"></span>
       </div>
 
@@ -808,7 +805,7 @@ function handleFetchError(e, fallback){
       <button class="stb-btn stb-optional" id="stb-rulers" title="Toggle rulers">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.3 8.7L8.7 21.3a1 1 0 01-1.4 0l-4.6-4.6a1 1 0 010-1.4L15.3 2.7a1 1 0 011.4 0l4.6 4.6a1 1 0 010 1.4z"/><path d="M7.5 10.5l2 2"/><path d="M10.5 7.5l2 2"/><path d="M13.5 4.5l2 2"/><path d="M4.5 13.5l2 2"/></svg>
       </button>
-      <button class="stb-btn stb-optional" id="stb-snap" title="Toggle snapping" aria-pressed="true">
+      <button class="stb-btn stb-optional" id="stb-snap" title="Toggle snapping · Hold Alt while dragging to bypass" aria-pressed="true">
         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5.5A.5.5 0 016.5 5h11a.5.5 0 01.5.5v13a.5.5 0 01-.5.5h-11a.5.5 0 01-.5-.5v-13z"/><path d="M10 5v14"/><path d="M14 5v14"/><path d="M6 9h12"/><path d="M6 13h12"/></svg>
       </button>
     </div>
@@ -845,10 +842,6 @@ function handleFetchError(e, fallback){
           <button class="rail-btn" data-rail-tab="templates" title="Templates">
             <i data-lucide="panel-top"></i>
             <span>Templates</span>
-          </button>
-          <button class="rail-btn" data-rail-tab="ai" title="AI">
-            <i data-lucide="wand-2"></i>
-            <span>AI</span>
           </button>
           <button class="rail-btn" data-rail-tab="assets" title="Assets">
             <i data-lucide="images"></i>
@@ -983,15 +976,6 @@ function handleFetchError(e, fallback){
             </div>
           </div>
 
-          <!-- Design with AI banner -->
-          <div class="tpl-ai-banner" id="tpl-ai-banner">
-            <div class="tpl-ai-icon">✦</div>
-            <div class="tpl-ai-text">
-              <span class="tpl-ai-title">Design faster with AI</span>
-              <span class="tpl-ai-sub">Generate headings, sections or full pages in seconds.</span>
-            </div>
-            <button class="tpl-ai-btn" id="btn-tpl-try-ai">Try AI →</button>
-          </div>
 
         </div>
       </section>
@@ -1332,7 +1316,7 @@ function handleFetchError(e, fallback){
           <button class="canvas-tool-btn" id="btn-rulers" title="Toggle rulers">
             <i data-lucide="ruler"></i>
           </button>
-          <button class="canvas-tool-btn" id="btn-snap" title="Toggle snapping" aria-pressed="true">
+          <button class="canvas-tool-btn" id="btn-snap" title="Toggle snapping · Hold Alt while dragging to bypass" aria-pressed="true">
             <i data-lucide="magnet"></i>
           </button>
         </div>
@@ -1367,7 +1351,7 @@ function handleFetchError(e, fallback){
         </span>
       </div>
 
-      
+
       <div id="canvas-workspace" class="rulers-on grid-on">
         <div class="canvas-ruler-corner" id="canvas-ruler-corner" aria-hidden="true"></div>
         <div class="ruler ruler-h" id="ruler-h" aria-hidden="true"><div class="ruler-inner" id="ruler-h-inner"></div></div>
@@ -1415,7 +1399,7 @@ function handleFetchError(e, fallback){
         <span class="lcr-bp-badge" data-bp="desktop" title="Active breakpoint">Desktop</span>
         <span class="lcr-badge" title="Rendering engine · last sync time">real browser</span>
         <span class="lcr-width-tip" aria-live="polite"></span>
-        <button id="lcr-open-tab" class="lcr-open-tab-btn" title="Open in browser tab — proves it's real">
+        <button id="lcr-open-tab" class="lcr-open-tab-btn" title="Open this frontend preview in a new browser tab">
           <i data-lucide="external-link" style="width:11px;height:11px;"></i>
           Open in browser
         </button>
@@ -1427,7 +1411,7 @@ function handleFetchError(e, fallback){
       <!-- Sandboxed live iframe — the browser IS the canvas -->
       <iframe
         id="lcr-iframe"
-        sandbox="allow-scripts allow-popups"
+        sandbox="allow-scripts allow-popups allow-forms"
         allow="autoplay"
         title="Live browser preview"
         srcdoc=""
@@ -1531,13 +1515,21 @@ function handleFetchError(e, fallback){
               </div>
               <div class="prop-grid-2">
                 <div class="prop-field">
-                  <label class="prop-label">Pos X %</label>
+                  <label class="prop-label" for="image-offset-x">Pos X %</label>
                   <input class="prop-input" type="range" id="image-offset-x" min="0" max="100" value="50" style="padding:0;height:20px;">
                 </div>
                 <div class="prop-field">
-                  <label class="prop-label">Pos Y %</label>
+                  <label class="prop-label" for="image-offset-y">Pos Y %</label>
                   <input class="prop-input" type="range" id="image-offset-y" min="0" max="100" value="50" style="padding:0;height:20px;">
                 </div>
+              </div>
+              <div style="display:flex;align-items:center;gap:12px;margin-top:8px;">
+                <div style="display:grid;grid-template-columns:repeat(3,22px);gap:3px;" aria-label="Image position presets">
+                  <button type="button" class="btn-secondary image-position-preset" data-x="0" data-y="0" aria-label="Top left" title="Top left">↖</button><button type="button" class="btn-secondary image-position-preset" data-x="50" data-y="0" aria-label="Top center" title="Top center">↑</button><button type="button" class="btn-secondary image-position-preset" data-x="100" data-y="0" aria-label="Top right" title="Top right">↗</button>
+                  <button type="button" class="btn-secondary image-position-preset" data-x="0" data-y="50" aria-label="Center left" title="Center left">←</button><button type="button" class="btn-secondary image-position-preset" data-x="50" data-y="50" aria-label="Center" title="Center">·</button><button type="button" class="btn-secondary image-position-preset" data-x="100" data-y="50" aria-label="Center right" title="Center right">→</button>
+                  <button type="button" class="btn-secondary image-position-preset" data-x="0" data-y="100" aria-label="Bottom left" title="Bottom left">↙</button><button type="button" class="btn-secondary image-position-preset" data-x="50" data-y="100" aria-label="Bottom center" title="Bottom center">↓</button><button type="button" class="btn-secondary image-position-preset" data-x="100" data-y="100" aria-label="Bottom right" title="Bottom right">↘</button>
+                </div>
+                <button type="button" class="btn-secondary" id="image-reset-crop" style="font-size:11px;">Reset crop</button>
               </div>
             </div>
           </div>
@@ -1625,7 +1617,7 @@ function handleFetchError(e, fallback){
             </span>
           </div>
           <p style="font-size:11px;color:var(--color-text-secondary);margin:4px 0 8px;line-height:1.45;">
-            Presets expand into a timeline; export as CSS. Play motion opens preview.
+            Add an animation to this layer.
           </p>
           <div id="motion-preset-panel"></div>
         </div>
@@ -1633,6 +1625,14 @@ function handleFetchError(e, fallback){
         <!-- Layout -->
         <div class="prop-section" id="prop-section-layout">
           <div class="prop-section-label">Layout</div>
+          <div class="prop-field" id="scroll-position-field" hidden>
+            <label class="prop-label" for="scroll-position-select">Scroll behavior</label>
+            <select class="prop-select" id="scroll-position-select">
+              <option value="normal">Scroll with page</option>
+              <option value="sticky">Sticky at top</option>
+              <option value="fixed">Fixed to viewport</option>
+            </select>
+          </div>
           <div class="prop-grid-2">
             <div class="prop-field">
               <label class="prop-label">W</label>
@@ -1980,9 +1980,10 @@ function handleFetchError(e, fallback){
           <!-- Wrap toggle -->
           <div class="toggle-option" style="margin-top:6px;">
             <span class="toggle-label" style="font-size:11px;">Text wrap</span>
-            <button class="toggle-btn" id="typo-textwrap" data-prop="textWrap" role="switch" aria-checked="false"
-              title="No wrap engine by default. Enable to allow explicit newlines to wrap."></button>
+            <button class="toggle-btn" id="typo-textwrap" role="switch" aria-checked="false"
+              title="Wrap text to the layer width on the current device."></button>
           </div>
+          <button type="button" id="typo-fit-height" class="ww-text-fit" title="Wrap plain text at its current width and fit the box height on this device">Wrap and fit height</button>
         </div>
 
         <!-- Code generation options -->
@@ -2064,9 +2065,6 @@ function handleFetchError(e, fallback){
             <button class="code-action-btn" id="btn-format" title="Format code">
               <i data-lucide="align-left"></i>
             </button>
-            <button class="code-action-btn code-ai-btn" id="btn-ai-enhance" title="Enhance with AI — rewrites to production quality">
-              <i data-lucide="sparkles"></i>
-            </button>
             <button class="code-action-btn" id="btn-copy-code" title="Copy code">
               <i data-lucide="copy"></i>
             </button>
@@ -2084,11 +2082,6 @@ function handleFetchError(e, fallback){
           <span class="code-lines" id="code-line-count">47 lines</span>
         </div>
 
-        <div class="code-ai-bar" id="code-ai-bar">
-          <span class="code-ai-dot" id="code-ai-dot"></span>
-          <span id="code-ai-label">Enhancing with AI…</span>
-          <span class="code-ai-badge" id="code-ai-badge">AI</span>
-        </div>
 
         <div class="code-edit-bar" id="code-edit-bar">
           <span class="code-edit-dot"></span>
@@ -2132,7 +2125,8 @@ function handleFetchError(e, fallback){
     <div class="status-left">
       <div class="status-sync">
         <span class="status-sync-dot" id="status-dot"></span>
-        <span id="status-sync-label">Synced</span>
+        <span id="status-sync-label" role="status">No changes</span>
+        <button id="status-save-retry" type="button" hidden aria-label="Retry cloud save">Retry</button>
       </div>
       <div class="status-sep"></div>
       <!-- Room pill — visible as soon as room ID is known.
@@ -2154,7 +2148,7 @@ function handleFetchError(e, fallback){
       <script>
         // Show room pill immediately — generate or read room ID right now,
         // before any JS module loads. Sync.init() will update it later.
-        (function() {
+        (/** Initialize the app.html module in its private scope. */ function() {
           var hash = location.hash;
           var m    = hash.match(/room=([a-z0-9]+)/i);
           var roomId;
@@ -2164,7 +2158,7 @@ function handleFetchError(e, fallback){
             // Generate a new room ID and set the hash right now
             roomId = Math.random().toString(36).slice(2,8) +
                      Math.random().toString(36).slice(2,8);
-            history.replaceState(null, '', '#room=' + roomId);
+            history.replaceState(null, '', (hash.length > 1 ? hash + '&' : '#') + 'room=' + roomId);
           }
           var pill   = document.getElementById('room-pill');
           var pillId = document.getElementById('room-pill-id');
@@ -2234,7 +2228,7 @@ function handleFetchError(e, fallback){
             <button type="button" class="export-download-card" id="btn-export-zip-html" title="Static HTML project ZIP">
               <span class="export-download-icon" aria-hidden="true"><i data-lucide="globe"></i></span>
               <span class="export-download-text">
-                <span class="export-download-title">HTML site</span>
+                <span class="export-download-title">HTML frontend</span>
                 <span class="export-download-desc">Multi-page: index.html + pages · unzip &amp; open</span>
               </span>
             </button>
@@ -2246,16 +2240,6 @@ function handleFetchError(e, fallback){
               </span>
             </button>
           </div>
-        </div>
-        <div class="export-download-section" style="margin-top:14px;">
-          <div class="prop-section-label">Deploy</div>
-          <button type="button" class="btn-primary" id="btn-deploy-full-site" style="width:100%;justify-content:center;gap:8px;padding:10px 14px;">
-            <i data-lucide="rocket" style="width:14px;height:14px;"></i>
-            Deploy full site
-          </button>
-          <p class="export-scope-hint" style="margin:8px 0 0;font-size:11px;color:var(--text-tertiary);line-height:1.4;">
-            Publishes all pages to more hosting (live URL). Vercel / Netlify / FTP: Settings → Deploy.
-          </p>
         </div>
         <details class="export-images-details">
           <summary>Export canvas as image</summary>
@@ -2491,6 +2475,9 @@ function handleFetchError(e, fallback){
     <li class="context-item" data-action="paste" data-when="always" role="menuitem">
       <i data-lucide="clipboard"></i> Paste <span class="ctx-shortcut">Ctrl+V</span>
     </li>
+    <li class="context-item" data-action="paste-in-place" data-when="always" role="menuitem">
+      <i data-lucide="clipboard"></i> Paste in place <span class="ctx-shortcut">Ctrl+Shift+V</span>
+    </li>
     <li class="context-sep" role="separator"></li>
     <li class="context-item" data-action="flip-h" role="menuitem">
       <i data-lucide="flip-horizontal-2"></i> Flip horizontal
@@ -2570,14 +2557,17 @@ function handleFetchError(e, fallback){
 <script>
 // ── FILE NAME SYNC ──
 // Saves the contenteditable file name to the backend on blur or Enter key.
-(function(){
+(/** Initialize the app.html module in its private scope. */ function(){
+  /** Read file id. */
   function getFileId(){
     try {
       if (typeof ApiBridge !== 'undefined' && ApiBridge.fileId) return ApiBridge.fileId;
       return window.__bridge?.fileId || localStorage.getItem('more_current_file') || null;
     } catch(e){ return localStorage.getItem('more_current_file') || null; }
   }
+  /** Read token. */
   function getToken(){ return localStorage.getItem('more_api_token') || ''; }
+  /** Read api. Returns the value selected by the condition. */
   function getAPI(){
     const h=window.location.hostname;
     if(h==='localhost'||h==='127.0.0.1') return 'http://localhost:3001';
@@ -2585,6 +2575,7 @@ function handleFetchError(e, fallback){
     return m?m.content:'http://localhost:3001';
   }
 
+  /** Save name. Performs a network request. */
   async function saveName(name){
     const id=getFileId(); if(!id||!name.trim()) return;
     try{
@@ -2596,13 +2587,14 @@ function handleFetchError(e, fallback){
     } catch(e){ console.warn('[more] Failed to save file name',e); }
   }
 
+  /** Attach name listeners. */
   function attachNameListeners(){
     const el=document.getElementById('file-name');
     if(!el) return;
     // Save on blur
-    el.addEventListener('blur',()=>{ saveName(el.textContent.trim()||'Untitled'); });
+    el.addEventListener('blur',/** Handle blur for el; run saveName. */ ()=>{ saveName(el.textContent.trim()||'Untitled'); });
     // Save on Enter (prevent newline)
-    el.addEventListener('keydown',e=>{
+    el.addEventListener('keydown',/** Handle keydown for el; run e.preventDefault and el.blur. */ e=>{
       if(e.key==='Enter'){ e.preventDefault(); el.blur(); }
       // Escape — revert (just blur)
       if(e.key==='Escape'){ el.blur(); }
@@ -2620,12 +2612,15 @@ function handleFetchError(e, fallback){
 // ── CANVAS THUMBNAIL GENERATION ──
 // Captures the canvas surface as a PNG data URL and PATCHes it to the backend.
 // Runs 5 seconds after last edit activity, max once every 30 seconds.
-(function(){
+(/** Initialize the app.html module in its private scope. */ function(){
+  /** Read file id. */
   function getFileId(){
     try{ return window.__bridge?.cloudSave?._fileId || localStorage.getItem('more_current_file') || null; }
     catch(e){ return localStorage.getItem('more_current_file') || null; }
   }
+  /** Read token. */
   function getToken(){ return localStorage.getItem('more_api_token')||''; }
+  /** Read api. Returns the value selected by the condition. */
   function getAPI(){
     const h=window.location.hostname;
     if(h==='localhost'||h==='127.0.0.1') return 'http://localhost:3001';
@@ -2636,6 +2631,7 @@ function handleFetchError(e, fallback){
   let thumbTimer=null, lastThumb=0;
   const THUMB_DELAY=5000, THUMB_MIN_INTERVAL=30000;
 
+  /** Capture and save. */
   async function captureAndSave(){
     const id=getFileId(); if(!id) return;
     const now=Date.now();
@@ -2662,7 +2658,7 @@ function handleFetchError(e, fallback){
       const img=new Image();
       const blob=new Blob([svg],{type:'image/svg+xml'});
       const url=URL.createObjectURL(blob);
-      img.onload=async function(){
+      img.onload=/** Compute img.onload. Performs a network request. */ async function(){
         try{
           const cvs=document.createElement('canvas');
           cvs.width=320; cvs.height=200;
@@ -2682,24 +2678,25 @@ function handleFetchError(e, fallback){
           });
         } catch(e){ URL.revokeObjectURL(url); }
       };
-      img.onerror=()=>URL.revokeObjectURL(url);
+      img.onerror=/** Compute img.onerror. Returns the result of URL.revokeObjectURL. */ ()=>URL.revokeObjectURL(url);
       img.src=url;
     } catch(e){ console.warn('[more] Thumbnail capture failed',e); }
   }
 
+  /** Schedule thumb. */
   function scheduleThumb(){
     clearTimeout(thumbTimer);
     thumbTimer=setTimeout(captureAndSave, THUMB_DELAY);
   }
 
   // Trigger thumbnail on canvas mutations
-  document.addEventListener('DOMContentLoaded',()=>{
+  document.addEventListener('DOMContentLoaded',/** Handle DOMContentLoaded for document; run document.getElementById and MutationObserver. */ ()=>{
     const surface=document.getElementById('canvas-surface');
     if(!surface) return;
     const obs=new MutationObserver(scheduleThumb);
     obs.observe(surface,{childList:true,subtree:true,attributes:true});
     // Also on explicit save (Ctrl+S)
-    document.addEventListener('keydown',e=>{
+    document.addEventListener('keydown',/** Handle keydown for document; run e.preventDefault and captureAndSave. */ e=>{
       if((e.ctrlKey||e.metaKey)&&e.key==='s'){ e.preventDefault(); captureAndSave(); }
     });
   });
@@ -2707,7 +2704,7 @@ function handleFetchError(e, fallback){
 </script>
 <script>
 // ── SIDEBAR RAIL TAB SWITCHING ──
-(function () {
+(/** Initialize the app.html module in its private scope. */ function () {
   var PANEL_MAP = {
     templates:  'panel-templates',
     layers:     'panel-layers',
@@ -2718,9 +2715,13 @@ function handleFetchError(e, fallback){
     plugins:    'panel-plugins',
   };
 
+  var lastPanelTab = 'pages';
+
+  /** Set panels open. */
   function setPanelsOpen(open) {
     var panels = document.getElementById('sidebar-panels');
     if (!panels) return;
+    var changed = document.body.classList.contains('sidebar-panels-open') !== open;
     if (open) {
       panels.classList.remove('is-hidden');
       panels.style.display = '';
@@ -2730,17 +2731,25 @@ function handleFetchError(e, fallback){
       panels.style.display = 'none';
       document.body.classList.remove('sidebar-panels-open');
     }
+    if (changed) window.dispatchEvent(new Event('resize'));
   }
 
+  /** Compute switch rail tab. */
   function switchRailTab(tabName) {
-    document.querySelectorAll('.rail-btn[data-rail-tab]').forEach(function (btn) {
-      btn.classList.toggle('active', btn.dataset.railTab === tabName);
+    document.querySelectorAll('.rail-btn[data-rail-tab]').forEach(/** Apply btn.classList.toggle to this entry. */ function (btn) {
+      var active = btn.dataset.railTab === tabName;
+      btn.classList.toggle('active', active);
+      if (PANEL_MAP[btn.dataset.railTab]) {
+        btn.setAttribute('aria-controls', PANEL_MAP[btn.dataset.railTab]);
+        btn.setAttribute('aria-expanded', String(active));
+      }
     });
-    document.querySelectorAll('#sidebar-panels .sidebar-panel').forEach(function (panel) {
+    document.querySelectorAll('#sidebar-panels .sidebar-panel').forEach(/** Apply panel.classList.remove to this entry. */ function (panel) {
       panel.classList.remove('active');
     });
     var targetId = PANEL_MAP[tabName];
     if (targetId) {
+      lastPanelTab = tabName;
       var target = document.getElementById(targetId);
       if (target) target.classList.add('active');
       setPanelsOpen(true);
@@ -2750,32 +2759,15 @@ function handleFetchError(e, fallback){
     }
   }
   window.moreSwitchRailTab = switchRailTab;
+  window.moreToggleRailPanel = function () {
+    switchRailTab(document.body.classList.contains('sidebar-panels-open') ? null : lastPanelTab);
+  };
 
-  function openDesignAi(btn) {
-    function reveal(ai) {
-      if (!ai || typeof ai.toggleAssistant !== 'function') return;
-      ai.toggleAssistant();
-      var panel = document.getElementById('ai-assistant-panel');
-      var open = !!(panel && !panel.classList.contains('hidden'));
-      btn.classList.toggle('active', open);
-    }
-    if (typeof AI !== 'undefined' && AI._lazyInited) {
-      reveal(AI);
-      return;
-    }
-    if (typeof LazyLoader !== 'undefined') LazyLoader.ai().then(reveal);
-  }
-
-  document.querySelectorAll('.rail-btn[data-rail-tab]').forEach(function (btn) {
-    btn.addEventListener('click', function () {
+  document.querySelectorAll('.rail-btn[data-rail-tab]').forEach(/** Apply btn.addEventListener to this entry. */ function (btn) {
+    btn.addEventListener('click', /** Handle click for btn; run openDesignAi and btn.classList.contains. */ function () {
       var tab = btn.dataset.railTab;
-      if (tab === 'ai') {
-        openDesignAi(btn);
-        return;
-      }
       if (btn.classList.contains('active') && PANEL_MAP[tab]) {
-        btn.classList.remove('active');
-        setPanelsOpen(false);
+        switchRailTab(null);
         return;
       }
       switchRailTab(tab);
@@ -2783,11 +2775,11 @@ function handleFetchError(e, fallback){
   });
 
   // Clean UI: start with side panel collapsed (icon rail only)
-  setPanelsOpen(false);
-  document.querySelectorAll('.rail-btn.active').forEach(function (b) { b.classList.remove('active'); });
+  switchRailTab(null);
 
   // Load user photo (or initials) into rail avatar — match dashboard/profile pages
-  (function() {
+  (/** Initialize the app.html module in its private scope. Performs a network request. */ function() {
+    /** Apply avatar. */
     function applyAvatar(el, initials, avatarUrl) {
       if (!el) return;
       el.innerHTML = '';
@@ -2796,7 +2788,7 @@ function handleFetchError(e, fallback){
         var img = document.createElement('img');
         img.src = avatarUrl;
         img.alt = '';
-        img.onerror = function () {
+        img.onerror = /** Compute img.onerror. */ function () {
           el.innerHTML = '';
           el.style.background = '';
           el.textContent = initials || '?';
@@ -2807,6 +2799,7 @@ function handleFetchError(e, fallback){
         el.textContent = initials || '?';
       }
     }
+    /** Convert from user. */
     function fromUser(u) {
       var name = (u && (u.name || u.full_name || u.username || u.email)) || '';
       var parts = name.trim().split(/\s+/).filter(Boolean);
@@ -2827,39 +2820,42 @@ function handleFetchError(e, fallback){
       var token = localStorage.getItem('more_api_token');
       if (token) {
         fetch('/auth/me', { headers: { Authorization: 'Bearer ' + token } })
-          .then(function (r) { return r.ok ? r.json() : null; })
-          .then(function (data) {
+          .then(/** Choose the value for the matching condition. */ function (r) { return r.ok ? r.json() : null; })
+          .then(/** Continue the app.html workflow after completion. Updates browser storage. */ function (data) {
             if (!data) return;
             var user = data.user || data;
             try { localStorage.setItem('more_user', JSON.stringify(user)); } catch (e) {}
             fromUser(user);
           })
-          .catch(function () {});
+          .catch(/** Ignore this rejected optional operation. */ function () {});
       }
     } catch (e) {}
   })();
 })();
 
 // ── TEMPLATES PANEL ──
-(function () {
+(/** Initialize the app.html module in its private scope. */ function () {
+  /** Read api. Returns the value selected by the condition. */
   function getAPI() {
     var h = window.location.hostname;
     if (h === 'localhost' || h === '127.0.0.1') return 'http://localhost:3001';
     var m = document.querySelector('meta[name="more-api"]');
     return m ? m.content : 'http://localhost:3001';
   }
+  /** Read token. */
   function getToken() { return localStorage.getItem('more_api_token') || ''; }
 
   // Category pill switching
-  document.querySelectorAll('.tpl-cat-pill').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      document.querySelectorAll('.tpl-cat-pill').forEach(function (b) { b.classList.remove('active'); });
+  document.querySelectorAll('.tpl-cat-pill').forEach(/** Apply btn.addEventListener to this entry. */ function (btn) {
+    btn.addEventListener('click', /** Handle click for btn; run document.querySelectorAll and btn.classList.add. */ function () {
+      document.querySelectorAll('.tpl-cat-pill').forEach(/** Apply b.classList.remove to this entry. */ function (b) { b.classList.remove('active'); });
       btn.classList.add('active');
       loadTemplates(btn.dataset.cat);
     });
   });
 
   // Build a template card element
+  /** Create card. Returns card. */
   function makeCard(tpl) {
     var card = document.createElement('div');
     card.className = 'tpl-card';
@@ -2882,19 +2878,20 @@ function handleFetchError(e, fallback){
         '</div>' +
       '</div>';
     card.draggable = true;
-    card.addEventListener('dragstart', function (e) {
+    card.addEventListener('dragstart', /** Handle dragstart for card; run e.dataTransfer.setData. */ function (e) {
       e.dataTransfer.effectAllowed = 'copy';
       e.dataTransfer.setData('application/x-more-template', JSON.stringify(tpl));
       // Fallback text/plain so drop targets that don't know our type still see *something*.
       e.dataTransfer.setData('text/plain', tpl.name || 'Template');
     });
-    card.addEventListener('click', function (e) {
+    card.addEventListener('click', /** Handle click for card; run window.TemplateChoicePopover.show and window.Templates.use. */ function (e) {
+      if (tpl.format === 'native' && window.Templates) { window.Templates.use(tpl); return; }
       if (typeof window.TemplateChoicePopover !== 'undefined') {
         window.TemplateChoicePopover.show({
           tpl,
           x: e.clientX,
           y: e.clientY,
-          onEdit: function (t) {
+          onEdit: /** Handle edit. */ function (t) {
             if (typeof window.Templates !== 'undefined' && window.Templates.use) {
               window.Templates.use(t);
             } else {
@@ -2912,6 +2909,7 @@ function handleFetchError(e, fallback){
   }
 
   // Build a community item element
+  /** Create community item. Returns item. */
   function makeCommunityItem(tpl) {
     var item = document.createElement('div');
     item.className = 'tpl-community-item';
@@ -2926,7 +2924,7 @@ function handleFetchError(e, fallback){
         '<div class="tpl-community-meta">by ' + (tpl.author || 'Community') + (tpl.likes ? ' · ♥ ' + tpl.likes : '') + '</div>' +
       '</div>' +
       '<button class="tpl-use-btn">Use template</button>';
-    item.querySelector('.tpl-use-btn').addEventListener('click', function (e) {
+    item.querySelector('.tpl-use-btn').addEventListener('click', /** Handle click for item.querySelector; run e.stopPropagation and window.Templates.use. */ function (e) {
       e.stopPropagation();
       if (typeof window.Templates !== 'undefined' && window.Templates.use) {
         window.Templates.use(tpl);
@@ -2935,13 +2933,14 @@ function handleFetchError(e, fallback){
     return item;
   }
 
+  /** Render templates. */
   function renderTemplates(data) {
     // API returns { templates: [...] } — split into featured (popular) and rest (community)
     var all = (data && Array.isArray(data.templates)) ? data.templates
             : (data && data.popular) ? data.popular.concat((data.community)||[])
             : (Array.isArray(data) ? data : []);
-    var popular   = all.filter(function(t){ return t.featured; });
-    var community = all.filter(function(t){ return !t.featured; });
+    var popular   = all.filter(/** Select t.featured. */ function(t){ return t.featured; });
+    var community = all.filter(/** Exclude t.featured. */ function(t){ return !t.featured; });
     // If nothing featured, show everything as popular
     if (!popular.length && community.length) { popular = all; community = []; }
 
@@ -2954,7 +2953,7 @@ function handleFetchError(e, fallback){
       popularGrid.innerHTML = '';
       if (popular.length) {
         if (emptyPop) emptyPop.style.display = 'none';
-        popular.forEach(function (tpl) { popularGrid.appendChild(makeCard(tpl)); });
+        popular.forEach(/** Apply popularGrid.appendChild and makeCard to this entry. */ function (tpl) { popularGrid.appendChild(makeCard(tpl)); });
       } else {
         if (emptyPop) { emptyPop.style.display = ''; popularGrid.appendChild(emptyPop); }
       }
@@ -2964,7 +2963,7 @@ function handleFetchError(e, fallback){
       communityList.innerHTML = '';
       if (community.length) {
         if (emptyCom) emptyCom.style.display = 'none';
-        community.forEach(function (tpl) { communityList.appendChild(makeCommunityItem(tpl)); });
+        community.forEach(/** Apply communityList.appendChild and makeCommunityItem to this entry. */ function (tpl) { communityList.appendChild(makeCommunityItem(tpl)); });
       } else {
         if (emptyCom) { emptyCom.style.display = ''; communityList.appendChild(emptyCom); }
       }
@@ -2973,6 +2972,7 @@ function handleFetchError(e, fallback){
     if (typeof lucide !== 'undefined') lucide.createIcons();
   }
 
+  /** Load templates. Performs a network request and writes the HTTP response. */
   async function loadTemplates(cat) {
     cat = cat || 'for-you';
     var popularGrid = document.getElementById('tpl-grid-popular');
@@ -2984,7 +2984,8 @@ function handleFetchError(e, fallback){
       if (communityGrid) communityGrid.innerHTML = LoadingUI.communityRows(3);
     }
     try {
-      var res = await fetch(getAPI() + '/templates?category=' + encodeURIComponent(cat), {
+      var query = cat.indexOf('search&q=') === 0 ? 'q=' + cat.slice(9) : 'category=' + encodeURIComponent(cat);
+      var res = await fetch(getAPI() + '/templates?' + query, {
         headers: { Authorization: 'Bearer ' + getToken() }
       });
       if (!res.ok) throw new Error('Status ' + res.status);
@@ -2997,9 +2998,11 @@ function handleFetchError(e, fallback){
   }
 
   // View all → full template library page
+  /** Compute go to template library. May navigate the current page. */
   function goToTemplateLibrary() {
     window.location.href = 'templates.html';
   }
+  /** Compute go to community library. May navigate the current page. */
   function goToCommunityLibrary() {
     window.location.href = 'community.html';
   }
@@ -3011,7 +3014,7 @@ function handleFetchError(e, fallback){
   if (exploreBtn) exploreBtn.addEventListener('click', goToCommunityLibrary);
 
   // Initial load
-  document.addEventListener('DOMContentLoaded', function () {
+  document.addEventListener('DOMContentLoaded', /** Handle DOMContentLoaded for document; run loadTemplates. */ function () {
     loadTemplates('for-you');
   });
 
@@ -3019,9 +3022,9 @@ function handleFetchError(e, fallback){
   var searchInput = document.getElementById('tpl-search-input');
   var searchTimer;
   if (searchInput) {
-    searchInput.addEventListener('input', function () {
+    searchInput.addEventListener('input', /** Handle input for searchInput; run clearTimeout and setTimeout. */ function () {
       clearTimeout(searchTimer);
-      searchTimer = setTimeout(function () {
+      searchTimer = setTimeout(/** Defer loadTemplates and encodeURIComponent until this scheduled callback. */ function () {
         var q = searchInput.value.trim();
         if (!q) { loadTemplates('for-you'); return; }
         loadTemplates('search&q=' + encodeURIComponent(q));
@@ -3029,24 +3032,12 @@ function handleFetchError(e, fallback){
     });
   }
 
-  // AI button → trigger AI panel if available
-  var aiBtn = document.getElementById('btn-tpl-try-ai');
-  if (aiBtn) {
-    aiBtn.addEventListener('click', function () {
-      if (typeof LazyLoader !== 'undefined') {
-        LazyLoader.ai().then(function (ai) { ai?.toggleAssistant?.(); });
-        return;
-      }
-      var aiToggle = document.getElementById('btn-ai') || document.querySelector('[data-panel="ai"]');
-      if (aiToggle) aiToggle.click();
-    });
-  }
 })();
 
 // ── Watch for sign-out from any tab/page ──
 // Only react to storage events from OTHER tabs (same-tab removals go through
 // ApiBridge.logout which handles the redirect itself).
-window.addEventListener('storage', function(e) {
+window.addEventListener('storage', /** Handle storage for window; update window.location.href. May navigate the current page. */ function(e) {
   if (e.key === 'more_api_token' && !e.newValue) {
     window.location.href = 'login.html';
   }
@@ -3057,7 +3048,7 @@ window.addEventListener('storage', function(e) {
 // even when the token in localStorage is perfectly valid.
 var _authGuardStart = Date.now();
 var _AUTH_GRACE_MS  = 6000; // must be > api-bridge retry delay (2s) + auth.me() timeout
-setInterval(function() {
+setInterval(/** Defer Date.now and localStorage.getItem until this scheduled callback. May navigate the current page. */ function() {
   if (Date.now() - _authGuardStart < _AUTH_GRACE_MS) return; // still in grace period
   if (window.ApiBridge && window.ApiBridge.ready && !localStorage.getItem('more_api_token')) {
     window.location.href = 'login.html';
@@ -3066,7 +3057,7 @@ setInterval(function() {
 </script>
 <script>
 // ── Auto-open settings modal when redirected from team page ──
-(function () {
+(/** Initialize the app.html module in its private scope. May navigate the current page. */ function () {
   if (new URLSearchParams(location.search).get('openSettings')) {
     // Redirect to dedicated settings page instead of modal
     const _sp = new URLSearchParams(location.search).get('openSettings');
@@ -3080,15 +3071,18 @@ setInterval(function() {
    SHARE MODAL — More Design Tool
    Handles: share links, team sharing, people/invite management
 ═══════════════════════════════════════════════════════════════════ */
-(function () {
+(/** Initialize the app.html module in its private scope. */ function () {
   'use strict';
 
   // ── Helpers ──────────────────────────────────────────────────────
+  /** Read token. */
   function getToken() { return localStorage.getItem('more_api_token') || ''; }
+  /** Read base. */
   function getBase() {
     try { return window._more_API_BASE || localStorage.getItem("more_api_base") || "http://localhost:3001"; }
     catch(e) { return "http://localhost:3001"; }
   }
+  /** Read file id. */
   function getFileId() {
     try {
       return window.ApiBridge?.fileId
@@ -3104,46 +3098,51 @@ setInterval(function() {
           || null;
     }
   }
+  /** Compute auth headers. Returns an object containing Authorization, Content-Type. */
   function authHeaders() {
     return { 'Authorization': 'Bearer ' + getToken(), 'Content-Type': 'application/json' };
   }
+  /** Compute api fetch. Returns the result of res.json. Performs a network request and writes the HTTP response. */
   async function apiFetch(method, path, body) {
     const opts = { method, headers: authHeaders(), credentials: 'include' };
     if (body !== undefined) opts.body = JSON.stringify(body);
     const res = await fetch(getBase() + path, opts);
     if (!res.ok) {
-      const e = await res.json().catch(() => ({ error: res.statusText }));
+      const e = await res.json().catch(/** Handle a rejected api fetch operation. */ () => ({ error: res.statusText }));
       throw new Error(e.error || 'API error');
     }
     return res.json();
   }
+  /** Show msg. */
   function showMsg(msg, ok = true) {
     const el = document.getElementById('share-status-msg');
     if (!el) return;
     el.textContent = msg;
     el.style.color = ok ? 'var(--success)' : 'var(--danger, #DC2626)';
-    setTimeout(() => { el.textContent = ''; }, 3500);
+    setTimeout(/** Defer show msg work until this scheduled callback. */ () => { el.textContent = ''; }, 3500);
   }
+  /** Compute avatar. */
   function avatar(name, email) {
     const initials = (name || email || '?').slice(0,2).toUpperCase();
-    const hue = [...(email||name||'')].reduce((a,c) => a + c.charCodeAt(0), 0) % 360;
+    const hue = [...(email||name||'')].reduce(/** Combine a and c.char code at. */ (a,c) => a + c.charCodeAt(0), 0) % 360;
     return `<div style="width:32px;height:32px;border-radius:50%;background:hsl(${hue},55%,55%);
       display:flex;align-items:center;justify-content:center;font-size:11px;
       font-weight:600;color:#fff;flex-shrink:0;">${initials}</div>`;
   }
+  /** Compute role label. */
   function roleLabel(r) {
     return { view:'Can view', comment:'Can comment', edit:'Can edit', owner:'Owner', admin:'Admin', member:'Member' }[r] || r;
   }
 
   // ── Tab switching ─────────────────────────────────────────────────
-  document.querySelectorAll('.share-tab').forEach(btn => {
-    btn.addEventListener('click', function() {
-      document.querySelectorAll('.share-tab').forEach(b => {
+  document.querySelectorAll('.share-tab').forEach(/** Apply btn.addEventListener to this entry. */ btn => {
+    btn.addEventListener('click', /** Handle click for btn; run document.querySelectorAll and this.classList.add. */ function() {
+      document.querySelectorAll('.share-tab').forEach(/** Update b.style.borderBottomColor, b.style.color from document.querySelectorAll. */ b => {
         b.style.borderBottomColor = 'transparent';
         b.style.color = 'var(--text-secondary)';
         b.classList.remove('active');
       });
-      document.querySelectorAll('.share-tab-panel').forEach(p => p.style.display = 'none');
+      document.querySelectorAll('.share-tab-panel').forEach(/** Update p.style.display from document.querySelectorAll. */ p => p.style.display = 'none');
       this.style.borderBottomColor = 'var(--accent)';
       this.style.color = 'var(--accent)';
       this.classList.add('active');
@@ -3155,17 +3154,18 @@ setInterval(function() {
   });
 
   // ── Open / close ──────────────────────────────────────────────────
+  /** Open share modal. */
   function openShareModal() {
     const modal = document.getElementById('share-modal');
     if (!modal) return;
     modal.classList.remove('hidden');
     // Reset to link tab
-    document.querySelectorAll('.share-tab').forEach(b => {
+    document.querySelectorAll('.share-tab').forEach(/** Update b.style.borderBottomColor, b.style.color from document.querySelectorAll. */ b => {
       b.style.borderBottomColor = 'transparent';
       b.style.color = 'var(--text-secondary)';
       b.classList.remove('active');
     });
-    document.querySelectorAll('.share-tab-panel').forEach(p => p.style.display = 'none');
+    document.querySelectorAll('.share-tab-panel').forEach(/** Update p.style.display from document.querySelectorAll. */ p => p.style.display = 'none');
     const firstTab = document.querySelector('.share-tab[data-tab="link"]');
     if (firstTab) { firstTab.style.borderBottomColor='var(--accent)'; firstTab.style.color='var(--accent)'; firstTab.classList.add('active'); }
     const linkPanel = document.getElementById('share-tab-link');
@@ -3173,6 +3173,7 @@ setInterval(function() {
     loadLinkTab();
     if (typeof lucide !== 'undefined') lucide.createIcons();
   }
+  /** Close share modal. */
   function closeShareModal() {
     const modal = document.getElementById('share-modal');
     if (modal) modal.classList.add('hidden');
@@ -3189,7 +3190,7 @@ setInterval(function() {
   // Wire footer Close button — only closes when no async action is in-flight
   const btnCloseFooter = document.getElementById('btn-close-share-footer');
   if (btnCloseFooter) {
-    btnCloseFooter.addEventListener('click', function() {
+    btnCloseFooter.addEventListener('click', /** Handle click for btnCloseFooter; run document.getElementById and closeShareModal. */ function() {
       // If an invite or share is being sent, the button will be disabled; otherwise close.
       const sending = document.getElementById('btn-send-invite')?.disabled
                    || document.getElementById('btn-copy-share-link')?.disabled;
@@ -3201,18 +3202,22 @@ setInterval(function() {
   // (intentionally removed to prevent accidental dismissal)
 
   // ── Helper: map UI access values to backend role values ──────────
+  /** Convert to role. Returns the value selected by the condition. */
   function toRole(access) {
     // Backend only accepts 'viewer' or 'editor'
     return access === 'edit' ? 'editor' : 'viewer';
   }
+  /** Convert from role. Returns the value selected by the condition. */
   function fromRole(role) {
     return role === 'editor' ? 'edit' : 'view';
   }
+  /** Compute role label from backend. Returns the value selected by the condition. */
   function roleLabelFromBackend(role) {
     return role === 'editor' ? 'Can edit' : 'Can view';
   }
 
   // ── TAB: Share link ───────────────────────────────────────────────
+  /** Load link tab. */
   async function loadLinkTab() {
     const fileId = getFileId();
     const linkInput = document.getElementById('share-link-input');
@@ -3233,13 +3238,14 @@ setInterval(function() {
     }
   }
 
+  /** Render share links. */
   function renderShareLinks(shares, container) {
     if (!container) return;
     if (!shares.length) {
       container.innerHTML = '<div style="font-size:12px;color:var(--text-tertiary);">No active links yet. Generate one above.</div>';
       return;
     }
-    container.innerHTML = shares.map(s => {
+    container.innerHTML = shares.map(/** Build the formatted text. */ s => {
       // Backend provides s.url directly, or we build from token
       const url = s.url || `${location.origin}${location.pathname.replace('app.html','shared.html')}?token=${encodeURIComponent(s.token||s.id)}`;
       const icon = s.role === 'editor' ? 'pencil' : 'eye';
@@ -3262,7 +3268,7 @@ setInterval(function() {
   // Generate / copy link button
   const btnCopy = document.getElementById('btn-copy-share-link');
   if (btnCopy) {
-    btnCopy.addEventListener('click', async function() {
+    btnCopy.addEventListener('click', /** Handle click for btnCopy; run getFileId and showMsg. */ async function() {
       const fileId = getFileId();
       if (!fileId) { showMsg('No file found — make sure you are signed in and the file is saved.', false); return; }
       const accessVal = document.getElementById('share-link-access')?.value || 'view';
@@ -3275,7 +3281,7 @@ setInterval(function() {
         const url = share.url || `${location.origin}${location.pathname.replace('app.html','shared.html')}?token=${encodeURIComponent(share.token||share.id)}`;
         const linkInput = document.getElementById('share-link-input');
         if (linkInput) linkInput.value = url;
-        await navigator.clipboard.writeText(url).catch(() => {});
+        await navigator.clipboard.writeText(url).catch(/** Ignore this rejected optional operation. */ () => {});
         showMsg('Link copied to clipboard!');
         loadLinkTab();
       } catch(e) {
@@ -3292,12 +3298,13 @@ setInterval(function() {
   const expiryCheck = document.getElementById('share-link-expiry');
   const expiryDate  = document.getElementById('share-link-expiry-date');
   if (expiryCheck && expiryDate) {
-    expiryCheck.addEventListener('change', function() {
+    expiryCheck.addEventListener('change', /** Handle change for expiryCheck; update expiryDate.style.display. */ function() {
       expiryDate.style.display = this.checked ? 'block' : 'none';
     });
   }
 
   // ── TAB: Share with team ──────────────────────────────────────────
+  /** Load team share tab. */
   async function loadTeamShareTab() {
     const fileId  = getFileId();
     const listEl  = document.getElementById('team-share-list');
@@ -3319,7 +3326,7 @@ setInterval(function() {
       listEl.style.display = 'flex';
       if (emptyEl) emptyEl.style.display = 'none';
 
-      listEl.innerHTML = arr.map(team => {
+      listEl.innerHTML = arr.map(/** Build the formatted text. */ team => {
         const tid = team.id || team.team_id;
         const memberCount = team.member_count || (team.members && team.members.length) || '—';
         const slug = team.slug || '';
@@ -3340,8 +3347,8 @@ setInterval(function() {
       }).join('');
 
       // Bind share buttons
-      listEl.querySelectorAll('[data-share-team]').forEach(btn => {
-        btn.addEventListener('click', async function() {
+      listEl.querySelectorAll('[data-share-team]').forEach(/** Apply btn.addEventListener to this entry. */ btn => {
+        btn.addEventListener('click', /** Handle click for btn; run getFileId and showMsg. */ async function() {
           const tid = this.dataset.shareTeam;
           const fid = getFileId();
           if (!fid) { showMsg('No file found — make sure you are signed in and the file is saved.', false); return; }
@@ -3352,7 +3359,7 @@ setInterval(function() {
             this.textContent = 'Shared';
             this.style.background = 'var(--success)';
             showMsg('File shared with team!');
-            setTimeout(() => {
+            setTimeout(/** Defer load team share tab work until this scheduled callback. */ () => {
               this.textContent = 'Share'; this.style.background = '';
               this.disabled = false; this.style.cursor = 'pointer';
             }, 3000);
@@ -3362,7 +3369,7 @@ setInterval(function() {
               this.textContent = 'Already shared';
               this.style.background = 'var(--success)';
               showMsg('File is already shared with this team.');
-              setTimeout(() => {
+              setTimeout(/** Defer load team share tab work until this scheduled callback. */ () => {
                 this.textContent = 'Share'; this.style.background = '';
                 this.disabled = false; this.style.cursor = 'pointer';
               }, 3000);
@@ -3381,6 +3388,7 @@ setInterval(function() {
   }
 
   // ── TAB: People ────────────────────────────────────────────────────
+  /** Load people tab. */
   async function loadPeopleTab() {
     const fileId = getFileId();
     const listEl = document.getElementById('share-people-list');
@@ -3402,13 +3410,14 @@ setInterval(function() {
     }
   }
 
+  /** Render people list. */
   function renderPeopleList(people, container) {
     if (!container) return;
     if (!people.length) {
       container.innerHTML = '<div style="font-size:12px;color:var(--text-tertiary);padding:8px 0;">No share links yet.</div>';
       return;
     }
-    container.innerHTML = people.map(p => {
+    container.innerHTML = people.map(/** Build the formatted text. */ p => {
       const role  = p.role || 'viewer';
       const label = p.label || '';
       const url   = p.url || '';
@@ -3432,7 +3441,7 @@ setInterval(function() {
   // so we create a viewer share link and show it as a copyable invite
   const btnInvite = document.getElementById('btn-send-invite');
   if (btnInvite) {
-    btnInvite.addEventListener('click', async function() {
+    btnInvite.addEventListener('click', /** Handle click for btnInvite; run document.getElementById and showMsg. */ async function() {
       const emailInput = document.getElementById('share-invite-email');
       const roleSelect = document.getElementById('share-invite-role');
       const email = emailInput?.value?.trim();
@@ -3458,7 +3467,7 @@ setInterval(function() {
   }
 
   // Enter key on email input
-  document.getElementById('share-invite-email')?.addEventListener('keydown', function(e) {
+  document.getElementById('share-invite-email')?.addEventListener('keydown', /** Handle keydown for document.getElementById; run document.getElementById. */ function(e) {
     if (e.key === 'Enter') document.getElementById('btn-send-invite')?.click();
   });
 
@@ -3468,7 +3477,7 @@ setInterval(function() {
     close: closeShareModal,
     msg: showMsg,
 
-    revokeLink: async function(shareId) {
+    revokeLink: /** Revoke link. */ async function(shareId) {
       const fileId = getFileId();
       if (!fileId) return;
       if (!await MoreDialog.confirm('Revoke this share? Anyone using it will lose access.')) return;
@@ -3485,7 +3494,7 @@ setInterval(function() {
   };
 
   // Keyboard: Escape closes modal
-  document.addEventListener('keydown', function(e) {
+  document.addEventListener('keydown', /** Handle keydown for document; run document.getElementById and modal.classList.contains. */ function(e) {
     if (e.key === 'Escape') {
       const modal = document.getElementById('share-modal');
       if (modal && !modal.classList.contains('hidden')) closeShareModal();
@@ -3499,7 +3508,8 @@ setInterval(function() {
 // ── LUCIDE DEFERRED INIT ──
 // Because lucide is loaded with defer, createIcons() must run after DOMContentLoaded.
 // This ensures icons render even when lucide resolves after inline scripts have run.
-(function() {
+(/** Initialize the app.html module in its private scope. */ function() {
+  /** Initialize lucide. */
   function initLucide() {
     if (typeof lucide !== 'undefined') lucide.createIcons();
   }
@@ -3516,14 +3526,15 @@ setInterval(function() {
 <script>
 // ── SECONDARY TOOLBAR WIRING ──
 // Delegates stb-* button clicks to the original canvas-toolbar buttons
-(function() {
+(/** Initialize the app.html module in its private scope. */ function() {
+  /** Compute delegate. */
   function delegate(stbId, origId) {
     var stb = document.getElementById(stbId);
     var orig = document.getElementById(origId);
     if (!stb || !orig) return;
-    stb.addEventListener('click', function() { orig.click(); });
+    stb.addEventListener('click', /** Handle click for stb; run orig.click. */ function() { orig.click(); });
     // Mirror active/aria state if original gets updated
-    var mo = new MutationObserver(function() {
+    var mo = new MutationObserver(/** Complete MutationObserver; run stb.classList.toggle and orig.classList.contains. */ function() {
       stb.classList.toggle('active', orig.classList.contains('active'));
       var p = orig.getAttribute('aria-pressed');
       if (p !== null) stb.setAttribute('aria-pressed', p);
@@ -3543,7 +3554,7 @@ setInterval(function() {
   var origLabel = document.getElementById('zoom-label');
   var stbLabel  = document.getElementById('stb-zoom-label');
   if (origLabel && stbLabel) {
-    var labelObs = new MutationObserver(function() {
+    var labelObs = new MutationObserver(/** Complete MutationObserver. */ function() {
       stbLabel.textContent = origLabel.textContent;
     });
     labelObs.observe(origLabel, { childList: true, characterData: true, subtree: true });
@@ -3553,7 +3564,7 @@ setInterval(function() {
   var stbZoom = document.getElementById('stb-zoom-display');
   var origZoom = document.getElementById('zoom-display');
   if (stbZoom && origZoom) {
-    stbZoom.addEventListener('click', function() { origZoom.click(); });
+    stbZoom.addEventListener('click', /** Handle click for stbZoom; run origZoom.click. */ function() { origZoom.click(); });
   }
 
   // Frame preset: sync stb-frame-preset <-> frame-preset
@@ -3561,11 +3572,11 @@ setInterval(function() {
   var origFrame = document.getElementById('frame-preset');
   if (stbFrame && origFrame) {
     stbFrame.value = origFrame.value;
-    stbFrame.addEventListener('change', function() {
+    stbFrame.addEventListener('change', /** Handle change for stbFrame; run origFrame.dispatchEvent and Event. */ function() {
       origFrame.value = stbFrame.value;
       origFrame.dispatchEvent(new Event('change', { bubbles: true }));
     });
-    origFrame.addEventListener('change', function() {
+    origFrame.addEventListener('change', /** Handle change for origFrame; update stbFrame.value. */ function() {
       stbFrame.value = origFrame.value;
     });
   }
@@ -3574,7 +3585,7 @@ setInterval(function() {
   var origLive = document.getElementById('live-sync');
   var stbLive  = document.getElementById('stb-live-sync');
   if (origLive && stbLive) {
-    var liveMo = new MutationObserver(function() {
+    var liveMo = new MutationObserver(/** Complete MutationObserver; run stbLive.querySelector and origLive.querySelector. */ function() {
       stbLive.style.color = origLive.style.color || '';
       var dot = stbLive.querySelector('.stb-live-dot');
       var origDot = origLive.querySelector('.live-dot');
@@ -3594,10 +3605,12 @@ setInterval(function() {
    PROFILE DROPDOWN — rail-avatar-btn
    Wires up the bottom-of-rail avatar button to open a profile menu.
 ═══════════════════════════════════════════════════════════════════ */
-(function () {
+(/** Initialize the app.html module in its private scope. */ function () {
   'use strict';
 
+  /** Read token. */
   function getToken() { return localStorage.getItem('more_api_token') || ''; }
+  /** Read base. */
   function getBase() {
     try { return window._more_API_BASE || localStorage.getItem('more_api_base') || 'http://localhost:3001'; }
     catch(e) { return 'http://localhost:3001'; }
@@ -3611,6 +3624,7 @@ setInterval(function() {
 
   if (!avatarBtn || !profileDd) return;
 
+  /** Apply avatar face. */
   function applyAvatarFace(el, initials, avatarUrl) {
     if (!el) return;
     el.innerHTML = '';
@@ -3620,7 +3634,7 @@ setInterval(function() {
       img.src = avatarUrl;
       img.alt = '';
       img.style.cssText = 'width:100%;height:100%;border-radius:50%;object-fit:cover;display:block;';
-      img.onerror = function () {
+      img.onerror = /** Compute img.onerror. */ function () {
         el.innerHTML = '';
         el.style.background = '';
         el.textContent = initials || '?';
@@ -3632,6 +3646,7 @@ setInterval(function() {
     }
   }
 
+  /** Compute initials from. */
   function initialsFrom(u) {
     const display = (u && (u.full_name || u.name || u.username || u.email)) || 'User';
     const parts = display.trim().split(/\s+/).filter(Boolean);
@@ -3639,7 +3654,9 @@ setInterval(function() {
   }
 
   // Populate user info from API or localStorage
+  /** Compute populate profile header. Performs a network request. */
   function populateProfileHeader() {
+    /** Paint u. */
     function paint(u) {
       const display = (u && (u.full_name || u.name || u.username || u.email)) || 'User';
       const initials = initialsFrom(u);
@@ -3660,25 +3677,27 @@ setInterval(function() {
     if (!token) return;
     fetch('/auth/me', {
       headers: { 'Authorization': 'Bearer ' + token }
-    }).then(r => r.ok ? r.json() : null).then(data => {
+    }).then(/** Choose the value for the matching condition. */ r => r.ok ? r.json() : null).then(/** Continue the populate profile header workflow after completion. Updates browser storage. */ data => {
       if (!data) return;
       const user = data.user || data;
       try { localStorage.setItem('more_user', JSON.stringify(user)); } catch(e) {}
       paint(user);
-    }).catch(() => {});
+    }).catch(/** Ignore this rejected optional operation. */ () => {});
   }
 
+  /** Open profile dd. */
   function openProfileDd() {
     populateProfileHeader();
     profileDd.style.display = 'block';
     avatarBtn.setAttribute('aria-expanded', 'true');
   }
+  /** Close profile dd. */
   function closeProfileDd() {
     profileDd.style.display = 'none';
     avatarBtn.setAttribute('aria-expanded', 'false');
   }
 
-  avatarBtn.addEventListener('click', function (e) {
+  avatarBtn.addEventListener('click', /** Handle click for avatarBtn; run e.stopPropagation and document.getElementById. */ function (e) {
     e.stopPropagation();
     if (profileDd.style.display === 'none') {
       // Close preview dropdown if open
@@ -3696,7 +3715,7 @@ setInterval(function() {
   // Settings
   const settingsItem = document.getElementById('profile-drop-settings');
   if (settingsItem) {
-    settingsItem.addEventListener('click', function () {
+    settingsItem.addEventListener('click', /** Handle click for settingsItem; run closeProfileDd. May navigate the current page. */ function () {
       closeProfileDd();
       window.location.href = 'settings.html?panel=profile';
     });
@@ -3705,7 +3724,7 @@ setInterval(function() {
   // Edit profile
   const editProfileItem = document.getElementById('profile-drop-profile');
   if (editProfileItem) {
-    editProfileItem.addEventListener('click', function () {
+    editProfileItem.addEventListener('click', /** Handle click for editProfileItem; run closeProfileDd. May navigate the current page. */ function () {
       closeProfileDd();
       window.location.href = 'settings.html?panel=profile';
     });
@@ -3714,7 +3733,7 @@ setInterval(function() {
   // Sign out
   const signoutItem = document.getElementById('profile-drop-signout');
   if (signoutItem) {
-    signoutItem.addEventListener('click', function () {
+    signoutItem.addEventListener('click', /** Handle click for signoutItem; run closeProfileDd and localStorage.removeItem. Updates browser storage and may navigate the current page. */ function () {
       closeProfileDd();
       try { localStorage.removeItem('more_api_token'); } catch(e) {}
       try { localStorage.removeItem('more_user'); } catch(e) {}
@@ -3723,14 +3742,14 @@ setInterval(function() {
   }
 
   // Close on outside click
-  document.addEventListener('click', function (e) {
+  document.addEventListener('click', /** Handle click for document; run profileDd.contains and closeProfileDd. */ function (e) {
     if (!profileDd.contains(e.target) && e.target !== avatarBtn) {
       closeProfileDd();
     }
   });
 
   // Close on Escape
-  document.addEventListener('keydown', function (e) {
+  document.addEventListener('keydown', /** Handle keydown for document; run closeProfileDd. */ function (e) {
     if (e.key === 'Escape') closeProfileDd();
   });
 })();
@@ -3741,7 +3760,7 @@ setInterval(function() {
    PREVIEW DROPDOWN — btn-preview-chevron
    Adds "Preview" and "Open in browser" options to the preview button.
 ═══════════════════════════════════════════════════════════════════ */
-(function () {
+(/** Initialize the app.html module in its private scope. */ function () {
   'use strict';
 
   const chevronBtn  = document.getElementById('btn-preview-chevron');
@@ -3750,16 +3769,18 @@ setInterval(function() {
 
   if (!chevronBtn || !previewDd) return;
 
+  /** Close dd. */
   function closeDd() {
     previewDd.style.display = 'none';
     chevronBtn.setAttribute('aria-expanded', 'false');
   }
+  /** Open dd. */
   function openDd() {
     previewDd.style.display = 'block';
     chevronBtn.setAttribute('aria-expanded', 'true');
   }
 
-  chevronBtn.addEventListener('click', function (e) {
+  chevronBtn.addEventListener('click', /** Handle click for chevronBtn; run e.stopPropagation and document.getElementById. */ function (e) {
     e.stopPropagation();
     // treat empty-string display (reset) as closed, same as 'none'
     const isOpen = previewDd.style.display !== 'none' && previewDd.style.display !== '';
@@ -3776,7 +3797,7 @@ setInterval(function() {
   // "Preview" item — same as the main preview button
   const previewItem = document.getElementById('preview-drop-preview');
   if (previewItem) {
-    previewItem.addEventListener('click', function (e) {
+    previewItem.addEventListener('click', /** Handle click for previewItem; run e.stopPropagation and closeDd. */ function (e) {
       e.stopPropagation();
       closeDd();
       if (window.UI && typeof UI.handlePreview === 'function') {
@@ -3791,7 +3812,7 @@ setInterval(function() {
   // or fall back to opening the canvas-preview in a new blob tab.
   const browserItem = document.getElementById('preview-drop-browser');
   if (browserItem) {
-    browserItem.addEventListener('click', async function (e) {
+    browserItem.addEventListener('click', /** Handle click for browserItem; run e.stopPropagation and closeDd. */ async function (e) {
       e.stopPropagation();
       closeDd();
 
@@ -3815,7 +3836,7 @@ setInterval(function() {
           const blob = new Blob([full], { type: 'text/html' });
           const url  = URL.createObjectURL(blob);
           const tab  = window.open(url, '_blank');
-          if (tab) { setTimeout(() => URL.revokeObjectURL(url), 60000); }
+          if (tab) { setTimeout(/** Defer URL.revokeObjectURL until this scheduled callback. */ () => URL.revokeObjectURL(url), 60000); }
           else { await MoreDialog.alert('Pop-ups are blocked. Please allow pop-ups for this site.'); }
           return;
         }
@@ -3828,11 +3849,11 @@ setInterval(function() {
 
   // Close on outside click — use contains() for chevron so clicking its
   // child SVG/path doesn't accidentally re-close the just-opened dropdown.
-  document.addEventListener('click', function (e) {
+  document.addEventListener('click', /** Handle click for document; run previewDd.contains and chevronBtn.contains. */ function (e) {
     if (!previewDd.contains(e.target) && !chevronBtn.contains(e.target)) closeDd();
   });
 
-  document.addEventListener('keydown', function (e) {
+  document.addEventListener('keydown', /** Handle keydown for document; run closeDd. */ function (e) {
     if (e.key === 'Escape') closeDd();
   });
 })();

@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Signing you in — More</title>
-  <link rel="icon" type="image/svg+xml" href="/img/more-favicon.svg">
+  <title>More Signing you in</title>
+<link rel="icon" type="image/svg+xml" href="/img/more-favicon.svg?v=cube-2">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300&display=swap" rel="stylesheet">
 
@@ -265,14 +265,14 @@
 </head>
 <body>
 <div id="sv-boot-splash" class="sv-boot-splash" role="status" aria-live="polite" aria-label="Preparing More">
-  <span class="more-logo sv-logo more-logo--xl more-logo--pulse" aria-label="More"><img class="more-logo-mark" src="/img/more-logo.png" alt="" draggable="false"></span>
+  <span class="more-logo sv-logo more-logo--xl more-logo--pulse" aria-label="More"><img class="more-logo-mark" src="/img/more-logo.svg?v=cube-1" alt="" draggable="false"></span>
 </div>
 <div class="page">
   <div class="card">
 
     <!-- Logo -->
     <a class="logo" href="index.html" aria-label="more home">
-      <span class="more-logo sv-logo" aria-label="More"><img class="more-logo-mark" src="/img/more-logo.png" alt="" draggable="false"></span>
+      <span class="more-logo sv-logo" aria-label="More"><img class="more-logo-mark" src="/img/more-logo.svg?v=cube-1" alt="" draggable="false"></span>
     </a>
 
     <!-- State icon (changes per state) -->
@@ -297,18 +297,21 @@
   </div>
 </div>
 
+<script src="/js/more-api-base.js"></script>
 <script>
 // ── CONFIG (same pattern as index.html / dashboard.html) ──
-const API_BASE = (function(){
+const API_BASE = (/** Initialize the verify.html module in its private scope. */ function(){
+  if (typeof moreApiBase === 'function') return moreApiBase();
   const stored = localStorage.getItem('more_api_base');
   if (stored) return stored;
   const h = window.location.hostname;
   if (h === 'localhost' || h === '127.0.0.1') return 'http://localhost:3001';
   const meta = document.querySelector('meta[name="more-api"]');
-  return (meta && meta.content) ? meta.content : 'http://localhost:3001';
+  return (meta && meta.content) ? meta.content : window.location.origin;
 })();
 
 // ── ERROR PAGE HELPER ──
+/** Compute redirect error. May navigate the current page. */
 function redirectError(code){ window.location.href='error.html?code='+code; }
 
 // ── HELPERS ──
@@ -321,6 +324,7 @@ const fill   = document.getElementById('progress-fill');
 const fnote  = document.getElementById('footer-note');
 
 // Render an SVG icon inside the state circle
+/** Set icon. */
 function setIcon(type) {
   icon.className = `state-icon ${type}`;
   const icons = {
@@ -332,18 +336,20 @@ function setIcon(type) {
 }
 
 // Animate the redirect progress bar over `ms` milliseconds
+/** Start progress. */
 function startProgress(ms) {
   bar.classList.add('visible');
   // let layout flush before animating
-  requestAnimationFrame(() => {
+  requestAnimationFrame(/** Defer start progress work until this scheduled callback. */ () => {
     fill.style.transition = `width ${ms}ms linear`;
     fill.style.width = '100%';
   });
 }
 
 // Show action buttons
+/** Show buttons. */
 function showButtons(btns) {
-  btnRow.innerHTML = btns.map(b =>
+  btnRow.innerHTML = btns.map(/** Build the formatted text or build the formatted text. */ b =>
     b.href
       ? `<a href="${b.href}" class="btn ${b.cls || 'btn-primary'}">${b.label}</a>`
       : `<button class="btn ${b.cls || 'btn-ghost'}" onclick="${b.fn}">${b.label}</button>`
@@ -354,6 +360,7 @@ function showButtons(btns) {
 // ── POST-AUTH REDIRECT ────────────────────────────────────────────────────────
 // Checks for a ?redirect= param set by invite.html / shared.html before sign-in.
 // Only allows same-origin redirects to prevent open redirect attacks.
+/** Read post auth redirect. */
 function getPostAuthRedirect() {
   const raw = new URLSearchParams(window.location.search).get('redirect');
   if (!raw) return null;
@@ -366,21 +373,25 @@ function getPostAuthRedirect() {
 
 // ── STATE RENDERERS ──
 
+/** Compute go after sign in. Updates browser storage. */
 function goAfterSignIn(dest) {
   try { sessionStorage.setItem('more_preparing', '1'); } catch (e) {}
   if (window.moreBoot) moreBoot.show();
   window.location.replace(dest);
 }
 
+/** Show verify error. */
 function showVerifyError() {
   if (window.moreBoot) moreBoot.hide();
 }
 
+/** Show success. */
 function showSuccess(name) {
   const redirect = getPostAuthRedirect();
   goAfterSignIn(redirect || 'dashboard.html');
 }
 
+/** Show new user. Updates browser storage. */
 function showNewUser(name) {
   // New users always go through onboarding; stash redirect so onboarding can forward after
   const redirect = getPostAuthRedirect();
@@ -392,6 +403,7 @@ function showNewUser(name) {
   goAfterSignIn('onboarding.html');
 }
 
+/** Show expired. */
 function showExpired() {
   showVerifyError();
   setIcon('warning');
@@ -403,6 +415,7 @@ function showExpired() {
   fnote.innerHTML = 'Didn\'t get an email? Check your spam folder, or <a href="mailto:hello@more.app?subject=Magic link issue">contact support</a>.';
 }
 
+/** Show invalid. */
 function showInvalid() {
   showVerifyError();
   setIcon('error');
@@ -414,11 +427,13 @@ function showInvalid() {
   fnote.innerHTML = 'Need help? <a href="mailto:hello@more.app?subject=Verify page error">Contact support</a>.';
 }
 
+/** Show already logged in. */
 function showAlreadyLoggedIn(name) {
   const redirect = getPostAuthRedirect();
   goAfterSignIn(redirect || 'dashboard.html');
 }
 
+/** Show server error. */
 function showServerError() {
   showVerifyError();
   setIcon('error');
@@ -431,6 +446,7 @@ function showServerError() {
   fnote.innerHTML = 'If this keeps happening, <a href="mailto:hello@more.app">contact support</a>.';
 }
 
+/** Show no token. */
 function showNoToken() {
   showVerifyError();
   setIcon('warning');
@@ -443,7 +459,7 @@ function showNoToken() {
 }
 
 // ── MAIN VERIFY FLOW ──
-(async function verify() {
+(/** Verify the supplied value. Performs a network request and updates browser storage and writes the HTTP response. */ async function verify() {
   const params  = new URLSearchParams(window.location.search);
   const token   = params.get('auth_token');
   const via     = params.get('via'); // 'google' | 'magic' | undefined
@@ -518,7 +534,7 @@ function showNoToken() {
     }
 
     // 4xx responses — inspect error code
-    const err = await res.json().catch(() => ({}));
+    const err = await res.json().catch(/** Handle a rejected verify operation. */ () => ({}));
     if (res.status === 401 || err.code === 'TOKEN_EXPIRED') {
       showExpired();
     } else if (res.status === 400 || err.code === 'TOKEN_INVALID') {
@@ -540,13 +556,13 @@ function showNoToken() {
 // ── FALLBACK: if backend not yet set up, accept token directly
 //    (mirrors the inline callback in index.html so the app still works
 //     during early dev before /auth/verify endpoint exists)
-(function devFallback() {
+(/** Compute dev fallback. */ function devFallback() {
   const params = new URLSearchParams(window.location.search);
   const token  = params.get('auth_token');
   if (!token) return; // nothing to do; main flow handles it
 
   // If main flow can't reach server after 9s, accept token directly
-  window._devFallbackTimer = setTimeout(() => {
+  window._devFallbackTimer = setTimeout(/** Defer document.getElementById and localStorage.setItem until this scheduled callback. Updates browser storage. */ () => {
     // Only trigger if we haven't already navigated away
     if (document.getElementById('state-icon')?.classList.contains('loading')) {
       localStorage.setItem('more_api_token', token);

@@ -3,13 +3,15 @@
  * Copy production snippets, selection preview, multi-select code, power keys.
  * Differentiator: design → clipboard/browser/ZIP without leaving the canvas.
  */
-(function () {
+(/** Initialize the ship power module in its private scope. */ function () {
   'use strict';
 
+  /** Compute toast. */
   function toast(msg, isErr) {
     if (typeof UI !== 'undefined' && UI.showToast) UI.showToast(msg, isErr);
   }
 
+  /** Compute selected ids. Returns the value selected by the condition. */
   function selectedIds() {
     if (typeof State === 'undefined') return [];
     const ids = State.getSelectedIds ? State.getSelectedIds() : [];
@@ -18,27 +20,30 @@
     return one ? [one] : [];
   }
 
+  /** Compute all visible ids. Returns a derived array. */
   function allVisibleIds() {
     if (typeof State === 'undefined') return [];
     const order = State.getLayerOrder ? State.getLayerOrder() : [];
     const els = State.getAllElements ? State.getAllElements() : {};
-    return order.filter(function (id) {
+    return order.filter(/** Reuse el and exclude el.visible against false and exclude el. group child. */ function (id) {
       const el = els[id];
       return el && el.visible !== false && !el._groupChild;
     });
   }
 
+  /** Read raw. */
   function getRaw(lang, id) {
     if (typeof CodeGen === 'undefined' || !CodeGen.getRaw) return '';
     try { return CodeGen.getRaw(lang, id) || ''; } catch (_) { return ''; }
   }
 
+  /** Copy text. Returns a new Promise value. */
   function copyText(text) {
     if (!text) return Promise.reject(new Error('Nothing to copy'));
     if (navigator.clipboard && navigator.clipboard.writeText) {
       return navigator.clipboard.writeText(text);
     }
-    return new Promise(function (resolve, reject) {
+    return new Promise(/** Connect completion and rejection for the copy text promise. */ function (resolve, reject) {
       try {
         const ta = document.createElement('textarea');
         ta.value = text;
@@ -52,6 +57,7 @@
     });
   }
 
+  /** Download text. */
   function downloadText(filename, text, mime) {
     const blob = new Blob([text], { type: mime || 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -59,7 +65,7 @@
     a.href = url;
     a.download = filename;
     a.click();
-    setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+    setTimeout(/** Defer URL.revokeObjectURL until this scheduled callback. */ function () { URL.revokeObjectURL(url); }, 1500);
   }
 
   /** Self-contained HTML document for selection (or full page if none). */
@@ -85,7 +91,7 @@
     const cssBlocks = [];
     const htmlBlocks = [];
     const seenCss = {};
-    list.forEach(function (id) {
+    list.forEach(/** Update seenCss.css from list. */ function (id) {
       const css = getRaw('css', id);
       const html = getRaw('html', id);
       if (css && !seenCss[css]) {
@@ -100,8 +106,8 @@
     if (typeof MotionCompile !== 'undefined' && typeof State !== 'undefined') {
       const els = State.getAllElements ? State.getAllElements() : {};
       const subset = {};
-      list.forEach(function (id) { if (els[id]) subset[id] = els[id]; });
-      motionCss = MotionCompile.collectPageCSS(subset, function (el) {
+      list.forEach(/** Update subset.id from list. */ function (id) { if (els[id]) subset[id] = els[id]; });
+      motionCss = MotionCompile.collectPageCSS(subset, /** Complete MotionCompile.collectPageCSS; choose the value for the matching condition. */ function (el) {
         return (typeof CodeGen !== 'undefined' && CodeGen.elementClass)
           ? CodeGen.elementClass(el)
           : ('sv-' + (el.label || 'el'));
@@ -111,10 +117,10 @@
     const title = (typeof State !== 'undefined' && State.get('fileName')) || 'more export';
     const needsRuntime = typeof MotionCompile !== 'undefined'
       && MotionCompile.pageNeedsRuntime
-      && (function () {
+      && (/** Initialize the local buildShipHtml subtask immediately. */ function () {
         const els = State.getAllElements ? State.getAllElements() : {};
         const subset = {};
-        list.forEach(function (id) { if (els[id]) subset[id] = els[id]; });
+        list.forEach(/** Update subset.id from list. */ function (id) { if (els[id]) subset[id] = els[id]; });
         return MotionCompile.pageNeedsRuntime(subset);
       })();
 
@@ -140,12 +146,13 @@
     ].filter(Boolean).join('\n');
   }
 
+  /** Build selection css. Returns the result of parts.join. */
   function buildSelectionCss(ids) {
     let list = (ids && ids.length) ? ids.slice() : selectedIds();
     if (!list.length) list = allVisibleIds();
     const parts = [];
     const seen = {};
-    list.forEach(function (id) {
+    list.forEach(/** Update seen.css from list. */ function (id) {
       const css = getRaw('css', id);
       if (css && !seen[css]) {
         seen[css] = true;
@@ -155,8 +162,8 @@
     if (typeof MotionCompile !== 'undefined' && typeof State !== 'undefined') {
       const els = State.getAllElements ? State.getAllElements() : {};
       const subset = {};
-      list.forEach(function (id) { if (els[id]) subset[id] = els[id]; });
-      const motion = MotionCompile.collectPageCSS(subset, function (el) {
+      list.forEach(/** Update subset.id from list. */ function (id) { if (els[id]) subset[id] = els[id]; });
+      const motion = MotionCompile.collectPageCSS(subset, /** Complete MotionCompile.collectPageCSS; choose the value for the matching condition. */ function (el) {
         return (typeof CodeGen !== 'undefined' && CodeGen.elementClass)
           ? CodeGen.elementClass(el) : ('sv-' + (el.label || 'el'));
       });
@@ -165,14 +172,16 @@
     return parts.join('\n\n');
   }
 
+  /** Build selection react. Returns the result of list.map.filter.join. */
   function buildSelectionReact(ids) {
     const list = (ids && ids.length) ? ids : selectedIds();
     if (!list.length) return '';
-    return list.map(function (id) {
+    return list.map(/** Read raw. */ function (id) {
       return getRaw('react', id);
     }).filter(Boolean).join('\n\n');
   }
 
+  /** Copy ship html. */
   async function copyShipHtml(ids) {
     const html = buildShipHtml(ids);
     if (!html) { toast('Nothing to export', true); return false; }
@@ -182,6 +191,7 @@
     return true;
   }
 
+  /** Copy selection css. */
   async function copySelectionCss(ids) {
     const css = buildSelectionCss(ids);
     if (!css) { toast('No CSS for selection', true); return false; }
@@ -190,6 +200,7 @@
     return true;
   }
 
+  /** Copy selection react. */
   async function copySelectionReact(ids) {
     const jsx = buildSelectionReact(ids);
     if (!jsx) { toast('Select an element first', true); return false; }
@@ -198,16 +209,18 @@
     return true;
   }
 
+  /** Open ship preview. */
   function openShipPreview(ids) {
     const html = buildShipHtml(ids);
     if (!html) { toast('Nothing to preview', true); return; }
     const blob = new Blob([html], { type: 'text/html' });
     const url = URL.createObjectURL(blob);
     window.open(url, '_blank', 'noopener');
-    setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+    setTimeout(/** Defer URL.revokeObjectURL until this scheduled callback. */ function () { URL.revokeObjectURL(url); }, 60000);
     toast('Opened ship preview');
   }
 
+  /** Download ship html. */
   function downloadShipHtml(ids) {
     const html = buildShipHtml(ids);
     if (!html) { toast('Nothing to download', true); return; }
@@ -224,7 +237,7 @@
     if (typeof MotionPresets === 'undefined' || !MotionPresets.applyToElement) {
       toast('Motion unavailable', true); return;
     }
-    ids.forEach(function (id) { MotionPresets.applyToElement(id, presetId); });
+    ids.forEach(/** Apply MotionPresets.applyToElement to this entry. */ function (id) { MotionPresets.applyToElement(id, presetId); });
     if (typeof Canvas !== 'undefined') {
       Canvas.renderAll();
       if (Canvas.replayMotion) Canvas.replayMotion(ids);
@@ -232,6 +245,7 @@
     toast('Motion “' + presetId + '” → ' + ids.length + ' elements');
   }
 
+  /** Compute inject ui. */
   function injectUi() {
     // Preview dropdown extras
     const drop = document.getElementById('preview-dropdown');
@@ -241,6 +255,7 @@
       sep.style.cssText = 'height:1px;background:var(--border-subtle,#e5e5e0);margin:4px 0;';
       drop.appendChild(sep);
 
+      /** Add item. */
       function addItem(id, label, shortcut, fn) {
         const el = document.createElement('div');
         el.className = 'context-item';
@@ -249,23 +264,23 @@
         el.innerHTML = label + (shortcut
           ? '<span style="margin-left:auto;font-size:10px;color:var(--text-tertiary);">' + shortcut + '</span>'
           : '');
-        el.addEventListener('click', function () {
+        el.addEventListener('click', /** Handle click for el; run fn. */ function () {
           drop.style.display = 'none';
           fn();
         });
         drop.appendChild(el);
       }
 
-      addItem('ship-drop-copy-html', 'Copy ship HTML', 'Ctrl+Shift+C', function () {
-        copyShipHtml(selectedIds()).catch(function (e) { toast(e.message || 'Copy failed', true); });
+      addItem('ship-drop-copy-html', 'Copy ship HTML', 'Ctrl+Shift+C', /** Complete addItem; run copyShipHtml.catch and copyShipHtml. */ function () {
+        copyShipHtml(selectedIds()).catch(/** Handle a rejected inject ui operation; run toast. */ function (e) { toast(e.message || 'Copy failed', true); });
       });
-      addItem('ship-drop-copy-css', 'Copy selection CSS', 'Ctrl+Alt+C', function () {
-        copySelectionCss(selectedIds()).catch(function (e) { toast(e.message || 'Copy failed', true); });
+      addItem('ship-drop-copy-css', 'Copy selection CSS', 'Ctrl+Alt+C', /** Complete addItem; run copySelectionCss.catch and copySelectionCss. */ function () {
+        copySelectionCss(selectedIds()).catch(/** Handle a rejected inject ui operation; run toast. */ function (e) { toast(e.message || 'Copy failed', true); });
       });
-      addItem('ship-drop-preview-sel', 'Preview selection', '', function () {
+      addItem('ship-drop-preview-sel', 'Preview selection', '', /** Complete addItem; run openShipPreview and selectedIds. */ function () {
         openShipPreview(selectedIds());
       });
-      addItem('ship-drop-download', 'Download ship HTML', '', function () {
+      addItem('ship-drop-download', 'Download ship HTML', '', /** Complete addItem; run downloadShipHtml and selectedIds. */ function () {
         downloadShipHtml(selectedIds());
       });
     }
@@ -283,16 +298,16 @@
         '<button type="button" class="btn-secondary" id="ship-btn-motion" style="font-size:11px;padding:5px 8px;" title="Fade in up on selection">Batch fade-in</button>',
       ].join('');
       qc.appendChild(row);
-      document.getElementById('ship-btn-copy-html').addEventListener('click', function () {
-        copyShipHtml(selectedIds()).catch(function (e) { toast(e.message || 'Copy failed', true); });
+      document.getElementById('ship-btn-copy-html').addEventListener('click', /** Handle click for document.getElementById; run copyShipHtml.catch and copyShipHtml. */ function () {
+        copyShipHtml(selectedIds()).catch(/** Handle a rejected inject ui operation; run toast. */ function (e) { toast(e.message || 'Copy failed', true); });
       });
-      document.getElementById('ship-btn-copy-react').addEventListener('click', function () {
-        copySelectionReact(selectedIds()).catch(function (e) { toast(e.message || 'Copy failed', true); });
+      document.getElementById('ship-btn-copy-react').addEventListener('click', /** Handle click for document.getElementById; run copySelectionReact.catch and copySelectionReact. */ function () {
+        copySelectionReact(selectedIds()).catch(/** Handle a rejected inject ui operation; run toast. */ function (e) { toast(e.message || 'Copy failed', true); });
       });
-      document.getElementById('ship-btn-preview').addEventListener('click', function () {
+      document.getElementById('ship-btn-preview').addEventListener('click', /** Handle click for document.getElementById; run openShipPreview and selectedIds. */ function () {
         openShipPreview(selectedIds());
       });
-      document.getElementById('ship-btn-motion').addEventListener('click', function () {
+      document.getElementById('ship-btn-motion').addEventListener('click', /** Handle click for document.getElementById; run batchMotionPreset. */ function () {
         batchMotionPreset('fade-in-up');
       });
     }
@@ -306,13 +321,14 @@
       btn.className = 'btn-secondary';
       btn.style.cssText = 'width:100%;justify-content:center;margin-top:10px;padding:9px 12px;font-size:12px;';
       btn.textContent = 'Copy full page HTML to clipboard';
-      btn.addEventListener('click', function () {
-        copyShipHtml([]).catch(function (e) { toast(e.message || 'Copy failed', true); });
+      btn.addEventListener('click', /** Handle click for btn; run copyShipHtml.catch and copyShipHtml. */ function () {
+        copyShipHtml([]).catch(/** Handle a rejected inject ui operation; run toast. */ function (e) { toast(e.message || 'Copy failed', true); });
       });
       exportDl.appendChild(btn);
     }
   }
 
+  /** Handle keydown. */
   function onKeydown(e) {
     const mod = e.ctrlKey || e.metaKey;
     if (!mod) return;
@@ -323,13 +339,13 @@
     // Ctrl+Shift+C — copy ship HTML
     if (e.shiftKey && !e.altKey && (e.key === 'C' || e.key === 'c')) {
       e.preventDefault();
-      copyShipHtml(selectedIds()).catch(function (err) { toast(err.message || 'Copy failed', true); });
+      copyShipHtml(selectedIds()).catch(/** Handle a rejected on keydown operation; run toast. */ function (err) { toast(err.message || 'Copy failed', true); });
       return;
     }
     // Ctrl+Alt+C — copy CSS
     if (e.altKey && !e.shiftKey && (e.key === 'C' || e.key === 'c')) {
       e.preventDefault();
-      copySelectionCss(selectedIds()).catch(function (err) { toast(err.message || 'Copy failed', true); });
+      copySelectionCss(selectedIds()).catch(/** Handle a rejected on keydown operation; run toast. */ function (err) { toast(err.message || 'Copy failed', true); });
       return;
     }
     // Ctrl+Shift+B — open selection ship preview in browser
@@ -339,6 +355,7 @@
     }
   }
 
+  /** Initialize the supplied value. */
   function init() {
     injectUi();
     document.addEventListener('keydown', onKeydown);

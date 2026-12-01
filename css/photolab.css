@@ -283,3 +283,6 @@ body:not(.is-clip) .clip-only{display:none !important}
   .studio{grid-template-columns:68px 220px minmax(0,1fr) 250px;gap:8px;padding:8px}
   .search{max-width:240px}
 }
+
+/* PhotoLab is also an in-place feature of Studio and Webworks. */
+.pl-is-embedded .topbar .brand,.pl-is-embedded .app-nav,.pl-is-embedded .topbar .search{display:none}

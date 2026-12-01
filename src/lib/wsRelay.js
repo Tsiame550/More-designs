@@ -10,7 +10,7 @@
  *
  * Message types (from client):
  *   { type: 'join', fileId, token }
- *   { type: 'cursor' | 'delta' | 'megstudio-doc' | 'presence' | 'ping', ... }
+ *   { type: 'cursor' | 'delta' | 'studio-doc' | 'presence' | 'ping', ... }
  */
 
 'use strict';
@@ -28,7 +28,7 @@ const COLORS = [
 const BUS_CHANNEL = process.env.WS_REDIS_CHANNEL || 'more:ws';
 
 class WsRelay {
-  constructor() {
+  /** Function Object() { [native code] } the supplied value. */ constructor() {
     /** @type {Map<string, Map<string, { ws: WebSocket, name: string, color: string, userId: string }>>} */
     this.rooms = new Map();
     this.wss = null;
@@ -58,31 +58,31 @@ class WsRelay {
 
     this._redis = createClient({ url });
     this._redisSub = this._redis.duplicate();
-    this._redis.on('error', (err) => console.error('[WS] redis:', err.message));
-    this._redisSub.on('error', (err) => console.error('[WS] redis-sub:', err.message));
+    this._redis.on('error', /** Handle error for this._redis. */ (err) => console.error('[WS] redis:', err.message));
+    this._redisSub.on('error', /** Handle error for this._redisSub. */ (err) => console.error('[WS] redis-sub:', err.message));
 
     await this._redis.connect();
     await this._redisSub.connect();
-    await this._redisSub.subscribe(BUS_CHANNEL, (raw) => this._onBusMessage(raw));
+    await this._redisSub.subscribe(BUS_CHANNEL, /** Complete this._redisSub.subscribe; handle bus message. */ (raw) => this._onBusMessage(raw));
     this._busEnabled = true;
     console.log('[WS] Bus: Redis pub/sub on', BUS_CHANNEL);
   }
 
-  attach(server, { path = '/ws' } = {}) {
+  /** Attach server and input. */ attach(server, { path = '/ws' } = {}) {
     this.wss = new WebSocket.Server({ server, path });
 
-    this.wss.on('connection', (ws) => {
+    this.wss.on('connection', /** Handle connection for this.wss; run ws.on. */ (ws) => {
       ws._fileId = null;
       ws._userId = null;
       ws._alive = true;
 
-      ws.on('message', (raw) => {
+      ws.on('message', /** Handle message for ws; run ws.send and this._handleMessage.catch. */ (raw) => {
         let msg;
         try { msg = JSON.parse(raw); }
         catch {
           return ws.send(JSON.stringify({ type: 'error', message: 'Invalid JSON' }));
         }
-        this._handleMessage(ws, msg).catch((err) => {
+        this._handleMessage(ws, msg).catch(/** Handle a rejected ws relay operation; run ws.send. */ (err) => {
           console.error('[WS] message error:', err.message);
           try {
             ws.send(JSON.stringify({ type: 'error', message: 'Internal error' }));
@@ -90,14 +90,14 @@ class WsRelay {
         });
       });
 
-      ws.on('close', () => this._handleLeave(ws));
-      ws.on('error', () => this._handleLeave(ws));
-      ws.on('pong', () => { ws._alive = true; });
+      ws.on('close', /** Handle close for ws; run this._handleLeave. */ () => this._handleLeave(ws));
+      ws.on('error', /** Handle error for ws; run this._handleLeave. */ () => this._handleLeave(ws));
+      ws.on('pong', /** Handle pong for ws; update ws._alive. */ () => { ws._alive = true; });
     });
 
-    this._heartbeat = setInterval(() => {
+    this._heartbeat = setInterval(/** Defer ws relay work until this scheduled callback. */ () => {
       if (!this.wss) return;
-      this.wss.clients.forEach((ws) => {
+      this.wss.clients.forEach(/** Update ws._alive from this.wss.clients. */ (ws) => {
         if (!ws._alive) return ws.terminate();
         ws._alive = false;
         ws.ping();
@@ -107,7 +107,7 @@ class WsRelay {
     console.log('[WS] Relay attached at', path);
   }
 
-  async _handleMessage(ws, msg) {
+  /** Handle message. Returns the result of ws.send. Accesses database state. */ async _handleMessage(ws, msg) {
     switch (msg.type) {
       case 'join': {
         const { fileId, token } = msg;
@@ -165,8 +165,8 @@ class WsRelay {
         room.set(user.id, { ws, name: user.name || user.email, color, userId: user.id });
 
         const peers = [...room.values()]
-          .filter((p) => p.userId !== user.id)
-          .map((p) => ({ userId: p.userId, name: p.name, color: p.color }));
+          .filter(/** Exclude matching p.user id and user.id. */ (p) => p.userId !== user.id)
+          .map(/** Build a result with userId, name, color. */ (p) => ({ userId: p.userId, name: p.name, color: p.color }));
 
         ws.send(JSON.stringify({ type: 'joined', userId: user.id, fileId, peers, color }));
 
@@ -181,7 +181,7 @@ class WsRelay {
 
       case 'cursor':
       case 'delta':
-      case 'megstudio-doc':
+      case 'studio-doc':
       case 'presence': {
         if (!ws._fileId || !ws._userId) return;
         this._broadcastExcept(ws._fileId, ws._userId, {
@@ -201,7 +201,7 @@ class WsRelay {
     }
   }
 
-  _handleLeave(ws) {
+  /** Handle leave. */ _handleLeave(ws) {
     if (!ws._fileId || !ws._userId) return;
     const room = this.rooms.get(ws._fileId);
     if (!room) return;
@@ -220,39 +220,39 @@ class WsRelay {
     ws._userId = null;
   }
 
-  _sendRaw(ws, raw) {
+  /** Send raw. */ _sendRaw(ws, raw) {
     if (ws && ws.readyState === WebSocket.OPEN) ws.send(raw);
   }
 
-  _deliverExcept(fileId, excludeUserId, msg) {
+  /** Compute deliver except. */ _deliverExcept(fileId, excludeUserId, msg) {
     const room = this.rooms.get(fileId);
     if (!room) return;
     const raw = typeof msg === 'string' ? msg : JSON.stringify(msg);
-    room.forEach((peer, userId) => {
+    room.forEach(/** Apply this._sendRaw to this entry. */ (peer, userId) => {
       if (userId !== excludeUserId) this._sendRaw(peer.ws, raw);
     });
   }
 
-  _deliverRoom(fileId, msg) {
+  /** Compute deliver room. */ _deliverRoom(fileId, msg) {
     const room = this.rooms.get(fileId);
     if (!room) return;
     const raw = typeof msg === 'string' ? msg : JSON.stringify(msg);
-    room.forEach((peer) => this._sendRaw(peer.ws, raw));
+    room.forEach(/** Apply this._sendRaw to this entry. */ (peer) => this._sendRaw(peer.ws, raw));
   }
 
-  _deliverUser(userId, msg) {
+  /** Compute deliver user. */ _deliverUser(userId, msg) {
     if (!this.wss) return;
     const raw = typeof msg === 'string' ? msg : JSON.stringify(msg);
-    this.wss.clients.forEach((ws) => {
+    this.wss.clients.forEach(/** Apply this._sendRaw to this entry. */ (ws) => {
       if (ws._userId === userId) this._sendRaw(ws, raw);
     });
   }
 
-  _deliverAll(msg) {
+  /** Compute deliver all. Returns n. */ _deliverAll(msg) {
     if (!this.wss) return 0;
     const raw = typeof msg === 'string' ? msg : JSON.stringify(msg);
     let n = 0;
-    this.wss.clients.forEach((ws) => {
+    this.wss.clients.forEach(/** Apply ws.send to this entry. */ (ws) => {
       if (ws.readyState === WebSocket.OPEN) {
         ws.send(raw);
         n++;
@@ -261,18 +261,18 @@ class WsRelay {
     return n;
   }
 
-  _publish(envelope) {
+  /** Compute publish. */ _publish(envelope) {
     if (!this._busEnabled || !this._redis) return;
     const body = JSON.stringify({
       origin: this._instanceId,
       ...envelope,
     });
-    this._redis.publish(BUS_CHANNEL, body).catch((err) => {
+    this._redis.publish(BUS_CHANNEL, body).catch(/** Handle a rejected ws relay operation. */ (err) => {
       console.error('[WS] publish failed:', err.message);
     });
   }
 
-  _onBusMessage(raw) {
+  /** Handle bus message. */ _onBusMessage(raw) {
     let env;
     try { env = JSON.parse(raw); }
     catch { return; }
@@ -296,28 +296,28 @@ class WsRelay {
     }
   }
 
-  _broadcastExcept(fileId, excludeUserId, msg) {
+  /** Compute broadcast except. */ _broadcastExcept(fileId, excludeUserId, msg) {
     this._deliverExcept(fileId, excludeUserId, msg);
     this._publish({ kind: 'except', fileId, excludeUserId, msg });
   }
 
-  notifyUser(userId, msg) {
+  /** Notify user. */ notifyUser(userId, msg) {
     this._deliverUser(userId, msg);
     this._publish({ kind: 'user', userId, msg });
   }
 
-  broadcast(fileId, msg) {
+  /** Compute broadcast. */ broadcast(fileId, msg) {
     this._deliverRoom(fileId, msg);
     this._publish({ kind: 'room', fileId, msg });
   }
 
-  broadcastAll(msg) {
+  /** Compute broadcast all. Returns n. */ broadcastAll(msg) {
     const n = this._deliverAll(msg);
     this._publish({ kind: 'all', msg });
     return n;
   }
 
-  async stop() {
+  /** Stop the supplied value. */ async stop() {
     clearInterval(this._heartbeat);
     this._heartbeat = null;
     try { this.wss?.close(); } catch (_) { /* ignore */ }
@@ -333,12 +333,12 @@ class WsRelay {
     this._busEnabled = false;
   }
 
-  getStats() {
+  /** Read stats. Returns an object containing connections, rooms, users, bus, instance_id, sockets_attached. */ getStats() {
     let connections = 0;
     const users = new Set();
     const rooms = this.rooms.size;
     if (this.wss) {
-      this.wss.clients.forEach((ws) => {
+      this.wss.clients.forEach(/** Update connections from this.wss.clients. */ (ws) => {
         if (ws.readyState === WebSocket.OPEN) {
           connections++;
           if (ws._userId) users.add(ws._userId);

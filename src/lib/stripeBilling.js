@@ -7,10 +7,12 @@
 const db = require('./db');
 const { normalizePlan } = require('./planLimits');
 
+/** Compute stripe key. */
 function stripeKey() {
   return process.env.STRIPE_SECRET_KEY || '';
 }
 
+/** Compute plan from price id. */
 function planFromPriceId(priceId) {
   if (!priceId) return null;
   const map = {};
@@ -21,17 +23,19 @@ function planFromPriceId(priceId) {
   return map[priceId] || null;
 }
 
+/** Compute stripe get. Returns data. Performs a network request and writes the HTTP response. */
 async function stripeGet(path) {
   const key = stripeKey();
   if (!key) return null;
   const res = await fetch('https://api.stripe.com/v1' + path, {
     headers: { Authorization: 'Bearer ' + key },
   });
-  const data = await res.json().catch(() => ({}));
+  const data = await res.json().catch(/** Handle a rejected stripe get operation. */ () => ({}));
   if (!res.ok) throw new Error(data?.error?.message || 'Stripe API error');
   return data;
 }
 
+/** Update user billing. Accesses database state. */
 async function updateUserBilling(userId, { plan, stripeCustomerId, billingCycle, subscriptionId }) {
   const ts = new Date().toISOString().replace('T', ' ').replace('Z', '');
   await db.run(
@@ -53,6 +57,7 @@ async function updateUserBilling(userId, { plan, stripeCustomerId, billingCycle,
   );
 }
 
+/** Handle stripe event. Accesses database state. */
 async function handleStripeEvent(event) {
   const type = event?.type;
   const obj = event?.data?.object || {};
@@ -129,12 +134,13 @@ async function handleStripeEvent(event) {
   }
 }
 
+/** Compute list invoices. Returns the result of map. */
 async function listInvoices(stripeCustomerId, limit = 12) {
   if (!stripeKey() || !stripeCustomerId) return [];
   const data = await stripeGet(
     `/invoices?customer=${encodeURIComponent(stripeCustomerId)}&limit=${limit}`
   );
-  return (data?.data || []).map(inv => ({
+  return (data?.data || []).map(/** Build a result with id, number, status, amount_due, currency, created. */ inv => ({
     id: inv.id,
     number: inv.number,
     status: inv.status,

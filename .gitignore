@@ -7,3 +7,5 @@ file-data/
 .env.local
 .env.production
 .DS_Store
+# AI evaluations contain generated pages, prompts and screenshots.
+artifacts/ai-eval/

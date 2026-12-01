@@ -2,7 +2,7 @@
  * Inspect.js — Developer inspect mode
  * Hover any element to see its CSS values. Click any value to copy.
  */
-const Inspect = (() => {
+const Inspect = (/** Initialize the inspect module in its private scope. */ () => {
 
   let _active    = false;
   let _tooltip   = null;
@@ -12,6 +12,7 @@ const Inspect = (() => {
 
   // ── Tooltip creation ─────────────────────────
 
+  /** Create tooltip. Returns el. */
   function _createTooltip() {
     const el = document.createElement('div');
     el.id = 'inspect-tooltip';
@@ -27,6 +28,7 @@ const Inspect = (() => {
     return el;
   }
 
+  /** Create overlay. Returns el. */
   function _createOverlay() {
     const el = document.createElement('div');
     el.id = 'inspect-overlay';
@@ -42,19 +44,21 @@ const Inspect = (() => {
 
   // ── Value formatting ──────────────────────────
 
+  /** Compute fill value. Returns the value selected by the condition. */
   function _fillValue(el) {
     if (el.fillType === 'linear' && el.gradient) {
-      const stops = (el.gradient.stops||[]).map(s=>`${s.color} ${s.position}%`).join(', ');
+      const stops = (el.gradient.stops||[]).map(/** Build the formatted text. */ s=>`${s.color} ${s.position}%`).join(', ');
       return `linear-gradient(${el.gradient.angle||90}deg, ${stops})`;
     }
     if (el.fillType === 'radial' && el.gradient) {
-      const stops = (el.gradient.stops||[]).map(s=>`${s.color} ${s.position}%`).join(', ');
+      const stops = (el.gradient.stops||[]).map(/** Build the formatted text. */ s=>`${s.color} ${s.position}%`).join(', ');
       return `radial-gradient(circle, ${stops})`;
     }
     const f = el.fill || 'transparent';
     return f.startsWith('--') ? `var(${f})` : f;
   }
 
+  /** Build rows. Returns rows. */
   function _buildRows(el) {
     const rows = [];
 
@@ -91,23 +95,24 @@ const Inspect = (() => {
     // Shadow
     const allShadows = [];
     if (el.shadow && el.shadow.blur) allShadows.push(el.shadow);
-    if (el.shadows) el.shadows.filter(s=>s.enabled!==false).forEach(s=>allShadows.push(s));
+    if (el.shadows) el.shadows.filter(/** Exclude s.enabled against false. */ s=>s.enabled!==false).forEach(/** Collect this entry in allShadows. */ s=>allShadows.push(s));
     if (allShadows.length) {
-      const sv = allShadows.map(s=>`${s.inner?'inset ':''}${s.x||0}px ${s.y||0}px ${s.blur||0}px ${s.spread||0}px ${s.color}`).join(', ');
+      const sv = allShadows.map(/** Build the formatted text. */ s=>`${s.inner?'inset ':''}${s.x||0}px ${s.y||0}px ${s.blur||0}px ${s.spread||0}px ${s.color}`).join(', ');
       rows.push({ label: 'box-shadow', value: sv, prop: 'shadow' });
     }
 
     return rows;
   }
 
+  /** Render tooltip. */
   function _renderTooltip(el, rows) {
     const typeColor = { rect:'#86efac', ellipse:'#86efac', text:'#fde68a', frame:'#a5b4fc', image:'#f9a8d4', lottie:'#c4b5fd', component:'#c4b5fd', pen:'#6ee7b7' };
     const tc = typeColor[el.type] || '#e2e8f0';
 
     // Check for page navigation link
     const links   = (typeof State !== 'undefined') ? State.getProtoLinksFrom(el.id) : [];
-    const navLink = links.find(l => l.action === 'navigate_page' && l.targetPageId);
-    const navPage = navLink ? (State.get('pages') || []).find(p => p.id === navLink.targetPageId) : null;
+    const navLink = links.find(/** Check l.action against navigate_page and select l.target page id. */ l => l.action === 'navigate_page' && l.targetPageId);
+    const navPage = navLink ? (State.get('pages') || []).find(/** Match p.id to nav link.target page id. */ p => p.id === navLink.targetPageId) : null;
 
     let html = `<div style="margin-bottom:7px;padding-bottom:6px;border-bottom:1px solid #374151;display:flex;align-items:center;gap:6px;">
       <span style="color:${tc};font-weight:600;">${el.type}</span>
@@ -123,7 +128,7 @@ const Inspect = (() => {
       </div>`;
     }
 
-    rows.forEach(row => {
+    rows.forEach(/** Update html from rows. */ row => {
       const short = row.value.length > 28 ? row.value.slice(0,26)+'…' : row.value;
       // Color swatch for color values
       const isColor = /^#|^rgb|^hsl|^transparent/.test(row.value);
@@ -150,21 +155,22 @@ const Inspect = (() => {
     _tooltip.style.pointerEvents = 'auto';
 
     // Copy click handlers
-    _tooltip.querySelectorAll('.inspect-row, .inspect-css-block').forEach(r => {
-      r.addEventListener('mouseenter', () => r.style.background = 'rgba(255,255,255,0.05)');
-      r.addEventListener('mouseleave', () => r.style.background = '');
-      r.addEventListener('click', e => {
+    _tooltip.querySelectorAll('.inspect-row, .inspect-css-block').forEach(/** Apply r.addEventListener to this entry. */ r => {
+      r.addEventListener('mouseenter', /** Handle mouseenter for r; update r.style.background. */ () => r.style.background = 'rgba(255,255,255,0.05)');
+      r.addEventListener('mouseleave', /** Handle mouseleave for r; update r.style.background. */ () => r.style.background = '');
+      r.addEventListener('click', /** Handle click for r; run e.stopPropagation and navigator.clipboard.writeText.then. */ e => {
         e.stopPropagation();
-        navigator.clipboard.writeText(r.dataset.copy).then(() => {
+        navigator.clipboard.writeText(r.dataset.copy).then(/** Continue the render tooltip workflow after completion. */ () => {
           const orig = r.style.background;
           r.style.background = 'rgba(6,182,212,0.2)';
-          setTimeout(() => r.style.background = orig, 500);
+          setTimeout(/** Defer render tooltip work until this scheduled callback. */ () => r.style.background = orig, 500);
           if (typeof UI !== 'undefined') UI.showToast('Copied: ' + r.dataset.copy.slice(0,30));
         });
       });
     });
   }
 
+  /** Position tooltip. */
   function _positionTooltip(mouseX, mouseY) {
     if (!_tooltip) return;
     const tw = _tooltip.offsetWidth  || 240;
@@ -181,6 +187,7 @@ const Inspect = (() => {
 
   // ── Overlay positioning ───────────────────────
 
+  /** Position overlay. */
   function _positionOverlay(el, surface) {
     if (!_overlay) return;
     const zoom   = (typeof Canvas !== 'undefined') ? Canvas.getZoom() : 100;
@@ -202,6 +209,7 @@ const Inspect = (() => {
 
   // ── Mode activation ───────────────────────────
 
+  /** Compute enable. */
   function enable() {
     if (_active) return;
     _active = true;
@@ -224,6 +232,7 @@ const Inspect = (() => {
     document.body.classList.add('inspect-mode');
   }
 
+  /** Compute disable. */
   function disable() {
     if (!_active) return;
     _active = false;
@@ -237,15 +246,18 @@ const Inspect = (() => {
     document.body.classList.remove('inspect-mode');
   }
 
+  /** Toggle the supplied value. Returns active. */
   function toggle() {
     _active ? disable() : enable();
     return _active;
   }
 
+  /** Check whether active. Returns active. */
   function isActive() { return _active; }
 
   // ── Event handlers ────────────────────────────
 
+  /** Handle move. */
   function _onMove(e) {
     if (_pinned) return; // stay on pinned element
     const domEl = e.target.closest('.canvas-element');
@@ -260,7 +272,7 @@ const Inspect = (() => {
 
     const rows    = _buildRows(el);
     const links   = (typeof State !== 'undefined') ? State.getProtoLinksFrom(el.id) : [];
-    const hasNav  = links.some(l => l.action === 'navigate_page' && l.targetPageId);
+    const hasNav  = links.some(/** Check l.action against navigate_page and select l.target page id. */ l => l.action === 'navigate_page' && l.targetPageId);
     _tooltip.style.display = 'block';
     _renderTooltip(el, rows);
     _positionTooltip(e.clientX, e.clientY);
@@ -269,12 +281,14 @@ const Inspect = (() => {
     if (_overlay) _overlay.style.cursor = hasNav ? 'pointer' : 'default';
   }
 
+  /** Handle leave. */
   function _onLeave() {
     if (_pinned) return;
     if (_tooltip) _tooltip.style.display = 'none';
     if (_overlay) _overlay.style.display = 'none';
   }
 
+  /** Handle click. */
   function _onClick(e) {
     if (e.target.closest('#inspect-tooltip')) return;
     const domEl = e.target.closest('.canvas-element');
@@ -285,7 +299,7 @@ const Inspect = (() => {
     // If the element has a navigate_page link, switch to that page.
     // Single-click navigates; inspect tooltip still appears on hover.
     const links = (typeof State !== 'undefined') ? State.getProtoLinksFrom(id) : [];
-    const navLink = links.find(l => l.action === 'navigate_page' && l.targetPageId);
+    const navLink = links.find(/** Check l.action against navigate_page and select l.target page id. */ l => l.action === 'navigate_page' && l.targetPageId);
     if (navLink) {
       e.stopPropagation();
       e.preventDefault();
@@ -312,7 +326,7 @@ const Inspect = (() => {
         if (window.Icons)  Icons.refresh();
       }
 
-      const pg = State.get('pages').find(p => p.id === navLink.targetPageId);
+      const pg = State.get('pages').find(/** Match p.id to nav link.target page id. */ p => p.id === navLink.targetPageId);
       if (typeof UI !== 'undefined') UI.showToast('→ ' + (pg ? pg.name : 'Page'));
       return;
     }
@@ -325,6 +339,7 @@ const Inspect = (() => {
     _pinned = id;
   }
 
+  /** Handle key. */
   function _onKey(e) {
     if (e.key === 'Escape') {
       if (_pinned) { _pinned = null; return; }

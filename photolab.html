@@ -3,18 +3,21 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Photolab — More</title>
+<title>More Photolab</title>
+<link rel="icon" type="image/svg+xml" href="/img/more-favicon.svg?v=cube-2">
 <link rel="stylesheet" href="/css/brand-logo.css">
 <link rel="stylesheet" href="/css/photolab.css?v=menu">
 <link rel="stylesheet" href="/css/loading.css">
 <link rel="stylesheet" href="/css/mobile-shell.css">
 <script src="/js/more-api-base.js"></script>
 <script src="/js/mobile-shell.js"></script>
+<link rel="stylesheet" href="/css/quick-open.css">
+<script src="/js/quick-open.js"></script>
 </head>
 <body>
 <header class="topbar">
   <a class="brand" href="dashboard.html#photolab" aria-label="More">
-    <span class="more-logo"><img class="more-logo-mark" src="/img/more-logo.png" alt="" draggable="false"></span>
+    <span class="more-logo"><img class="more-logo-mark" src="/img/more-logo.svg?v=cube-1" alt="" draggable="false"></span>
   </a>
   <nav class="app-nav" aria-label="Tools">
     <button type="button" class="nav-item" id="btn-back">
@@ -38,6 +41,7 @@
   <div class="top-actions">
     <span id="save-status" class="status">Saved</span>
     <button type="button" class="btn" id="btn-export-cancel" hidden>Cancel</button>
+    <button type="button" class="btn" id="btn-select-area">Select area</button>
     <button type="button" class="btn primary" id="btn-return-writer" hidden>Done / Return to Writer</button>
     <div class="menu-wrap">
       <button type="button" class="export-btn" id="btn-file-menu" aria-expanded="false" aria-controls="file-menu">
@@ -507,6 +511,8 @@
 <script src="/js/loading-ui.js"></script>
 <script src="/js/more-spine.js"></script>
 <script src="/js/image-ops.js"></script>
-<script src="/js/photolab.js?v=handoff"></script>
+<script src="/js/photolab-selection.js"></script>
+<script src="/js/more-document-save.js"></script>
+<script src="/js/photolab.js?v=embedded-selection"></script>
 </body>
 </html>

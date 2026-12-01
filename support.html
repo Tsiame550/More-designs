@@ -8,7 +8,8 @@
 
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
-  <title>Support — More</title>
+  <title>More Support</title>
+<link rel="icon" type="image/svg+xml" href="/img/more-favicon.svg?v=cube-2">
 
   <link rel="stylesheet" href="/css/account-pages.css" />
 
@@ -70,7 +71,7 @@ AP.renderSidebar('support');
 
 
 
-(async function prefillEmail() {
+(/** Compute prefill email. Performs a network request. */ async function prefillEmail() {
 
   const tok = AP.token();
 
@@ -98,6 +99,7 @@ AP.renderSidebar('support');
 
 
 
+/** Compute submit support. Returns the result of AP.toast. Performs a network request. */
 async function submitSupport() {
 
   const btn = document.getElementById('btn-support-submit');
@@ -138,7 +140,7 @@ async function submitSupport() {
 
     const r = await fetch(AP.apiBase() + '/support', opts);
 
-    const data = await r.json().catch(() => ({}));
+    const data = await r.json().catch(/** Handle a rejected submit support operation. */ () => ({}));
 
     if (!r.ok) return AP.toast(data.error || 'Could not send message');
 

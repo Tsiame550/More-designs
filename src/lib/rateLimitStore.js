@@ -13,16 +13,19 @@ const db = require('./db');
 
 const memoryBuckets = new Map();
 
+/** Compute store mode. Returns the value selected by the condition. */
 function storeMode() {
   return String(process.env.RATE_LIMIT_STORE || 'db').toLowerCase() === 'memory'
     ? 'memory'
     : 'db';
 }
 
+/** Compute now iso. Returns the transformed text. */
 function nowIso() {
   return new Date().toISOString().replace('T', ' ').replace('Z', '');
 }
 
+/** Compute consume memory. Returns an object containing ok, remaining, count, resetAtMs. */
 function consumeMemory(bucketKey, max, windowMs) {
   const now = Date.now();
   const entry = memoryBuckets.get(bucketKey);
@@ -113,6 +116,7 @@ async function consume(bucketKey, max, windowMs) {
   }
 }
 
+/** Clear prefix. Accesses database state. */
 async function clearPrefix(prefix) {
   if (storeMode() === 'memory') {
     for (const key of [...memoryBuckets.keys()]) {
@@ -127,6 +131,7 @@ async function clearPrefix(prefix) {
   await db.run(`DELETE FROM rate_limit_buckets WHERE bucket_key LIKE ?`, [`${prefix}%`]);
 }
 
+/** Clear key. Accesses database state. */
 async function clearKey(bucketKey) {
   if (storeMode() === 'memory') {
     memoryBuckets.delete(bucketKey);

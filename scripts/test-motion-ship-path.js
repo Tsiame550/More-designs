@@ -16,7 +16,7 @@ globalThis.MotionCompile = MotionCompile;
 
 /** Mirror export-zip contract: motion runtime lands in interactions.js even with no proto links. */
 function buildInteractionsLikeExport(pageSnapshots) {
-  const needsMotion = pageSnapshots.some(function (pg) {
+  const needsMotion = pageSnapshots.some(/** Compute page needs runtime. */ function (pg) {
     return MotionCompile.pageNeedsRuntime(pg.elements);
   });
   const parts = [];
@@ -39,7 +39,7 @@ assert.ok(MotionCompile.pageNeedsRuntime({ 'hero-1': el }));
 assert.ok(MotionCompile.motionDataAttr(el).indexOf('inView') >= 0);
 const runtime = MotionCompile.runtimeScript();
 assert.ok(runtime.indexOf('IntersectionObserver') >= 0);
-const pageCss = MotionCompile.collectPageCSS({ 'hero-1': el }, function () { return 'sv-hero'; });
+const pageCss = MotionCompile.collectPageCSS({ 'hero-1': el }, /** Complete MotionCompile.collectPageCSS; build the formatted text. */ function () { return 'sv-hero'; });
 assert.ok(pageCss.indexOf('@keyframes') >= 0);
 assert.ok(pageCss.indexOf('sv-motion-play') >= 0);
 assert.ok(pageCss.indexOf('prefers-reduced-motion') >= 0);
@@ -110,7 +110,7 @@ const loadEl = {
 };
 const loadCls = 'sv-hero-hero-1';
 const loadLines = MotionCompile.cssPropLines(loadEl, loadCls).join(' ');
-const loadPage = MotionCompile.collectPageCSS({ 'hero-1': loadEl }, function () { return loadCls; });
+const loadPage = MotionCompile.collectPageCSS({ 'hero-1': loadEl }, /** Complete MotionCompile.collectPageCSS; reuse load cls. */ function () { return loadCls; });
 const animMatch = loadLines.match(/animation:([^\s]+)/);
 assert.ok(animMatch, 'cssPropLines emits animation');
 assert.ok(loadPage.indexOf('@keyframes ' + animMatch[1]) >= 0, 'keyframes use the same name');
@@ -118,11 +118,11 @@ console.log('   OK');
 
 console.log('8) entrance + hover both compile (settle so hover can play)…');
 globalThis.MotionPresets = {
-  get: function (id) {
+  get: /** Read id. */ function (id) {
     if (id === 'hover-lift') {
       return {
         id: 'hover-lift', name: 'Lift', category: 'hover', duration: 200,
-        keyframes: '', rule: function () { return 'transition:transform 200ms ease;'; },
+        keyframes: '', rule: /** Compute rule. */ function () { return 'transition:transform 200ms ease;'; },
         hoverRule: 'transform:translateY(-4px);',
       };
     }
@@ -131,8 +131,8 @@ globalThis.MotionPresets = {
     }
     return null;
   },
-  resolveApplied: function (el) { return el.motionPresets || []; },
-  cssForElementLegacy: function () { return ''; },
+  resolveApplied: /** Resolve applied. */ function (el) { return el.motionPresets || []; },
+  cssForElementLegacy: /** Compute css for element legacy. */ function () { return ''; },
 };
 const bothEl = {
   id: 'card-1',
@@ -148,7 +148,7 @@ const bothEl = {
 };
 assert.ok(MotionCompile.pageNeedsRuntime({ 'card-1': bothEl }), 'entrance+hover needs settle runtime');
 assert.ok(MotionCompile.motionDataAttr(bothEl).indexOf('load') >= 0);
-const bothCss = MotionCompile.collectPageCSS({ 'card-1': bothEl }, function () { return 'sv-card'; });
+const bothCss = MotionCompile.collectPageCSS({ 'card-1': bothEl }, /** Complete MotionCompile.collectPageCSS; build the formatted text. */ function () { return 'sv-card'; });
 assert.ok(/:hover/.test(bothCss), 'hover rule present');
 assert.ok(/sv-motion-settled/.test(bothCss), 'settle class present');
 const bothLines = MotionCompile.cssPropLines(bothEl, 'sv-card').join(' ');

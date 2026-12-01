@@ -3,8 +3,9 @@
  */
 'use strict';
 
-const TemplateImages = (function () {
+const TemplateImages = (/** Initialize the template images module in its private scope. */ function () {
 
+  /** Check whether passthrough. */
   function isPassthrough() {
     if (typeof SiteTruth !== 'undefined' && SiteTruth.hasLiveHtml) {
       return SiteTruth.hasLiveHtml();
@@ -12,10 +13,12 @@ const TemplateImages = (function () {
     return typeof State !== 'undefined' && !!State.get('rawPageHtml');
   }
 
+  /** Check whether template html. Returns the result of isPassthrough. */
   function hasTemplateHtml() {
     return isPassthrough();
   }
 
+  /** Compute list slots. Returns slots. */
   function listSlots(html) {
     if (!html) return [];
     const slots = [];
@@ -36,21 +39,23 @@ const TemplateImages = (function () {
     return slots;
   }
 
+  /** Walk elements. */
   function _walkElements(nodes, visit) {
-    (nodes || []).forEach(function (el) {
+    (nodes || []).forEach(/** Apply visit and _walkElements to this entry. */ function (el) {
       if (!el) return;
       visit(el);
       if (el.children && el.children.length) _walkElements(el.children, visit);
     });
   }
 
+  /** Compute list slots from layers. Returns a derived array. */
   function listSlotsFromLayers() {
     if (typeof State === 'undefined' || !State.peekElements) return [];
     const els = State.peekElements();
     const order = State.getLayerOrder ? State.getLayerOrder() : Object.keys(els);
     const bySlot = {};
-    const roots = order.map(function (id) { return els[id]; }).filter(Boolean);
-    _walkElements(roots, function (el) {
+    const roots = order.map(/** Select els.id. */ function (id) { return els[id]; }).filter(Boolean);
+    _walkElements(roots, /** Complete _walkElements. */ function (el) {
       const slot = el.templateImageSlot || el.imageSlot;
       if (!slot || el.type !== 'image') return;
       if (!bySlot[slot]) {
@@ -62,7 +67,7 @@ const TemplateImages = (function () {
         };
       }
     });
-    return Object.keys(bySlot).map(function (k) { return bySlot[k]; });
+    return Object.keys(bySlot).map(/** Select by slot.k. */ function (k) { return bySlot[k]; });
   }
 
   /** Prefer live HTML slots; fall back / merge layer slots after convert. */
@@ -72,14 +77,15 @@ const TemplateImages = (function () {
     if (!fromHtml.length) return fromLayers;
     if (!fromLayers.length) return fromHtml;
     const map = {};
-    fromHtml.forEach(function (s) { map[s.slot] = s; });
-    fromLayers.forEach(function (s) {
+    fromHtml.forEach(/** Update map from fromHtml. */ function (s) { map[s.slot] = s; });
+    fromLayers.forEach(/** Update map, map.src from fromLayers. */ function (s) {
       if (!map[s.slot]) map[s.slot] = s;
       else if (!map[s.slot].src && s.src) map[s.slot].src = s.src;
     });
-    return Object.keys(map).map(function (k) { return map[k]; });
+    return Object.keys(map).map(/** Select map.k. */ function (k) { return map[k]; });
   }
 
+  /** Compute patch html slot. Returns next. */
   function _patchHtmlSlot(html, slot, newSrc) {
     if (!html || !slot || !newSrc) return html;
     const escSlot = String(slot).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -99,14 +105,16 @@ const TemplateImages = (function () {
     return next;
   }
 
+  /** Update layer slots. Returns n. */
   function _updateLayerSlots(slot, newSrc) {
     if (typeof State === 'undefined' || !State.peekElements) return 0;
     const els = State.peekElements();
     const order = State.getLayerOrder ? State.getLayerOrder() : Object.keys(els);
     let n = 0;
 
+    /** Walk list. */
     function walk(list) {
-      (list || []).forEach(function (el) {
+      (list || []).forEach(/** Update el.src from the current entry. */ function (el) {
         if (!el) return;
         const s = el.templateImageSlot || el.imageSlot;
         if (el.type === 'image' && s === slot) {
@@ -117,7 +125,7 @@ const TemplateImages = (function () {
       });
     }
 
-    walk(order.map(function (id) { return els[id]; }));
+    walk(order.map(/** Select els.id. */ function (id) { return els[id]; }));
 
     if (n && typeof State.notifyElements === 'function') State.notifyElements();
     else if (n && typeof State.set === 'function') {
@@ -127,6 +135,7 @@ const TemplateImages = (function () {
     return n;
   }
 
+  /** Replace slot. */
   function replaceSlot(slot, newSrc) {
     if (!slot || !newSrc || typeof State === 'undefined') return false;
 
@@ -159,6 +168,7 @@ const TemplateImages = (function () {
     return true;
   }
 
+  /** Append photo. */
   function appendPhoto(src, alt) {
     if (!src || typeof State === 'undefined') return false;
     const html = State.get('rawPageHtml');
@@ -198,41 +208,44 @@ const TemplateImages = (function () {
     return true;
   }
 
+  /** Compute pick file. */
   function _pickFile(onLoad) {
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = 'image/*';
     input.style.cssText = 'position:absolute;left:-9999px;opacity:0';
     document.body.appendChild(input);
-    input.addEventListener('change', function () {
+    input.addEventListener('change', /** Handle change for input; run document.body.removeChild and ImageOptimize.optimizeImageFile.then.catch. */ function () {
       const file = input.files && input.files[0];
       document.body.removeChild(input);
       if (!file) return;
       if (typeof ImageOptimize !== 'undefined' && ImageOptimize.optimizeImageFile) {
-        ImageOptimize.optimizeImageFile(file).then(function (opt) {
+        ImageOptimize.optimizeImageFile(file).then(/** Continue the pick file workflow after completion. */ function (opt) {
           onLoad(opt.dataUrl, file.name);
-        }).catch(function () {
+        }).catch(/** Handle a rejected pick file operation; run FileReader and reader.readAsDataURL. */ function () {
           const reader = new FileReader();
-          reader.onload = function (e) { onLoad(e.target.result, file.name); };
+          reader.onload = /** Compute reader.onload. */ function (e) { onLoad(e.target.result, file.name); };
           reader.readAsDataURL(file);
         });
         return;
       }
       const reader = new FileReader();
-      reader.onload = function (e) { onLoad(e.target.result, file.name); };
+      reader.onload = /** Compute reader.onload. */ function (e) { onLoad(e.target.result, file.name); };
       reader.readAsDataURL(file);
     });
     input.click();
   }
 
+  /** Replace slot from file. */
   function replaceSlotFromFile(slot) {
-    _pickFile(function (src) {
+    _pickFile(/** Complete _pickFile; run replaceSlot and UI.showToast. */ function (src) {
       if (replaceSlot(slot, src) && typeof UI !== 'undefined' && UI.showToast) {
         UI.showToast('Photo updated');
       }
     });
   }
 
+  /** Replace slot from asset. */
   function replaceSlotFromAsset(slot) {
     if (typeof Assets === 'undefined' || !Assets.getAssets) {
       replaceSlotFromFile(slot);
@@ -248,12 +261,14 @@ const TemplateImages = (function () {
     }
   }
 
+  /** Add photo from file. */
   function addPhotoFromFile() {
-    _pickFile(function (src, name) {
+    _pickFile(/** Complete _pickFile; run appendPhoto. */ function (src, name) {
       appendPhoto(src, name);
     });
   }
 
+  /** Render panel. */
   function renderPanel() {
     const section = document.getElementById('template-photos-section');
     const list = document.getElementById('template-photos-list');
@@ -282,7 +297,7 @@ const TemplateImages = (function () {
     const modeHint = '';
     // Live HTML pages always stay HTML; freeform pages have no rawPageHtml.
 
-    list.innerHTML = modeHint + slots.map(function (s) {
+    list.innerHTML = modeHint + slots.map(/** Complete slots.map. */ function (s) {
       return '<div class="template-photo-row" data-slot="' + s.slot + '">' +
         '<img class="template-photo-thumb" src="' + s.src + '" alt=""/>' +
         '<div class="template-photo-meta"><strong>' + s.alt + '</strong><span>' + s.slot + '</span></div>' +
@@ -290,13 +305,14 @@ const TemplateImages = (function () {
         '</div>';
     }).join('');
 
-    list.querySelectorAll('.template-photo-replace').forEach(function (btn) {
-      btn.addEventListener('click', function () {
+    list.querySelectorAll('.template-photo-replace').forEach(/** Apply btn.addEventListener to this entry. */ function (btn) {
+      btn.addEventListener('click', /** Handle click for btn; run replaceSlotFromFile. */ function () {
         replaceSlotFromFile(btn.dataset.slot);
       });
     });
   }
 
+  /** Initialize the supplied value. */
   function init() {
     const addBtn = document.getElementById('template-photo-add');
     if (addBtn) {

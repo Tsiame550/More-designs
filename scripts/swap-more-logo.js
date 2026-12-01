@@ -9,7 +9,7 @@ const BRAND_LINK = '<link rel="stylesheet" href="/css/brand-logo.css">';
 const files = [
   'index.html', 'login.html', 'verify.html', 'dashboard.html', 'team.html',
   'admin.html', 'notifications.html', 'privacy.html', 'terms.html',
-  'onboarding.html', 'writer.html', 'app.html', 'profile.html', 'megstudio.html',
+  'onboarding.html', 'writer.html', 'app.html', 'profile.html', 'studio.html',
   'shared.html', 'reader.html', 'release-notes.html', 'pricing.html',
   'settings.html', 'error.html', 'forgot-password.html', 'invite.html',
   'reset-password.html',

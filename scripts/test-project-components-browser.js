@@ -1,0 +1,65 @@
+'use strict';
+const assert=require('node:assert/strict');
+module.exports=async(page,errors)=>{
+  const origin=new URL(page.url()).origin;
+  await page.evaluate(()=>{State.clearCanvasSilent();State.setProtoLinks([]);CanvasFeatures.setAutoFit(false);State.renamePage(State.getActivePageId(),'Library source');Components.renderComponentsSidebar();});
+  await page.locator('[data-rail-tab=components]').click();
+  async function save(name){await page.locator('#project-component-save').click();await page.locator('#project-component-name').fill(name);await page.getByRole('button',{name:'Save component',exact:true}).click();return page.evaluate(()=>State.getSelectedIds()[0]);}
+  await page.locator('#panel-components [data-comp=Card]').click();
+  const main=await save('Project card');const card=page.locator('[data-project-library] [data-main-id="'+main+'"]');await card.waitFor();
+  const source=await page.evaluate(()=>State.getActivePageId());
+  await page.locator('#btn-undo').click();assert.equal(await page.evaluate(id=>State.getElement(id)._isMain,main),false);await card.waitFor({state:'detached'});assert.equal(await page.evaluate(id=>State.getElement(id)._isMain,main),false,'Save is one Undo step');
+  await page.locator('#btn-redo').click();await card.waitFor();
+  const destination=await page.evaluate(()=>{const pg=State.addPage('Product');State.switchPage(pg.id);Canvas.renderAll();Components.renderComponentsSidebar();return pg.id;});
+  await page.evaluate(()=>Canvas.setZoom(50));
+  await card.getByRole('button',{name:'Insert linked copy',exact:true}).click();const first=await page.evaluate(()=>State.getSelectedIds()[0]);
+  await card.getByRole('button',{name:'Insert linked copy',exact:true}).click();const second=await page.evaluate(()=>State.getSelectedIds()[0]);
+  assert(await page.evaluate(()=>Canvas.getZoom()<=50),'Inserting linked components does not increase zoom');
+  assert.notEqual(first,second);assert.equal(await page.evaluate(id=>ProjectComponents.count(id),main),2);
+  const slot=await page.evaluate(id=>{const node=ProjectComponents.find(id),child=node.children.find(n=>n.text==='Make room for better ideas');return {id:child.id,key:Components.getSlots(id)[child.id]};},main);
+  await page.evaluate(id=>Canvas.selectElement(id),first);await page.locator('button[data-inspector-group=advanced]').click();
+  const local=page.locator('.slot-text-input[data-slot-key="'+slot.key+'"]');await local.fill('Only this card');await local.dispatchEvent('change');
+  await card.getByRole('button',{name:'Edit main',exact:true}).click();assert.equal(await page.evaluate(()=>State.getActivePageId()),source);
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  const point=await page.evaluate(({main,slot})=>{const root=FrameEdit.layoutTree(State.getElement(main)),box=LayerActions.describe({elements:{[main]:root},order:[main]}).get(slot.id).bounds,s=document.getElementById('canvas-surface').getBoundingClientRect(),z=Canvas.getZoom()/100;return {x:s.left+(box.x+20)*z,y:s.top+(box.y+12)*z};},{main,slot});
+  await page.mouse.click(point.x,point.y);assert.equal(await page.evaluate(()=>State.getSelectedElement()?._origChildId),slot.id,'Saved main content can be clicked directly');
+  const surface=await page.evaluate(()=>{const node=Object.values(State.peekElements()).find(n=>n._groupChild&&n.label==='Card surface');State.updateElement(node.id,{fill:'#f0f6ff'});return node._origChildId;});
+  await page.locator('button[data-inspector-group=layout]').click();await page.locator('#content-text-input').fill('New shared title');await page.locator('#content-text-input').dispatchEvent('change');await page.keyboard.press('Escape');
+  await page.evaluate(id=>State.switchPage(id),destination);
+  const texts=()=>page.evaluate(({first,second,slot})=>[first,second].map(id=>FrameEdit.find(Components.resolve(State.getElement(id)),slot.id).node.text),{first,second,slot});
+  assert.deepEqual(await texts(),['Only this card','New shared title'],'Main text changes preserve the local override across pages');
+  await page.evaluate(()=>Components.renderComponentsSidebar());await card.getByRole('button',{name:'Edit main',exact:true}).click();
+  await page.locator('#btn-undo').click();await page.evaluate(id=>State.switchPage(id),destination);assert.deepEqual(await texts(),['Only this card','Make room for better ideas'],'Undo of a main edit restores inherited text on another page');
+  await page.evaluate(id=>ProjectComponents.goTo(id),main);await page.locator('#btn-redo').click();
+  await page.evaluate(id=>State.switchPage(id),destination);assert.deepEqual(await texts(),['Only this card','New shared title']);
+  // Save and customize a deeply nested interactive component using the same library UI.
+  await page.evaluate(()=>Components.renderComponentsSidebar());await page.locator('#panel-components [data-comp=Tabs]').click();const tabs=await save('Project tabs');
+  await page.evaluate(id=>{State.switchPage(id);Canvas.renderAll();Components.renderComponentsSidebar();},source);
+  const tabCard=page.locator('[data-project-library] [data-main-id="'+tabs+'"]');await tabCard.getByRole('button',{name:'Insert linked copy',exact:true}).click();
+  const tabCopy=await page.evaluate(()=>State.getSelectedIds()[0]);
+  assert.equal(await page.evaluate(id=>{const node=Components.resolve(State.getElement(id));return [node,...Object.values(node.responsive||{}).map(v=>({...node,...v}))].every(view=>{const list=view.children.find(n=>n.componentPart?.role==='tablist'),panel=view.children.find(n=>n.componentPart?.role==='panel'&&n.visible!==false);return panel.y>=list.y+list.height;});},tabCopy),true,'Linked tabs have arranged canvas geometry at every device size, including when the source is on another page');
+  await page.locator('button[data-inspector-group=layout]').click();await page.getByText('Customize this copy',{exact:true}).click();
+  const key=await page.evaluate(id=>{const main=ProjectComponents.find(id),slot=Object.entries(Components.getSlots(id)).find(([id])=>FrameEdit.find(main,id)?.node.text==='Everything in one place');return slot[1];},tabs);
+  await page.evaluate(()=>{window.projectPaintedText=[];window.projectOriginalFillText=CanvasRenderingContext2D.prototype.fillText;CanvasRenderingContext2D.prototype.fillText=function(...args){window.projectPaintedText.push(String(args[0]));return window.projectOriginalFillText.apply(this,args);};});
+  const input=page.locator('textarea[data-project-slot="'+key+'"]');await input.fill('Custom intro');await input.dispatchEvent('change');
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  const painted=await page.evaluate(()=>{CanvasRenderingContext2D.prototype.fillText=window.projectOriginalFillText;return window.projectPaintedText;});
+  assert(painted.join('').includes('Custom intro'),'Copy customization repaints the visible canvas text');
+  await page.screenshot({path:'/tmp/project-component-library.png'});
+  const saved=await page.evaluate(()=>State.captureDocument());await page.evaluate(doc=>{State.loadSnapshot(doc);Canvas.renderAll();},saved);
+  assert.equal(await page.evaluate(({id,key})=>State.getElement(id).slotValues[key].text,{id:tabCopy,key}),'Custom intro');
+  const bytes=await page.evaluate(async()=>Array.from(new Uint8Array(await(await ExportZip.buildZipBlob('html',{scope:'full',flatRoot:true})).arrayBuffer())));
+  const zip=new(require('adm-zip'))(Buffer.from(bytes)),meta=JSON.parse(zip.readAsText('meta/project.json'));
+  await page.context().route(origin+'/project-library/**',route=>{const name=new URL(route.request().url()).pathname.split('/project-library/')[1],entry=zip.getEntry(name);return route.fulfill(entry?{body:zip.readFile(entry),contentType:name.endsWith('.js')?'application/javascript':name.endsWith('.css')?'text/css':'text/html'}:{status:404,body:name});});
+  const exported=await page.context().newPage();exported.on('pageerror',e=>errors.push(e.message));
+  for(const width of [1440,768,390]){
+    await exported.setViewportSize({width,height:1000});await exported.goto(origin+'/project-library/'+meta.pages.find(p=>p.id===destination).file);
+    await exported.locator('[data-more-id="'+first+'"]').getByText('Only this card',{exact:true}).waitFor();
+    await exported.locator('[data-more-id="'+second+'"]').getByText('New shared title',{exact:true}).waitFor();
+    for(const id of [first,second])assert.equal(await exported.locator('[data-more-id="'+id+'"] [data-more-id="'+surface+'"]').evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(240, 246, 255)','Shared style updates reach copies with custom text');
+    const boxes=await exported.locator('[data-more-id="'+first+'"],[data-more-id="'+second+'"]').evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().toJSON()));assert(boxes[1].y>=boxes[0].bottom,'Inserted copies do not overlap');
+    await exported.goto(origin+'/project-library/'+meta.pages.find(p=>p.id===source).file);await exported.locator('[data-more-id="'+tabCopy+'"]').getByRole('tabpanel').getByText('Custom intro',{exact:true}).waitFor();
+  }
+  await exported.close();assert.deepEqual(errors,[]);
+  console.log('Project library: real save/insert/edit-main UI, cross-page inheritance, local text overrides, nested tabs, atomic save, Undo/Redo, persistence and full HTML export at three widths passed');
+};

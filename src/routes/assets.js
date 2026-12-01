@@ -34,8 +34,8 @@ const VIDEO_EXT = new Set(['.mp4', '.webm', '.mov', '.m4v', '.ogv']);
 const MAX_SIZE = 80 * 1024 * 1024; // photos and short video clips
 
 const storage = multer.diskStorage({
-  destination: (_req, _file, cb) => cb(null, objectStorage.uploadsDir()),
-  filename: (_req, file, cb) => {
+  destination: /** Compute destination. Returns the result of cb. */ (_req, _file, cb) => cb(null, objectStorage.uploadsDir()),
+  filename: /** Compute filename. */ (_req, file, cb) => {
     const ext  = path.extname(file.originalname).toLowerCase() || '';
     const hash = crypto.randomBytes(12).toString('hex');
     cb(null, `${hash}${ext}`);
@@ -45,7 +45,7 @@ const storage = multer.diskStorage({
 const upload = multer({
   storage,
   limits: { fileSize: MAX_SIZE },
-  fileFilter: (_req, file, cb) => {
+  fileFilter: /** Compute file filter. Returns the result of cb. */ (_req, file, cb) => {
     if (ALLOWED_MIME.has(file.mimetype)) return cb(null, true);
     const ext = path.extname(file.originalname).toLowerCase();
     if (['.ttf','.otf','.woff','.woff2'].includes(ext)) return cb(null, true);
@@ -54,10 +54,12 @@ const upload = multer({
   },
 });
 
+/** Read the current time for assets. Returns the transformed text. */
 function now() {
   return new Date().toISOString().replace('T', ' ').replace('Z', '');
 }
 
+/** Format asset. Returns an object containing id, name, filename, mime_type, size, url. */
 function formatAsset(row) {
   return {
     id:           row.id,
@@ -73,7 +75,7 @@ function formatAsset(row) {
 
 // ── POST /assets ──────────────────────────────────────────────────────────────
 
-router.post('/', upload.single('file'), async (req, res) => {
+router.post('/', upload.single('file'), /** Handle POST / requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'No file uploaded' });
 
   const quota = await assertStorageAvailable(req.user.id, req.file.size);
@@ -108,7 +110,7 @@ router.post('/', upload.single('file'), async (req, res) => {
 
 // ── GET /assets ───────────────────────────────────────────────────────────────
 
-router.get('/', async (req, res) => {
+router.get('/', /** Handle GET / requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const { type } = req.query;
 
   let rows;
@@ -134,7 +136,24 @@ router.get('/', async (req, res) => {
 
 // ── DELETE /assets/:id ────────────────────────────────────────────────────────
 
-router.delete('/:id', async (req, res) => {
+// Same-origin image reads keep private/S3 uploads usable in canvas captures
+// without sending storage URLs or credentials to the model or another host.
+router.get('/:id/file', async (req,res)=>{
+  try {
+    const asset=await db.get('SELECT * FROM assets WHERE id = ? AND owner_id = ?',[req.params.id,req.user.id]);
+    if(!asset)return res.status(404).json({error:'Image not found.'});
+    if(!String(asset.mime_type).startsWith('image/'))return res.status(415).json({error:'This asset is not an image.'});
+    if(asset.size>4*1024*1024)return res.status(413).json({error:'Choose an image smaller than 4 MB.'});
+    const body=await objectStorage.getBuffer(asset.filename);
+    if(res.destroyed)return;
+    if(body.length>4*1024*1024)return res.status(413).json({error:'Choose an image smaller than 4 MB.'});
+    res.set('Cache-Control','private, no-store');res.set('X-Content-Type-Options','nosniff');
+    if(asset.mime_type==='image/svg+xml')res.set('Content-Security-Policy',"sandbox; default-src 'none'");
+    res.type(asset.mime_type).send(body);
+  } catch (_) {if(!res.destroyed)res.status(502).json({error:'The uploaded image could not be loaded.'});}
+});
+
+router.delete('/:id', /** Handle DELETE /:id requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const asset = await db.get(`SELECT * FROM assets WHERE id = ?`, [req.params.id]);
   if (!asset) return res.status(404).json({ error: 'Asset not found' });
   if (asset.owner_id !== req.user.id) return res.status(403).json({ error: 'Forbidden' });
@@ -149,7 +168,7 @@ router.delete('/:id', async (req, res) => {
   res.json({ ok: true });
 });
 
-router.use((err, _req, res, _next) => {
+router.use(/** Complete router.use; decode the response JSON. Writes the HTTP response. */ (err, _req, res, _next) => {
   if (err.code === 'LIMIT_FILE_SIZE') {
     return res.status(413).json({ error: 'File too large (max 20 MB)' });
   }

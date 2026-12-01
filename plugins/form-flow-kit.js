@@ -14,6 +14,7 @@ const manifest = {
   ],
 };
 
+/** Compute place form. */
 async function placeForm(more, cfg) {
   const fw = (await more.frameWidth) || 1440;
   const fh = (await more.frameHeight) || 900;
@@ -86,7 +87,7 @@ async function placeForm(more, cfg) {
 }
 
 exports.__commands = {
-  login: async (more) => {
+  login: /** Compute login. */ async (more) => {
     await placeForm(more, {
       title: 'Login',
       formName: 'login-form',
@@ -97,7 +98,7 @@ exports.__commands = {
     });
     more.notify('✓ Login form added — wire On Submit in proto mode');
   },
-  signup: async (more) => {
+  signup: /** Compute signup. */ async (more) => {
     await placeForm(more, {
       title: 'Sign up',
       formName: 'signup-form',
@@ -109,7 +110,7 @@ exports.__commands = {
     });
     more.notify('✓ Signup form added — all fields linked via Form ref');
   },
-  contact: async (more) => {
+  contact: /** Compute contact. */ async (more) => {
     await placeForm(more, {
       title: 'Contact us',
       formName: 'contact-form',

@@ -1,9 +1,10 @@
 /**
  * account-pages.js — Shared auth + API helpers for account shell pages
  */
-const AccountPages = (() => {
+const AccountPages = (/** Initialize the account pages module in its private scope. */ () => {
   const TOKEN_KEY = 'more_api_token';
 
+  /** Resolve the API base URL used by this module’s requests. Returns origin from window.location. */
   function apiBase() {
     if (window._more_API_BASE) return window._more_API_BASE;
     const h = window.location.hostname;
@@ -11,10 +12,12 @@ const AccountPages = (() => {
     return window.location.origin;
   }
 
+  /** Compute token. Returns the result of localStorage.getItem. */
   function token() {
     return localStorage.getItem(TOKEN_KEY);
   }
 
+  /** Compute bypass on. */
   function bypassOn() {
     if (window.moreAuthBypass && typeof window.moreAuthBypass.active === 'function') {
       return window.moreAuthBypass.active();
@@ -27,6 +30,7 @@ const AccountPages = (() => {
       /(?:^|; )more_auth_bypass=1(?:;|$)/.test(document.cookie || ''));
   }
 
+  /** Require auth. Updates browser storage and may navigate the current page. */
   function requireAuth() {
     const bypass = bypassOn();
     if (bypass) {
@@ -34,7 +38,7 @@ const AccountPages = (() => {
         try { localStorage.setItem(TOKEN_KEY, 'dev-bypass-pending'); } catch (_) {}
       }
       if (window.moreAuthBypass && typeof window.moreAuthBypass.ensure === 'function') {
-        window.moreAuthBypass.ensure().catch(async function () {});
+        window.moreAuthBypass.ensure().catch(/** Ignore this rejected optional operation. */ async function () {});
       }
       return true;
     }
@@ -46,6 +50,7 @@ const AccountPages = (() => {
     return true;
   }
 
+  /** Compute api. Returns data. Performs a network request and updates browser storage and writes the HTTP response. */
   async function api(path, method = 'GET', body) {
     const opts = {
       method,
@@ -58,7 +63,7 @@ const AccountPages = (() => {
       opts.body = JSON.stringify(body);
     }
     const res = await fetch(apiBase() + path, opts);
-    const data = await res.json().catch(() => ({}));
+    const data = await res.json().catch(/** Handle a rejected api operation. */ () => ({}));
     if (res.status === 401) {
       const bypass = bypassOn();
       if (!bypass) {
@@ -72,10 +77,12 @@ const AccountPages = (() => {
     return data;
   }
 
+  /** Escape text before inserting it into generated markup. Returns the transformed text. */
   function esc(s) {
     return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
+  /** Compute toast. */
   function toast(msg) {
     let el = document.getElementById('acct-toast');
     if (!el) {
@@ -87,9 +94,10 @@ const AccountPages = (() => {
     el.textContent = msg;
     el.classList.add('show');
     clearTimeout(el._t);
-    el._t = setTimeout(() => el.classList.remove('show'), 2800);
+    el._t = setTimeout(/** Defer el.classList.remove until this scheduled callback. */ () => el.classList.remove('show'), 2800);
   }
 
+  /** Format date. Returns the result of d.toLocaleDateString. */
   function formatDate(iso) {
     if (!iso) return '—';
     const d = new Date(String(iso).replace(' ', 'T'));
@@ -97,6 +105,7 @@ const AccountPages = (() => {
     return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
   }
 
+  /** Sign out. Performs a network request and updates browser storage and may navigate the current page. */
   async function signOut() {
     const tok = token();
     if (tok && tok !== 'dev-bypass-pending') {
@@ -117,7 +126,7 @@ const AccountPages = (() => {
     try {
       localStorage.removeItem('more_current_file');
       localStorage.removeItem('more_cloud_file_id');
-      Object.keys(localStorage).forEach(function (k) {
+      Object.keys(localStorage).forEach(/** Apply k.indexOf and localStorage.removeItem to this entry. Updates browser storage. */ function (k) {
         if (k.indexOf('more_cloud_file_id:') === 0) localStorage.removeItem(k);
       });
     } catch (_) {}
@@ -157,6 +166,7 @@ const AccountPages = (() => {
     book: '<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M2 2h4a2 2 0 012 2v8a2 2 0 00-2-2H2V2zM8 2h4v8H10a2 2 0 00-2 2V4a2 2 0 012-2z"/></svg>',
   };
 
+  /** Render sidebar. */
   function renderSidebar(activeNav) {
     const el = document.getElementById('account-sidebar');
     if (!el) return;
@@ -175,7 +185,7 @@ const AccountPages = (() => {
     el.innerHTML = html;
     if (!el.dataset.signoutBound) {
       el.dataset.signoutBound = '1';
-      el.addEventListener('click', async function (ev) {
+      el.addEventListener('click', /** Handle click for el; run ev.target.closest and ev.preventDefault. */ async function (ev) {
         if (!ev.target.closest('#account-sign-out')) return;
         ev.preventDefault();
         if (!await MoreDialog.confirm('Sign out?')) return;
@@ -185,6 +195,7 @@ const AccountPages = (() => {
     ensureMobileNav();
   }
 
+  /** Ensure mobile nav. */
   function ensureMobileNav() {
     const topbar = document.querySelector('.topbar');
     const sidebar = document.getElementById('account-sidebar');
@@ -213,26 +224,28 @@ const AccountPages = (() => {
         document.body.appendChild(backdrop);
       }
 
+      /** Close the supplied value. */
       function close() {
         document.body.classList.remove('account-nav-open');
         btn.setAttribute('aria-expanded', 'false');
         btn.setAttribute('aria-label', 'Open navigation');
       }
+      /** Open the supplied value. */
       function open() {
         document.body.classList.add('account-nav-open');
         btn.setAttribute('aria-expanded', 'true');
         btn.setAttribute('aria-label', 'Close navigation');
       }
-      btn.addEventListener('click', function () {
+      btn.addEventListener('click', /** Handle click for btn; run document.body.classList.contains and close. */ function () {
         if (document.body.classList.contains('account-nav-open')) close();
         else open();
       });
       backdrop.addEventListener('click', close);
-      document.addEventListener('keydown', function (ev) {
+      document.addEventListener('keydown', /** Handle keydown for document; run close. */ function (ev) {
         if (ev.key === 'Escape') close();
       });
       // Close when any nav link is chosen (delegation survives sidebar re-renders)
-      sidebar.addEventListener('click', function (ev) {
+      sidebar.addEventListener('click', /** Handle click for sidebar; run ev.target.closest and close. */ function (ev) {
         if (ev.target.closest('a')) close();
       });
     }

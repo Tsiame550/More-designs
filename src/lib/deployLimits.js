@@ -15,15 +15,18 @@ const DEFAULT_LIMITS = {
   window_hours: 24,
 };
 
+/** Compute now sql. Returns the transformed text. */
 function nowSql() {
   return new Date().toISOString().replace('T', ' ').replace('Z', '');
 }
 
+/** Compute window start. Returns the transformed text. */
 function windowStart(hours) {
   const d = new Date(Date.now() - hours * 3600000);
   return d.toISOString().replace('T', ' ').replace('Z', '');
 }
 
+/** Read deploy limits. Returns an object. */
 async function getDeployLimits() {
   const raw = await getSetting('deploy_limits', '');
   if (!raw) return { ...DEFAULT_LIMITS };
@@ -34,12 +37,14 @@ async function getDeployLimits() {
   }
 }
 
+/** Save deploy limits. Returns merged. */
 async function saveDeployLimits(limits) {
   const merged = { ...DEFAULT_LIMITS, ...limits };
   await setSetting('deploy_limits', JSON.stringify(merged));
   return merged;
 }
 
+/** Read user deploy usage. Accesses database state. */
 async function getUserDeployUsage(userId, windowHours = 24) {
   const since = windowStart(windowHours);
   const row = await db.get(
@@ -51,6 +56,7 @@ async function getUserDeployUsage(userId, windowHours = 24) {
   return row?.n || 0;
 }
 
+/** Read user deploy quota. Returns an object containing plan, limit, used, window_hours, remaining, allowed. Accesses database state. */
 async function getUserDeployQuota(userId) {
   if (isBillingDisabled()) {
     return {
@@ -79,6 +85,7 @@ async function getUserDeployQuota(userId) {
   };
 }
 
+/** Check deploy allowed. Returns an object containing ok. */
 async function assertDeployAllowed(userId) {
   const quota = await getUserDeployQuota(userId);
   if (!quota.allowed) {

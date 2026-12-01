@@ -14,6 +14,7 @@ const OWNER_ONLY_ACTIONS = new Set([
   'revoke_all_sessions',
 ]);
 
+/** Require owner only. Returns the result of res.status.json. Writes the HTTP response. */
 function requireOwnerOnly(req, res, next) {
   if (!req.user) {
     return res.status(401).json({ error: 'Authentication required' });
@@ -24,6 +25,7 @@ function requireOwnerOnly(req, res, next) {
   next();
 }
 
+/** Read admin permissions. Returns an object containing role, isOwner, canImpersonate, canGdprDelete, canMergeUsers, canAssignOwnerRole. */
 function getAdminPermissions(role) {
   const isOwner = role === 'owner';
   return {
@@ -40,6 +42,7 @@ function getAdminPermissions(role) {
   };
 }
 
+/** Attach permissions. */
 function attachPermissions(req, _res, next) {
   req.adminPermissions = getAdminPermissions(req.user?.role || 'member');
   next();

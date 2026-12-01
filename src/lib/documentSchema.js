@@ -14,10 +14,12 @@ const LAYOUT_PROPS = new Set([
   'text', 'fontWeight', 'borderRadius', 'autoLayout',
 ]);
 
+/** Check whether non empty string. */
 function isNonEmptyString(v) {
   return typeof v === 'string' && v.trim().length > 0;
 }
 
+/** Compute page has canvas content. */
 function pageHasCanvasContent(page) {
   if (!page || typeof page !== 'object') return false;
   // An empty canvas is still a page. Only a record with no canvas fields at all is invalid.
@@ -27,25 +29,30 @@ function pageHasCanvasContent(page) {
   return hasNodes || hasElements || hasLayerOrder;
 }
 
+/** Compute page has html passthrough. */
 function pageHasHtmlPassthrough(page) {
   if (!page || typeof page !== 'object') return false;
   return isNonEmptyString(page.rawPageHtml) || isNonEmptyString(page.html);
 }
 
+/** Compute page has content. */
 function pageHasContent(page) {
   return pageHasCanvasContent(page) || pageHasHtmlPassthrough(page);
 }
 
+/** Check whether template bundle. */
 function isTemplateBundle(data) {
   if (!data || typeof data !== 'object') return false;
   if (!(data.moreTemplate >= 2) && data.saviorTemplate >= 2) data.moreTemplate = data.saviorTemplate;
   return !!(data.moreTemplate >= 2 && Array.isArray(data.pages) && data.pages.length);
 }
 
+/** Check whether pending html import. Returns the result of isNonEmptyString. */
 function isPendingHtmlImport(data) {
   return isNonEmptyString(data?.morePendingTemplateHtml);
 }
 
+/** Validate page. Writes the HTTP response. */
 function validatePage(page, res) {
   if (!page || typeof page !== 'object') {
     if (res) res.status(400).json({ error: 'Each page must be an object' });

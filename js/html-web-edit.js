@@ -4,10 +4,11 @@
  */
 'use strict';
 
-const HtmlWebEdit = (function () {
+const HtmlWebEdit = (/** Initialize the html web edit module in its private scope. */ function () {
   let _selection = null;
   let _wired = false;
 
+  /** Check whether passthrough. */
   function isPassthrough() {
     if (typeof SiteTruth !== 'undefined' && SiteTruth.hasLiveHtml) {
       return SiteTruth.hasLiveHtml();
@@ -15,10 +16,12 @@ const HtmlWebEdit = (function () {
     return typeof State !== 'undefined' && !!State.get('rawPageHtml');
   }
 
+  /** Read selection. Returns selection. */
   function getSelection() {
     return _selection;
   }
 
+  /** Clear selection. */
   function clearSelection(opts) {
     const silent = opts && opts.silent;
     _selection = null;
@@ -26,6 +29,7 @@ const HtmlWebEdit = (function () {
     _notifyIframeClear();
   }
 
+  /** Notify iframe clear. */
   function _notifyIframeClear() {
     try {
       const iframe = document.getElementById('canvas-passthrough');
@@ -35,6 +39,7 @@ const HtmlWebEdit = (function () {
     } catch (_) { /* cross-origin / empty */ }
   }
 
+  /** Parse html. Returns doc. */
   function _parseHtml(html) {
     if (!html) return null;
     const parser = new DOMParser();
@@ -50,12 +55,14 @@ const HtmlWebEdit = (function () {
     return doc;
   }
 
+  /** Serialize doc. Returns the value selected by the condition. */
   function _serializeDoc(doc) {
     if (!doc || !doc.documentElement) return '';
     const html = doc.documentElement.outerHTML;
     return html.indexOf('<!DOCTYPE') === 0 ? html : '<!DOCTYPE html>' + html;
   }
 
+  /** Commit html. */
   function _commitHtml(next) {
     if (!next || typeof State === 'undefined') return false;
     // State.on('rawPageHtml') → Canvas.renderAll → _syncPassthrough.
@@ -92,16 +99,17 @@ const HtmlWebEdit = (function () {
     if (!doc || !doc.body) return html;
 
     let maxId = 0;
-    doc.body.querySelectorAll('[data-sv-edit]').forEach(function (el) {
+    doc.body.querySelectorAll('[data-sv-edit]').forEach(/** Update maxId from doc.body.querySelectorAll. */ function (el) {
       const n = parseInt(el.getAttribute('data-sv-edit'), 10);
       if (!isNaN(n) && n > maxId) maxId = n;
     });
 
     let photoN = 0;
-    doc.body.querySelectorAll('img[data-more-image]').forEach(function () { photoN += 1; });
+    doc.body.querySelectorAll('img[data-more-image]').forEach(/** Update photoN from doc.body.querySelectorAll. */ function () { photoN += 1; });
 
     const STAMP = /^(H[1-6]|P|SPAN|A|BUTTON|LABEL|LI|IMG|INPUT|TEXTAREA|SELECT|STRONG|EM|FIGCAPTION|TD|TH|ARTICLE)$/i;
 
+    /** Check whether card like. */
     function isCardLike(el) {
       if (!el || el.nodeType !== 1) return false;
       if ((el.tagName || '').toUpperCase() === 'ARTICLE') return true;
@@ -112,7 +120,7 @@ const HtmlWebEdit = (function () {
         || /feat-card|pricing-card|info-card|product-card/i.test(cls);
     }
 
-    doc.body.querySelectorAll('*').forEach(function (el) {
+    doc.body.querySelectorAll('*').forEach(/** Update maxId, photoN from doc.body.querySelectorAll. */ function (el) {
       const tag = el.tagName;
       const should =
         STAMP.test(tag)
@@ -137,11 +145,13 @@ const HtmlWebEdit = (function () {
     return _serializeDoc(doc);
   }
 
+  /** Find by edit id. Returns the result of doc.querySelector. */
   function _findByEditId(doc, editId) {
     if (!doc || editId == null || editId === '') return null;
     return doc.querySelector('[data-sv-edit="' + String(editId).replace(/"/g, '') + '"]');
   }
 
+  /** Compute label for input. Returns the result of input.closest. */
   function _labelForInput(doc, input) {
     if (!input) return null;
     const id = input.getAttribute('id');
@@ -152,6 +162,7 @@ const HtmlWebEdit = (function () {
     return input.closest('label');
   }
 
+  /** Set selection from message. */
   function setSelectionFromMessage(data) {
     if (!isPassthrough() || !data) {
       clearSelection();
@@ -182,10 +193,11 @@ const HtmlWebEdit = (function () {
     renderPanel();
   }
 
+  /** Compute page slug options. Returns the result of opts.join. */
   function _pageSlugOptions(selected) {
     const pages = (typeof State !== 'undefined' && State.get) ? (State.get('pages') || []) : [];
     const opts = ['<option value="">— none —</option>'];
-    pages.forEach(function (p) {
+    pages.forEach(/** Collect this entry in opts. */ function (p) {
       if (!p || !p.slug) return;
       const sel = p.slug === selected ? ' selected' : '';
       const label = (p.name || p.slug) + ' (' + p.slug + ')';
@@ -195,6 +207,7 @@ const HtmlWebEdit = (function () {
     return opts.join('');
   }
 
+  /** Compute kind label. Returns the result of toUpperCase. */
   function _kindLabel(sel) {
     if (!sel) return 'Page';
     if (sel.kind === 'image') return 'Image';
@@ -204,6 +217,7 @@ const HtmlWebEdit = (function () {
     return (sel.tag || 'Element').toUpperCase();
   }
 
+  /** Set web first tabs. */
   function _setWebFirstTabs(on) {
     document.body.classList.toggle('web-passthrough-mode', !!on);
     const propTab = document.querySelector('#ptab-properties span');
@@ -224,7 +238,7 @@ const HtmlWebEdit = (function () {
         codeItem.setAttribute('role', 'menuitem');
         codeItem.innerHTML = '<i data-lucide="code-2"></i> Code';
         moreMenu.insertBefore(codeItem, moreMenu.firstChild);
-        codeItem.addEventListener('click', function (e) {
+        codeItem.addEventListener('click', /** Handle click for codeItem; run e.stopPropagation and Panel.setPanelTab. */ function (e) {
           e.stopPropagation();
           if (typeof Panel !== 'undefined' && Panel.setPanelTab) Panel.setPanelTab('code');
           moreMenu.classList.remove('open');
@@ -239,6 +253,7 @@ const HtmlWebEdit = (function () {
     }
   }
 
+  /** Compute responsive override html. */
   function _responsiveOverrideHtml(sel) {
     if (typeof HtmlResponsive === 'undefined') return '';
     const bpId = (typeof State !== 'undefined' && State.get)
@@ -315,9 +330,10 @@ const HtmlWebEdit = (function () {
     );
   }
 
+  /** Compute section insert html. */
   function _sectionInsertHtml() {
     if (typeof HtmlSections === 'undefined' || !HtmlSections.listKinds) return '';
-    const btns = HtmlSections.listKinds().map(function (k) {
+    const btns = HtmlSections.listKinds().map(/** Complete HtmlSections.listKinds.map. */ function (k) {
       return '<button type="button" class="btn-secondary web-section-btn" data-section="' +
         k.id + '">' + k.label + '</button>';
     }).join('');
@@ -335,6 +351,7 @@ const HtmlWebEdit = (function () {
     );
   }
 
+  /** Compute style edit html. */
   function _styleEditHtml(sel) {
     if (!sel || sel.kind === 'image') return '';
     const fonts = [
@@ -344,7 +361,7 @@ const HtmlWebEdit = (function () {
     const current = (sel.fontFamily || '').trim();
     if (current && fonts.indexOf(current) < 0) fonts.unshift(current);
 
-    const fontOpts = fonts.map(function (f) {
+    const fontOpts = fonts.map(/** Complete fonts.map; run _escapeAttr and _escapeHtml. */ function (f) {
       const selAttr = f === current ? ' selected' : '';
       return '<option value="' + _escapeAttr(f) + '"' + selAttr + '>' + _escapeHtml(f) + '</option>';
     }).join('');
@@ -359,7 +376,7 @@ const HtmlWebEdit = (function () {
       { v: '800', label: 'Extra bold' },
     ];
     const fw = String(sel.fontWeight || '');
-    const weightOpts = weights.map(function (w) {
+    const weightOpts = weights.map(/** Complete weights.map. */ function (w) {
       let selected = false;
       if (w.v === fw) selected = true;
       else if (w.v === '400' && (fw === 'normal' || fw === '400')) selected = true;
@@ -422,6 +439,7 @@ const HtmlWebEdit = (function () {
     );
   }
 
+  /** Render panel. */
   function renderPanel() {
     const section = document.getElementById('prop-section-web');
     const body = document.getElementById('prop-section-web-body');
@@ -445,7 +463,7 @@ const HtmlWebEdit = (function () {
       'prop-section-pen', 'prop-section-fill', 'prop-section-border',
       'prop-section-shadow', 'prop-section-typography', 'prop-section-codegen',
       'prop-section-quickcode',
-    ].forEach(function (id) {
+    ].forEach(/** Update el.style.display from the current entry. */ function (id) {
       const el = document.getElementById(id);
       if (el) el.style.display = 'none';
     });
@@ -542,6 +560,7 @@ const HtmlWebEdit = (function () {
     _wirePanelControls();
   }
 
+  /** Escape html. Returns the transformed text. */
   function _escapeHtml(s) {
     return String(s || '')
       .replace(/&/g, '&amp;')
@@ -549,6 +568,7 @@ const HtmlWebEdit = (function () {
       .replace(/>/g, '&gt;');
   }
 
+  /** Escape attr. Returns the transformed text. */
   function _escapeAttr(s) {
     return String(s || '')
       .replace(/&/g, '&amp;')
@@ -556,6 +576,7 @@ const HtmlWebEdit = (function () {
       .replace(/</g, '&lt;');
   }
 
+  /** Compute mutate selection. */
   function _mutateSelection(mutator) {
     if (!_selection || !_selection.editId) return false;
     const html = State.get('rawPageHtml');
@@ -573,12 +594,13 @@ const HtmlWebEdit = (function () {
     return true;
   }
 
+  /** Connect panel controls. */
   function _wirePanelControls() {
     const textEl = document.getElementById('web-edit-text');
     if (textEl) {
-      const applyText = function () {
+      const applyText = /** Apply text. */ function () {
         const val = textEl.value;
-        _mutateSelection(function (el) {
+        _mutateSelection(/** Complete _mutateSelection. */ function (el) {
           el.textContent = val;
         });
         if (_selection) _selection.text = val;
@@ -589,9 +611,9 @@ const HtmlWebEdit = (function () {
 
     const navEl = document.getElementById('web-edit-nav');
     if (navEl) {
-      navEl.addEventListener('change', function () {
+      navEl.addEventListener('change', /** Handle change for navEl; run _mutateSelection and document.getElementById. */ function () {
         const slug = navEl.value;
-        _mutateSelection(function (el) {
+        _mutateSelection(/** Complete _mutateSelection; run el.setAttribute and el.removeAttribute. */ function (el) {
           if (slug) el.setAttribute('data-more-nav', slug);
           else el.removeAttribute('data-more-nav');
         });
@@ -603,7 +625,7 @@ const HtmlWebEdit = (function () {
 
     const goBtn = document.getElementById('web-edit-go');
     if (goBtn) {
-      goBtn.addEventListener('click', function () {
+      goBtn.addEventListener('click', /** Handle click for goBtn; run TemplateNav.navigateToSlug. */ function () {
         if (_selection && _selection.nav && typeof TemplateNav !== 'undefined') {
           TemplateNav.navigateToSlug(_selection.nav);
         }
@@ -612,7 +634,7 @@ const HtmlWebEdit = (function () {
 
     const imgBtn = document.getElementById('web-edit-replace-img');
     if (imgBtn && _selection && _selection.imageSlot) {
-      imgBtn.addEventListener('click', function () {
+      imgBtn.addEventListener('click', /** Handle click for imgBtn; run TemplateImages.replaceSlotFromFile. */ function () {
         if (typeof TemplateImages !== 'undefined' && TemplateImages.replaceSlotFromFile) {
           TemplateImages.replaceSlotFromFile(_selection.imageSlot);
         }
@@ -621,14 +643,14 @@ const HtmlWebEdit = (function () {
 
     const labelEl = document.getElementById('web-edit-label');
     if (labelEl) {
-      const apply = function () {
+      const apply = /** Apply the supplied value. */ function () {
         const val = labelEl.value;
-        _mutateSelection(function (el, doc) {
+        _mutateSelection(/** Complete _mutateSelection; run _labelForInput and lab.insertBefore. */ function (el, doc) {
           const lab = _labelForInput(doc, el);
           if (lab) {
             // Keep inputs inside the label; only replace direct text
             let set = false;
-            lab.childNodes.forEach(function (n) {
+            lab.childNodes.forEach(/** Update n.textContent, set from lab.childNodes. */ function (n) {
               if (n.nodeType === 3 && n.textContent.trim()) {
                 n.textContent = val;
                 set = true;
@@ -647,9 +669,9 @@ const HtmlWebEdit = (function () {
 
     const phEl = document.getElementById('web-edit-placeholder');
     if (phEl) {
-      const apply = function () {
+      const apply = /** Apply the supplied value. */ function () {
         const val = phEl.value;
-        _mutateSelection(function (el) {
+        _mutateSelection(/** Complete _mutateSelection; run el.setAttribute and el.removeAttribute. */ function (el) {
           if (val) el.setAttribute('placeholder', val);
           else el.removeAttribute('placeholder');
         });
@@ -661,9 +683,9 @@ const HtmlWebEdit = (function () {
 
     const nameField = document.getElementById('web-edit-name');
     if (nameField) {
-      const apply = function () {
+      const apply = /** Apply the supplied value. */ function () {
         const val = nameField.value;
-        _mutateSelection(function (el) {
+        _mutateSelection(/** Complete _mutateSelection; run el.setAttribute and el.removeAttribute. */ function (el) {
           if (val) el.setAttribute('name', val);
           else el.removeAttribute('name');
         });
@@ -675,8 +697,8 @@ const HtmlWebEdit = (function () {
 
     _wireStyleControls();
 
-    document.querySelectorAll('.web-section-btn').forEach(function (btn) {
-      btn.addEventListener('click', function () {
+    document.querySelectorAll('.web-section-btn').forEach(/** Apply btn.addEventListener to this entry. */ function (btn) {
+      btn.addEventListener('click', /** Handle click for btn; run HtmlSections.insert and btn.getAttribute. */ function () {
         if (typeof HtmlSections !== 'undefined' && HtmlSections.insert) {
           HtmlSections.insert(btn.getAttribute('data-section'));
         }
@@ -686,7 +708,7 @@ const HtmlWebEdit = (function () {
     const layersBtn = document.getElementById('web-dup-freeform')
       || document.getElementById('web-edit-as-layers');
     if (layersBtn) {
-      layersBtn.addEventListener('click', function () {
+      layersBtn.addEventListener('click', /** Handle click for layersBtn; run SiteTruth.duplicateAsFreeform and Canvas.convertPassthroughToLayers. */ function () {
         if (typeof SiteTruth !== 'undefined' && SiteTruth.duplicateAsFreeform) {
           SiteTruth.duplicateAsFreeform();
         } else if (typeof Canvas !== 'undefined' && Canvas.convertPassthroughToLayers) {
@@ -698,14 +720,17 @@ const HtmlWebEdit = (function () {
     _wireResponsiveControls();
   }
 
+  /** Connect style controls. */
   function _wireStyleControls() {
     if (!_selection || !_selection.editId) return;
 
+    /** Compute spine ensure. */
     function spineEnsure() {
       if (typeof moreSpine !== 'undefined' && moreSpine.init) {
         moreSpine.init({ tool: 'design' });
       }
     }
+    /** Compute spine record color. */
     function spineRecordColor(hex) {
       if (!hex || hex === 'transparent' || hex === 'none') return;
       spineEnsure();
@@ -713,6 +738,7 @@ const HtmlWebEdit = (function () {
         moreSpine.recordColor(hex);
       }
     }
+    /** Compute spine record font. */
     function spineRecordFont(stack) {
       if (!stack) return;
       spineEnsure();
@@ -724,6 +750,7 @@ const HtmlWebEdit = (function () {
     let _styleCommitTimer = null;
     let _pendingStyle = null;
 
+    /** Compute preview style in iframe. */
     function _previewStyleInIframe(prop, value) {
       try {
         const iframe = document.getElementById('canvas-passthrough');
@@ -737,8 +764,9 @@ const HtmlWebEdit = (function () {
       } catch (_) { /* ignore */ }
     }
 
+    /** Commit style. */
     function _commitStyle(prop, value, selKey) {
-      _mutateSelection(function (el) {
+      _mutateSelection(/** Complete _mutateSelection; run el.style.removeProperty and el.style.setProperty. */ function (el) {
         if (value === '' || value == null) el.style.removeProperty(prop);
         else el.style.setProperty(prop, value);
       });
@@ -746,7 +774,7 @@ const HtmlWebEdit = (function () {
       try {
         const iframe = document.getElementById('canvas-passthrough');
         if (iframe && iframe.contentWindow && _selection && _selection.editId) {
-          setTimeout(function () {
+          setTimeout(/** Defer iframe.contentWindow.postMessage until this scheduled callback. */ function () {
             try {
               iframe.contentWindow.postMessage({
                 type: 'more:html-reselect',
@@ -758,6 +786,7 @@ const HtmlWebEdit = (function () {
       } catch (_) { /* ignore */ }
     }
 
+    /** Set style. */
     function setStyle(prop, value, selKey, immediate) {
       if (_selection && selKey) _selection[selKey] = value;
       _previewStyleInIframe(prop, value);
@@ -772,7 +801,7 @@ const HtmlWebEdit = (function () {
       }
       _pendingStyle = { prop: prop, value: value, selKey: selKey };
       if (_styleCommitTimer) clearTimeout(_styleCommitTimer);
-      _styleCommitTimer = setTimeout(function () {
+      _styleCommitTimer = setTimeout(/** Defer _commitStyle until this scheduled callback. */ function () {
         _styleCommitTimer = null;
         const p = _pendingStyle;
         _pendingStyle = null;
@@ -782,7 +811,7 @@ const HtmlWebEdit = (function () {
 
     const fontEl = document.getElementById('web-edit-font');
     if (fontEl) {
-      fontEl.addEventListener('change', function () {
+      fontEl.addEventListener('change', /** Handle change for fontEl; run setStyle and spineRecordFont. */ function () {
         const v = fontEl.value;
         setStyle('font-family', v ? ('"' + v + '", system-ui, sans-serif') : '', 'fontFamily', true);
         if (_selection) _selection.fontFamily = v;
@@ -792,7 +821,7 @@ const HtmlWebEdit = (function () {
 
     const sizeEl = document.getElementById('web-edit-fontsize');
     if (sizeEl) {
-      const applySize = function () {
+      const applySize = /** Apply size. */ function () {
         const raw = sizeEl.value.trim();
         if (raw === '') {
           setStyle('font-size', '', 'fontSize');
@@ -809,16 +838,17 @@ const HtmlWebEdit = (function () {
 
     const weightEl = document.getElementById('web-edit-weight');
     if (weightEl) {
-      weightEl.addEventListener('change', function () {
+      weightEl.addEventListener('change', /** Handle change for weightEl; run setStyle. */ function () {
         setStyle('font-weight', weightEl.value, 'fontWeight');
       });
     }
 
+    /** Connect color pair. */
     function wireColorPair(pickerId, textId, cssProp, selKey) {
       const picker = document.getElementById(pickerId);
       const text = document.getElementById(textId);
       if (!picker && !text) return;
-      const apply = function (fromPicker, record) {
+      const apply = /** Apply from picker and record. */ function (fromPicker, record) {
         let v = fromPicker && picker ? picker.value : (text ? text.value.trim() : '');
         if (fromPicker && text) text.value = v;
         if (!fromPicker && picker && /^#[0-9a-fA-F]{6}$/.test(v)) picker.value = v;
@@ -830,12 +860,12 @@ const HtmlWebEdit = (function () {
         if (record) spineRecordColor(v);
       };
       if (picker) {
-        picker.addEventListener('input', function () { apply(true, false); });
-        picker.addEventListener('change', function () { apply(true, true); });
+        picker.addEventListener('input', /** Handle input for picker; run apply. */ function () { apply(true, false); });
+        picker.addEventListener('change', /** Handle change for picker; run apply. */ function () { apply(true, true); });
       }
       if (text) {
-        text.addEventListener('change', function () { apply(false, true); });
-        text.addEventListener('blur', function () { apply(false, true); });
+        text.addEventListener('change', /** Handle change for text; run apply. */ function () { apply(false, true); });
+        text.addEventListener('blur', /** Handle blur for text; run apply. */ function () { apply(false, true); });
       }
     }
 
@@ -845,11 +875,11 @@ const HtmlWebEdit = (function () {
     spineEnsure();
     const fontHost = document.getElementById('web-spine-fonts');
     if (fontHost && typeof moreSpine !== 'undefined' && moreSpine.mountFrequentFonts) {
-      moreSpine.mountFrequentFonts(fontHost, function (stack) {
+      moreSpine.mountFrequentFonts(fontHost, /** Complete moreSpine.mountFrequentFonts; run document.getElementById and moreSpine.fontShortLabel. */ function (stack) {
         const sel = document.getElementById('web-edit-font');
         if (!sel || !stack) return;
         const short = (moreSpine.fontShortLabel && moreSpine.fontShortLabel(stack)) || String(stack).split(',')[0].trim();
-        let opt = Array.from(sel.options).find(function (o) {
+        let opt = Array.from(sel.options).find(/** Match o.value to stack or match o.value to short. */ function (o) {
           return o.value === stack || o.value === short;
         });
         if (!opt) {
@@ -865,10 +895,11 @@ const HtmlWebEdit = (function () {
       }, { label: 'Often used', limit: 8, margin: '4px 0 0' });
     }
 
+    /** Mount color host. */
     function mountColorHost(hostId, cssProp, selKey, pickerId, textId) {
       const host = document.getElementById(hostId);
       if (!host || typeof moreSpine === 'undefined' || !moreSpine.mountFrequentColors) return;
-      moreSpine.mountFrequentColors(host, function (hex) {
+      moreSpine.mountFrequentColors(host, /** Complete moreSpine.mountFrequentColors; run document.getElementById and test. */ function (hex) {
         const picker = document.getElementById(pickerId);
         const text = document.getElementById(textId);
         if (picker && /^#[0-9a-fA-F]{6}$/.test(hex)) picker.value = hex;
@@ -881,6 +912,7 @@ const HtmlWebEdit = (function () {
     mountColorHost('web-spine-bg-colors', 'background-color', 'backgroundColor', 'web-edit-bg', 'web-edit-bg-text');
   }
 
+  /** Connect responsive controls. */
   function _wireResponsiveControls() {
     if (typeof HtmlResponsive === 'undefined') return;
     if (!_selection || !_selection.editId) return;
@@ -890,6 +922,7 @@ const HtmlWebEdit = (function () {
     if (bpId === 'desktop') return;
     const editId = _selection.editId;
 
+    /** Apply from fields. */
     function applyFromFields() {
       const cleaned = {};
       const hideEl = document.getElementById('web-r-hide');
@@ -920,11 +953,11 @@ const HtmlWebEdit = (function () {
       renderPanel();
     }
 
-    ['web-r-hide', 'web-r-flex', 'web-r-align'].forEach(function (id) {
+    ['web-r-hide', 'web-r-flex', 'web-r-align'].forEach(/** Apply document.getElementById and el.addEventListener to this entry. */ function (id) {
       const el = document.getElementById(id);
       if (el) el.addEventListener('change', applyFromFields);
     });
-    ['web-r-maxw', 'web-r-fontsize', 'web-r-padding'].forEach(function (id) {
+    ['web-r-maxw', 'web-r-fontsize', 'web-r-padding'].forEach(/** Apply document.getElementById and el.addEventListener to this entry. */ function (id) {
       const el = document.getElementById(id);
       if (!el) return;
       el.addEventListener('change', applyFromFields);
@@ -933,13 +966,14 @@ const HtmlWebEdit = (function () {
 
     const clearBtn = document.getElementById('web-r-clear');
     if (clearBtn) {
-      clearBtn.addEventListener('click', function () {
+      clearBtn.addEventListener('click', /** Handle click for clearBtn; run HtmlResponsive.clearOverride and renderPanel. */ function () {
         HtmlResponsive.clearOverride(editId, bpId);
         renderPanel();
       });
     }
   }
 
+  /** Handle passthrough enter. */
   function onPassthroughEnter() {
     if (typeof State !== 'undefined' && State.setSelectedIds) {
       State.setSelectedIds([]);
@@ -953,6 +987,7 @@ const HtmlWebEdit = (function () {
     }
   }
 
+  /** Handle passthrough exit. */
   function onPassthroughExit() {
     _selection = null;
     _setWebFirstTabs(false);
@@ -987,6 +1022,7 @@ const HtmlWebEdit = (function () {
     if (section) section.style.display = 'none';
   }
 
+  /** Handle message. */
   function handleMessage(data) {
     if (!data || typeof data !== 'object') return false;
     if (data.type === 'more:html-select') {
@@ -996,32 +1032,33 @@ const HtmlWebEdit = (function () {
     return false;
   }
 
+  /** Initialize the supplied value. */
   function init() {
     if (_wired) return;
     _wired = true;
     if (typeof State !== 'undefined' && State.on) {
-      State.on('rawPageHtml', function () {
+      State.on('rawPageHtml', /** Handle rawPageHtml for State; run isPassthrough and renderPanel. */ function () {
         if (isPassthrough()) renderPanel();
         else onPassthroughExit();
       });
-      State.on('rawPageHtmlDirty', function () {
+      State.on('rawPageHtmlDirty', /** Handle rawPageHtmlDirty for State; run isPassthrough and onPassthroughEnter. */ function () {
         if (isPassthrough()) onPassthroughEnter();
         else onPassthroughExit();
       });
-      State.on('activePageId', function () {
+      State.on('activePageId', /** Handle activePageId for State; run clearSelection and isPassthrough. */ function () {
         clearSelection({ silent: true });
         if (isPassthrough()) renderPanel();
         else onPassthroughExit();
       });
-      State.on('activeBreakpointId', function () {
+      State.on('activeBreakpointId', /** Handle activeBreakpointId for State; run isPassthrough and renderPanel. */ function () {
         if (isPassthrough()) renderPanel();
       });
-      State.on('htmlResponsive', function () {
+      State.on('htmlResponsive', /** Handle htmlResponsive for State; run isPassthrough and document.getElementById. */ function () {
         if (isPassthrough() && document.getElementById('web-responsive-block')) {
           // Avoid full re-render mid-typing; panel already refreshed on apply
         }
       });
-      State.on('selectedElementId', function (id) {
+      State.on('selectedElementId', /** Handle selectedElementId for State; run isPassthrough and onLayerSelected. */ function (id) {
         if (id && isPassthrough()) {
           // Layer selection while passthrough shouldn't show layer props
           onLayerSelected();

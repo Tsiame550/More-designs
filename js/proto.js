@@ -2,7 +2,7 @@
  * Proto.js — Enhanced prototyping: overlays, keyboard triggers, after-delay,
  *             spring easing, swap-component, and cleaner UI.
  */
-const Proto = (() => {
+const Proto = (/** Initialize the proto module in its private scope. */ () => {
 
   let _mode       = 'design';
   let _dragging   = null;
@@ -38,9 +38,12 @@ const Proto = (() => {
 
   // ── Mode ───────────────────────────────────────────────────────────
 
+  /** Read mode. Returns mode. */
   function getMode()  { return _mode; }
+  /** Check whether proto. */
   function isProto()  { return _mode === 'proto'; }
 
+  /** Set mode. */
   function setMode(m) {
     _mode = m;
     document.body.classList.toggle('proto-mode', m === 'proto');
@@ -54,10 +57,12 @@ const Proto = (() => {
     }
   }
 
+  /** Toggle the supplied value. */
   function toggle() { setMode(_mode === 'proto' ? 'design' : 'proto'); }
 
   // ── Wire overlay ───────────────────────────────────────────────────
 
+  /** Build wire overlay. */
   function _buildWireOverlay() {
     const vp = document.getElementById('canvas-viewport');
     if (!vp || document.getElementById('proto-wire-svg')) return;
@@ -67,12 +72,14 @@ const Proto = (() => {
     vp.appendChild(_svg);
   }
 
+  /** Clear wire overlay. */
   function _clearWireOverlay() {
     const el = document.getElementById('proto-wire-svg');
     if (el) el.remove();
     _svg = null;
   }
 
+  /** Compute el rect. Returns an object containing x, y, cx, cy, r, b. */
   function _elRect(el, scale, srRect, vpEl) {
     const ox = srRect.left - vpEl.getBoundingClientRect().left + vpEl.scrollLeft;
     const oy = srRect.top  - vpEl.getBoundingClientRect().top  + vpEl.scrollTop;
@@ -86,6 +93,7 @@ const Proto = (() => {
     };
   }
 
+  /** Render all wires. */
   function _renderAllWires() {
     if (!_svg) return;
     _svg.innerHTML = '';
@@ -102,8 +110,8 @@ const Proto = (() => {
 
     // Defs: arrowheads
     const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
-    const usedColors = new Set(links.map(l => TRIGGER_COLORS[l.trigger] || '#7c3aed'));
-    usedColors.forEach(color => {
+    const usedColors = new Set(links.map(/** Select trigger colors or build the formatted text. */ l => TRIGGER_COLORS[l.trigger] || '#7c3aed'));
+    usedColors.forEach(/** Update defs.innerHTML from usedColors. */ color => {
       const safeId = color.replace('#', 'c');
       defs.innerHTML += `<marker id="arr-${safeId}" markerWidth="9" markerHeight="9" refX="7" refY="3.5" orient="auto">
         <path d="M0,0 L0,7 L9,3.5 z" fill="${color}" opacity="0.9"/>
@@ -112,11 +120,11 @@ const Proto = (() => {
     _svg.appendChild(defs);
 
     const bySource = {};
-    links.forEach(link => {
+    links.forEach(/** Update bySource from links. */ link => {
       (bySource[link.sourceId] = bySource[link.sourceId] || []).push(link);
     });
 
-    links.forEach(link => {
+    links.forEach(/** Update path.style.pointerEvents, path.style.cursor, badgeText from links. */ link => {
       const src = State.getElement(link.sourceId);
       if (!src) return;
 
@@ -170,7 +178,7 @@ const Proto = (() => {
         path.setAttribute('opacity', '0.85');
         path.style.pointerEvents = 'stroke';
         path.style.cursor = 'pointer';
-        path.addEventListener('click', () => {
+        path.addEventListener('click', /** Handle click for path; run State.removeProtoLinkById and _renderAllWires. */ () => {
           State.removeProtoLinkById(link.id);
           _renderAllWires();
           const selId = State.get('selectedElementId');
@@ -199,7 +207,7 @@ const Proto = (() => {
         path.setAttribute('opacity', '0.85');
         path.style.pointerEvents = 'stroke';
         path.style.cursor = 'pointer';
-        path.addEventListener('click', () => {
+        path.addEventListener('click', /** Handle click for path; run State.removeProtoLinkById and _renderAllWires. */ () => {
           State.removeProtoLinkById(link.id);
           _renderAllWires();
           const selId = State.get('selectedElementId');
@@ -223,7 +231,7 @@ const Proto = (() => {
         path.setAttribute('marker-end', `url(#arr-${safeId})`);
         path.setAttribute('opacity', '0.8');
         path.style.cursor = 'pointer';
-        path.addEventListener('click', () => {
+        path.addEventListener('click', /** Handle click for path; run State.removeProtoLinkById and _renderAllWires. */ () => {
           State.removeProtoLinkById(link.id);
           _renderAllWires();
           const selId = State.get('selectedElementId');
@@ -257,6 +265,7 @@ const Proto = (() => {
     });
   }
 
+  /** Draw dot. */
   function _drawDot(cx, cy, r, color, opacity) {
     const dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
     dot.setAttribute('cx', cx); dot.setAttribute('cy', cy);
@@ -265,6 +274,7 @@ const Proto = (() => {
     _svg.appendChild(dot);
   }
 
+  /** Draw trigger pill. */
   function _drawTriggerPill(x, y, trigger, color) {
     const label  = TRIGGER_LABELS[trigger] || trigger;
     const PILL_W = label.length * 5.5 + 10;
@@ -294,16 +304,17 @@ const Proto = (() => {
 
   // ── Link hotspot on element hover ──────────────────────────────────
 
+  /** Bind surface events. */
   function _bindSurfaceEvents() {
     const vp = document.getElementById('canvas-viewport');
     if (!vp) return;
-    vp.addEventListener('mouseover', e => {
+    vp.addEventListener('mouseover', /** Handle mouseover for vp; run isProto and e.target.closest. */ e => {
       if (!isProto()) return;
       const domEl = e.target.closest('.canvas-element');
       if (!domEl) return;
       _showLinkHandle(domEl);
     });
-    vp.addEventListener('mouseout', e => {
+    vp.addEventListener('mouseout', /** Handle mouseout for vp; run isProto and e.target.closest. */ e => {
       if (!isProto()) return;
       const domEl = e.target.closest('.canvas-element');
       if (!domEl) return;
@@ -311,11 +322,13 @@ const Proto = (() => {
     });
   }
 
+  /** Read dom element id. */
   function _getDOMElementId(domEl) {
     if (!domEl) return null;
     return domEl.dataset.elementId || domEl.dataset.id || domEl.id?.replace(/^el-/, '') || null;
   }
 
+  /** Show link handle. */
   function _showLinkHandle(domEl) {
     if (domEl.querySelector('.proto-link-handle')) return;
     const handle = document.createElement('div');
@@ -331,15 +344,15 @@ const Proto = (() => {
       'transition:transform 0.12s, box-shadow 0.12s',
     ].join(';');
     handle.innerHTML = '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>';
-    handle.addEventListener('mouseenter', () => {
+    handle.addEventListener('mouseenter', /** Handle mouseenter for handle; update handle.style.transform and handle.style.boxShadow. */ () => {
       handle.style.transform = 'translateY(-50%) scale(1.2)';
       handle.style.boxShadow = '0 3px 14px rgba(124,58,237,0.7)';
     });
-    handle.addEventListener('mouseleave', () => {
+    handle.addEventListener('mouseleave', /** Handle mouseleave for handle; update handle.style.transform and handle.style.boxShadow. */ () => {
       handle.style.transform = 'translateY(-50%) scale(1)';
       handle.style.boxShadow = '0 2px 8px rgba(124,58,237,0.5)';
     });
-    handle.addEventListener('mousedown', e => {
+    handle.addEventListener('mousedown', /** Handle mousedown for handle; run e.stopPropagation and e.preventDefault. */ e => {
       e.stopPropagation();
       e.preventDefault();
       const id = _getDOMElementId(domEl);
@@ -349,12 +362,14 @@ const Proto = (() => {
     domEl.appendChild(handle);
   }
 
+  /** Hide link handle. */
   function _hideLinkHandle(domEl) {
     domEl.querySelector('.proto-link-handle')?.remove();
   }
 
   // ── Wire dragging ──────────────────────────────────────────────────
 
+  /** Start wire drag. */
   function _startWireDrag(sourceId, e) {
     _dragging = { sourceId };
     if (!_svg) _buildWireOverlay();
@@ -386,6 +401,7 @@ const Proto = (() => {
     cursorDot.setAttribute('opacity', '0.8');
     _svg.appendChild(cursorDot);
 
+    /** Handle move. */
     function onMove(ev) {
       const mx  = ev.clientX - vpR.left + vp.scrollLeft;
       const my  = ev.clientY - vpR.top  + vp.scrollTop;
@@ -394,15 +410,16 @@ const Proto = (() => {
       cursorDot.setAttribute('cx', mx);
       cursorDot.setAttribute('cy', my);
 
-      document.querySelectorAll('.canvas-element.proto-drop-target').forEach(el => el.classList.remove('proto-drop-target'));
+      document.querySelectorAll('.canvas-element.proto-drop-target').forEach(/** Apply el.classList.remove to this entry. */ el => el.classList.remove('proto-drop-target'));
       const hit = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.canvas-element');
       if (hit && _getDOMElementId(hit) !== sourceId) hit.classList.add('proto-drop-target');
     }
 
+    /** Handle up. */
     function onUp(ev) {
       document.removeEventListener('mousemove', onMove);
       document.removeEventListener('mouseup', onUp);
-      document.querySelectorAll('.canvas-element.proto-drop-target').forEach(el => el.classList.remove('proto-drop-target'));
+      document.querySelectorAll('.canvas-element.proto-drop-target').forEach(/** Apply el.classList.remove to this entry. */ el => el.classList.remove('proto-drop-target'));
       _wire?.remove(); _wire = null;
       cursorDot.remove();
 
@@ -411,8 +428,8 @@ const Proto = (() => {
         const targetId = _getDOMElementId(hit);
         const targetEl = State.getElement(targetId);
         if (targetEl && targetId !== sourceId) {
-          const used = new Set(State.getProtoLinksFrom(sourceId).map(l => l.trigger));
-          const trigger = ['click','hover','mouseenter','mouseleave','dblclick'].find(t => !used.has(t)) || 'click';
+          const used = new Set(State.getProtoLinksFrom(sourceId).map(/** Select l.trigger. */ l => l.trigger));
+          const trigger = ['click','hover','mouseenter','mouseleave','dblclick'].find(/** Exclude used.has. */ t => !used.has(t)) || 'click';
           State.addProtoLink({ sourceId, targetFrameId: targetId, trigger, action: 'navigate' });
           _renderAllWires();
           if (typeof UI !== 'undefined') UI.showToast(`Linked → ${targetEl.label || targetEl.type}`);
@@ -429,6 +446,7 @@ const Proto = (() => {
 
   // ── Proto panel ────────────────────────────────────────────────────
 
+  /** Update proto panel. */
   function _updateProtoPanel(id) {
     const panel = document.getElementById('proto-links-panel');
     if (!panel) return;
@@ -455,6 +473,7 @@ const Proto = (() => {
       'ease-in':'Ease In', 'ease-out':'Ease Out', 'ease-in-out':'Ease In-Out',
     };
 
+    /** Compute action label. Returns action from l. */
     function _actionLabel(l) {
       switch (l.action) {
         case 'navigate': {
@@ -465,8 +484,9 @@ const Proto = (() => {
           const tgt = l.targetFrameId ? State.getElement(l.targetFrameId) : null;
           return tgt ? `◱ Overlay ${tgt.label || tgt.type}` : '◱ (choose overlay)';
         }
+        case 'close_overlay': return '✕ Close overlay';
         case 'navigate_page': {
-          const pg = (State.getPages?.() || []).find(p => p.id === l.targetPageId);
+          const pg = (State.getPages?.() || []).find(/** Match p.id to l.target page id. */ p => p.id === l.targetPageId);
           return pg ? `⇒ ${pg.name}` : '⇒ (choose page)';
         }
         case 'url':          return `↗ ${l.url || 'URL not set'}`;
@@ -478,7 +498,7 @@ const Proto = (() => {
       }
     }
 
-    panel.innerHTML = links.map(l => {
+    panel.innerHTML = links.map(/** Build the formatted text. */ l => {
       const color   = TRIGGER_COLORS[l.trigger] || '#7c3aed';
       const trigLbl = triggerLabels[l.trigger] || l.trigger;
       const actLbl  = _actionLabel(l);
@@ -500,6 +520,7 @@ const Proto = (() => {
     }).join('');
   }
 
+  /** Refresh panel. */
   function refreshPanel(id) {
     _updateProtoPanel(id);
     _renderAllWires();
@@ -510,6 +531,7 @@ const Proto = (() => {
 
   // ── Preview (full, with overlay + spring + swap + delay + key) ─────
 
+  /** Open preview. */
   function openPreview() {
     if (typeof State._flushActivePage === 'function') State._flushActivePage();
 
@@ -522,11 +544,11 @@ const Proto = (() => {
     pageSnapshots[activePageId] = {
       elements:   State.getAllElements(),
       layerOrder: State.getLayerOrder(),
-      name:       allPages.find(p => p.id === activePageId)?.name || 'Page',
+      name:       allPages.find(/** Match p.id to active page id. */ p => p.id === activePageId)?.name || 'Page',
     };
 
-    const otherPages = allPages.filter(p => p.id !== activePageId);
-    otherPages.forEach(pg => {
+    const otherPages = allPages.filter(/** Exclude matching p.id and active page id. */ p => p.id !== activePageId);
+    otherPages.forEach(/** Update pageSnapshots from otherPages. */ pg => {
       State.switchPage(pg.id);
       pageSnapshots[pg.id] = {
         elements:   State.getAllElements(),
@@ -543,20 +565,20 @@ const Proto = (() => {
 
     const allScreens = [];
 
-    allPages.forEach(pg => {
+    allPages.forEach(/** Visit each entry while preparing open preview. */ pg => {
       const snap = pageSnapshots[pg.id];
       if (!snap) return;
       const { elements, layerOrder } = snap;
 
       const frames = layerOrder
-        .map(id => elements[id])
-        .filter(el => el && el.visible !== false && (el.type === 'frame' || el.type === 'rect' || el.type === 'group'));
+        .map(/** Select elements.id. */ id => elements[id])
+        .filter(/** Reuse el and exclude el.visible against false and check el.type against frame or check el.type against rect or check el.type against group. */ el => el && el.visible !== false && (el.type === 'frame' || el.type === 'rect' || el.type === 'group'));
 
       const screens = frames.length
         ? frames
-        : layerOrder.map(id => elements[id]).filter(Boolean);
+        : layerOrder.map(/** Select elements.id. */ id => elements[id]).filter(Boolean);
 
-      screens.forEach(el => {
+      screens.forEach(/** Collect this entry in allScreens. */ el => {
         allScreens.push({ id: el.id, pageId: pg.id, pageName: pg.name, el, elements, layerOrder });
       });
     });
@@ -570,17 +592,19 @@ const Proto = (() => {
 
     const firstId = allScreens[0].id;
 
+    /** Escape text before inserting it into generated markup. Returns the transformed text. */
     function _esc(s) {
       return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\"/g,'&quot;');
     }
 
+    /** Compute el css. */
     function elCSS(el, ox, oy) {
       let fill = 'transparent';
       if (el.type !== 'text') {
         if (el.fillType === 'linear' && el.gradient) {
-          fill = `linear-gradient(${el.gradient.angle||90}deg,${(el.gradient.stops||[]).map(s=>`${s.color} ${s.position}%`).join(',')})`;
+          fill = `linear-gradient(${el.gradient.angle||90}deg,${(el.gradient.stops||[]).map(/** Build the formatted text. */ s=>`${s.color} ${s.position}%`).join(',')})`;
         } else if (el.fillType === 'radial' && el.gradient) {
-          fill = `radial-gradient(circle,${(el.gradient.stops||[]).map(s=>`${s.color} ${s.position}%`).join(',')})`;
+          fill = `radial-gradient(circle,${(el.gradient.stops||[]).map(/** Build the formatted text. */ s=>`${s.color} ${s.position}%`).join(',')})`;
         } else {
           fill = el.fill || 'transparent';
         }
@@ -596,25 +620,26 @@ const Proto = (() => {
     }
 
     const linksByEl = {};
-    allLinks.forEach(link => {
+    allLinks.forEach(/** Update linksByEl from allLinks. */ link => {
       (linksByEl[link.sourceId] = linksByEl[link.sourceId] || []).push(link);
     });
 
+    /** Render el. */
     function renderEl(el, ox, oy, elements) {
       const style = elCSS(el, ox, oy);
       let inner = '';
       if (el.type === 'text') inner = `<span>${_esc(el.text || 'Text')}</span>`;
       else if (el.type === 'image' && el.src) inner = `<img src="${_esc(el.src)}" style="width:100%;height:100%;object-fit:${el.imageFit||'cover'};" />`;
       else if (el.text) inner = `<span style="padding:${el.padding||0}px;">${_esc(el.text)}</span>`;
-      if (el.children?.length) inner = el.children.map(c => renderEl(c, el.x, el.y, elements)).join('');
+      if (el.children?.length) inner = el.children.map(/** Render el. */ c => renderEl(c, el.x, el.y, elements)).join('');
 
       const elLinks = linksByEl[el.id] || [];
       if (elLinks.length) {
-        const linksData = _esc(JSON.stringify(elLinks.map(l => ({
+        const linksData = _esc(JSON.stringify(elLinks.map(/** Build a result with trigger, action, target, url, ext, anchor. */ l => ({
           trigger: l.trigger,
           action:  l.action,
           target:  l.targetFrameId || l.targetPageId || '',
-          url:     l.url || '',
+          url:     typeof CodeGen!=='undefined'&&CodeGen.safeLinkHref?(CodeGen.safeLinkHref(l.url)||''):(l.url||''),
           ext:     l.externalTarget || '_blank',
           anchor:  l.anchor || '',
           scroll:  l.scrollBehavior || 'smooth',
@@ -635,22 +660,22 @@ const Proto = (() => {
       return `<div style="${style}pointer-events:auto;" data-el-id="${el.id}">${inner}</div>`;
     }
 
-    const screensHTML = allScreens.map(({ id, pageId, pageName, el, elements, layerOrder }) => {
+    const screensHTML = allScreens.map(/** Build the formatted text. */ ({ id, pageId, pageName, el, elements, layerOrder }) => {
       const ox = el.x, oy = el.y;
-      const frameEls = layerOrder.map(eid => elements[eid]).filter(e =>
+      const frameEls = layerOrder.map(/** Select elements.eid. */ eid => elements[eid]).filter(/** Complete layerOrder.map.filter. */ e =>
         e && !e._groupChild && e.id !== el.id
         && (e.x + e.width/2)  >= el.x && (e.y + e.height/2) >= el.y
         && (e.x + e.width/2)  <= el.x + el.width
         && (e.y + e.height/2) <= el.y + el.height
       );
-      const content = [el, ...frameEls].map(e => renderEl(e, ox, oy, elements)).join('');
+      const content = [el, ...frameEls].map(/** Render el. */ e => renderEl(e, ox, oy, elements)).join('');
       return `<div class="proto-screen" id="screen-${el.id}" data-page-id="${_esc(pageId)}" style="position:relative;display:none;width:${el.width}px;min-height:${el.height}px;background:${el.fill||'#fff'};border-radius:${el.borderRadius||0}px;overflow:visible;">${content}</div>`;
     }).join('');
 
-    const pageGroupsHTML = allPages.map(pg => {
-      const pgScreens = allScreens.filter(s => s.pageId === pg.id);
+    const pageGroupsHTML = allPages.map(/** Build the formatted text. */ pg => {
+      const pgScreens = allScreens.filter(/** Match s.page id to pg.id. */ s => s.pageId === pg.id);
       if (!pgScreens.length) return '';
-      const thumbItems = pgScreens.map(s =>
+      const thumbItems = pgScreens.map(/** Build the formatted text. */ s =>
         `<div class="pg-thumb" data-target="${_esc(s.id)}" onclick="navToScreen('${_esc(s.id)}','none')" title="${_esc(s.el.label || s.el.type || 'Frame')}">
           <div class="pg-thumb-frame" style="aspect-ratio:${s.el.width}/${s.el.height};background:${s.el.fill||'#fff'};border-radius:${Math.min(3,(s.el.borderRadius||0))}px;"></div>
           <span class="pg-thumb-name">${_esc(s.el.label || s.el.type || 'Frame')}</span>
@@ -683,7 +708,8 @@ const Proto = (() => {
 <html lang="en">
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
-<title>${_esc(State.get('fileName') || 'Prototype')} — Preview</title>
+<title>More Preview ${_esc(State.get('fileName') || 'Prototype')}</title>
+<link rel="icon" type="image/svg+xml" href="${_esc(location.origin)}/img/more-favicon.svg?v=cube-2">
 <style>
 *{box-sizing:border-box;margin:0;padding:0;}
 body{background:#0a0a12;font-family:-apple-system,BlinkMacSystemFont,'Inter',system-ui,sans-serif;height:100vh;display:flex;flex-direction:column;overflow:hidden;}
@@ -752,7 +778,7 @@ body.show-hotspots [data-proto-links]::before{content:'';position:absolute;inset
 <div id="nav-toast"></div>
 <script>
 const _springEasings = ${JSON.stringify(springEasings)};
-const _screens=${JSON.stringify(allScreens.map(s=>({id:s.id,pageId:s.pageId,pageName:s.pageName,label:s.el.label||s.el.type||'Frame',width:s.el.width,height:s.el.height})))};
+const _screens=${JSON.stringify(allScreens.map(/** Build a result with id, pageId, pageName, label, width, height. */ s=>({id:s.id,pageId:s.pageId,pageName:s.pageName,label:s.el.label||s.el.type||'Frame',width:s.el.width,height:s.el.height})))};
 let _history=['${firstId}'];
 let _current='${firstId}';
 let _busy=false;
@@ -912,6 +938,7 @@ function _bindDelayTriggers(){
 
 // ── Key triggers ──
 document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&_overlayOpen){e.preventDefault();_clearOverlay();return;}
   const currentScreen=document.getElementById('screen-'+_current);
   if(!currentScreen)return;
   if(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA')return;
@@ -976,6 +1003,7 @@ function _run(linkData,el){
       if(_overlayOpen){_clearOverlay();return;}
       _openOverlay(target,overlayPos,overlayBg,resolvedAnim,ms);break;
     }
+    case'close_overlay':_clearOverlay();break;
     case'navigate_page':{
       if(!target){toast('⚠ No page selected');return;}
       const pageScreens=_screens.filter(s=>s.pageId===target);
@@ -1018,7 +1046,7 @@ function _links(el){try{return el?.dataset?.protoLinks?JSON.parse(el.dataset.pro
 
 const frame=document.getElementById('proto-frame');
 frame.addEventListener('click',e=>{
-  if(_overlayOpen){return;}
+  if(_overlayOpen&&!e.target.closest('.proto-overlay-frame')){return;}
   const el=e.target.closest('[data-proto-links]');if(!el)return;
   const ls=_links(el);if(!ls)return;
   ls.filter(l=>!l.trigger||l.trigger==='click').forEach(l=>_run(l,el));
@@ -1059,6 +1087,7 @@ window.addEventListener('beforeunload',e=>{e.preventDefault();e.returnValue='Ref
     _previewWin = window.open(url, '_blank', `width=${allScreens[0]?.el?.width+220||1440},height=${allScreens[0]?.el?.height+100||980}`);
   }
 
+  /** Initialize the supplied value. */
   function init() {
     _bindSurfaceEvents();
 
@@ -1074,18 +1103,18 @@ window.addEventListener('beforeunload',e=>{e.preventDefault();e.returnValue='Ref
     const btn = document.getElementById('btn-proto-mode');
     if (btn) btn.addEventListener('click', toggle);
 
-    State.on('protoLinks', () => {
+    State.on('protoLinks', /** Handle protoLinks for State; run isProto and _renderAllWires. */ () => {
       if (isProto()) _renderAllWires();
       const id = State.get('selectedElementId');
       if (id) _updateProtoPanel(id);
     });
-    State.on('elements', () => { if (isProto()) _renderAllWires(); });
-    State.on('selectedElementId', id => { if (id) _updateProtoPanel(id); });
+    State.on('elements', /** Handle elements for State; run isProto and _renderAllWires. */ () => { if (isProto()) _renderAllWires(); });
+    State.on('selectedElementId', /** Handle selectedElementId for State; run _updateProtoPanel. */ id => { if (id) _updateProtoPanel(id); });
 
-    window.addEventListener('message', e => {
+    window.addEventListener('message', /** Handle message for window; run State.getPages.find and State.getPages. */ e => {
       if (!e.data || e.data.type !== 'proto-navigate-page') return;
       const { pageId } = e.data;
-      if (pageId && State.getPages().find(p => p.id === pageId)) State.switchPage(pageId);
+      if (pageId && State.getPages().find(/** Match p.id to page id. */ p => p.id === pageId)) State.switchPage(pageId);
     });
   }
 

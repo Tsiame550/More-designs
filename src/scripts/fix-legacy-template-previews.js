@@ -4,14 +4,14 @@ const fs = require('fs');
 const path = require('path');
 const db = require('../lib/db');
 
-(async () => {
+(/** Initialize the fix legacy template previews module in its private scope. Accesses database state and accesses filesystem data. */ async () => {
   await db.init();
   const rows = await db.all(
     `SELECT id, name, preview_url, featured, published, code
      FROM templates
      WHERE preview_url LIKE '%.svg' OR preview_url LIKE '%lattice%' OR name LIKE 'Lattice%'`
   );
-  console.log('candidates', rows.map(r => ({ id: r.id, name: r.name, preview_url: r.preview_url })));
+  console.log('candidates', rows.map(/** Build a result with id, name, preview_url. */ r => ({ id: r.id, name: r.name, preview_url: r.preview_url })));
 
   let chromium;
   try {
@@ -33,7 +33,7 @@ const db = require('../lib/db');
     try {
       const code = typeof row.code === 'string' ? JSON.parse(row.code) : row.code;
       if (code && Array.isArray(code.pages) && code.pages.length) {
-        const home = code.pages.find(p => p.slug === 'home') || code.pages[0];
+        const home = code.pages.find(/** Check p.slug against home. */ p => p.slug === 'home') || code.pages[0];
         html = home.html;
       } else if (typeof row.code === 'string' && row.code.includes('<!DOCTYPE')) {
         html = row.code;
@@ -55,11 +55,11 @@ const db = require('../lib/db');
     try {
       await page.goto('file:///' + tmp.replace(/\\/g, '/'), { waitUntil: 'domcontentloaded', timeout: 60000 });
       await page.waitForTimeout(1200);
-      await page.evaluate(async () => {
+      await page.evaluate(/** Complete page.evaluate; run Promise.all and map. */ async () => {
         if (document.fonts && document.fonts.ready) await document.fonts.ready;
-        await Promise.all([...document.images].map(img => {
+        await Promise.all([...document.images].map(/** Create a new Promise. */ img => {
           if (img.complete) return Promise.resolve();
-          return new Promise(resolve => {
+          return new Promise(/** Connect completion and rejection for the fix legacy template previews promise. */ resolve => {
             img.addEventListener('load', resolve, { once: true });
             img.addEventListener('error', resolve, { once: true });
             setTimeout(resolve, 4000);
@@ -90,7 +90,7 @@ const db = require('../lib/db');
 
   await browser.close();
   process.exit(0);
-})().catch(err => {
+})().catch(/** Handle a rejected fix legacy template previews operation; run process.exit. */ err => {
   console.error(err);
   process.exit(1);
 });

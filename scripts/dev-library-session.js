@@ -11,7 +11,7 @@ require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') }
 const db = require('../src/lib/db');
 const { sign } = require('../src/lib/jwt');
 
-(async () => {
+(/** Initialize the dev library session module in its private scope. Accesses database state. */ async () => {
   await db.init();
 
   const authors = await db.all(
@@ -44,7 +44,7 @@ const { sign } = require('../src/lib/jwt');
   console.log('\nRun this in the browser console on http://localhost:3001 :\n');
   console.log(`localStorage.setItem('more_api_token', ${JSON.stringify(token)}); location.href='/community.html';`);
   process.exit(0);
-})().catch((err) => {
+})().catch(/** Handle a rejected dev library session operation; run process.exit. */ (err) => {
   console.error(err);
   process.exit(1);
 });

@@ -3,291 +3,47 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>More — Home</title>
-<link rel="icon" type="image/svg+xml" href="/img/more-favicon.svg" />
+<title>More Home</title>
+<link rel="icon" type="image/svg+xml" href="/img/more-favicon.svg?v=cube-2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Fraunces:ital,opsz,wght@0,9..144,300;1,9..144,300&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/css/loading.css" />
-<style>
-*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-:root{
-  --bg:#FFFFFF;--surface:#FFFFFF;--surface-2:#F5F5F5;--surface-3:#EEEEEE;
-  --surface-hover:#EBEBEB;--border:rgba(0,0,0,0.08);--border-md:rgba(0,0,0,0.22);
-  --text-primary:#000000;--text-secondary:#333333;--text-tertiary:#666666;
-  --accent:#000000;--accent-hover:#262626;--accent-dim:#F5F5F5;--accent-text:#000000;
-  --sidebar-w:220px;--topbar-h:54px;
-  --font:'Geist','Helvetica Neue',Arial,sans-serif;
-  --serif:'Fraunces',Georgia,serif;
-  --radius-sm:5px;--radius-md:8px;--radius-lg:12px;--radius-xl:16px;
-  --shadow-sm:0 1px 3px rgba(0,0,0,0.06);--shadow-md:0 2px 10px rgba(0,0,0,0.12);
-  --shadow-lg:0 4px 24px rgba(0,0,0,0.16);--transition:140ms ease;
-}
-html,body{height:100%;overflow:hidden}
-body{font-family:var(--font);background:var(--bg);color:var(--text-primary);font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased}
-
-/* TOPBAR */
-.topbar{position:fixed;top:0;left:0;right:0;height:var(--topbar-h);z-index:100;background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center}
-.topbar-brand{display:flex;align-items:center;gap:9px;padding:0 20px;height:100%;border-right:1px solid var(--border);flex-shrink:0;text-decoration:none;color:var(--text-primary)}
-.topbar-brand-name{font-size:14px;font-weight:600;letter-spacing:-0.01em}
-.tool-tabs{display:flex;align-items:center;height:100%;padding:0 8px;gap:2px;flex:1;overflow-x:auto}
-.tool-tabs::-webkit-scrollbar{display:none}
-.tool-tab{display:flex;align-items:center;gap:7px;padding:0 14px;height:36px;border-radius:var(--radius-md);font-size:13px;font-weight:500;color:var(--text-secondary);cursor:pointer;border:none;background:none;white-space:nowrap;flex-shrink:0;font-family:var(--font);transition:background var(--transition),color var(--transition)}
-.tool-tab:hover{background:var(--surface-2);color:var(--text-primary)}
-.tool-tab.active{background:var(--accent-dim);color:var(--accent-text)}
-.tool-tab-icon{width:15px;height:15px;flex-shrink:0}
-.tool-badge{font-size:9px;font-weight:600;letter-spacing:0.04em;text-transform:uppercase;background:var(--surface-3);color:var(--text-tertiary);padding:2px 5px;border-radius:20px}
-.tool-tab.active .tool-badge{background:var(--accent-dim);color:var(--accent-text)}
-.topbar-right{display:flex;align-items:center;gap:8px;padding:0 16px;flex-shrink:0}
-.avatar{width:30px;height:30px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;cursor:pointer;flex-shrink:0;user-select:none}
-.btn-new{display:flex;align-items:center;gap:6px;padding:0 14px;height:32px;background:var(--text-primary);color:#fff;border:none;border-radius:var(--radius-md);font-family:var(--font);font-size:13px;font-weight:500;cursor:pointer;transition:opacity var(--transition)}
-.btn-new:hover{opacity:0.85}
-.icon-btn{width:32px;height:32px;border-radius:var(--radius-md);border:none;background:none;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--text-secondary);transition:background var(--transition),color var(--transition)}
-.icon-btn:hover{background:var(--surface-2);color:var(--text-primary)}
-
-/* LAYOUT */
-.layout{display:flex;height:100vh;padding-top:var(--topbar-h)}
-
-/* SIDEBAR */
-.sidebar{width:var(--sidebar-w);flex-shrink:0;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow-y:auto}
-.sidebar::-webkit-scrollbar{width:4px}
-.sidebar::-webkit-scrollbar-thumb{background:var(--border-md);border-radius:4px}
-.sidebar-user{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--border)}
-.sidebar-avatar{width:34px;height:34px;border-radius:50%;background:var(--accent);color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;flex-shrink:0}
-.sidebar-user-name{font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sidebar-plan-badge{font-size:10px;font-weight:600;background:var(--accent-dim);color:var(--accent-text);padding:2px 7px;border-radius:20px}
-.sb-section{padding:16px 16px 4px;font-size:10px;font-weight:600;letter-spacing:0.08em;color:var(--text-tertiary);text-transform:uppercase}
-.sb-item{display:flex;align-items:center;gap:9px;padding:7px 16px;font-size:13px;color:var(--text-secondary);cursor:pointer;border:none;background:none;width:100%;text-align:left;font-family:var(--font);transition:background var(--transition),color var(--transition)}
-.sb-item:hover{background:var(--surface-2);color:var(--text-primary)}
-.sb-item.active{background:var(--surface-2);color:var(--text-primary);font-weight:500}
-.sb-item svg{flex-shrink:0;opacity:0.55}
-.sb-item.active svg{opacity:1}
-.sb-count{margin-left:auto;font-size:11px;color:var(--text-tertiary);background:var(--surface-3);padding:1px 6px;border-radius:20px}
-.sb-divider{height:1px;background:var(--border);margin:6px 0}
-
-/* MAIN */
-.main{flex:1;overflow-y:auto;padding:28px 32px;background:var(--bg)}
-.main::-webkit-scrollbar{width:6px}
-.main::-webkit-scrollbar-thumb{background:var(--border-md);border-radius:4px}
-
-/* TOOL PANELS */
-.tool-panel{display:none;height:100%;align-items:center;justify-content:center;flex-direction:column;gap:14px;flex:1;text-align:center;padding:40px}
-.tool-panel.megstudio-workspace,.tool-panel.tool-workspace{align-items:stretch;justify-content:flex-start;text-align:left;padding:0;overflow-y:auto;background:var(--bg);display:none;flex:1;flex-direction:column}
-.megstudio-hero{padding:28px 32px 8px;border-bottom:1px solid var(--border);background:#FFFFFF}
-.megstudio-hero h1{font-family:var(--serif);font-size:28px;font-weight:300;letter-spacing:-.5px;margin-bottom:6px;color:var(--text-primary)}
-.megstudio-hero p{font-size:14px;color:var(--text-secondary);max-width:520px;line-height:1.6}
-.megstudio-body{padding:24px 32px 40px}
-
-/* Writer home — same black / purple / white shell */
-body.tool-writer .btn-new{background:var(--accent);color:#FFFFFF}
-body.tool-writer .btn-new:hover{opacity:1;background:var(--accent-hover)}
-body.tool-writer .avatar,body.tool-writer .sidebar-avatar{background:var(--accent)}
-#view-writer.tool-workspace{background:#FFFFFF}
-#view-writer .megstudio-hero{background:#FFFFFF;border-bottom-color:var(--border)}
-#view-writer .sec-title{color:var(--accent)}
-#view-writer .file-card{background:#FFFFFF;border-color:rgba(0,0,0,0.22)}
-#view-writer .file-card:hover{border-color:var(--accent);box-shadow:var(--shadow-md)}
-#view-writer .file-thumb{background:var(--accent-dim);border-bottom-color:var(--border)}
-#view-writer .file-ph{opacity:0.7;color:var(--accent)}
-#view-writer .card-new{border-color:var(--accent);background:#FFFFFF}
-#view-writer .card-new:hover{border-color:var(--accent-hover);background:var(--accent-dim)}
-#view-writer .card-new:hover .cn-label,#view-writer .card-new:hover .cn-icon{color:var(--accent-hover)}
-#view-writer .cn-icon,#view-writer .cn-label{color:var(--accent)}
-#files-loading,#meg-files-loading{margin-bottom:32px}
-
-.meg-tmpl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px;margin-bottom:28px}
-.meg-tmpl{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:16px;cursor:pointer;transition:box-shadow var(--transition),border-color var(--transition)}
-.meg-tmpl:hover{box-shadow:var(--shadow-md);border-color:#CCCCCC}
-.meg-tmpl h3{font-size:14px;font-weight:600;margin-bottom:4px}
-.meg-tmpl p{font-size:12px;color:var(--text-tertiary);line-height:1.5}
-.meg-tmpl-icon{width:40px;height:40px;border-radius:10px;background:#F3E5F5;display:flex;align-items:center;justify-content:center;margin-bottom:10px;color:#000000}
-.meg-tmpl-cover{height:72px;border-radius:8px;background-size:cover;background-position:center;margin:-4px -4px 10px;background-color:#E5E7EB}
-.meg-card-thumb{width:100%;height:100%;overflow:hidden;display:flex;align-items:flex-start;justify-content:center;background:#fff}
-.meg-thumb-inner{transform:scale(.16);transform-origin:top center;pointer-events:none;width:816px;height:1056px}
-.meg-archive-groups{display:flex;flex-direction:column;gap:14px}
-.meg-archive-group{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:12px 14px}
-.meg-archive-label{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--text-tertiary);margin-bottom:8px}
-.meg-archive-item{display:flex;justify-content:space-between;align-items:center;width:100%;border:0;background:transparent;font:inherit;font-size:13px;padding:6px 4px;border-radius:6px;cursor:pointer;text-align:left}
-.meg-archive-item:hover{background:var(--surface-2)}
-.meg-archive-item small{color:var(--text-tertiary);font-size:11px}
-.meg-published-groups{display:flex;flex-direction:column;gap:10px;margin-bottom:20px}
-.meg-published-item{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:10px 12px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg)}
-.meg-published-item strong{font-size:13px;display:block;margin-bottom:4px}
-.meg-published-item a{font-size:11px;color:var(--accent);word-break:break-all}
-.meg-published-meta{font-size:11px;color:var(--text-tertiary);white-space:nowrap}
-.tp-icon{width:72px;height:72px;border-radius:20px;display:flex;align-items:center;justify-content:center;margin-bottom:8px}
-.tp-title{font-family:var(--serif);font-size:30px;font-weight:300;letter-spacing:-0.5px}
-.tp-sub{font-size:14px;color:var(--text-secondary);max-width:360px;line-height:1.7}
-.tp-badge{font-size:11px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;padding:5px 14px;border-radius:20px;background:var(--surface-3);color:var(--text-tertiary);margin-top:4px}
-
-/* SEARCH */
-.search-wrap{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--border-md);border-radius:var(--radius-md);padding:0 12px;height:36px;margin-bottom:22px}
-.search-wrap:focus-within{outline:2px solid var(--accent);outline-offset:2px}
-.search-wrap input{flex:1;min-width:0;border:none;outline:none;background:none;font-family:var(--font);font-size:13px;color:var(--text-primary)}
-.search-wrap input::placeholder{color:var(--text-tertiary)}
-
-/* DESIGN FILES */
-.file-resume{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;margin-bottom:20px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg)}
-.file-resume[hidden]{display:none}
-.file-resume-details{min-width:0}
-.file-resume-title{font-size:12px;color:var(--text-secondary);margin-bottom:4px}
-.file-resume .btn-new{flex-shrink:0;text-decoration:none}
-.design-file-link{display:block;color:inherit;text-decoration:none;min-width:0}
-.design-file-link:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
-#files-grid .file-menu-btn{display:flex;z-index:1}
-#files-grid.is-list{grid-template-columns:1fr;gap:8px}
-#files-grid.is-list .design-file-link{display:flex;align-items:center;padding-right:44px}
-#files-grid.is-list .file-thumb{width:76px;height:52px;flex-shrink:0;border-bottom:0;border-right:1px solid var(--border)}
-#files-grid.is-list .file-info{min-width:0}
-#files-grid.is-list .file-menu-btn{top:13px}
-
-/* FILTER / VIEW */
-.toolbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
-.file-section-select{display:none}
-@media(max-width:768px){
-  #section-label{display:none}
-  .file-section-select{display:block;max-width:75%;font:inherit;color:var(--text-primary);background:var(--surface);border:1px solid var(--border-md);border-radius:var(--radius-md);padding:6px}
-}
-.view-toggle{display:flex;gap:2px}
-.view-btn{width:28px;height:28px;border-radius:var(--radius-sm);border:none;background:none;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--text-tertiary);transition:background var(--transition),color var(--transition)}
-.view-btn:hover,.view-btn.active{background:var(--surface-2);color:var(--text-primary)}
-
-/* SECTION HEADER */
-.sec-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}
-.sec-title{font-size:13px;font-weight:600;color:var(--text-primary)}
-
-/* FILE GRID */
-.file-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px;margin-bottom:32px}
-.file-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;cursor:pointer;transition:box-shadow var(--transition),border-color var(--transition),transform 120ms ease;position:relative}
-.file-card:hover{box-shadow:var(--shadow-md);border-color:var(--border-md);transform:translateY(-1px)}
-.file-thumb{height:138px;background:var(--surface-2);display:flex;align-items:center;justify-content:center;border-bottom:1px solid var(--border);position:relative;overflow:hidden}
-.file-ph{display:flex;flex-direction:column;align-items:center;gap:6px;opacity:0.3}
-.file-menu-btn{position:absolute;top:7px;right:7px;width:26px;height:26px;border-radius:var(--radius-sm);background:rgba(255,255,255,0.92);border:1px solid var(--border);display:none;align-items:center;justify-content:center;cursor:pointer;color:var(--text-secondary)}
-.file-card:hover .file-menu-btn{display:flex}
-.file-info{padding:10px 12px}
-.file-name{font-size:13px;font-weight:500;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.file-meta{font-size:11px;color:var(--text-tertiary)}
-.card-new{border:2px dashed var(--border-md);background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:195px;cursor:pointer;border-radius:var(--radius-lg);transition:border-color var(--transition),background var(--transition)}
-.card-new:hover{border-color:var(--accent);background:var(--accent-dim)}
-.card-new:hover .cn-label,.card-new:hover .cn-icon{color:var(--accent-text)}
-.cn-icon{color:var(--text-tertiary);transition:color var(--transition)}
-.cn-label{font-size:13px;font-weight:500;color:var(--text-tertiary);transition:color var(--transition)}
-
-/* TEMPLATE GRID */
-.tmpl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px;margin-bottom:32px}
-.tmpl-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;cursor:pointer;transition:box-shadow var(--transition),border-color var(--transition)}
-.tmpl-card:hover{box-shadow:var(--shadow-md);border-color:var(--border-md)}
-.tmpl-thumb{height:108px;display:flex;align-items:center;justify-content:center}
-.tmpl-info{padding:9px 12px;border-top:1px solid var(--border)}
-.tmpl-name{font-size:12px;font-weight:500;margin-bottom:2px}
-.tmpl-cat{font-size:11px;color:var(--text-tertiary)}
-
-/* EMPTY */
-.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:60px 20px;text-align:center}
-.empty-icon{font-size:38px;opacity:0.35}
-.empty-title{font-size:15px;font-weight:500;color:var(--text-secondary)}
-.empty-sub{font-size:13px;color:var(--text-tertiary);max-width:280px;line-height:1.6}
-
-/* SKELETON */
-.skel-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px}
-.skel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);overflow:hidden;animation:pulse 1.4s ease infinite}
-.skel-t{height:138px;background:var(--surface-3)}
-.skel-b{padding:10px 12px}
-.skel-l{height:12px;background:var(--surface-3);border-radius:4px;margin-bottom:6px}
-.skel-l.s{width:55%}
-@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.55}}
-
-/* CONTEXT MENU */
-.ctx{position:fixed;z-index:500;background:var(--surface);border:1px solid var(--border-md);border-radius:var(--radius-md);box-shadow:var(--shadow-lg);padding:4px;min-width:158px;display:none}
-.ctx.open{display:block}
-.ctx-item{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:var(--radius-sm);font-size:13px;color:var(--text-secondary);cursor:pointer;transition:background var(--transition),color var(--transition);border:none;background:none;width:100%;text-align:left;font-family:var(--font)}
-.ctx-item:hover{background:var(--surface-2);color:var(--text-primary)}
-.ctx-item.danger{color:#B91C1C}
-.ctx-item.danger:hover{background:#FEF2F2;color:#B91C1C}
-.ctx-div{height:1px;background:var(--border);margin:3px 0}
-
-/* MODAL */
-.modal-bg{display:none;position:fixed;inset:0;z-index:400;background:rgba(24,24,15,0.4);backdrop-filter:blur(4px);align-items:center;justify-content:center}
-.modal-bg.open{display:flex}
-.modal{background:var(--surface);border:1px solid var(--border-md);border-radius:var(--radius-xl);box-shadow:var(--shadow-lg);padding:28px;width:100%;max-width:376px;animation:slideUp 0.18s ease}
-@keyframes slideUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-.modal-title{font-size:16px;font-weight:600;margin-bottom:4px}
-.modal-sub{font-size:13px;color:var(--text-secondary);margin-bottom:18px}
-.modal-input{width:100%;height:38px;border:1px solid var(--border-md);border-radius:var(--radius-md);padding:0 12px;font-family:var(--font);font-size:13px;color:var(--text-primary);background:var(--surface-2);outline:none;margin-bottom:14px;transition:border-color var(--transition)}
-.modal-input:focus{border-color:var(--accent)}
-.modal-actions{display:flex;gap:8px;justify-content:flex-end}
-.btn-cancel{padding:0 16px;height:34px;border-radius:var(--radius-md);border:1px solid var(--border-md);background:var(--surface);font-family:var(--font);font-size:13px;color:var(--text-secondary);cursor:pointer;transition:background var(--transition)}
-.btn-cancel:hover{background:var(--surface-2)}
-.btn-confirm{padding:0 16px;height:34px;border-radius:var(--radius-md);border:none;background:var(--text-primary);color:#fff;font-family:var(--font);font-size:13px;font-weight:500;cursor:pointer;transition:opacity var(--transition)}
-.btn-confirm:hover{opacity:0.85}
-.btn-confirm:disabled{opacity:0.4;cursor:not-allowed}
-
-/* TOAST */
-.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(8px);background:var(--text-primary);color:#fff;padding:10px 18px;border-radius:var(--radius-md);font-size:13px;font-weight:500;z-index:600;opacity:0;transition:opacity 0.2s ease,transform 0.2s ease;pointer-events:none;white-space:nowrap}
-.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
-
-@media(max-width:768px){
-  .sidebar{display:none}
-  .main{padding:20px 16px}
-  .tool-tab span.tool-badge{display:none}
-  .topbar-brand-name{display:none}
-}
-</style>
+<link rel="stylesheet" href="/css/dashboard.css">
 <link rel="stylesheet" href="/css/brand-logo.css">
 <link rel="stylesheet" href="/css/mobile-shell.css">
-<script>(function(){try{if(sessionStorage.getItem('more_preparing')!=='1')document.documentElement.classList.add('sv-skip-boot');}catch(e){document.documentElement.classList.add('sv-skip-boot');}})();</script>
+<script>(/** Initialize the dashboard.html module in its private scope. */ function(){try{if(sessionStorage.getItem('more_preparing')!=='1')document.documentElement.classList.add('sv-skip-boot');}catch(e){document.documentElement.classList.add('sv-skip-boot');}})();</script>
 <script src="/js/more-api-base.js"></script>
 <script src="/js/mobile-shell.js"></script>
+<link rel="stylesheet" href="/css/quick-open.css">
+<script src="/js/quick-open.js"></script>
 </head>
 <body class="phone-dashboard">
-<div id="sv-boot-splash" class="sv-boot-splash" role="status" aria-live="polite" aria-label="Preparing More">
-  <span class="more-logo sv-logo more-logo--xl more-logo--pulse" aria-label="More"><img class="more-logo-mark" src="/img/more-logo.png" alt="" draggable="false"></span>
+<div id="sv-boot-splash" class="sv-boot-splash" role="status" aria-live="polite" aria-busy="true" aria-label="Preparing More">
+  <div class="more-boot-content">
+    <span class="more-boot-pendulum" aria-hidden="true"><img src="/img/more-favicon.svg?v=cube-1" width="56" height="56" alt="" draggable="false"></span>
+    <span class="more-boot-caption">Opening your workspace…</span>
+  </div>
 </div>
 
 <!-- TOPBAR -->
 <header class="topbar">
-  <a class="topbar-brand" href="index.html">
-    <span class="more-logo sv-logo" aria-label="More"><img class="more-logo-mark" src="/img/more-logo.png" alt="" draggable="false"></span>
+  <a class="topbar-brand" href="dashboard.html#design">
+    <span class="more-logo sv-logo" aria-label="More"><img class="more-logo-mark" src="/img/more-logo.svg?v=cube-1" alt="" draggable="false"></span>
   </a>
 
-  <nav class="tool-tabs">
-    <button class="tool-tab active" onclick="switchTool('design',this)">
-      <svg class="tool-tab-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="12" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg>
-      more
-    </button>
-    <button class="tool-tab" onclick="switchTool('photolab',this)">
-      <svg class="tool-tab-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="1" y="4" width="14" height="10" rx="2"/><circle cx="8" cy="9" r="2.5"/><path d="M5 4V3a1 1 0 011-1h4a1 1 0 011 1v1"/></svg>
-      Photolab
-    </button>
-    <button class="tool-tab" onclick="switchTool('megstudio',this)">
-      <svg class="tool-tab-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 12L5 5l3.5 5 2.5-3.5L14 12"/></svg>
-      Megstudio
-    </button>
-    <button class="tool-tab" onclick="switchTool('writer',this)">
-      <svg class="tool-tab-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3 2h7l3 3v9H3V2z"/><path d="M10 2v3h3M5 8h6M5 11h4"/></svg>
-      Writer
-    </button>
-    <button class="tool-tab" onclick="switchTool('library',this)">
-      <svg class="tool-tab-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg>
-      Library
-    </button>
-    <button class="tool-tab" onclick="switchTool('codebridge',this)">
-      <svg class="tool-tab-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M5 4L2 8l3 4M11 4l3 4-3 4M9 3l-2 10"/></svg>
-      Codebridge
-    </button>
-    <button class="tool-tab" onclick="window.location.href='app.html'" title="Open Webworks — the design canvas">
-      <svg class="tool-tab-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="1.5" y="1.5" width="13" height="13" rx="2"/><path d="M5 8h6M8 5v6"/></svg>
-      Webworks
-    </button>
-  </nav>
+<button type="button" id="workspace-nav-toggle" aria-label="Open workspace navigation" aria-controls="sidebar" aria-expanded="false"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 5h14M3 10h14M3 15h14"/></svg></button><div class="workspace-breadcrumb"><span>Workspace</span><span aria-hidden="true">/</span><strong>Home</strong></div>
 
   <div class="topbar-right">
+    <button class="icon-btn" type="button" data-quick-open aria-label="Quick Open" aria-keyshortcuts="Control+K Meta+K" title="Quick Open (Ctrl or Command + K)">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>
+    </button>
     <a href="notifications.html" class="icon-btn" title="Notifications" id="notif-bell-btn" style="position:relative;text-decoration:none">
       <svg width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M7.5 2a4.5 4.5 0 00-4.5 4.5v2L2 10h11l-1-1.5v-2A4.5 4.5 0 007.5 2z"/><path d="M6.5 12a1 1 0 002 0"/></svg>
       <span id="notif-bell-badge" style="display:none;position:absolute;top:4px;right:4px;width:7px;height:7px;border-radius:50%;background:var(--accent);border:1.5px solid var(--surface)"></span>
     </a>
-    <button class="btn-new design-new" onclick="openNewFile()">
+    <button class="btn-new" type="button" data-workspace-create>
       <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 1v10M1 6h10"/></svg>
-      New file
+      Create
     </button>
     <div style="position:relative">
       <div class="avatar" id="topbar-avatar" onclick="toggleAvatarMenu(event)" title="Account" style="cursor:pointer">?</div>
@@ -332,20 +88,16 @@ body.tool-writer .avatar,body.tool-writer .sidebar-avatar{background:var(--accen
     </div>
 
     <div class="sb-section">Workspace</div>
-    <button class="sb-item active" data-file-section="recent" aria-current="true" onclick="setSection('recent')">
+    <button class="sb-item active" onclick="setSection('recent',this)">
       <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="7" cy="7" r="5"/><path d="M7 4v3l2 1.5"/></svg>
-      Recents
+      Home
     </button>
-    <button class="sb-item" data-file-section="all" onclick="setSection('all')">
-      <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="2" width="10" height="10" rx="1"/><path d="M2 6h10M6 6v6"/></svg>
-      All files
-    </button>
-    <button class="sb-item" data-file-section="drafts" onclick="setSection('drafts')">
+    <button class="sb-item" id="workspace-all-work" onclick="setSection('drafts',this)">
       <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3 2h8a1 1 0 011 1v9l-2.5-1.5-2 1.5-2-1.5L3 12V3a1 1 0 011-1z"/></svg>
-      My files
+      All work
       <span class="sb-count" id="count-drafts">—</span>
     </button>
-    <button class="sb-item" data-file-section="shared" onclick="setSection('shared')">
+    <button class="sb-item" onclick="setSection('shared',this)">
       <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="5" cy="5" r="2"/><circle cx="10" cy="4" r="1.5"/><path d="M1 12c0-2 1.8-3.5 4-3.5s4 1.5 4 3.5"/><path d="M10 6.5c1.2 0 2 .8 2 2v1.5"/></svg>
       Shared with me
     </button>
@@ -355,8 +107,42 @@ body.tool-writer .avatar,body.tool-writer .sidebar-avatar{background:var(--accen
     </a>
 
     <div class="sb-divider"></div>
+<details class="workspace-apps"><summary>Apps <span aria-hidden="true">⌄</span></summary>  <nav class="tool-tabs" aria-label="MORE apps">
+    <button class="tool-tab active" onclick="switchTool('design',this)">
+      <svg class="tool-tab-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="12" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg>
+      Overview
+    </button>
+    <button class="tool-tab" onclick="switchTool('photolab',this)">
+      <svg class="tool-tab-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="1" y="4" width="14" height="10" rx="2"/><circle cx="8" cy="9" r="2.5"/><path d="M5 4V3a1 1 0 011-1h4a1 1 0 011 1v1"/></svg>
+      Photolab
+    </button>
+    <button class="tool-tab" data-desktop-canvas onclick="switchTool('studio',this)">
+      <svg class="tool-tab-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 12L5 5l3.5 5 2.5-3.5L14 12"/></svg>
+      Studio
+    </button>
+    <button class="tool-tab" onclick="switchTool('writer',this)">
+      <svg class="tool-tab-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3 2h7l3 3v9H3V2z"/><path d="M10 2v3h3M5 8h6M5 11h4"/></svg>
+      Writer
+    </button>
+    <button class="tool-tab" onclick="switchTool('library',this)">
+      <svg class="tool-tab-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="2" y="2" width="5" height="5" rx="1"/><rect x="9" y="2" width="5" height="5" rx="1"/><rect x="2" y="9" width="5" height="5" rx="1"/><rect x="9" y="9" width="5" height="5" rx="1"/></svg>
+      Library
+    </button>
+    <button class="tool-tab" onclick="switchTool('codebridge',this)">
+      <svg class="tool-tab-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M5 4L2 8l3 4M11 4l3 4-3 4M9 3l-2 10"/></svg>
+      Codebridge
+    </button>
+    <button class="tool-tab" data-desktop-canvas onclick="window.location.href='app.html'" title="Open Webworks — the design canvas">
+      <svg class="tool-tab-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="1.5" y="1.5" width="13" height="13" rx="2"/><path d="M5 8h6M8 5v6"/></svg>
+      Webworks
+    </button>
+    <button class="tool-tab" type="button" disabled aria-disabled="true" title="More Flow — coming soon" aria-label="More Flow — coming soon">
+      <svg class="tool-tab-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="1" y="2" width="4" height="4" rx="1"/><rect x="11" y="10" width="4" height="4" rx="1"/><path d="M5 4h4v8h2"/></svg>
+      Flow <span class="tool-badge">Coming soon</span>
+    </button>
+  </nav></details>
     <div class="sb-section">Explore</div>
-    <button class="sb-item" onclick="setSection('templates')">
+    <button class="sb-item" onclick="setSection('templates',this)">
       <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="1" y="1" width="12" height="12" rx="2"/><path d="M1 5h12M5 5v8"/></svg>
       Templates
     </button>
@@ -375,9 +161,9 @@ body.tool-writer .avatar,body.tool-writer .sidebar-avatar{background:var(--accen
       <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="7" cy="7" r="2"/><path d="M7 1v1.5M7 11.5V13M1 7h1.5M11.5 7H13M2.93 2.93l1.06 1.06M10.01 10.01l1.06 1.06M2.93 11.07l1.06-1.06M10.01 3.99l1.06-1.06"/></svg>
       Settings
     </a>
-    <a class="sb-item" href="community.html">
+    <a class="sb-item" href="support.html" title="Support">
       <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 2h4a2 2 0 012 2v8a2 2 0 00-2-2H2V2zM8 2h4v8H10a2 2 0 00-2 2V4a2 2 0 012-2z"/></svg>
-      Community Library
+      Support
     </a>
 
     <div class="sb-divider" style="margin-top:auto"></div>
@@ -397,34 +183,53 @@ body.tool-writer .avatar,body.tool-writer .sidebar-avatar{background:var(--accen
         <a href="#photolab">Photolab</a>
         <a href="trash.html">Trash</a>
       </nav>
-      <div class="file-resume" id="file-resume" hidden>
-        <div class="file-resume-details">
-          <div class="file-resume-title">Pick up where you left off</div>
-          <div class="file-name" id="file-resume-name"></div>
+
+      <section class="workspace-welcome" aria-labelledby="workspace-title">
+        <div><p class="workspace-eyebrow">YOUR CREATIVE WORKSPACE</p><h1 id="workspace-title">A little more possibility.</h1><p class="workspace-intro">Design, write, and build. All your ideas, together in one place.</p><button class="workspace-primary" type="button" data-workspace-create>+ Create something new</button></div>
+        <div class="workspace-art" aria-hidden="true"><div class="art-paper art-paper-back"></div><div class="art-paper art-paper-front"><span class="art-sun"></span><span class="art-line"></span><span class="art-line art-line-short"></span></div><svg class="art-cursor" width="40" height="48" viewBox="0 0 40 48" aria-hidden="true"><path d="M5 3v32l9-9 8 17 7-3-8-17h13z" fill="currentColor" stroke="white" stroke-width="2"/></svg><span class="art-caption">Room for your next idea.</span></div>
+      </section>
+      <section class="workspace-start" aria-label="Start creating"><div class="workspace-section-heading"><h2>What will you make?</h2><span>One idea. Every way to bring it to life.</span></div>
+      <div class="workspace-actions">
+        <button type="button" data-create-kind="design"><span class="workspace-action-icon">▤</span><span><strong>A website design</strong><small>Design with Webworks</small></span><svg class="action-arrow" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 12l8-8M4 4h8v8"/></svg></button>
+        <button type="button" data-create-kind="studio"><span class="workspace-action-icon">◈</span><span><strong>A visual story</strong><small>Create with Studio</small></span><svg class="action-arrow" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 12l8-8M4 4h8v8"/></svg></button>
+        <button type="button" data-create-kind="photolab"><span class="workspace-action-icon">◐</span><span><strong>A new perspective</strong><small>Edit with Photolab</small></span><svg class="action-arrow" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 12l8-8M4 4h8v8"/></svg></button>
+        <button type="button" data-create-kind="writer"><span class="workspace-action-icon">¶</span><span><strong>A written piece</strong><small>Compose with Writer</small></span><svg class="action-arrow" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 12l8-8M4 4h8v8"/></svg></button>
+        <button type="button" data-create-kind="codebridge"><span class="workspace-action-icon">⌘</span><span><strong>Something interactive</strong><small>Build with Codebridge</small></span><svg class="action-arrow" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 12l8-8M4 4h8v8"/></svg></button>
+      </div></section>
+      <div class="workspace-resume" id="workspace-resume" hidden>
+        <div class="workspace-resume-details">
+          <div class="file-meta">Your latest project</div>
+          <div class="file-name" id="workspace-resume-name"></div>
         </div>
-        <a class="btn-new" id="file-resume-link">Continue editing</a>
+        <a class="workspace-text-link" id="workspace-resume-link">Continue editing <span aria-hidden="true">→</span></a>
       </div>
+      <div class="workspace-section-heading workspace-files-heading"><h2 id="workspace-files-title">Recent files</h2><button type="button" class="workspace-text-link" id="workspace-view-more" hidden>View more <span aria-hidden="true">→</span></button></div>
       <div class="search-wrap">
         <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="6" cy="6" r="4"/><path d="M10 10l2.5 2.5"/></svg>
-        <input type="search" placeholder="Search files…" aria-label="Search files in this section" id="search-input" oninput="renderFiles()">
+        <input type="search" placeholder="Search all your work…" aria-label="Search all your work" id="search-input" oninput="renderFiles()">
       </div>
 
       <div class="toolbar">
-        <span class="sec-title" id="section-label">Recent files</span>
-        <select id="file-section-select" class="file-section-select" aria-label="File section" onchange="setSection(this.value)">
-          <option value="recent">Recent files</option>
-          <option value="all">All files</option>
-          <option value="drafts">My files</option>
-          <option value="shared">Shared with me</option>
+        <div class="filter-tabs">
+          <button class="filter-tab" data-workspace-filter="all" onclick="setFilter('all')">All files</button>
+          <button class="filter-tab active" data-workspace-filter="recent" onclick="setFilter('recent')">Recent</button>
+          <button class="filter-tab" data-workspace-filter="mine" onclick="setFilter('mine')">Mine</button>
+        </div>
+        <select class="workspace-app-filter" id="workspace-app-filter" aria-label="Filter by app" onchange="renderFiles()">
+          <option value="">All apps</option>
         </select>
         <div class="view-toggle">
-          <button class="view-btn active" title="Grid" aria-label="Grid view" aria-pressed="true" data-view="grid" onclick="setView('grid')">
+          <button class="view-btn active" title="Grid" aria-label="Grid view" data-file-view="grid" onclick="setView('grid')">
             <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="1" y="1" width="5" height="5" rx="1"/><rect x="8" y="1" width="5" height="5" rx="1"/><rect x="1" y="8" width="5" height="5" rx="1"/><rect x="8" y="8" width="5" height="5" rx="1"/></svg>
           </button>
-          <button class="view-btn" title="List" aria-label="List view" aria-pressed="false" data-view="list" onclick="setView('list')">
+          <button class="view-btn" title="List" aria-label="List view" data-file-view="list" onclick="setView('list')">
             <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4 3h8M4 7h8M4 11h8M1.5 3h.01M1.5 7h.01M1.5 11h.01"/></svg>
           </button>
         </div>
+      </div>
+
+      <div class="sec-header">
+        <span class="sec-title" id="section-label">Recent files</span>
       </div>
 
       <div id="files-loading" aria-busy="true" aria-label="Loading files"></div>
@@ -433,14 +238,23 @@ body.tool-writer .avatar,body.tool-writer .sidebar-avatar{background:var(--accen
 
       <div class="empty" id="files-empty" style="display:none">
         <div class="empty-icon">🎨</div>
-        <div class="empty-title" id="empty-title" role="status">No files yet</div>
+        <div class="empty-title" id="empty-title">No files yet</div>
         <div class="empty-sub" id="empty-sub">Create your first file to start designing.</div>
-        <button class="btn-new design-new" onclick="openNewFile()" style="margin-top:6px">
+        <button class="btn-new" onclick="openNewFile()" style="margin-top:6px">
           <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 1v10M1 6h10"/></svg>
           New file
         </button>
       </div>
 
+      <section class="workspace-template-gallery" aria-labelledby="workspace-template-title">
+        <div class="workspace-section-heading"><div><p class="workspace-eyebrow">A LITTLE INSPIRATION</p><h2 id="workspace-template-title">Start with a template.</h2></div><a class="workspace-text-link" href="templates.html">Explore templates <span aria-hidden="true">→</span></a></div>
+        <p class="workspace-gallery-intro">Find a fresh direction for your next project.</p>
+        <div class="workspace-template-grid">
+          <a class="workspace-template-card" href="templates.html"><img src="/img/dashboard/editorial.webp" width="1536" height="1024" loading="lazy" alt="Form and Field editorial cover with sunlit limestone architecture"><div><span><strong>Considered stories</strong><small>Editorial &amp; publishing</small></span><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 12l8-8M4 4h8v8"/></svg></div></a>
+          <a class="workspace-template-card" href="templates.html"><img src="/img/dashboard/campaign.webp" width="1536" height="1024" loading="lazy" alt="Make Waves campaign cover with a yellow sculptural ribbon on cobalt blue"><div><span><strong>Made to stand out</strong><small>Campaigns &amp; brand stories</small></span><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 12l8-8M4 4h8v8"/></svg></div></a>
+          <a class="workspace-template-card" href="templates.html"><img src="/img/dashboard/portfolio.webp" width="1536" height="1024" loading="lazy" alt="Moss portfolio cover with green botanical photography and sage typography"><div><span><strong>Naturally different</strong><small>Websites &amp; portfolios</small></span><svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 12l8-8M4 4h8v8"/></svg></div></a>
+        </div>
+      </section>
       <!-- Templates (shown in templates section) -->
       <div id="tmpl-section" style="display:none">
         <div class="sec-header"><span class="sec-title">Start from a template</span></div>
@@ -450,11 +264,11 @@ body.tool-writer .avatar,body.tool-writer .sidebar-avatar{background:var(--accen
 
     <!-- PHOTOLAB -->
     <div id="view-photolab" class="tool-panel tool-workspace">
-      <div class="megstudio-hero">
+      <div class="studio-hero">
         <h1>Photolab</h1>
         <p>Adjust photos and short videos — brightness, contrast, color, blur, rotate, and trim.</p>
       </div>
-      <div class="megstudio-body">
+      <div class="studio-body">
         <div class="sec-header"><span class="sec-title">Your photo projects</span>
           <button class="btn-new" onclick="createToolFile('photolab','Untitled photo',this)">+ New project</button></div>
         <div class="file-grid" id="photolab-grid" style="display:none"></div>
@@ -464,72 +278,66 @@ body.tool-writer .avatar,body.tool-writer .sidebar-avatar{background:var(--accen
 
     <!-- WRITER (+ Forms — FormBuilder lives under Writer, not a separate tool) -->
     <div id="view-writer" class="tool-panel tool-workspace">
-      <div class="megstudio-hero">
+      <div class="studio-hero">
         <h1>Writer</h1>
-        <p data-desktop-canvas>Documents, fillable fields, and Forms — brand kits, cloud files, and the same account as Design and MegStudio.</p>
+        <p>Documents, fillable fields, and Forms — brand kits, cloud files, and the same account as Design and Studio.</p>
       </div>
-      <div class="megstudio-body">
+      <div class="studio-body">
         <div class="sec-header"><span class="sec-title">Your documents</span>
           <button class="btn-new" onclick="createToolFile('writer','Untitled document',this)">+ New document</button></div>
         <div class="file-grid" id="writer-grid" style="display:none"></div>
         <div class="empty" id="writer-empty" style="display:none"><div class="empty-icon">📄</div><div class="empty-title">No documents yet</div><div class="empty-sub">Create a Writer document. Open it to type on the page, apply styles, and save to the cloud.</div></div>
 
         <div data-desktop-canvas>
-          <div class="sec-header" style="margin-top:28px"><span class="sec-title">Forms</span>
-            <button class="btn-new" onclick="createToolFile('formbuilder','Untitled form',this)">+ New form</button></div>
-          <p style="margin:0 0 12px;color:#BE185D;font-size:13px;line-height:1.45">Forms are part of Writer. Build, publish a live URL, then open the form to review responses or export CSV.</p>
-          <div class="file-grid" id="formbuilder-grid" style="display:none"></div>
-          <div class="empty" id="formbuilder-empty" style="display:none"><div class="empty-icon">📋</div><div class="empty-title">No forms yet</div><div class="empty-sub">Create a blank form here, or open Writer → Forms. Publish to collect responses.</div></div>
+        <div class="sec-header" style="margin-top:28px"><span class="sec-title">Forms</span>
+          <button class="btn-new" onclick="createToolFile('formbuilder','Untitled form',this)">+ New form</button></div>
+        <p style="margin:0 0 12px;color:#BE185D;font-size:13px;line-height:1.45">Forms are part of Writer. Build, publish a live URL, then open the form to review responses or export CSV.</p>
+        <div class="file-grid" id="formbuilder-grid" style="display:none"></div>
+        <div class="empty" id="formbuilder-empty" style="display:none"><div class="empty-icon">📋</div><div class="empty-title">No forms yet</div><div class="empty-sub">Create a blank form here, or open Writer → Forms. Publish to collect responses.</div></div>
         </div>
       </div>
     </div>
 
-    <!-- MEGSTUDIO — Magazine workspace -->
-    <div id="view-megstudio" class="tool-panel megstudio-workspace">
-      <div class="megstudio-hero">
-        <h1>Megstudio</h1>
-        <p>Multi-page layouts, typography, print export, and Readly publishing.</p>
+    <!-- STUDIO — Magazine workspace -->
+    <div id="view-studio" class="tool-panel studio-workspace">
+      <div class="studio-hero">
+        <h1>Studio</h1>
+        <p>Flyers, menus, price lists, posters, and social content. Make it yours.</p>
       </div>
-      <div class="megstudio-body">
+      <div class="studio-body">
         <div class="sec-header" style="margin-bottom:12px">
           <span class="sec-title">Start from a template</span>
-          <button class="btn-new" onclick="openNewMegazine()">
+          <button class="btn-new" onclick="openNewStudioDesign()">
             <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 1v10M1 6h10"/></svg>
-            New magazine
+            New design
           </button>
         </div>
-        <div class="meg-tmpl-grid" id="meg-tmpl-grid"></div>
+        <div class="studio-tmpl-grid" id="studio-tmpl-grid"></div>
 
-        <div class="sec-header" id="meg-published-header" style="display:none;margin-top:28px"><span class="sec-title">Published editions</span></div>
-        <div id="meg-published-list" class="meg-published-groups" style="display:none"></div>
-
-        <div class="sec-header" id="meg-archive-header" style="display:none;margin-top:28px"><span class="sec-title">Issue archive</span></div>
-        <div id="meg-archive-groups" class="meg-archive-groups" style="display:none;margin-bottom:20px"></div>
-
-        <div class="sec-header"><span class="sec-title" id="meg-section-label">Your magazines</span></div>
-        <div id="meg-files-loading" style="display:none" aria-label="Loading magazines"></div>
-        <div class="file-grid" id="meg-files-grid" style="display:none"></div>
-        <div class="empty" id="meg-files-empty" style="display:none">
+        <div class="sec-header"><span class="sec-title" id="studio-section-label">Your designs</span></div>
+        <div id="studio-files-loading" style="display:none" aria-label="Loading designs"></div>
+        <div class="file-grid" id="studio-files-grid" style="display:none"></div>
+        <div class="empty" id="studio-files-empty" style="display:none">
           <div class="empty-icon">📰</div>
-          <div class="empty-title">No magazines yet</div>
-          <div class="empty-sub">Pick a template above or create a blank magazine to open the editor.</div>
-          <button class="btn-new" onclick="openNewMegazine()" style="margin-top:8px">New magazine</button>
+          <div class="empty-title">No designs yet</div>
+          <div class="empty-sub">Pick a template above or create a blank design to open the editor.</div>
+          <button class="btn-new" onclick="openNewStudioDesign()" style="margin-top:8px">New design</button>
         </div>
       </div>
     </div>
 
     <!-- LIBRARY -->
     <div id="view-library" class="tool-panel tool-workspace">
-      <div class="megstudio-hero">
+      <div class="studio-hero">
         <h1>Your components</h1>
         <p>Private snippets and assets for your account. Public work lives in the Community Library.</p>
         <p style="margin-top:14px">
-          <a class="btn-new" href="community.html" style="text-decoration:none;display:inline-flex">Open Community Library</a>
-          <a class="btn-new" href="library.html" style="text-decoration:none;display:inline-flex">Manage components</a>
           <button class="btn-new" type="button" id="browse-media" hidden>Browse media</button>
+          <a class="btn-new" href="library.html" style="text-decoration:none;display:inline-flex">Manage components</a>
+          <a class="btn-new" href="community.html" style="text-decoration:none;display:inline-flex">Open Community Library</a>
         </p>
       </div>
-      <div class="megstudio-body">
+      <div class="studio-body">
         <div class="sec-header"><span class="sec-title">Saved components</span>
           <button class="btn-new" onclick="libraryAddItem()">+ Save component</button></div>
         <div id="library-items" class="file-grid" style="margin-bottom:28px"></div>
@@ -540,12 +348,13 @@ body.tool-writer .avatar,body.tool-writer .sidebar-avatar{background:var(--accen
       </div>
     </div>
 
+    <!-- CODEBRIDGE -->
     <section id="view-chat" class="tool-panel tool-workspace">
-      <div class="megstudio-hero">
+      <div class="studio-hero">
         <h1>AI chat</h1>
         <button type="button" class="btn-new" id="phone-chat-clear" disabled>Clear chat</button>
       </div>
-      <div class="megstudio-body">
+      <div class="studio-body">
         <div id="phone-chat-log" class="phone-chat-log" role="log" aria-label="Conversation"></div>
         <form id="phone-chat-form" class="phone-chat-form">
           <label for="phone-chat-input">Message</label>
@@ -556,13 +365,12 @@ body.tool-writer .avatar,body.tool-writer .sidebar-avatar{background:var(--accen
       </div>
     </section>
 
-    <!-- CODEBRIDGE -->
     <div id="view-codebridge" class="tool-panel tool-workspace">
-      <div class="megstudio-hero">
+      <div class="studio-hero">
         <h1>Codebridge</h1>
         <p>Live HTML, CSS, and JavaScript editor with instant preview and export.</p>
       </div>
-      <div class="megstudio-body">
+      <div class="studio-body">
         <div class="sec-header"><span class="sec-title">Your snippets</span>
           <button class="btn-new" onclick="createToolFile('codebridge','Untitled snippet',this)">+ New snippet</button></div>
         <div class="file-grid" id="codebridge-grid" style="display:none"></div>
@@ -575,6 +383,10 @@ body.tool-writer .avatar,body.tool-writer .sidebar-avatar{background:var(--accen
 
 <!-- CONTEXT MENU -->
 <div class="ctx" id="ctx">
+  <button type="button" class="ctx-item" id="workspace-pin-action" onclick="toggleWorkspacePin()" hidden>
+    <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 10v5M5 2h6l-1 4 2 2v2H4V8l2-2z"/></svg>
+    <span>Pin project</span>
+  </button>
   <button class="ctx-item" id="ctx-open-canvas" onclick="ctxOpen()"><svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="1" y="1" width="11" height="11" rx="2"/><path d="M4.5 6.5h4M6.5 4.5v4"/></svg>Open</button>
   <button class="ctx-item" onclick="ctxRename()"><svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 10h2l5-5-2-2-5 5v2zM8 3l1.5-1.5 1.5 1.5L9.5 4.5 8 3z"/></svg>Rename</button>
   <button class="ctx-item" onclick="ctxDuplicate()"><svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="4" y="4" width="8" height="8" rx="1"/><path d="M4 4V3a1 1 0 00-1-1H3a1 1 0 00-1 1v6a1 1 0 001 1h1"/></svg>Duplicate</button>
@@ -583,27 +395,27 @@ body.tool-writer .avatar,body.tool-writer .sidebar-avatar{background:var(--accen
 </div>
 
 <!-- NEW FILE MODAL -->
-<div class="modal-bg" id="meg-modal-bg" onclick="if(event.target===this)closeMegModal()">
+<div class="modal-bg" id="studio-modal-bg" onclick="if(event.target===this)closeStudioModal()">
   <div class="modal" style="max-width:420px">
-    <div class="modal-title">New magazine</div>
+    <div class="modal-title">New design</div>
     <div class="modal-sub">Name your issue and pick a starting template. You can refine cover, TOC, and folios in the editor.</div>
-    <input class="modal-input" type="text" id="meg-new-name" placeholder="Untitled magazine" maxlength="120" />
-    <select class="modal-input" id="meg-new-template" style="height:38px"></select>
+    <input class="modal-input" type="text" id="studio-new-name" placeholder="Untitled design" maxlength="120" />
+    <select class="modal-input" id="studio-new-template" style="height:38px"></select>
     <div class="modal-actions">
-      <button class="btn-ghost" type="button" onclick="closeMegModal()">Cancel</button>
-      <button class="btn-primary" type="button" onclick="submitNewMegazine(this)">Create</button>
+      <button class="btn-ghost" type="button" onclick="closeStudioModal()">Cancel</button>
+      <button class="btn-primary" type="button" onclick="submitNewStudioDesign(this)">Create</button>
     </div>
   </div>
 </div>
 
 <div class="modal-bg" id="modal-bg" onclick="if(event.target===this)closeModal()">
   <div class="modal">
-    <div class="modal-title">New file</div>
-    <div class="modal-sub">Give your design file a name.</div>
+    <div class="modal-title">New website design</div>
+    <div class="modal-sub">Give your website design a name.</div>
     <input class="modal-input" type="text" id="new-file-name" placeholder="Untitled" maxlength="80" onkeydown="if(event.key==='Enter')createFile()">
     <div class="modal-actions">
       <button class="btn-cancel" onclick="closeModal()">Cancel</button>
-      <button class="btn-confirm" id="btn-create" onclick="createFile()">Create file</button>
+      <button class="btn-confirm" id="btn-create" onclick="createFile()">Start design</button>
     </div>
   </div>
 </div>
@@ -619,12 +431,13 @@ body.tool-writer .avatar,body.tool-writer .sidebar-avatar{background:var(--accen
 <script src="/js/more-spine.js"></script>
 <script src="/js/more-library.js"></script>
 
-<script src="/js/megstudio-data.js?v=cover-templates"></script>
-<script src="/js/megstudio-publish.js"></script>
-<script src="/js/megstudio-editor.js"></script>
+<script src="/js/studio-catalog.js"></script>
+<script src="/js/studio-data.js"></script>
+
+<script src="/js/studio-editor.js"></script>
 <script>
 // ── CONFIG ──
-const API=(typeof moreApiBase==='function'?moreApiBase():null)||(()=>{
+const API=(typeof moreApiBase==='function'?moreApiBase():null)||(/** Initialize the dashboard.html module in its private scope. */ ()=>{
   const h=window.location.hostname;
   if(h==='localhost'||h==='127.0.0.1') return 'http://localhost:3001';
   const m=document.querySelector('meta[name="more-api"]');
@@ -632,9 +445,12 @@ const API=(typeof moreApiBase==='function'?moreApiBase():null)||(()=>{
 })();
 
 let TOKEN=localStorage.getItem('more_api_token')||'';
+const phoneDashboard=document.documentElement.classList.contains('more-phone');
 
 // ── ERROR PAGE HELPER (injected by wiring script) ──
+/** Compute redirect error. May navigate the current page. */
 function redirectError(code){ window.location.href='error.html?code='+code; }
+/** Handle fetch error. */
 function handleFetchError(e, fallback){
   if(e && (e.name==='TypeError' || e.name==='NetworkError' || e.name==='AbortError')){
     redirectError('503'); return;
@@ -643,37 +459,46 @@ function handleFetchError(e, fallback){
 }
 
 let USER=null, FILES=[], CTX_ID=null, CTX_NAME='';
-let fileSection='recent';
-const FILE_SECTIONS={recent:'Recent files',all:'All files',drafts:'My files',shared:'Shared with me'};
+let workspaceScope='recent';
+let workspacePins=new Set();
 let FILES_READY=false;
 let FILES_FAIL=false;
 
 // ── MAGIC LINK FORWARD ──
 // If the backend redirected here with a token in the URL, hand off to verify.html
-(function(){
+const AUTH_FORWARDING = (/** Initialize the dashboard.html module in its private scope. */ function(){
   const p = new URLSearchParams(window.location.search);
-  if(p.get('auth_token')) window.location.replace('verify.html?' + p.toString());
+  if (!p.get('auth_token')) return false;
+  window.location.replace('verify.html?' + p.toString());
+  return true;
 })();
 
 // ── AUTH GUARD ──
-if(!TOKEN){ window.location.href='login.html'; }
+if(!TOKEN && !AUTH_FORWARDING){ window.location.href='login.html'; }
 
 // ── BOOT ──
+/** Fetch timeout. Returns the result of fetch.finally. Performs a network request. */
 function fetchTimeout(url, opts, ms){
   opts = opts || {};
   const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
   if (ctrl) opts.signal = ctrl.signal;
-  const timer = setTimeout(function(){ try { if (ctrl) ctrl.abort(); } catch (_) {} }, ms || 10000);
-  return fetch(url, opts).finally(function(){ clearTimeout(timer); });
+  const timer = setTimeout(/** Defer ctrl.abort until this scheduled callback. */ function(){ try { if (ctrl) ctrl.abort(); } catch (_) {} }, ms || 10000);
+  return fetch(url, opts).finally(/** Finish the fetch timeout operation. */ function(){ clearTimeout(timer); });
 }
 
+/** Initialize the supplied value. Updates browser storage. */
 async function init(){
   try{
     const r=await fetchTimeout(`${API}/auth/me`,{headers:{Authorization:`Bearer ${TOKEN}`}},8000);
     if(!r.ok){ if(r.status===401||r.status===403){ clearAuth(); redirectError(String(r.status)); } else { redirectError('500'); } return; }
     USER=(await r.json()).user;
+    try {
+      const savedPins=JSON.parse(localStorage.getItem(MoreProjects.pinKey(USER.id)));
+      if(Array.isArray(savedPins)) workspacePins=new Set(savedPins);
+    } catch (_) {}
     const ini=((USER.name||USER.email)||'?')[0].toUpperCase();
     // Show profile photo if available (e.g. from Google login), otherwise show initial
+    /** Set avatar. */
     function setAvatar(el, ini, avatarUrl) {
       if(avatarUrl) {
         el.textContent='';
@@ -682,7 +507,7 @@ async function init(){
         const img=document.createElement('img');
         img.src=avatarUrl;
         img.style.cssText='width:100%;height:100%;border-radius:50%;object-fit:cover;display:block;';
-        img.onerror=()=>{ el.removeChild(img); el.textContent=ini; el.style.background=''; };
+        img.onerror=/** Compute img.onerror. */ ()=>{ el.removeChild(img); el.textContent=ini; el.style.background=''; };
         el.appendChild(img);
       } else {
         el.textContent=ini;
@@ -699,20 +524,19 @@ async function init(){
     if (USER && USER.id) {
       try { localStorage.setItem('more_user_id', String(USER.id)); } catch (_) {}
     }
-    try { setView(localStorage.getItem('more_design_file_view')); } catch (_) {}
     if(phoneDashboard) initPhoneChat();
     else applyHashTool();
     paintHubLoadings();
     await loadFiles();
     buildTemplates();
-    buildMegTemplates();
+    buildStudioTemplates();
     fetchUnreadCount();
   } catch(e){
     if (e && (e.name === 'AbortError' || e.name === 'TimeoutError')) {
       toast('Loading timed out. Showing what we can — refresh if needed.');
       showEmpty('Still loading','The server took too long. Try refreshing.');
     } else {
-      handleFetchError(e, ()=>{ toast('Could not reach server'); showEmpty('Connection error','Check your server is running.'); });
+      handleFetchError(e, /** Complete handleFetchError; run toast and showEmpty. */ ()=>{ toast('Could not reach server'); showEmpty('Connection error','Check your server is running.'); });
     }
   } finally {
     try { sessionStorage.removeItem('more_preparing'); } catch (err) {}
@@ -724,6 +548,7 @@ async function init(){
   }
 }
 
+/** Fetch unread count. Performs a network request. */
 async function fetchUnreadCount(){
   try{
     const r=await fetch(`${API}/notifications?limit=1`,{headers:{Authorization:`Bearer ${TOKEN}`}});
@@ -734,14 +559,16 @@ async function fetchUnreadCount(){
   } catch{}
 }
 
+/** Toggle avatar menu. */
 function toggleAvatarMenu(e){
   e.stopPropagation();
   const m=document.getElementById('avatar-menu');
   m.style.display=m.style.display==='none'?'block':'none';
 }
-document.addEventListener('click',()=>{ const m=document.getElementById('avatar-menu'); if(m) m.style.display='none'; });
+document.addEventListener('click',/** Handle click for document; run document.getElementById. */ ()=>{ const m=document.getElementById('avatar-menu'); if(m) m.style.display='none'; });
 
 // ── FILES ──
+/** Load files. */
 async function loadFiles(){
   FILES_READY=false;
   FILES_FAIL=false;
@@ -751,13 +578,14 @@ async function loadFiles(){
     if(!r.ok) throw new Error();
     FILES=(await r.json()).files||[];
     FILES_READY=true;
+    document.getElementById('count-drafts').textContent=FILES.length||'0';
     renderFiles();
     const active=document.querySelector('.tool-tab.active');
-    const on=active?.getAttribute('onclick')||'';
+    const on=active&&(active.getAttribute('onclick')||'');
     if(on.indexOf('photolab')>=0) renderToolFiles('photolab');
     else if(on.indexOf('codebridge')>=0) renderToolFiles('codebridge');
     else if(on.indexOf('writer')>=0){ renderToolFiles('writer'); renderToolFiles('formbuilder'); }
-    else if(on.indexOf('megstudio')>=0) renderMegFiles();
+    else if(on.indexOf('studio')>=0) renderStudioFiles();
     else if(!phoneDashboard&&on.indexOf('library')>=0) renderLibraryWorkspace();
   } catch(e){
     FILES_FAIL=true;
@@ -765,21 +593,22 @@ async function loadFiles(){
   }
 }
 
+/** Paint hub fails. */
 function paintHubFails(msg, retry){
-  ['files-loading','photolab-grid','writer-grid','formbuilder-grid','codebridge-grid','meg-files-loading',...(phoneDashboard?[]:['library-items','library-assets'])].forEach(function(id){
+  ['files-loading','photolab-grid','writer-grid','formbuilder-grid','codebridge-grid','studio-files-loading',...(phoneDashboard?[]:['library-items','library-assets'])].forEach(/** Update el.style.display, el.innerHTML from the current entry. */ function(id){
     const el=document.getElementById(id);
     if(!el) return;
     el.style.display=el.classList.contains('file-grid')?'grid':'block';
     if(window.moreLoad) moreLoad.failInline(el,{message:msg,retry:retry});
     else el.innerHTML='<p>'+esc(msg)+'</p>';
   });
-  ['photolab','writer','formbuilder','codebridge'].forEach(function(k){
+  ['photolab','writer','formbuilder','codebridge'].forEach(/** Update empty.style.display from the current entry. */ function(k){
     const empty=document.getElementById(k+'-empty');
     if(empty) empty.style.display='none';
   });
-  const megEmpty=document.getElementById('meg-files-empty');
+  const megEmpty=document.getElementById('studio-files-empty');
   if(megEmpty) megEmpty.style.display='none';
-  const megGrid=document.getElementById('meg-files-grid');
+  const megGrid=document.getElementById('studio-files-grid');
   if(megGrid) megGrid.style.display='none';
   const filesEmpty=document.getElementById('files-empty');
   if(filesEmpty) filesEmpty.style.display='none';
@@ -787,41 +616,62 @@ function paintHubFails(msg, retry){
   if(filesGrid) filesGrid.style.display='none';
 }
 
-function designFileHref(file){
-  const page=TOOL_PAGES[file.kind]||(file.kind==='flowmap'?'megstudio.html':'app.html');
-  return page+'#file='+encodeURIComponent(file.id);
+/** Load team files. Performs a network request. */
+const workspaceAppFilter=document.getElementById('workspace-app-filter');
+for(const [kind,{label}] of Object.entries(MoreProjects.apps)){
+  workspaceAppFilter.add(new Option(label,kind));
 }
 
 function requiresCanvas(file){
-  return !['photolab','writer','codebridge'].includes(file.kind);
+  return !['writer','photolab','codebridge'].includes(MoreProjects.kind(file));
 }
 
 function renderFiles(){
   if(!FILES_READY) return;
   const search=document.getElementById('search-input');
   const query=search.value.trim().toLowerCase();
-  const designs=phoneDashboard?FILES:FILES.filter(file=>!TOOL_KINDS.includes(file.kind));
-  const mine=designs.filter(file=>file.owner_id===USER.id);
-  document.getElementById('count-drafts').textContent=mine.length;
+  const sorted=[...FILES].sort((a,b)=>(Date.parse(b.updated_at||b.created_at)||0)-(Date.parse(a.updated_at||a.created_at)||0));
+  const mine=file=>file.owner_id===USER.id;
+  const shared=workspaceScope==='shared';
+  const scoped=shared?sorted.filter(file=>!mine(file)):workspaceScope==='mine'?sorted.filter(mine):sorted;
+  const home=workspaceScope==='recent';
+  const app=home?'':workspaceAppFilter.value;
+  workspaceAppFilter.hidden=home;
+  const matches=scoped.filter(file=>(!app||MoreProjects.kind(file)===app)&&file.name.toLowerCase().includes(query));
+  if(workspaceScope==='all'||workspaceScope==='mine'){
+    matches.sort((a,b)=>Number(workspacePins.has(String(b.id)))-Number(workspacePins.has(String(a.id))));
+  }
+  const recent=home&&!query;
+  const workspaceFiles=recent?matches.slice(0,4):matches;
+  const searchLabel=shared?'Search shared files':workspaceScope==='mine'?'Search my files':'Search all your work';
+  search.placeholder=searchLabel+'…';
+  search.setAttribute('aria-label',searchLabel);
 
-  const resume=document.getElementById('file-resume');
-  const latest=mine.filter(file=>!phoneDashboard||!requiresCanvas(file)).reduce((best,file)=>!best||file.updated_at>best.updated_at?file:best,null);
-  resume.hidden=!latest||fileSection!=='recent'||!!query;
-  if(!resume.hidden){
-    document.getElementById('file-resume-name').textContent=latest.name;
-    document.getElementById('file-resume-link').href=designFileHref(latest);
+  const latest=recent&&sorted.find(file=>mine(file)&&(!phoneDashboard||!requiresCanvas(file)));
+  const resume=document.getElementById('workspace-resume');
+  resume.hidden=!latest;
+  if(latest){
+    document.getElementById('workspace-resume-name').textContent=latest.name;
+    document.getElementById('workspace-resume-link').href=MoreProjects.href(latest);
   }
 
-  const shared=fileSection==='shared';
-  const sectionFiles=shared?FILES.filter(file=>file.owner_id!==USER.id):fileSection==='drafts'?mine:designs;
-  const matches=sectionFiles.filter(file=>file.name.toLowerCase().includes(query))
-    .sort((a,b)=>String(b.updated_at||'').localeCompare(String(a.updated_at||'')));
-  const files=fileSection==='recent'&&!query?matches.slice(0,12):matches;
+  const heading=shared?'Shared with me':workspaceScope==='mine'?'My files':recent?'Recent files':'Your work';
+  document.body.dataset.workspaceScope=recent?'recent':'all';
+  document.getElementById('workspace-files-title').textContent=query?'Search results':heading;
+  document.getElementById('section-label').textContent=heading;
+  document.getElementById('workspace-view-more').hidden=!recent||scoped.length<=4;
+  document.querySelectorAll('[data-workspace-filter]').forEach(button=>{
+    const active=button.dataset.workspaceFilter===workspaceScope;
+    button.classList.toggle('active',active);
+    button.setAttribute('aria-pressed',String(active));
+  });
+  document.querySelector('#view-design .filter-tabs').style.visibility=shared?'hidden':'';
   const empty=document.getElementById('files-empty');
-  empty.querySelector('button').style.display=shared||query?'none':'';
-  if(!files.length){
-    if(query) showEmpty('No matching files','Try a different file name.');
-    else if(shared) showEmpty('No shared files','Files shared through your teams will appear here.');
+  empty.querySelector('button').style.display=query||app||shared?'none':'';
+  if(!workspaceFiles.length){
+    if(app) showEmpty('No matching files','Choose another app or change your search.');
+    else if(query) showEmpty('No matching files','Try a different file name.');
+    else if(shared) showEmpty('No shared files','Files shared with you through a team will appear here.');
     else showEmpty();
     return;
   }
@@ -830,19 +680,21 @@ function renderFiles(){
   empty.style.display='none';
   const grid=document.getElementById('files-grid');
   grid.style.display='grid';
-  grid.innerHTML=files.map(file=>{
+  grid.innerHTML=workspaceFiles.map(file=>{
     const name=esc(file.name);
+    const kind=MoreProjects.kind(file);
+    const pinned=workspacePins.has(String(file.id));
+    const canvasOnly=phoneDashboard&&requiresCanvas(file);
+    const tag=canvasOnly?'div':'a';
+    const href=canvasOnly?'':' href="'+MoreProjects.href(file)+'"';
+    const metadata=canvasOnly?'Edit on a larger screen':'Edited '+timeAgo(file.updated_at||file.created_at);
     const thumb=file.thumbnail
       ?`<img src="${esc(file.thumbnail)}" alt="" style="width:100%;height:100%;object-fit:cover" loading="lazy">`
       :`<div class="file-ph"><svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><rect x="4" y="4" width="20" height="20" rx="2"/><path d="M9 12h10M9 16h6M9 8h4"/></svg></div>`;
-    const canvasOnly=phoneDashboard&&requiresCanvas(file);
-    const detail=canvasOnly?'Edit on a larger screen':'Edited '+timeAgo(file.updated_at);
-    const tag=canvasOnly?'div':'a';
-    const href=canvasOnly?'':' href="'+designFileHref(file)+'"';
     return `<div class="file-card" data-file-id="${esc(file.id)}">
-      <${tag} class="design-file-link"${href}>
-        <div class="file-thumb">${thumb}</div>
-        <div class="file-info"><div class="file-name">${name}</div><div class="file-meta">${detail}</div></div>
+      <${tag} class="workspace-file-link"${href}>
+        <div class="file-thumb" data-kind="${esc(kind)}">${thumb}<span class="workspace-file-kind">${esc(MoreProjects.apps[kind]?.label||'Project')}</span></div>
+        <div class="file-info"><div class="file-name">${name}</div><div class="file-meta">${metadata}${pinned?' · Pinned':''}</div></div>
       </${tag}>
       <button type="button" class="file-menu-btn" aria-label="File actions for ${name}">
         <svg width="14" height="14" viewBox="0 0 14 14" fill="currentColor" aria-hidden="true"><circle cx="3" cy="7" r="1.3"/><circle cx="7" cy="7" r="1.3"/><circle cx="11" cy="7" r="1.3"/></svg>
@@ -851,23 +703,28 @@ function renderFiles(){
   }).join('');
 }
 
-function openDesignFileMenu(event){
+function openWorkspaceFileMenu(event){
   const card=event.target.closest('[data-file-id]');
   const file=card&&FILES.find(file=>String(file.id)===card.dataset.fileId);
-  if(file) showCtx(event,file.id,file.name);
+  if(!file) return;
+  const pinAction=document.getElementById('workspace-pin-action');
+  pinAction.querySelector('span').textContent=workspacePins.has(String(file.id))?'Unpin project':'Pin project';
+  showCtx(event,file.id,file.name,true);
+  if(event.detail===0 && event.type==='click') pinAction.focus();
 }
 
-const designGrid=document.getElementById('files-grid');
-designGrid.addEventListener('contextmenu',openDesignFileMenu);
-designGrid.addEventListener('click',event=>{
-  if(event.target.closest('.file-menu-btn')) openDesignFileMenu(event);
+const workspaceGrid=document.getElementById('files-grid');
+workspaceGrid.addEventListener('contextmenu',openWorkspaceFileMenu);
+workspaceGrid.addEventListener('click',event=>{
+  if(event.target.closest('.file-menu-btn')) openWorkspaceFileMenu(event);
 });
 
+/** Show empty. */
 function showEmpty(title,sub){
   document.getElementById('files-loading').style.display='none';
   document.getElementById('files-grid').style.display='none';
   document.getElementById('empty-title').textContent=title||'No files yet';
-  document.getElementById('empty-sub').textContent=sub||(phoneDashboard?'Create a file in Writer, Photolab, or Codebridge.':'Create your first file to start designing.');
+  document.getElementById('empty-sub').textContent=sub||'Create your first file to start designing.';
   document.getElementById('files-empty').style.display='flex';
 }
 
@@ -882,45 +739,54 @@ const TMPLS=[
   {n:'Design system',c:'System',bg:'#FCE4EC',ic:`<svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="#BE185D" stroke-width="1.6" stroke-linecap="round"><rect x="10" y="3" width="8" height="8" rx="1"/><rect x="3" y="17" width="8" height="8" rx="1"/><rect x="17" y="17" width="8" height="8" rx="1"/><path d="M14 11v3M7 17v-3h14v3"/></svg>`},
   {n:'Wireframe',c:'UX',bg:'#F1F8E9',ic:`<svg width="28" height="28" viewBox="0 0 28 28" fill="none" stroke="#3F6212" stroke-width="1.6" stroke-linecap="round"><rect x="3" y="3" width="22" height="22" rx="2"/><path d="M3 10h22M10 10v15"/></svg>`},
 ];
+/** Build templates. */
 function buildTemplates(){
-  document.getElementById('tmpl-grid').innerHTML=TMPLS.map(t=>`
+  document.getElementById('tmpl-grid').innerHTML=TMPLS.map(/** Build the formatted text. */ t=>`
     <div class="tmpl-card" onclick="createFromTemplate('${t.n}')">
       <div class="tmpl-thumb" style="background:${t.bg}">${t.ic}</div>
       <div class="tmpl-info"><div class="tmpl-name">${t.n}</div><div class="tmpl-cat">${t.c}</div></div>
     </div>`).join('');
 }
+/** Create from template. */
 async function createFromTemplate(name){ await doCreate(name); }
 
 // ── SECTIONS ──
-function setSection(section){
+/** Set section. May navigate the current page. */
+function setSection(section,button){
   if(section==='templates'){
     window.location.href='templates.html';
     return;
   }
-  fileSection=section;
-  document.querySelectorAll('[data-file-section]').forEach(item=>{
-    const active=item.dataset.fileSection===section;
-    item.classList.toggle('active',active);
-    if(active) item.setAttribute('aria-current','true');
-    else item.removeAttribute('aria-current');
-  });
-  document.getElementById('section-label').textContent=FILE_SECTIONS[section];
-  document.getElementById('file-section-select').value=section;
+  workspaceScope=section==='drafts'?'all':section;
+  switchTool('design',document.querySelector('.tool-tabs .tool-tab'));
+  document.querySelectorAll('.sb-item').forEach(item=>item.classList.toggle('active',item===button));
+  renderFiles();
+}
+
+function setFilter(filter){
+  if(filter==='recent'){
+    setSection('recent',document.querySelector('.sb-item[onclick*="recent"]'));
+    return;
+  }
+  workspaceScope=filter;
   renderFiles();
 }
 
 function setView(view){
   const selected=view==='list'?'list':'grid';
-  document.querySelectorAll('.view-btn[data-view]').forEach(button=>{
-    const active=button.dataset.view===selected;
+  document.querySelectorAll('[data-file-view]').forEach(button=>{
+    const active=button.dataset.fileView===selected;
     button.classList.toggle('active',active);
     button.setAttribute('aria-pressed',String(active));
   });
-  designGrid.classList.toggle('is-list',selected==='list');
-  try { localStorage.setItem('more_design_file_view',selected); } catch (_) {}
+  workspaceGrid.classList.toggle('is-list',selected==='list');
+  try { localStorage.setItem('more_workspace_file_view',selected); } catch (_) {}
 }
 
+try { setView(localStorage.getItem('more_workspace_file_view')); } catch (_) { setView('grid'); }
+
 // ── TOOL TABS ──
+/** Show hub skel. */
 function showHubSkel(el, count){
   if(!el) return;
   el.style.display=el.classList.contains('file-grid')?'grid':'block';
@@ -928,23 +794,22 @@ function showHubSkel(el, count){
   else{ el.innerHTML='<div class="sv-loading" role="status">Loading…</div>'; el.setAttribute('aria-busy','true'); }
 }
 
+/** Paint hub loadings. */
 function paintHubLoadings(){
-  document.getElementById('file-resume').hidden=true;
-  document.getElementById('files-grid').style.display='none';
-  document.getElementById('files-empty').style.display='none';
+  document.getElementById('workspace-resume').hidden=true;
   showHubSkel(document.getElementById('files-loading'),4);
-  ['photolab','writer','formbuilder','codebridge'].forEach(function(k){
+  ['photolab','writer','formbuilder','codebridge'].forEach(/** Update empty.style.display from the current entry. */ function(k){
     const empty=document.getElementById(k+'-empty');
     if(empty) empty.style.display='none';
     showHubSkel(document.getElementById(k+'-grid'),4);
   });
-  const megLoad=document.getElementById('meg-files-loading');
-  const megGrid=document.getElementById('meg-files-grid');
-  const megEmpty=document.getElementById('meg-files-empty');
+  const megLoad=document.getElementById('studio-files-loading');
+  const megGrid=document.getElementById('studio-files-grid');
+  const megEmpty=document.getElementById('studio-files-empty');
   if(megGrid) megGrid.style.display='none';
   if(megEmpty) megEmpty.style.display='none';
   showHubSkel(megLoad,4);
-  const megTmpl=document.getElementById('meg-tmpl-grid');
+  const megTmpl=document.getElementById('studio-tmpl-grid');
   if(megTmpl && !megTmpl.dataset.ready && typeof LoadingUI!=='undefined'){
     LoadingUI.show(megTmpl, LoadingUI.templateGrid(3));
   }
@@ -954,47 +819,49 @@ function paintHubLoadings(){
   }
 }
 
-const phoneDashboard=document.documentElement.classList.contains('more-phone');
-const TOOLS=['design','photolab','megstudio','writer','library','codebridge','chat'];
-
+/** Apply hash tool. */
 function applyHashTool(){
   let tool=location.hash.slice(1);
   if(phoneDashboard){
     if(tool==='photo') tool='library';
     if(!['writer','photolab','library','codebridge','chat'].includes(tool)) tool='design';
-    switchTool(tool, null, false);
+    switchTool(tool,null,false);
     return;
   }
   if(tool==='formbuilder') tool='writer';
-  if(tool==='flowmap') tool='megstudio';
+  if(tool==='flowmap') tool='studio';
+  if(tool==='home') tool='design';
   if(TOOLS.includes(tool)&&tool!=='design'){
-    const tab=document.querySelector('.tool-tab[onclick*="'+tool+'"]');
-    if(tab) switchTool(tool,tab);
+    const tab=document.querySelector('.tool-tab[data-phone-tool="'+tool+'"]')
+      ||document.querySelector('.tool-tab[onclick*="'+tool+'"]');
+    if(tab||tool==='photo') switchTool(tool,tab||document.body);
   }
 }
 
-const TOOL_KINDS=['megstudio','photolab','codebridge','writer','formbuilder'];
-const TOOL_PAGES={photolab:'photolab.html',codebridge:'codebridge.html',megstudio:'megstudio.html',writer:'writer.html',formbuilder:'formbuilder.html'};
-const TOOL_ICONS={photolab:'📷',codebridge:'⌨',megstudio:'📰',writer:'📄',formbuilder:'📋',photo:'🖼'};
+const TOOLS=['design','photolab','studio','writer','library','codebridge','chat'];
+const TOOL_KINDS=['studio','photolab','codebridge','writer','formbuilder'];
+const TOOL_PAGES={photolab:'photolab.html',codebridge:'codebridge.html',studio:'studio.html',writer:'writer.html',formbuilder:'formbuilder.html'};
+const TOOL_ICONS={photolab:'📷',codebridge:'⌨',studio:'📰',writer:'📄',formbuilder:'📋',photo:'🖼'};
 
+/** Compute tool files. Returns a derived array. */
 function toolFiles(kind){
-  return FILES.filter(f=>(f.kind||'design')===kind);
+  return FILES.filter(/** Complete FILES.filter. */ f=>(f.kind||'design')===kind);
 }
 
+/** Compute switch tool. May navigate the current page. */
 function switchTool(tool,el,updateHash=true){
-  el=el||document.querySelector('.tool-tab[onclick*="' + tool + '"]');
-  document.querySelectorAll('.tool-tab').forEach(t=>t.classList.toggle('active',t===el));
-  if(phoneDashboard){
-    MoreMobileShell.updateDock(['chat','library','codebridge'].includes(tool)?tool:'work');
-  }
+  el=el||document.querySelector('.tool-tab[onclick*="'+tool+'"]');
+  document.querySelectorAll('.tool-tab').forEach(tab=>tab.classList.toggle('active',tab===el));
+  if(phoneDashboard) MoreMobileShell.updateDock(['chat','library','codebridge'].includes(tool)?tool:'work');
   document.body.classList.toggle('tool-writer', tool==='writer');
-  TOOLS.forEach(id=>{
+  TOOLS.forEach(/** Update v.style.display from TOOLS. */ id=>{
     const v=document.getElementById('view-'+id);
     if(!v) return;
     const isActive=id===tool;
     v.style.display=isActive?(id==='design'?'block':'flex'):'none';
   });
-  document.getElementById('sidebar').style.display=tool==='design'?'':'none';
+  document.getElementById('sidebar').style.display='';
+  const crumb=document.querySelector('.workspace-breadcrumb strong');if(crumb)crumb.textContent=tool==='design'?'Home':tool.charAt(0).toUpperCase()+tool.slice(1);
   var mainArea=document.getElementById('main-area');
   if(mainArea){
     mainArea.style.padding='';
@@ -1004,7 +871,7 @@ function switchTool(tool,el,updateHash=true){
     const spineTool = tool==='library' ? 'design' : tool;
     moreSpine.init({ tool: spineTool });
   }
-  if(tool==='megstudio'){ renderMegFiles(); loadMegPublishedEditions(); }
+  if(tool==='studio'){ renderStudioFiles(); }
   else if(tool==='photolab') renderToolFiles('photolab');
   else if(tool==='writer'){ renderToolFiles('writer'); renderToolFiles('formbuilder'); }
   else if(tool==='codebridge') renderToolFiles('codebridge');
@@ -1013,6 +880,7 @@ function switchTool(tool,el,updateHash=true){
   if(updateHash) location.hash=tool;
 }
 
+/** Render tool files. */
 function renderToolFiles(kind){
   const list=toolFiles(kind);
   const grid=document.getElementById(kind+'-grid');
@@ -1038,7 +906,7 @@ function renderToolFiles(kind){
     +list.map(f=>{
       const tag=phoneDashboard?'a':'div';
       const action=phoneDashboard
-        ? ' class="file-card design-file-link" href="'+designFileHref(f)+'"'
+        ? ' class="file-card design-file-link" href="'+MoreProjects.href(f)+'"'
         : ` class="file-card" ondblclick="openToolFile('${kind}','${f.id}')"`;
       return `<${tag}${action}>
       <div class="file-thumb"><div class="file-ph" style="opacity:.7;font-size:32px">${icon}</div></div>
@@ -1047,8 +915,10 @@ function renderToolFiles(kind){
     }).join('');
 }
 
+/** Open tool file. May navigate the current page. */
 function openToolFile(kind,id){ window.location.href=TOOL_PAGES[kind]+'#file='+id; }
 
+/** Create tool file. Performs a network request. */
 async function createToolFile(kind, defaultName, btn, beforeOpen){
   let label=defaultName;
   if(!label){
@@ -1071,6 +941,7 @@ async function createToolFile(kind, defaultName, btn, beforeOpen){
   finally{ if(window.moreLoad) moreLoad.action(btn,false); }
 }
 
+/** Render library workspace. Performs a network request. */
 async function renderLibraryWorkspace(){
   const itemsEl=document.getElementById('library-items');
   const assetsEl=document.getElementById('library-assets');
@@ -1084,13 +955,13 @@ async function renderLibraryWorkspace(){
     ]);
     const lib=libR.ok?(await libR.json()).items||[]:[];
     const assets=astR.ok?(await astR.json()).assets||[]:[];
-    itemsEl.innerHTML=lib.length?lib.map(i=>`<div class="file-card"><div class="file-thumb"><div class="file-ph" style="font-size:24px">🧩</div></div><div class="file-info"><div class="file-name">${esc(i.name)}</div><div class="file-meta">${esc(i.kind)} · ${timeAgo(i.updated_at)}</div></div>${!phoneDashboard&&(i.kind==='megstudio-block'||i.payload&&i.payload.block)?`<button class="btn-new" style="margin:8px" onclick="libraryInsertMegBlock('${esc(i.id)}')">Use in Megstudio</button>`:''}</div>`).join('')
-      :'<div class="empty" style="grid-column:1/-1;padding:24px"><div class="empty-sub">No saved components — save blocks from Megstudio or add one here.</div></div>';
+    itemsEl.innerHTML=lib.length?lib.map(/** Build the formatted text. */ i=>`<div class="file-card"><div class="file-thumb"><div class="file-ph" style="font-size:24px">🧩</div></div><div class="file-info"><div class="file-name">${esc(i.name)}</div><div class="file-meta">${esc(i.kind)} · ${timeAgo(i.updated_at)}</div></div>${!phoneDashboard&&(i.kind==='studio-block'||i.payload&&i.payload.block)?`<button class="btn-new" style="margin:8px" onclick="libraryInsertStudioBlock('${esc(i.id)}')">Use in Studio</button>`:''}</div>`).join('')
+      :'<div class="empty" style="grid-column:1/-1;padding:24px"><div class="empty-sub">No saved components — save blocks from Studio or add one here.</div></div>';
     assetsEl.innerHTML=assets.length?assets.map((asset,index)=>`<div class="file-card">
       <div class="file-thumb"><img src="${esc(asset.url)}" style="width:100%;height:100%;object-fit:cover" loading="lazy" alt=""></div>
       <div class="file-info"><div class="file-name">${esc(asset.name)}</div>
         <div class="file-meta">${Math.round((asset.size||0)/1024)} KB</div>
-        <button type="button" class="btn-new" data-asset-index="${index}">${phoneDashboard?'Edit in Photolab':'Use in Megstudio'}</button>
+        <button type="button" class="btn-new" data-asset-index="${index}">${phoneDashboard?'Edit in Photolab':'Use in Studio'}</button>
       </div></div>`).join('')
       :'<div class="empty" style="grid-column:1/-1;padding:24px"><div class="empty-sub">No images uploaded yet.</div></div>';
     assetsEl.querySelectorAll('[data-asset-index]').forEach(btn=>{
@@ -1111,13 +982,15 @@ async function renderLibraryWorkspace(){
   }
 }
 
+/** Compute library add item. Performs a network request. */
 async function libraryAddItem(){
   const name=await MoreDialog.prompt('Component name');
   if(!name) return;
-  fetch(`${API}/library`,{method:'POST',headers:{Authorization:`Bearer ${TOKEN}`,'Content-Type':'application/json'},body:JSON.stringify({name,kind:'megstudio-block',payload:{block:{type:'body',text:'Library snippet — edit in Megstudio',fontSize:15,width:320,height:120}}})})
-    .then(r=>r.ok?renderLibraryWorkspace():Promise.reject()).catch(()=>toast('Failed to save'));
+  fetch(`${API}/library`,{method:'POST',headers:{Authorization:`Bearer ${TOKEN}`,'Content-Type':'application/json'},body:JSON.stringify({name,kind:'studio-block',payload:{block:{type:'body',text:'Library snippet — edit in Studio',fontSize:15,width:320,height:120}}})})
+    .then(/** Render library workspace or reject the supplied value. */ r=>r.ok?renderLibraryWorkspace():Promise.reject()).catch(/** Handle a rejected library add item operation; run toast. */ ()=>toast('Failed to save'));
 }
 
+/** Compute library use asset. Updates browser storage and may navigate the current page. */
 async function libraryUseAsset(url,credit,btn){
   if(phoneDashboard){
     await createToolFile('photolab',credit,btn,id=>{
@@ -1125,33 +998,35 @@ async function libraryUseAsset(url,credit,btn){
     });
     return;
   }
-  sessionStorage.setItem('more_meg_insert',JSON.stringify({url,credit:credit||'Photo: Library'}));
-  const mags=megFiles();
-  if(mags.length===1){ window.location.href='megstudio.html#file='+mags[0].id+''; return; }
-  if(!mags.length){ toast('Create a magazine first, then click the asset again'); return; }
-  const list=mags.map((m,i)=>(i+1)+'. '+m.name).join('\n');
-  const pick=await MoreDialog.prompt('Open magazine to insert image (number):\n'+list);
+  sessionStorage.setItem('more_studio_insert',JSON.stringify({url,credit:credit||'Photo: Library'}));
+  const mags=studioFiles();
+  if(mags.length===1){ window.location.href='studio.html#file='+mags[0].id+''; return; }
+  if(!mags.length){ toast('Create a design first, then click the asset again'); return; }
+  const list=mags.map(/** Complete mags.map. */ (m,i)=>(i+1)+'. '+m.name).join('\n');
+  const pick=await MoreDialog.prompt('Open design to insert image (number):\n'+list);
   if(!pick) return;
   const idx=parseInt(pick,10)-1;
-  if(mags[idx]) window.location.href='megstudio.html#file='+mags[idx].id+'';
+  if(mags[idx]) window.location.href='studio.html#file='+mags[idx].id+'';
 }
 
-async function libraryInsertMegBlock(itemId){
+/** Compute library insert studio block. Performs a network request and updates browser storage and may navigate the current page. */
+async function libraryInsertStudioBlock(itemId){
   try{
     const r=await fetch(`${API}/library`,{headers:{Authorization:`Bearer ${TOKEN}`}});
     if(!r.ok) throw new Error();
-    const item=(await r.json()).items.find(i=>i.id===itemId);
+    const item=(await r.json()).items.find(/** Match i.id to item id. */ i=>i.id===itemId);
     if(!item||!item.payload||!item.payload.block){ toast('Invalid library item'); return; }
-    sessionStorage.setItem('more_meg_block',JSON.stringify(item.payload.block));
-    const mags=megFiles();
-    if(!mags.length){ toast('Create a magazine first'); return; }
-    window.location.href='megstudio.html#file='+(mags[0].id)+'';
+    sessionStorage.setItem('more_studio_block',JSON.stringify(item.payload.block));
+    const mags=studioFiles();
+    if(!mags.length){ toast('Create a design first'); return; }
+    window.location.href='studio.html#file='+(mags[0].id)+'';
   }catch(e){ toast('Could not load library item'); }
 }
 
+/** Compute library upload. */
 function libraryUpload(){
   const inp=document.getElementById('library-upload-input');
-  inp.onchange=async()=>{
+  inp.onchange=/** Compute inp.onchange. Performs a network request. */ async()=>{
     const f=inp.files&&inp.files[0]; inp.value='';
     if(!f) return;
     const fd=new FormData(); fd.append('file',f);
@@ -1164,45 +1039,42 @@ function libraryUpload(){
   inp.click();
 }
 
-// ── MEGSTUDIO ──
-function megFiles(){ return FILES.filter(f=>['megstudio','flowmap'].includes(f.kind||'design')); }
+// ── STUDIO ──
+/** Compute studio files. Returns a derived array. */
+function studioFiles(){ return FILES.filter(/** Check membership in. */ f=>['studio','flowmap'].includes(f.kind||'design')); }
 
-function buildMegTemplates(){
-  const grid=document.getElementById('meg-tmpl-grid');
-  if(!grid||typeof MegstudioData==='undefined') return;
-  loadMegstudioTemplateCards(grid);
+/** Build studio templates. */
+function buildStudioTemplates(){
+  const grid=document.getElementById('studio-tmpl-grid');
+  if(!grid||typeof StudioData==='undefined') return;
+  loadStudioTemplateCards(grid);
 }
 
-let _megApiTemplates = null;
+let _studioApiTemplates = null;
 
-async function loadMegstudioTemplateCards(grid){
+/** Load studio template cards. */
+async function loadStudioTemplateCards(grid){
   if(typeof LoadingUI!=='undefined') LoadingUI.show(grid, LoadingUI.templateGrid(3));
   else grid.innerHTML='<div class="sv-loading" role="status">Loading templates…</div>';
-  try{
-    const r=await fetch(`${API}/megstudio/templates`,{headers:{Authorization:`Bearer ${TOKEN}`}});
-    if(r.ok){
-      const d=await r.json();
-      _megApiTemplates=d.templates||[];
-    }
-  }catch(_){}
   grid.dataset.ready='1';
-  const list=_megApiTemplates&&_megApiTemplates.length?_megApiTemplates.map(function(t){
+  const list=_studioApiTemplates&&_studioApiTemplates.length?_studioApiTemplates.map(/** Build a result with id, apiId, label, desc, preview_url, featured. */ function(t){
     return { id:t.slug, apiId:t.id, label:t.name, desc:t.description, preview_url:t.preview_url, featured:t.featured };
-  }):MegstudioData.TEMPLATES.map(function(t){ return { id:t.id, label:t.label, desc:t.desc }; });
-  grid.innerHTML=list.map(t=>`
-    <div class="meg-tmpl" onclick="createMegazine('${esc(t.id)}',null,'${t.apiId?esc(t.apiId):''}',this)">
-      ${t.preview_url?`<div class="meg-tmpl-cover" style="background-image:url('${esc(t.preview_url)}')"></div>`:''}
-      <div class="meg-tmpl-icon"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 14L6 5l4 5 3-4 5 8"/><path d="M1 17h18"/></svg></div>
+  }):StudioData.TEMPLATES.map(/** Build a result with id, label, desc. */ function(t){ return { id:t.id, label:t.label, desc:t.desc }; });
+  grid.innerHTML=list.map(/** Build the formatted text. */ t=>`
+    <div class="studio-tmpl" onclick="createStudioDesign('${esc(t.id)}',null,'${t.apiId?esc(t.apiId):''}',this)">
+      ${t.preview_url?`<div class="studio-tmpl-cover" style="background-image:url('${esc(t.preview_url)}')"></div>`:''}
+      <div class="studio-tmpl-icon"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 14L6 5l4 5 3-4 5 8"/><path d="M1 17h18"/></svg></div>
       <h3>${esc(t.label)}</h3>
       <p>${esc(t.desc)}</p>
     </div>`).join('');
 }
 
-function renderMegFiles(){
-  const list=megFiles();
-  const loading=document.getElementById('meg-files-loading');
-  const grid=document.getElementById('meg-files-grid');
-  const empty=document.getElementById('meg-files-empty');
+/** Render studio files. */
+function renderStudioFiles(){
+  const list=studioFiles();
+  const loading=document.getElementById('studio-files-loading');
+  const grid=document.getElementById('studio-files-grid');
+  const empty=document.getElementById('studio-files-empty');
   if(FILES_FAIL){
     if(grid) grid.style.display='none';
     if(empty) empty.style.display='none';
@@ -1227,43 +1099,21 @@ function renderMegFiles(){
   if(empty) empty.style.display='none';
   if(grid){
     grid.style.display='grid';
-    grid.innerHTML=`<div class="card-new" onclick="openNewMegazine()"><div class="cn-icon"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M13 3v20M3 13h20"/></svg></div><span class="cn-label">New magazine</span></div>`
-      +list.map(f=>{
+    grid.innerHTML=`<div class="card-new" onclick="openNewStudioDesign()"><div class="cn-icon"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M13 3v20M3 13h20"/></svg></div><span class="cn-label">New design</span></div>`
+      +list.map(/** Build the formatted text. */ f=>{
         const ago=timeAgo(f.updated_at||f.created_at);
-        return `<div class="file-card" data-meg-id="${f.id}" ondblclick="openMegFile('${f.id}')">
-          <div class="file-thumb"><div class="meg-card-thumb"><div class="meg-thumb-inner" data-meg-thumb="${f.id}"></div></div></div>
+        return `<div class="file-card" data-studio-id="${f.id}" ondblclick="openStudioFile('${f.id}')">
+          <div class="file-thumb"><div class="studio-card-thumb"><div class="studio-thumb-inner" data-studio-thumb="${f.id}"></div></div></div>
           <div class="file-info"><div class="file-name">${esc(f.name)}</div><div class="file-meta">Edited ${ago}</div></div>
         </div>`;
       }).join('');
-    enrichMegThumbs(list);
+    enrichStudioThumbs(list);
   }
 }
 
-async function loadMegPublishedEditions(){
-  const header=document.getElementById('meg-published-header');
-  const listEl=document.getElementById('meg-published-list');
-  if(!header||!listEl) return;
-  try{
-    const r=await fetch(`${API}/editions/mine`,{headers:{Authorization:`Bearer ${TOKEN}`}});
-    if(!r.ok){ header.style.display='none'; listEl.style.display='none'; return; }
-    const d=await r.json();
-    const editions=(d.editions||[]).slice(0,12);
-    if(!editions.length){ header.style.display='none'; listEl.style.display='none'; listEl.innerHTML=''; return; }
-    header.style.display='flex';
-    listEl.style.display='flex';
-    listEl.innerHTML=editions.map(e=>`<div class="meg-published-item">
-      <div><strong>${esc(e.title||e.edition_slug)}</strong>
-      <a href="${esc(e.hosted_url||e.reader_url||'#')}" target="_blank" rel="noopener">${esc(e.hosted_url||e.reader_url||'')}</a></div>
-      <div class="meg-published-meta">${e.view_count||0} views · ${timeAgo(e.published_at)}</div>
-    </div>`).join('');
-  }catch(_){
-    header.style.display='none';
-    listEl.style.display='none';
-  }
-}
-
-async function enrichMegThumbs(list){
-  if(typeof MegstudioEditor==='undefined') return;
+/** Compute enrich studio thumbs. Performs a network request. */
+async function enrichStudioThumbs(list){
+  if(typeof StudioEditor==='undefined') return;
   const archiveMeta={};
   for(const f of list.slice(0,16)){
     try{
@@ -1273,82 +1123,59 @@ async function enrichMegThumbs(list){
       const raw=d.file.data||{};
       const canvasDoc=raw.canvas&&raw.canvas.pages?raw.canvas:raw;
       const page=canvasDoc.pages&&canvasDoc.pages[0];
-      const el=document.querySelector('[data-meg-thumb="'+f.id+'"]');
+      const el=document.querySelector('[data-studio-thumb="'+f.id+'"]');
       if(page&&el){
         el.style.width=(page.width||816)+'px';
         el.style.height=(page.height||1056)+'px';
-        el.innerHTML=MegstudioEditor.renderPageInner(page,{preview:true});
+        el.innerHTML=StudioEditor.renderPageInner(page,{preview:true});
       }
-      if(canvasDoc&&typeof MegstudioPublish!=='undefined'){
-        archiveMeta[f.id]=MegstudioPublish.issueArchiveKey(canvasDoc);
-      }
+
     }catch(_){}
   }
-  renderMegArchive(list,archiveMeta);
+
 }
 
-function renderMegArchive(list,metaMap){
-  const header=document.getElementById('meg-archive-header');
-  const groupsEl=document.getElementById('meg-archive-groups');
-  if(!header||!groupsEl||typeof MegstudioPublish==='undefined'||list.length<2){
-    if(header) header.style.display='none';
-    if(groupsEl){ groupsEl.style.display='none'; groupsEl.innerHTML=''; }
-    return;
-  }
-  const items=list.map(f=>({id:f.id,name:f.name,updated_at:f.updated_at||f.created_at,archiveKey:(metaMap&&metaMap[f.id])||'Uncategorized'}));
-  const groups=MegstudioPublish.groupFilesForArchive(items);
-  const keys=Object.keys(groups).filter(k=>groups[k]&&groups[k].length);
-  const showArchive=keys.length>1||(keys.length===1&&keys[0]!=='Uncategorized'&&groups[keys[0]].length>1);
-  if(!showArchive){
-    header.style.display='none';
-    groupsEl.style.display='none';
-    groupsEl.innerHTML='';
-    return;
-  }
-  header.style.display='flex';
-  groupsEl.style.display='flex';
-  groupsEl.innerHTML=keys.map(k=>{
-    const rows=groups[k].map(f=>'<button type="button" class="meg-archive-item" onclick="openMegFile(\''+f.id+'\')"><span>'+esc(f.name)+'</span><small>'+timeAgo(f.updated_at)+'</small></button>').join('');
-    return '<div class="meg-archive-group"><div class="meg-archive-label">'+esc(k)+'</div>'+rows+'</div>';
-  }).join('');
-}
+/** Open studio file. May navigate the current page. */
+function openStudioFile(id){ window.location.href='studio.html#file='+id; }
 
-function openMegFile(id){ window.location.href='megstudio.html#file='+id; }
-
-function openNewMegazine(){
-  const sel=document.getElementById('meg-new-template');
-  const name=document.getElementById('meg-new-name');
+/** Open new studio design. */
+function openNewStudioDesign(){
+  const sel=document.getElementById('studio-new-template');
+  const name=document.getElementById('studio-new-name');
   if(sel){
-    const opts=(_megApiTemplates&&_megApiTemplates.length?_megApiTemplates.map(t=>({id:t.slug,apiId:t.id,label:t.name})):((typeof MegstudioData!=='undefined')?MegstudioData.TEMPLATES.map(t=>({id:t.id,apiId:'',label:t.label})):[]));
-    sel.innerHTML=opts.map(t=>`<option value="${esc(t.id)}" data-api-id="${esc(t.apiId||'')}">${esc(t.label)}</option>`).join('');
-    sel.value=opts[0]?opts[0].id:'feature';
+    const opts=(_studioApiTemplates&&_studioApiTemplates.length?_studioApiTemplates.map(/** Build a result with id, apiId, label. */ t=>({id:t.slug,apiId:t.id,label:t.name})):((typeof StudioData!=='undefined')?StudioData.TEMPLATES.map(/** Build a result with id, apiId, label. */ t=>({id:t.id,apiId:'',label:t.label})):[]));
+    sel.innerHTML=opts.map(/** Build the formatted text. */ t=>`<option value="${esc(t.id)}" data-api-id="${esc(t.apiId||'')}">${esc(t.label)}</option>`).join('');
+    sel.value=opts[0]?opts[0].id:'blank';
   }
-  if(name) name.value='Untitled magazine';
-  document.getElementById('meg-modal-bg').classList.add('open');
-  setTimeout(()=>name&&name.focus(),80);
+  if(name) name.value='Untitled design';
+  document.getElementById('studio-modal-bg').classList.add('open');
+  setTimeout(/** Defer name.focus until this scheduled callback. */ ()=>name&&name.focus(),80);
 }
-function closeMegModal(){ document.getElementById('meg-modal-bg').classList.remove('open'); }
-function submitNewMegazine(btn){
-  const name=(document.getElementById('meg-new-name').value||'').trim()||'Untitled magazine';
-  const sel=document.getElementById('meg-new-template');
-  const templateId=sel?sel.value||'feature':'feature';
+/** Close studio modal. */
+function closeStudioModal(){ document.getElementById('studio-modal-bg').classList.remove('open'); }
+/** Compute submit new studio design. */
+function submitNewStudioDesign(btn){
+  const name=(document.getElementById('studio-new-name').value||'').trim()||'Untitled design';
+  const sel=document.getElementById('studio-new-template');
+  const templateId=sel?sel.value||'blank':'blank';
   const apiId=sel&&sel.selectedOptions[0]?sel.selectedOptions[0].getAttribute('data-api-id')||'':'';
-  closeMegModal();
-  createMegazine(templateId,name,apiId||null,btn);
+  closeStudioModal();
+  createStudioDesign(templateId,name,apiId||null,btn);
 }
 
-async function createMegazine(templateId,name,apiTemplateId,btn){
-  if(typeof MegstudioData==='undefined'){ toast('Megstudio not loaded'); return; }
+/** Create studio design. Performs a network request and may navigate the current page. */
+async function createStudioDesign(templateId,name,apiTemplateId,btn){
+  if(typeof StudioData==='undefined'){ toast('Studio not loaded'); return; }
   if(window.moreLoad) moreLoad.action(btn,true,'Creating…');
   let canvas;
   if(apiTemplateId){
     try{
-      const r=await fetch(`${API}/megstudio/templates/${encodeURIComponent(apiTemplateId)}`,{headers:{Authorization:`Bearer ${TOKEN}`}});
+      const r=await fetch(`${API}/studio/templates/${encodeURIComponent(apiTemplateId)}`,{headers:{Authorization:`Bearer ${TOKEN}`}});
       if(r.ok){
         const d=await r.json();
         const tpl=d.template;
         if(tpl){
-          canvas=MegstudioData.createDocumentFromTemplate({
+          canvas=StudioData.createDocumentFromTemplate({
             pages:tpl.pages,
             format:tpl.format,
             theme:tpl.theme,
@@ -1361,37 +1188,38 @@ async function createMegazine(templateId,name,apiTemplateId,btn){
       }
     }catch(_){}
   }
-  if(!canvas) canvas=MegstudioData.createDocument(templateId||'feature');
+  if(!canvas) canvas=StudioData.createDocument(templateId||'blank');
   canvas.onboardingComplete=false;
   const data=canvas;
-  const label=name||'Untitled magazine';
+  const label=name||'Untitled design';
   try{
-    const r=await fetch(`${API}/files`,{method:'POST',headers:{Authorization:`Bearer ${TOKEN}`,'Content-Type':'application/json'},body:JSON.stringify({name:label,kind:'megstudio',data})});
+    const r=await fetch(`${API}/files`,{method:'POST',headers:{Authorization:`Bearer ${TOKEN}`,'Content-Type':'application/json'},body:JSON.stringify({name:label,kind:'studio',data})});
     if(!r.ok){
       const err=await parseApiError(r);
       if(err.code==='FILE_LIMIT'){
-        const existing=megFiles();
+        const existing=studioFiles();
         if(existing.length){
-          toast(err.message+' Opening your latest magazine.');
-          setTimeout(()=>openMegFile(existing[0].id),600);
+          toast(err.message+' Opening your latest design.');
+          setTimeout(/** Defer openStudioFile until this scheduled callback. */ ()=>openStudioFile(existing[0].id),600);
           return;
         }
       }
-      if(!fileLimitToast(err,'magazine')) toast(window.moreLoad?moreLoad.say(err.message||'Couldn’t create magazine'):'Couldn’t create magazine. Try again.');
+      if(!fileLimitToast(err,'design')) toast(window.moreLoad?moreLoad.say(err.message||'Couldn’t create design'):'Couldn’t create design. Try again.');
       return;
     }
     const d=await r.json();
-    window.location.href='megstudio.html#file='+d.file.id;
-  }catch(e){ toast(window.moreLoad?moreLoad.say('Couldn’t create magazine'):'Couldn’t create magazine. Try again.'); }
+    window.location.href='studio.html#file='+d.file.id;
+  }catch(e){ toast(window.moreLoad?moreLoad.say('Couldn’t create design'):'Couldn’t create design. Try again.'); }
   finally{ if(window.moreLoad) moreLoad.action(btn,false); }
 }
 
 // ── OPEN FILE ──
+/** Open file. May navigate the current page. */
 function openFile(id){
-  const f=FILES.find(x=>x.id===id);
+  const f=FILES.find(/** Match x.id to id. */ x=>x.id===id);
   const kind=f&&f.kind;
-  if(kind==='megstudio'){ window.location.href='megstudio.html#file='+id; return; }
-  if(kind==='flowmap'){ window.location.href='megstudio.html#file='+id; return; }
+  if(kind==='studio'){ window.location.href='studio.html#file='+id; return; }
+  if(kind==='flowmap'){ window.location.href='studio.html#file='+id; return; }
   if(kind==='photolab'){ openToolFile('photolab', id); return; }
   if(kind==='writer'){ openToolFile('writer', id); return; }
   if(kind==='formbuilder'){ openToolFile('formbuilder', id); return; }
@@ -1400,18 +1228,22 @@ function openFile(id){
 }
 
 // ── NEW FILE ──
+/** Open new file. */
 function openNewFile(){
   document.getElementById('new-file-name').value='';
   document.getElementById('modal-bg').classList.add('open');
-  setTimeout(()=>document.getElementById('new-file-name').focus(),80);
+  setTimeout(/** Defer document.getElementById.focus and document.getElementById until this scheduled callback. */ ()=>document.getElementById('new-file-name').focus(),80);
 }
+/** Close modal. */
 function closeModal(){ document.getElementById('modal-bg').classList.remove('open'); }
-document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeModal(); });
+document.addEventListener('keydown',/** Handle keydown for document; run closeModal. */ e=>{ if(e.key==='Escape') closeModal(); });
+/** Create file. */
 async function createFile(){
   const name=document.getElementById('new-file-name').value.trim()||'Untitled';
   closeModal();
   await doCreate(name);
 }
+/** Compute do create. Performs a network request and may navigate the current page. */
 async function doCreate(name){
   const btn=document.getElementById('btn-create');
   if(window.moreLoad) moreLoad.action(btn,true,'Creating…');
@@ -1433,50 +1265,83 @@ async function doCreate(name){
 }
 
 // ── CONTEXT MENU ──
-function showCtx(e,id,name){
+/** Show ctx. */
+function showCtx(e,id,name,workspaceFile=false){
   e.preventDefault(); e.stopPropagation();
   CTX_ID=id; CTX_NAME=name;
+  document.getElementById('workspace-pin-action').hidden=!workspaceFile;
   const file=FILES.find(item=>item.id===id);
   document.getElementById('ctx-open-canvas').hidden=phoneDashboard&&file&&requiresCanvas(file);
   const m=document.getElementById('ctx'); m.classList.add('open');
-  const anchor=e.target.closest('.file-menu-btn');
-  const bounds=anchor&&anchor.getBoundingClientRect();
+  const button=e.target.closest('.file-menu-btn');
+  const bounds=button&&button.getBoundingClientRect();
   let x=bounds?bounds.left:e.clientX, y=bounds?bounds.bottom:e.clientY;
   if(x+170>window.innerWidth) x=window.innerWidth-180;
-  if(y+160>window.innerHeight) y=window.innerHeight-170;
+  y=Math.max(0,Math.min(y,window.innerHeight-m.offsetHeight-10));
   m.style.left=x+'px'; m.style.top=y+'px';
 }
-document.addEventListener('click',()=>document.getElementById('ctx').classList.remove('open'));
+document.addEventListener('click',/** Handle click for document; run document.getElementById.classList.remove and document.getElementById. */ ()=>document.getElementById('ctx').classList.remove('open'));
+function toggleWorkspacePin(){
+  const id=String(CTX_ID);
+  const pinned=workspacePins.has(id);
+  const next=new Set(workspacePins);
+  if(pinned) next.delete(id);
+  else next.add(id);
+  try {
+    localStorage.setItem(MoreProjects.pinKey(USER.id),JSON.stringify([...next]));
+  } catch (_) {
+    toast('Couldn’t save this pin in your browser');
+    return;
+  }
+  workspacePins=next;
+  renderFiles();
+  const card=[...workspaceGrid.children].find(item=>item.dataset.fileId===id);
+  card?.querySelector('.file-menu-btn').focus({preventScroll:true});
+  toast(pinned?'Project unpinned':'Project pinned');
+}
+
+/** Compute ctx open. May navigate the current page. */
 function ctxOpen(){
   if(!CTX_ID) return;
-  const f=FILES.find(x=>x.id===CTX_ID);
+  const f=FILES.find(/** Match x.id to ctx id. */ x=>x.id===CTX_ID);
   if(phoneDashboard&&f&&requiresCanvas(f)) return;
   const kind=f&&f.kind;
-  if(kind==='flowmap'){ window.location.href='megstudio.html#file='+CTX_ID; return; }
+  if(kind==='flowmap'){ window.location.href='studio.html#file='+CTX_ID; return; }
   else if(kind==='photolab') openToolFile('photolab', CTX_ID);
   else if(kind==='writer') openToolFile('writer', CTX_ID);
   else if(kind==='formbuilder') openToolFile('formbuilder', CTX_ID);
   else if(kind==='codebridge') openToolFile('codebridge', CTX_ID);
-  else if(kind==='megstudio') openMegFile(CTX_ID);
+  else if(kind==='studio') openStudioFile(CTX_ID);
   else openFile(CTX_ID);
 }
+/** Compute ctx rename. Performs a network request. */
 async function ctxRename(){
   if(!CTX_ID) return;
+  const id=CTX_ID;
   const n=await MoreDialog.prompt('Rename file:',CTX_NAME); if(!n||!n.trim()) return;
   try{
-    await fetch(`${API}/files/${CTX_ID}`,{method:'PATCH',headers:{Authorization:`Bearer ${TOKEN}`,'Content-Type':'application/json'},body:JSON.stringify({name:n.trim()})});
+    const response=await fetch(`${API}/files/${id}`,{method:'PATCH',headers:{Authorization:`Bearer ${TOKEN}`,'Content-Type':'application/json'},body:JSON.stringify({name:n.trim()})});
+    if(!response.ok) throw new Error('Rename failed');
     toast('File renamed'); await loadFiles();
   } catch{ toast('Failed to rename'); }
 }
+/** Compute ctx duplicate. Performs a network request. */
 async function ctxDuplicate(){
   if(!CTX_ID) return;
+  const name = CTX_NAME;
   try{
     const r=await fetch(`${API}/files/${CTX_ID}`,{headers:{Authorization:`Bearer ${TOKEN}`}});
     const d=await r.json();
-    await fetch(`${API}/files`,{method:'POST',headers:{Authorization:`Bearer ${TOKEN}`,'Content-Type':'application/json'},body:JSON.stringify({name:(d.file?.name||CTX_NAME)+' (copy)',data:d.file?.data,kind:d.file?.kind})});
+    if (!r.ok || !d.file) throw new Error(d.error || 'Could not open the original file');
+    const response=await fetch(`${API}/files`,{method:'POST',headers:{Authorization:`Bearer ${TOKEN}`,'Content-Type':'application/json'},body:JSON.stringify({name:(d.file.name||name)+' (copy)',data:d.file.data,kind:d.file.kind})});
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({}));
+      throw new Error(error.error || 'Failed to duplicate');
+    }
     toast('File duplicated'); await loadFiles();
-  } catch{ toast('Failed to duplicate'); }
+  } catch(error){ toast(error.message || 'Failed to duplicate'); }
 }
+/** Compute ctx delete. Performs a network request. */
 async function ctxDelete(){
   if(!CTX_ID) return;
   const id=CTX_ID;
@@ -1484,18 +1349,18 @@ async function ctxDelete(){
   try{
     const response=await fetch(`${API}/files/${id}`,{method:'DELETE',headers:{Authorization:`Bearer ${TOKEN}`}});
     if(!response.ok) throw new Error('Delete failed');
-    FILES=FILES.filter(f=>f.id!==id); renderFiles(); toast('Moved to trash');
+    FILES=FILES.filter(file=>file.id!==id); renderFiles(); toast('Moved to trash');
   } catch{ toast('Failed to delete'); }
 }
 
 // ── LOGOUT ──
+/** Handle logout. */
 async function handleLogout(){
   if(!await MoreDialog.confirm('Sign out?')) return;
-  if(USER){
-    try { sessionStorage.removeItem('more_phone_chat:'+USER.id); } catch (_) {}
-  }
+  if(USER) sessionStorage.removeItem('more_phone_chat:'+USER.id);
   clearAuth();
 }
+/** Clear auth. Returns the result of AccountPages.signOut. May navigate the current page. */
 async function clearAuth(){
   if (window.AccountPages && typeof AccountPages.signOut === 'function') {
     return AccountPages.signOut();
@@ -1504,22 +1369,25 @@ async function clearAuth(){
 }
 
 // ── Watch for sign-out from any tab/page ──
-window.addEventListener('storage', function(e) {
+window.addEventListener('storage', /** Handle storage for window; update window.location.href. May navigate the current page. */ function(e) {
   if (e.key === 'more_api_token' && !e.newValue) {
     window.location.href = 'login.html';
   }
 });
 // Also poll every 2 seconds in case storage event doesn't fire (same-tab signout)
-setInterval(function() {
-  if (!localStorage.getItem('more_api_token')) {
+setInterval(/** Defer localStorage.getItem until this scheduled callback. May navigate the current page. */ function() {
+  if (!AUTH_FORWARDING && !localStorage.getItem('more_api_token')) {
     window.location.href = 'login.html';
   }
 }, 2000);
 
 // ── UTILS ──
+/** Escape text before inserting it into generated markup. Returns the transformed text. */
 function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
-function toast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2800); }
+/** Compute toast. */
+function toast(msg){ const t=document.getElementById('toast'); t.textContent=msg; t.classList.add('show'); setTimeout(/** Defer t.classList.remove until this scheduled callback. */ ()=>t.classList.remove('show'),2800); }
 
+/** Parse api error. Returns an object containing status, message, code, kind. Writes the HTTP response. */
 async function parseApiError(res){
   try{
     const d=await res.json();
@@ -1529,6 +1397,7 @@ async function parseApiError(res){
   }
 }
 
+/** Compute file limit toast. */
 function fileLimitToast(err, toolLabel){
   if(err.code==='FILE_LIMIT'||err.status===403){
     toast(err.message||('Free plan limit reached — delete a '+toolLabel+' or upgrade'));
@@ -1536,6 +1405,7 @@ function fileLimitToast(err, toolLabel){
   }
   return false;
 }
+/** Compute time ago. Returns the result of toLocaleDateString. */
 function timeAgo(ts){
   if(!ts) return 'a while ago';
   const d=(Date.now()-new Date(ts.replace(' ','T')+'Z'))/1000;
@@ -1546,8 +1416,8 @@ function timeAgo(ts){
   return new Date(ts).toLocaleDateString();
 }
 
-document.querySelectorAll('.tp-waitlist-btn').forEach(btn => {
-  btn.addEventListener('click', async () => {
+document.querySelectorAll('.tp-waitlist-btn').forEach(/** Apply btn.addEventListener to this entry. */ btn => {
+  btn.addEventListener('click', /** Handle click for btn; run MoreDialog.prompt and test. Performs a network request. */ async () => {
     const product = btn.dataset.product;
     let email = USER?.email || '';
     if (!email) {
@@ -1663,8 +1533,31 @@ function initPhoneChat(){
   });
 }
 
-if(TOKEN) init();
+if (TOKEN && !AUTH_FORWARDING) init();
 </script>
 <script src="/js/error-handler.js"></script>
+<dialog id="workspace-create-dialog" aria-labelledby="workspace-create-title">
+  <div class="workspace-dialog-head">
+    <h2 id="workspace-create-title">Create a project</h2>
+    <button type="button" id="workspace-create-close" aria-label="Close create menu">×</button>
+  </div>
+  <div id="workspace-create-options"></div>
+  <section id="workspace-webworks-start" hidden>
+    <div class="workspace-template-actions">
+      <button type="button" class="workspace-text-link" id="workspace-create-back">Back to apps</button>
+      <button type="button" class="btn-new" id="workspace-create-blank">Blank design</button>
+    </div>
+    <label for="workspace-template-choice">Webworks template</label>
+    <select id="workspace-template-choice" disabled></select>
+    <div id="workspace-template-preview" hidden>
+      <img id="workspace-template-image" alt="" hidden>
+      <p id="workspace-template-description" hidden></p>
+    </div>
+    <p id="workspace-template-status" role="status"></p>
+    <button type="button" class="workspace-text-link" id="workspace-template-retry" hidden>Reload templates</button>
+    <button type="button" class="btn-new" id="workspace-template-use" disabled>Use template</button>
+  </section>
+</dialog>
+<script src="/js/dashboard-workspace.js"></script>
 </body>
 </html>

@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sign in — More</title>
-  <link rel="icon" type="image/svg+xml" href="/img/more-favicon.svg">
+  <title>More Sign in</title>
+<link rel="icon" type="image/svg+xml" href="/img/more-favicon.svg?v=cube-2">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300&display=swap" rel="stylesheet">
 
@@ -260,7 +260,7 @@
   <!-- LEFT: brand panel -->
   <div class="left">
     <a class="left-top" href="index.html">
-      <span class="more-logo sv-logo more-logo--on-dark" aria-label="More"><img class="more-logo-mark" src="/img/more-logo.png" alt="" draggable="false"></span>
+      <span class="more-logo sv-logo more-logo--on-dark" aria-label="More"><img class="more-logo-mark" src="/img/more-logo.svg?v=cube-1" alt="" draggable="false"></span>
     </a>
 
     <div class="left-body">
@@ -369,7 +369,7 @@
 <script src="/js/auth-bypass.js"></script>
 <script>
 // ── CONFIG ──
-const API_BASE = (function(){
+const API_BASE = (/** Initialize the login.html module in its private scope. Updates browser storage. */ function(){
   if(typeof moreApiBase==='function') return moreApiBase();
   const host = window.location.hostname;
   if(host === 'localhost' || host === '127.0.0.1'){
@@ -388,15 +388,23 @@ const API_BASE = (function(){
 })();
 
 // ── AUTH TOKEN FORWARD ──
-(function(){
+(/** Initialize the login.html module in its private scope. */ function(){
   const p = new URLSearchParams(window.location.search);
   if(p.get('auth_token')) window.location.replace('verify.html?' + p.toString());
 })();
 
+// Keep post-login navigation on the origin that owns this browser session.
+function postLoginDestination(){
+  const raw=new URLSearchParams(location.search).get('redirect');
+  if(!raw)return 'dashboard.html';
+  try{const url=new URL(raw,location.href);if(url.origin===location.origin&&!url.username&&!url.password)return url.pathname+url.search+url.hash;}catch{}
+  return 'dashboard.html';
+}
+
 // ── AUTH BYPASS (temporary) — skip login when more_AUTH_DISABLED=1 ──
-(async function(){
+(/** Initialize the login.html module in its private scope. */ async function(){
   const params = new URLSearchParams(window.location.search);
-  const destFallback = params.get('redirect') || 'dashboard.html';
+  const destFallback = postLoginDestination();
   try {
     if (window.moreAuthBypass && typeof window.moreAuthBypass.ensure === 'function') {
       const d = await window.moreAuthBypass.ensure();
@@ -408,11 +416,11 @@ const API_BASE = (function(){
 })();
 
 // ── ALREADY LOGGED IN ──
-(async function(){
+(/** Initialize the login.html module in its private scope. Performs a network request and updates browser storage. */ async function(){
   const token = localStorage.getItem('more_api_token');
   if(!token || token === 'dev-bypass-pending') return;
   const params = new URLSearchParams(window.location.search);
-  const destFallback = params.get('redirect') || 'dashboard.html';
+  const destFallback = postLoginDestination();
   try{
     const r = await fetch(`${API_BASE}/auth/me`, {
       headers: { Authorization: `Bearer ${token}` },
@@ -453,12 +461,13 @@ const API_BASE = (function(){
 })();
 
 // ── HIDE GOOGLE IF NOT CONFIGURED / LAN IP (Google rejects private IP redirects) ──
-(async function(){
+(/** Initialize the login.html module in its private scope. Performs a network request. */ async function(){
+  /** Hide google. */
   function hideGoogle(note){
-    ['btn-google-signin','btn-google-signup'].forEach(id=>{
+    ['btn-google-signin','btn-google-signup'].forEach(/** Update el.style.display from the current entry. */ id=>{
       const el=document.getElementById(id); if(el) el.style.display='none';
     });
-    ['divider-signin','divider-signup'].forEach(id=>{
+    ['divider-signin','divider-signup'].forEach(/** Update el.style.display from the current entry. */ id=>{
       const el=document.getElementById(id); if(el) el.style.display='none';
     });
     if(!note) return;
@@ -488,12 +497,13 @@ const API_BASE = (function(){
 // ── MODE TOGGLE ──
 let _mode = 'signin';
 
-(function(){
+(/** Initialize the login.html module in its private scope. */ function(){
   const p = new URLSearchParams(window.location.search);
   const m = p.get('mode');
   if(m === 'signup') setMode('signup');
 })();
 
+/** Set mode. */
 function setMode(mode){
   _mode = mode;
   document.getElementById('panel-verify').hidden = true;
@@ -511,20 +521,21 @@ function setMode(mode){
   if(mode === 'signin'){
     title.textContent = 'Welcome back';
     sub.textContent   = 'Enter your credentials to sign in to your account.';
-    setTimeout(() => document.getElementById('signin-email').focus(), 80);
+    setTimeout(/** Defer document.getElementById.focus and document.getElementById until this scheduled callback. */ () => document.getElementById('signin-email').focus(), 80);
   } else {
     title.textContent = 'Create your account';
     sub.textContent   = 'Fill in the details below to get started for free.';
-    setTimeout(() => document.getElementById('signup-email').focus(), 80);
+    setTimeout(/** Defer document.getElementById.focus and document.getElementById until this scheduled callback. */ () => document.getElementById('signup-email').focus(), 80);
   }
 
   // Clear statuses
-  ['signin-status','signup-status'].forEach(id=>{
+  ['signin-status','signup-status'].forEach(/** Update el.textContent, el.className from the current entry. */ id=>{
     const el=document.getElementById(id); el.textContent=''; el.className='status';
   });
 }
 
 // ── HELPERS ──
+/** Set loading. */
 function setLoading(submitId, textId, loading, label){
   const btn = document.getElementById(submitId);
   const txt = document.getElementById(textId);
@@ -537,6 +548,7 @@ function setLoading(submitId, textId, loading, label){
     txt.textContent = label;
   }
 }
+/** Set status. */
 function setStatus(id, msg, type){
   const el = document.getElementById(id);
   el.textContent = msg;
@@ -544,6 +556,7 @@ function setStatus(id, msg, type){
 }
 
 // ── SIGN IN ──
+/** Handle signin. Performs a network request and updates browser storage. */
 async function handleSignin(){
   const email = document.getElementById('signin-email').value.trim();
   const pw    = document.getElementById('signin-pw').value;
@@ -561,7 +574,7 @@ async function handleSignin(){
   let navigating = false;
   try{
     const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const timer = setTimeout(function(){ try { if (ctrl) ctrl.abort(); } catch (_) {} }, 12000);
+    const timer = setTimeout(/** Defer ctrl.abort until this scheduled callback. */ function(){ try { if (ctrl) ctrl.abort(); } catch (_) {} }, 12000);
     let r;
     try {
       r = await fetch(`${API_BASE}/auth/login`, {
@@ -573,7 +586,7 @@ async function handleSignin(){
     } finally {
       clearTimeout(timer);
     }
-    const d = await r.json().catch(() => ({}));
+    const d = await r.json().catch(/** Handle a rejected handle signin operation. */ () => ({}));
     if(r.ok){
       navigating = finishSignin(d, 'signin-status');
     } else if(d.code === 'EMAIL_UNVERIFIED'){
@@ -593,9 +606,10 @@ async function handleSignin(){
     if (!navigating) setLoading('signin-submit','signin-btn-text',false,'Sign in');
   }
 }
-document.getElementById('signin-pw').addEventListener('keydown', e => { if(e.key==='Enter') handleSignin(); });
+document.getElementById('signin-pw').addEventListener('keydown', /** Handle keydown for document.getElementById; run handleSignin. */ e => { if(e.key==='Enter') handleSignin(); });
 
 // ── SIGN UP ──
+/** Handle signup. Performs a network request. */
 async function handleSignup(){
   const email = document.getElementById('signup-email').value.trim();
   const pw    = document.getElementById('signup-pw').value;
@@ -642,12 +656,13 @@ async function handleSignup(){
     setLoading('signup-submit','signup-btn-text',false,'Create account');
   }
 }
-document.getElementById('signup-pw2').addEventListener('keydown', e => { if(e.key==='Enter') handleSignup(); });
+document.getElementById('signup-pw2').addEventListener('keydown', /** Handle keydown for document.getElementById; run handleSignup. */ e => { if(e.key==='Enter') handleSignup(); });
 
 // ── GOOGLE OAUTH ──
+/** Sign in with google. May navigate the current page. */
 function signInWithGoogle(){
   // return_to must be the URL the phone can open after Google (LAN IP, not localhost).
-  const returnTo = encodeURIComponent(window.location.origin + '/dashboard.html');
+  const returnTo = encodeURIComponent(window.location.origin + '/verify.html');
   window.location.href = `${API_BASE}/auth/google?return_to=${returnTo}`;
 }
 
@@ -660,8 +675,7 @@ function finishSignin(data, statusId){
   const hasProfile = Boolean(data.user && data.user.name);
   if(hasProfile) localStorage.setItem('more_onboarded', '1');
   const needsOnboarding = !hasProfile && (statusId === 'verify-status' || !localStorage.getItem('more_onboarded'));
-  const params = new URLSearchParams(location.search);
-  const dest = needsOnboarding ? 'onboarding.html' : (params.get('redirect') || 'dashboard.html');
+  const dest = needsOnboarding ? 'onboarding.html' : postLoginDestination();
   setStatus(statusId, 'Signed in. Opening workspace…', 'success');
   try { sessionStorage.setItem('more_preparing', '1'); } catch (_) {}
   if (window.moreBoot) moreBoot.show();

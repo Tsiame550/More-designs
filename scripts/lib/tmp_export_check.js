@@ -1,7 +1,7 @@
 const fs = require('fs');
 
 global.State = {
-  getAllElements: () => ({
+  getAllElements: /** Read all elements. Returns an object containing frame, button. */ () => ({
     frame: {
       id: 'frame',
       type: 'rect',
@@ -26,13 +26,13 @@ global.State = {
       visible: true,
     },
   }),
-  getLayerOrder: () => ['frame', 'button'],
-  get: (key) => {
+  getLayerOrder: /** Read layer order. Returns an array. */ () => ['frame', 'button'],
+  get: /** Read key. */ (key) => {
     if (key === 'frameWidth') return 1440;
     if (key === 'frameHeight') return 900;
     return null;
   },
-  getProtoLinksFrom: (id) => (id === 'button' ? [{ action: 'url', url: 'https://google.com', trigger: 'click', externalTarget: '_blank' }] : []),
+  getProtoLinksFrom: /** Read proto links from. Returns the value selected by the condition. */ (id) => (id === 'button' ? [{ action: 'url', url: 'https://google.com', trigger: 'click', externalTarget: '_blank' }] : []),
 };
 
 const code = fs.readFileSync('js/codegen.js', 'utf8');

@@ -14,19 +14,20 @@
  *   so live updates are instant regardless of notification timing.
  */
 
-const Panel = (function () {
+const Panel = (/** Initialize the panel module in its private scope. */ function () {
 
   let _layerRebuildPending = false;
 
   // ── Right panel tabs ──────────────────────────
+  /** Set panel tab. */
   function setPanelTab(tab) {
-    document.querySelectorAll('.panel-tab').forEach(btn => {
+    document.querySelectorAll('.panel-tab').forEach(/** Apply btn.classList.toggle to this entry. */ btn => {
       btn.classList.toggle('active', btn.dataset.panel === tab);
     });
-    document.querySelectorAll('.panel-more-item').forEach(item => {
+    document.querySelectorAll('.panel-more-item').forEach(/** Apply item.classList.toggle to this entry. */ item => {
       item.classList.toggle('active', item.dataset.panel === tab);
     });
-    document.querySelectorAll('.panel-body').forEach(body => {
+    document.querySelectorAll('.panel-body').forEach(/** Apply body.classList.toggle to this entry. */ body => {
       body.classList.toggle('hidden', body.id !== 'panel-' + tab);
     });
     State.set('panelTab', tab);
@@ -43,6 +44,7 @@ const Panel = (function () {
 
 
   // ── Smart update — routes to group child if inside group edit ──────────
+  /** Compute resolved el. Returns raw. */
   function _resolvedEl(id) {
     const raw = id ? State.getElement(id) : null;
     if (!raw) return null;
@@ -52,46 +54,67 @@ const Panel = (function () {
     return raw;
   }
 
+  /** Compute selected resolved. Returns the result of _resolvedEl. */
   function _selectedResolved() {
     return _resolvedEl(State.get('selectedElementId'));
   }
 
+  /** Show the active device and expose individual override resets without adding boxed controls. */
   function _updateBreakpointEditBanner(el) {
-    let banner = document.getElementById('prop-bp-edit-banner');
-    const host = document.getElementById('panel-properties');
-    if (!host) return;
-    const bpId = (typeof CanvasFeatures !== 'undefined' && CanvasFeatures.getActiveBreakpointId)
-      ? CanvasFeatures.getActiveBreakpointId() : 'desktop';
-    if (bpId === 'desktop' || !el) {
-      if (banner) banner.remove();
-      return;
-    }
-    const bps = (typeof CanvasFeatures !== 'undefined' && CanvasFeatures.getBreakpoints)
-      ? CanvasFeatures.getBreakpoints() : [];
-    const bp = bps.find(b => b.id === bpId);
-    const hasOverride = !!(el.responsive && el.responsive[bpId] && Object.keys(el.responsive[bpId]).length);
-    if (!banner) {
-      banner = document.createElement('div');
-      banner.id = 'prop-bp-edit-banner';
-      banner.style.cssText = 'margin:0 0 10px;padding:8px 10px;border-radius:8px;font-size:12px;line-height:1.4;background:var(--accent-subtle,#eef2ff);color:var(--text-secondary,#374151);border:1px solid var(--border-subtle,#e5e7eb);';
-      host.insertBefore(banner, host.firstChild);
-    }
-    const autoFit = (typeof CanvasFeatures !== 'undefined' && CanvasFeatures.isAutoFitted)
-      ? CanvasFeatures.isAutoFitted(el.id) : false;
-    banner.textContent = hasOverride
-      ? `Editing ${bp?.name || bpId} overrides (${bp?.width || '?'}px artboard) — desktop base unchanged`
-      : autoFit
-        ? `Auto-fitted from desktop for ${bp?.name || bpId} (${bp?.width || '?'}px) — editing pins an override`
-        : `Editing on ${bp?.name || bpId} (${bp?.width || '?'}px artboard) — changes become overrides`;
+    let banner=document.getElementById('prop-bp-edit-banner');
+    const host=document.getElementById('panel-properties');if(!host)return;
+    if(!el){banner?.remove();return;}
+    const features=typeof CanvasFeatures!=='undefined'?CanvasFeatures:null,bpId=features?.getActiveBreakpointId()||'desktop';
+    const bp=features?.getBreakpoints().find(/** Find the current device's display name. */ item=>item.id===bpId);
+    const manual=bpId==='desktop'?{}:el.responsive?.[bpId]||{};
+    const signature=JSON.stringify([el.id,bpId,el.responsive,el.visible,el.locked,el._groupChild,features?.isAutoFitEnabled()]);
+    if(banner?.dataset.signature===signature)return;
+    const expanded=banner?.querySelector('[data-device-changes]')?.open||false,visibilityExpanded=banner?.querySelector('#ww-device-visibility')?.open||false,visibilityFocus=banner?.querySelector('#ww-device-visibility')?.contains(document.activeElement),hadFocus=banner?.contains(document.activeElement);
+    if(!banner){banner=document.createElement('section');banner.id='prop-bp-edit-banner';host.prepend(banner);}
+    banner.dataset.signature=signature;banner.replaceChildren();
+    const heading=document.createElement('strong');heading.textContent=(bp?.name||bpId)+' · '+(bpId==='desktop'?'Base layout':Object.keys(manual).length?'Custom values':'Inherited layout');banner.appendChild(heading);
+    const note=document.createElement('p');note.textContent=bpId==='desktop'?'Base values are used on other devices unless overridden.':'Position, size, rotation and supported appearance edits apply to this device. Other settings remain shared.';banner.appendChild(note);
+    const visibility=document.createElement('details');visibility.id='ww-device-visibility';visibility.open=visibilityExpanded;
+    const visibilitySummary=document.createElement('summary');visibilitySummary.textContent='Device visibility';visibility.appendChild(visibilitySummary);
+    ['tablet','mobile'].forEach(/** Offer independent visibility changes and a return to base inheritance. */ device=>{
+      const deviceName=device==='mobile'?'Mobile':'Tablet',override=el.responsive?.[device]?.visible,shown=override===undefined?el.visible!==false:override!==false;
+      const row=document.createElement('div');row.className='ww-responsive-change';
+      const label=document.createElement('span');label.textContent=deviceName+' · '+(shown?'Visible':'Hidden')+(override===undefined?' (base)':'');
+      const toggle=document.createElement('button');toggle.type='button';toggle.textContent=shown?'Hide':'Show';toggle.dataset.visibilityDevice=device;toggle.setAttribute('aria-label',(shown?'Hide':'Show')+' on '+deviceName);toggle.disabled=!!(el.locked||el._groupChild);
+      toggle.addEventListener('click',/** Apply only this layer's target-device visibility. */ ()=>features.setDeviceVisibility(el.id,device,!shown));row.append(label,toggle);
+      if(override!==undefined){const inherit=document.createElement('button');inherit.type='button';inherit.textContent='Use base';inherit.setAttribute('aria-label','Use base visibility on '+deviceName);inherit.disabled=toggle.disabled;inherit.addEventListener('click',/** Remove just the visibility override while retaining other target edits. */ ()=>features.setDeviceVisibility(el.id,device,null));row.appendChild(inherit);}
+      visibility.appendChild(row);
+    });banner.appendChild(visibility);
+    if(bpId==='desktop'||!Object.keys(manual).length){if(hadFocus){if(visibilityFocus)visibilitySummary.focus();else{heading.tabIndex=-1;heading.focus();}}return;}
+    const details=document.createElement('details');details.dataset.deviceChanges='';details.open=expanded;
+    const summary=document.createElement('summary');summary.textContent='Device changes ('+Object.keys(manual).length+')';details.appendChild(summary);
+    const names={x:'Horizontal position',y:'Vertical position',width:'Width',height:'Height',fontSize:'Font size',fill:'Fill',textColor:'Text color',visible:'Visibility',opacity:'Opacity',text:'Text',fontWeight:'Font weight',autoLayout:'Stack layout',textWrap:'Text wrap',rotation:'Rotation'};
+    Object.entries(manual).forEach(/** Render safe text values and a property-specific reset action. */ ([key,value])=>{
+      const row=document.createElement('div');row.className='ww-responsive-change';
+      const label=document.createElement('span');label.textContent=(names[key]||key)+': '+(key==='autoLayout'?Object.entries(value||{}).map(/** Describe overridden layout settings without displaying raw object text. */ ([setting,chosen])=>setting+': '+(typeof chosen==='object'?'custom':chosen)).join(', '):String(value));label.title=label.textContent;
+      const button=document.createElement('button');button.type='button';button.textContent='Reset';button.dataset.responsiveReset=key;button.setAttribute('aria-label','Reset '+(names[key]||key)+' on '+(bp?.name||bpId));button.disabled=!!(el.locked||el._groupChild);
+      button.addEventListener('click',/** Reset this property only and refresh both resolved fields and canvas. */ ()=>features.resetResponsiveProperties([el.id],[key]));row.append(label,button);details.appendChild(row);
+    });
+    const reset=document.createElement('button');reset.type='button';reset.textContent='Reset all device changes';reset.id='ww-reset-device-changes';reset.disabled=!!(el.locked||el._groupChild);
+    reset.addEventListener('click',/** Restore inherited values only for this selected layer and device. */ ()=>features.resetResponsiveProperties([el.id]));details.appendChild(reset);
+    const target=bpId==='mobile'?'tablet':'mobile',targetName=target==='mobile'?'Mobile':'Tablet';
+    const copy=document.createElement('button');copy.type='button';copy.id='ww-copy-device-changes';copy.textContent='Copy changes to '+targetName;copy.disabled=!!(el.locked||el._groupChild);
+    copy.addEventListener('click',/** Copy this layer's manual values to the other small-screen device, keeping unmatched overrides. */ ()=>{
+      const count=features.copyResponsiveProperties([el.id],bpId,target);
+      if(typeof UI!=='undefined')UI.showToast?.(count?'Changes copied to '+targetName:'No editable changes to copy');
+    });details.appendChild(copy);
+    const hint=document.createElement('p');hint.className='ww-responsive-copy-hint';hint.textContent='Copy replaces matching values on the other device. Other changes stay.';details.appendChild(hint);banner.appendChild(details);
+    if(hadFocus)(visibilityFocus?visibilitySummary:summary).focus();
   }
 
   // Icons expose fill, text color, border, and font size. Those write the
   // stroke color and the box size the canvas actually paints.
+  /** Compute expand icon props. Returns next. */
   function _expandIconProps(el, props) {
     if (!el || el.type !== 'svg' || !props) return props;
     const next = Object.assign({}, props);
     const chosen = [next.strokeColor, next.textColor, next.borderColor, next.fill]
-      .find(function (c) { return c && c !== 'none' && c !== 'transparent'; });
+      .find(/** Reuse c and exclude c against none and exclude c against transparent. */ function (c) { return c && c !== 'none' && c !== 'transparent'; });
     if (chosen) {
       next.strokeColor = chosen;
       if (!next.fill || next.fill === 'none' || next.fill === 'transparent') next.fill = chosen;
@@ -104,6 +127,7 @@ const Panel = (function () {
     return next;
   }
 
+  /** Update el. Marks the document as changed. */
   function _updateEl(id, props, silent) {
     const el = State.getElement(id);
     if (!el) return;
@@ -122,19 +146,21 @@ const Panel = (function () {
   }
 
   // ── Left sidebar tabs ─────────────────────────
+  /** Set sidebar tab. */
   function setSidebarTab(tab) {
-    document.querySelectorAll('.sidebar-tab').forEach(btn => {
+    document.querySelectorAll('.sidebar-tab').forEach(/** Apply btn.classList.toggle to this entry. */ btn => {
       btn.classList.toggle('active', btn.dataset.sidebarTab === tab);
     });
-    document.querySelectorAll('.sidebar-panel').forEach(p => {
+    document.querySelectorAll('.sidebar-panel').forEach(/** Apply p.classList.toggle to this entry. */ p => {
       p.classList.toggle('active', p.id === 'panel-' + tab);
     });
     State.set('sidebarTab', tab);
   }
 
   // ── View mode ─────────────────────────────────
+  /** Set view mode. */
   function setViewMode(mode) {
-    document.querySelectorAll('[data-view]').forEach(btn => {
+    document.querySelectorAll('[data-view]').forEach(/** Apply btn.classList.toggle to this entry. */ btn => {
       btn.classList.toggle('active', btn.dataset.view === mode);
     });
     State.set('viewMode', mode);
@@ -184,11 +210,12 @@ const Panel = (function () {
   }
 
   // ── Tool ──────────────────────────────────────
+  /** Set tool. */
   function setTool(tool) {
     if (typeof SiteTruth !== 'undefined' && SiteTruth.gateTool) {
       tool = SiteTruth.gateTool(tool);
     }
-    document.querySelectorAll('[data-tool]').forEach(btn => {
+    document.querySelectorAll('[data-tool]').forEach(/** Apply btn.classList.toggle and btn.setAttribute to this entry. */ btn => {
       if (btn.disabled && btn.dataset.tool !== 'select') return;
       btn.classList.toggle('active', btn.dataset.tool === tool);
       btn.setAttribute('aria-pressed', String(btn.dataset.tool === tool));
@@ -211,9 +238,10 @@ const Panel = (function () {
   let _codeScope   = 'element'; // 'element' | 'page'
   let _quickcodeLang = 'html';  // tracks the quickcode bar's selected language
 
+  /** Set code scope. */
   function _setCodeScope(scope) {
     _codeScope = scope;
-    document.querySelectorAll('.code-scope-btn').forEach(btn => {
+    document.querySelectorAll('.code-scope-btn').forEach(/** Update btn.style.background, btn.style.color from document.querySelectorAll. */ btn => {
       const active = btn.dataset.scope === scope;
       btn.classList.toggle('active', active);
       btn.style.background = active ? 'var(--color-background-secondary)' : 'none';
@@ -222,6 +250,7 @@ const Panel = (function () {
     refreshCode();
   }
 
+  /** Read raw code. */
   function _getRawCode() {
     if (_codeScope === 'page') {
       return CodeGen.generatePage(currentLang) || '';
@@ -229,10 +258,11 @@ const Panel = (function () {
     return CodeGen.getRaw(currentLang, State.get('selectedElementId')) || '';
   }
 
+  /** Set code lang. */
   function setCodeLang(lang) {
     currentLang = lang;
     State.set('codeLang', lang);
-    document.querySelectorAll('.code-lang-btn').forEach(btn => {
+    document.querySelectorAll('.code-lang-btn').forEach(/** Apply btn.classList.toggle to this entry. */ btn => {
       btn.classList.toggle('active', btn.dataset.lang === lang);
     });
     refreshCode();
@@ -243,6 +273,7 @@ const Panel = (function () {
   let _codeEditTimer    = null;    // debounce handle for parse-and-apply
   let _exitCodeEditMode = null;    // set by _initCodeEditor, called on selection change
 
+  /** Check whether code editing. Returns code editing. */
   function _isCodeEditing() { return _codeEditing; }
 
   // ══════════════════════════════════════════════════
@@ -256,12 +287,14 @@ const Panel = (function () {
   let _dopamineTimer = null;
   let _lastStreamId  = 0;
 
+  /** Cancel stream. */
   function _cancelStream() {
     if (_streamTimer)   { cancelAnimationFrame(_streamTimer); clearTimeout(_streamTimer); _streamTimer = null; }
     if (_dopamineTimer) { clearTimeout(_dopamineTimer); _dopamineTimer = null; }
     _lastStreamId++;
   }
 
+  /** Compute fire dopamine. */
   function _fireDopamine(lineCount, elapsedMs) {
     const overlay   = document.getElementById('code-dopamine-overlay');
     const particles = document.getElementById('dopamine-particles');
@@ -299,7 +332,7 @@ const Panel = (function () {
         elDom.classList.remove('code-generated');
         void elDom.offsetWidth;
         elDom.classList.add('code-generated');
-        setTimeout(() => elDom.classList.remove('code-generated'), 700);
+        setTimeout(/** Defer elDom.classList.remove until this scheduled callback. */ () => elDom.classList.remove('code-generated'), 700);
       }
     }
 
@@ -307,9 +340,10 @@ const Panel = (function () {
     void overlay.offsetWidth;
     overlay.classList.add('firing');
 
-    _dopamineTimer = setTimeout(() => { overlay.classList.remove('firing'); }, 900);
+    _dopamineTimer = setTimeout(/** Defer overlay.classList.remove until this scheduled callback. */ () => { overlay.classList.remove('firing'); }, 900);
   }
 
+  /** Compute stream code. */
   function _streamCode(highlighted, raw, onDone) {
     const pre    = document.getElementById('code-pre');
     const lineEl = document.getElementById('code-line-count');
@@ -336,6 +370,7 @@ const Panel = (function () {
     let built   = '';
     const startTs = performance.now();
 
+    /** Compute step. */
     function step() {
       if (_lastStreamId !== streamId) return; // cancelled by newer call
       built += (lineIdx > 0 ? '\n' : '') + lines[lineIdx];
@@ -367,6 +402,7 @@ const Panel = (function () {
   // Shows a mini syntax-highlighted preview + one-click copy without leaving
   // the Design tab. Lang tabs are independent from the main Code tab.
 
+  /** Refresh quickcode. */
   function _refreshQuickcode() {
     const pre = document.getElementById('quickcode-pre');
     if (!pre) return;
@@ -376,12 +412,13 @@ const Panel = (function () {
     pre.innerHTML = highlighted || '';
   }
 
+  /** Initialize quickcode. */
   function _initQuickcode() {
     // Lang tab switching
-    document.querySelectorAll('.quickcode-lang-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
+    document.querySelectorAll('.quickcode-lang-btn').forEach(/** Apply btn.addEventListener to this entry. */ btn => {
+      btn.addEventListener('click', /** Handle click for btn; run document.querySelectorAll and document.getElementById. */ () => {
         _quickcodeLang = btn.dataset.lang;
-        document.querySelectorAll('.quickcode-lang-btn').forEach(b =>
+        document.querySelectorAll('.quickcode-lang-btn').forEach(/** Apply b.classList.toggle to this entry. */ b =>
           b.classList.toggle('active', b.dataset.lang === _quickcodeLang)
         );
         // Keep pill label in sync
@@ -394,14 +431,14 @@ const Panel = (function () {
     // Copy button
     const copyBtn = document.getElementById('btn-quickcode-copy');
     if (copyBtn) {
-      copyBtn.addEventListener('click', () => {
+      copyBtn.addEventListener('click', /** Handle click for copyBtn; run CodeGen.getRaw and UI.showToast. */ () => {
         const id  = State.get('selectedElementId');
         const raw = id ? CodeGen.getRaw(_quickcodeLang, id) : '';
         if (!raw) return;
-        navigator.clipboard?.writeText(raw).then(() => {
+        navigator.clipboard?.writeText(raw).then(/** Continue the init quickcode workflow after completion. */ () => {
           copyBtn.innerHTML = '<i data-lucide="check" style="width:12px;height:12px;pointer-events:none;color:#4ade80;"></i>';
           if (window.Icons) Icons.refresh();
-          setTimeout(() => {
+          setTimeout(/** Defer Icons.refresh until this scheduled callback. */ () => {
             copyBtn.innerHTML = '<i data-lucide="copy" style="width:12px;height:12px;pointer-events:none;"></i>';
             if (window.Icons) Icons.refresh();
           }, 1400);
@@ -413,7 +450,7 @@ const Panel = (function () {
     // "Full editor" button → switch to Code tab
     const openBtn = document.getElementById('btn-open-code-tab');
     if (openBtn) {
-      openBtn.addEventListener('click', () => {
+      openBtn.addEventListener('click', /** Handle click for openBtn; run setPanelTab and setCodeLang. */ () => {
         setPanelTab('code');
         // Sync the main code tab to the same language
         setCodeLang(_quickcodeLang);
@@ -425,10 +462,13 @@ const Panel = (function () {
   // Positioned just above the selected element's bounding box on the canvas.
   // Stays hidden when nothing is selected or the Code tab is already open.
 
+  /** Update code pill. */
   function _updateCodePill() { /* pill removed */ }
 
+  /** Initialize code pill. */
   function _initCodePill() { /* pill removed */ }
 
+  /** Refresh code. */
   function refreshCode() {
     const pre = document.getElementById('code-pre');
     if (!pre) return;
@@ -462,209 +502,16 @@ const Panel = (function () {
     const previousRaw = _lastRawCode;
     _lastRawCode = raw;
 
-    _streamCodeWithDiff(highlighted, raw, previousRaw, () => {
+    _streamCodeWithDiff(highlighted, raw, previousRaw, /** Complete _streamCodeWithDiff; run currentLang.toUpperCase. */ () => {
       const count = raw.split('\n').length;
       if (statusEl) statusEl.textContent = `${count} lines · ${currentLang.toUpperCase()}`;
     });
   }
 
-  // ══════════════════════════════════════════════
-  // ══════════════════════════════════════════════════
-  // AI ENHANCEMENT ENGINE
-  // Sends element + component tree context to Claude
-  // and streams back production-quality rewritten code.
-  // ══════════════════════════════════════════════════
-  // ══════════════════════════════════════════════
-
-  let _lastRawCode    = '';   // for diff tracking
-  let _isAIEnhancing  = false;
-
-  // Build rich context about the element and its relationships
-  function _buildElementContext(el) {
-    if (!el) return null;
-    const elements   = State.peekElements();
-    const layerOrder = State.getLayerOrder();
-
-    // Full page structure — every element summarised for layout awareness
-    const pageStructure = layerOrder
-      .map(id => elements[id])
-      .filter(e => e && !e._groupChild)
-      .map(e => ({
-        id:       e.id,
-        label:    e.label,
-        type:     e.type,
-        x: e.x, y: e.y,
-        w: e.width, h: e.height,
-        text:     e.text || undefined,
-        isTarget: e.id === el.id,
-      }));
-
-    // Spatial neighbours — elements within 300px of the target
-    const neighbours = pageStructure
-      .filter(e => !e.isTarget)
-      .filter(e => Math.abs((e.x + e.w / 2) - (el.x + el.width / 2)) < 300 &&
-                   Math.abs((e.y + e.h / 2) - (el.y + el.height / 2)) < 300)
-      .slice(0, 6)
-      .map(({ label, type, w, h, text }) => ({ label, type, w, h, text }));
-
-    // Design tokens currently in use
-    const tokens = State.get('tokens') || {};
-
-    // Build rich element summary
-    const ctx = {
-      // Target element
-      label:        el.label,
-      type:         el.type,
-      dimensions:   `${el.width}×${el.height}px`,
-      position:     `x:${el.x} y:${el.y}`,
-      fill:         el.fill || 'transparent',
-      fillType:     el.fillType || 'solid',
-      gradient:     el.gradient || undefined,
-      borderRadius: el.borderRadius || 0,
-      borderWidth:  el.borderWidth  || 0,
-      borderColor:  el.borderColor  || undefined,
-      shadow:       el.shadow       || undefined,
-      opacity:      el.opacity !== 100 ? el.opacity : undefined,
-      fontSize:     el.fontSize,
-      fontWeight:   el.fontWeight,
-      fontFamily:   el.fontFamily   || undefined,
-      textAlign:    el.textAlign    || undefined,
-      textColor:    el.textColor    || undefined,
-      text:         el.text         || null,
-      autoLayout:   el.autoLayout?.enabled ? el.autoLayout : undefined,
-      children:     (el.children || []).map(c => ({
-        type: c.type, label: c.label,
-        text: c.text || undefined,
-        fill: c.fill, w: c.width, h: c.height,
-      })),
-      // Relationships
-      neighbours,
-      protoLinks: State.getProtoLinksFrom(el.id).map(l => ({ trigger: l.trigger, action: l.action })),
-      isComponent: el._isMain || !!el.mainId,
-      // Page-wide context
-      frameSize:   `${State.get('frameWidth')}×${State.get('frameHeight')}`,
-      totalElements: pageStructure.length,
-      pageStructure: pageStructure.slice(0, 20), // cap to avoid huge prompts
-      designTokens: Object.keys(tokens).length ? tokens : undefined,
-    };
-    return ctx;
-  }
-
-  // AI prompt builder — different per language for best results
-  function _buildAIPrompt(lang, rawCode, elContext) {
-    const ctx = elContext ? JSON.stringify(elContext, null, 2) : 'No context';
-
-    const langGuide = {
-      html:     'Semantic HTML5 + companion CSS. Use meaningful class names, proper aria attributes, real comments that explain purpose not just structure.',
-      css:      'Production CSS. Group related properties, add a clear comment header, use custom properties for repeated values, add transition for interactive states.',
-      react:    'React functional component with TypeScript. Use descriptive prop names, add JSDoc comments, handle edge cases, make it actually reusable.',
-      tailwind: 'Tailwind utility classes. Prefer semantic groupings, add responsive variants where sensible, use arbitrary values sparingly.',
-      js:       'Vanilla JS. Use const/let correctly, add error handling, descriptive variable names, comments explaining WHY not just what.',
-      modules:  'CSS Modules. Clean class names in camelCase, group by concern, add responsive variants.',
-    };
-
-    return `You are a senior frontend developer reviewing auto-generated code from a design tool.
-The context below includes the full page structure so you can infer purpose from layout relationships.
-
-ELEMENT CONTEXT:
-${ctx}
-
-LANGUAGE TARGET: ${lang.toUpperCase()}
-GUIDE: ${langGuide[lang] || langGuide.html}
-
-AUTO-GENERATED CODE (rewrite this):
-\`\`\`
-${rawCode}
-\`\`\`
-
-REWRITE RULES:
-1. Keep ALL the same visual properties — same dimensions, colors, spacing, typography
-2. Use the pageStructure and neighbours to infer the element's real purpose (e.g. if it sits above a list of cards it's likely a page header)
-3. Replace generic class names with names that reflect inferred real purpose
-4. Add 2–4 inline comments explaining intent, not syntax
-5. If there are children or neighbours, structure the code to reflect that relationship
-6. Add interaction states (hover, focus, active) appropriate for the element type and purpose
-7. If designTokens are present, reference them as CSS custom properties
-8. Make it look like a senior dev wrote it from scratch — not generated
-9. Output ONLY the code, no explanation, no markdown fences`;
-  }
-
-  async function _streamAIEnhancement(lang, rawCode, elContext) {
-    const btn      = document.getElementById('btn-ai-enhance');
-    const aiBar    = document.getElementById('code-ai-bar');
-    const aiLabel  = document.getElementById('code-ai-label');
-    const aiDot    = document.getElementById('code-ai-dot');
-    const aiBadge  = document.getElementById('code-ai-badge');
-    const pre      = document.getElementById('code-pre');
-    const block    = document.getElementById('code-block');
-
-    if (_isAIEnhancing || !pre) return;
-    _isAIEnhancing = true;
-    _cancelStream();
-
-    // UI: loading state
-    if (btn)    { btn.classList.add('loading'); btn.title = 'AI enhancing…'; }
-    if (aiBar)  { aiBar.classList.remove('done'); aiBar.classList.add('visible'); }
-    if (aiLabel) aiLabel.textContent = 'Enhancing with AI…';
-
-    const prompt = _buildAIPrompt(lang, rawCode, elContext);
-
-    try {
-      const apiBase = window._more_API_BASE || 'http://localhost:3001';
-      const headers = { 'Content-Type': 'application/json' };
-      const token = localStorage.getItem('more_api_token');
-      if (token) headers.Authorization = `Bearer ${token}`;
-
-      const response = await fetch(`${apiBase}/ai/messages`, {
-        method: 'POST',
-        headers,
-        credentials: 'include',
-        body: JSON.stringify({
-          max_tokens: 1000,
-          messages: [{ role: 'user', content: prompt }],
-        }),
-      });
-
-      if (!response.ok) {
-        const err = await response.json().catch(() => ({}));
-        throw new Error(err.error || `API error ${response.status}`);
-      }
-
-      const data = await response.json();
-      const aiRaw = data.text || '';
-
-      // Clean and highlight the result
-      const cleaned     = _stripCodeFences(aiRaw).trim();
-      const highlighted = _highlightCode(lang, cleaned);
-
-      // Show diff vs previous code then stream in
-      _streamCodeWithDiff(highlighted, cleaned, _lastRawCode, () => {
-        _lastRawCode = cleaned;
-        if (aiBar)  { aiBar.classList.add('done'); }
-        if (aiLabel) aiLabel.textContent = `AI enhanced — ${cleaned.split('\n').length} lines, production ready`;
-        if (block)  { block.classList.remove('ai-enhanced'); void block.offsetWidth; block.classList.add('ai-enhanced'); }
-        setTimeout(() => { if (aiBar) aiBar.classList.remove('visible', 'done'); }, 4000);
-      });
-
-    } catch (err) {
-      console.error('AI enhance error:', err);
-      if (aiLabel) aiLabel.textContent = `Enhancement failed — ${err.message}`;
-      if (aiBar)   { aiBar.style.background = '#fef2f2'; aiBar.style.color = '#991b1b'; aiBar.style.borderBottomColor = '#fca5a5'; }
-      setTimeout(() => { if (aiBar) { aiBar.classList.remove('visible'); aiBar.style.cssText = ''; } }, 3000);
-    } finally {
-      _isAIEnhancing = false;
-      if (btn) { btn.classList.remove('loading', 'enhanced'); btn.title = 'Enhance with AI'; }
-    }
-  }
-
-  function _stripCodeFences(text) {
-    return text
-      .replace(/^```[\w]*\n?/m, '')
-      .replace(/\n?```$/m, '')
-      .trim();
-  }
+  let _lastRawCode = ''; // for diff tracking
 
   // Route to the right syntax highlighter
+  /** Compute highlight code. Returns raw. */
   function _highlightCode(lang, raw) {
     if (!raw) return '';
     switch (lang) {
@@ -676,6 +523,7 @@ REWRITE RULES:
     }
   }
 
+  /** Compute rehighlight. Returns the transformed text. */
   function _rehighlight(type, raw) {
     // Access CodeGen's internal Highlight — it's exposed via generate() which
     // returns highlighted HTML. We replicate by calling the public API with a
@@ -702,18 +550,20 @@ REWRITE RULES:
   // lines with a green flash when code updates
   // ══════════════════════════════════════════════
 
+  /** Compute diff. Returns new idx. */
   function _computeDiff(oldRaw, newRaw) {
     const oldLines = oldRaw ? oldRaw.split('\n') : [];
     const newLines = newRaw ? newRaw.split('\n') : [];
     const oldSet   = new Set(oldLines);
     // Returns set of line indices (in newLines) that are new or changed
     const newIdx   = new Set();
-    newLines.forEach((line, i) => {
+    newLines.forEach(/** Apply newIdx.add to this entry. */ (line, i) => {
       if (!oldSet.has(line)) newIdx.add(i);
     });
     return newIdx;
   }
 
+  /** Compute stream code with diff. */
   function _streamCodeWithDiff(highlighted, raw, previousRaw, onDone) {
     const pre    = document.getElementById('code-pre');
     const lineEl = document.getElementById('code-line-count');
@@ -732,11 +582,12 @@ REWRITE RULES:
 
     pre.innerHTML = '';
     pre.classList.add('streaming');
-    if (block) block.classList.remove('code-updated', 'ai-enhanced');
+    if (block) block.classList.remove('code-updated');
 
     let lineIdx = 0;
     const startTs = performance.now();
 
+    /** Compute step. */
     function step() {
       if (_lastStreamId !== streamId) return;
 
@@ -771,19 +622,21 @@ REWRITE RULES:
     _streamTimer = setTimeout(step, DELAY_MS);
   }
 
+  /** Copy code. */
   function copyCode() {
     const raw = _getRawCode();
-    navigator.clipboard.writeText(raw).then(() => {
+    navigator.clipboard.writeText(raw).then(/** Continue the copy code workflow after completion. */ () => {
       const btn = document.getElementById('btn-copy-code');
       if (btn) btn.classList.add('copied');
-      setTimeout(() => {
+      setTimeout(/** Defer document.getElementById and b.classList.remove until this scheduled callback. */ () => {
         const b = document.getElementById('btn-copy-code');
         if (b) b.classList.remove('copied');
       }, 1800);
       UI.showToast('Code copied to clipboard');
-    }).catch(() => UI.showToast('Copy failed'));
+    }).catch(/** Handle a rejected copy code operation; run UI.showToast. */ () => UI.showToast('Copy failed'));
   }
 
+  /** Download code. */
   function downloadCode() {
     const raw    = _getRawCode();
     const extMap = { html: 'html', css: 'css', modules: 'module.css', js: 'js', react: 'jsx', tailwind: 'html' };
@@ -807,6 +660,7 @@ REWRITE RULES:
   // ── Code formatter ────────────────────────────
   // Lightweight indent formatter — no external dep required.
   // Handles HTML/CSS/JS/JSX well enough to clean up generated code.
+  /** Format code. */
   function formatCode() {
     const raw  = _getRawCode();
     const lang = currentLang;
@@ -834,12 +688,13 @@ REWRITE RULES:
     UI.showToast('Code formatted');
   }
 
+  /** Format html. Returns the result of lines.map.join. */
   function _formatHTML(code) {
     const lines = code.split('\n');
     let indent = 0;
     const INDENT = '  ';
     const voidTags = new Set(['area','base','br','col','embed','hr','img','input','link','meta','param','source','track','wbr']);
-    return lines.map(raw => {
+    return lines.map(/** Reuse out. */ raw => {
       const line = raw.trim();
       if (!line) return '';
       const closeMatch = line.match(/^<\/([a-zA-Z0-9-]+)/);
@@ -855,6 +710,7 @@ REWRITE RULES:
     }).join('\n');
   }
 
+  /** Format css. Returns the result of code.replace.replace.replace.replace.replace.trim. */
   function _formatCSS(code) {
     // Normalize: one rule per line, braces on same line, properties indented
     return code
@@ -866,11 +722,12 @@ REWRITE RULES:
       .trim();
   }
 
+  /** Format js. Returns the result of lines.map.join. */
   function _formatJS(code) {
     const lines = code.split('\n');
     let indent = 0;
     const INDENT = '  ';
-    return lines.map(raw => {
+    return lines.map(/** Reuse out. */ raw => {
       const line = raw.trim();
       if (!line) return '';
       const closes = (line.match(/[}\])](?!=>)/g) || []).length;
@@ -898,6 +755,7 @@ REWRITE RULES:
   //  4. COMMIT ON EXIT — full State.updateElement() (with history) fires only
   //     when the user blurs or presses Enter, not on every keystroke.
   //  5. REVERT ON ESCAPE — restores the element to its state before editing began.
+  /** Initialize code editor. */
   function _initCodeEditor() {
     const codeBlock = document.getElementById('code-block');
     const pre       = document.getElementById('code-pre');
@@ -939,6 +797,7 @@ REWRITE RULES:
     // Snapshot of element state at the moment editing begins — used by revert
     let _preEditSnapshot = null;
 
+    /** Enter edit mode. */
     function _enterEditMode() {
       if (_codeEditing) return;
       _codeEditing = true;
@@ -968,6 +827,7 @@ REWRITE RULES:
       ta.setSelectionRange(0, 0);
     }
 
+    /** Exit edit mode. */
     function _exitEditMode(applyFinal) {
       if (!_codeEditing) return;
       clearTimeout(_codeEditTimer);
@@ -996,6 +856,7 @@ REWRITE RULES:
     }
 
     // ── JS run mode: execute code against canvas API ──────────────────────────
+    /** Compute run js code. */
     function _runJSCode() {
       const id = State.get('selectedElementId');
       const code = ta.value;
@@ -1029,7 +890,7 @@ REWRITE RULES:
         },
         /** Get all elements as an array. */
         getAll() {
-          return State.getLayerOrder().map(lid => State.getElement(lid)).filter(Boolean);
+          return State.getLayerOrder().map(/** Read element. */ lid => State.getElement(lid)).filter(Boolean);
         },
         /** Select an element by id. */
         select(selId) {
@@ -1042,7 +903,7 @@ REWRITE RULES:
         const fn = new Function('canvas', 'element', code);
         fn(canvasAPI, id ? State.getElement(id) : null);
         codeBlock.classList.add('parse-ok');
-        setTimeout(() => codeBlock.classList.remove('parse-ok'), 400);
+        setTimeout(/** Defer codeBlock.classList.remove until this scheduled callback. */ () => codeBlock.classList.remove('parse-ok'), 400);
         UI.showToast('Code executed ✓');
         // Exit edit mode and refresh
         _codeEditing = false;
@@ -1053,24 +914,24 @@ REWRITE RULES:
         refreshCode();
       } catch (err) {
         codeBlock.classList.add('parse-error');
-        setTimeout(() => codeBlock.classList.remove('parse-error'), 400);
+        setTimeout(/** Defer codeBlock.classList.remove until this scheduled callback. */ () => codeBlock.classList.remove('parse-error'), 400);
         UI.showToast('JS error: ' + err.message);
         console.error('[Code Runner]', err);
       }
     }
 
     // Click anywhere in the code block to start editing
-    codeBlock.addEventListener('click', (e) => {
+    codeBlock.addEventListener('click', /** Handle click for codeBlock; run _enterEditMode. */ (e) => {
       if (e.target === revertBtn) return;
       _enterEditMode();
     });
 
     // Typing → debounced SILENT preview (canvas updates without history)
     // In JS mode, skip live preview — changes apply only on explicit Run / Ctrl+Enter
-    ta.addEventListener('input', () => {
+    ta.addEventListener('input', /** Handle input for ta; run clearTimeout and setTimeout. */ () => {
       if (currentLang === 'js') return;
       clearTimeout(_codeEditTimer);
-      _codeEditTimer = setTimeout(() => {
+      _codeEditTimer = setTimeout(/** Defer CodeParser.parse and CodeParser.hasMeaningfulChanges until this scheduled callback. */ () => {
         const id = State.get('selectedElementId');
         if (!id) return;
         let props;
@@ -1091,12 +952,12 @@ REWRITE RULES:
         Canvas.renderAll();
         // Show a subtle pulse on the code block to confirm sync
         codeBlock.classList.add('parse-ok');
-        setTimeout(() => codeBlock.classList.remove('parse-ok'), 300);
+        setTimeout(/** Defer codeBlock.classList.remove until this scheduled callback. */ () => codeBlock.classList.remove('parse-ok'), 300);
       }, 600); // 600ms — long enough to finish typing a 3-digit number
     });
 
     // Tab key → insert 2 spaces
-    ta.addEventListener('keydown', e => {
+    ta.addEventListener('keydown', /** Handle keydown for ta; run e.preventDefault and _exitEditMode. */ e => {
       if (e.key === 'Tab') {
         e.preventDefault();
         const s = ta.selectionStart, end = ta.selectionEnd;
@@ -1121,22 +982,22 @@ REWRITE RULES:
     });
 
     // Blur → commit (with small delay so revert button can fire first)
-    ta.addEventListener('blur', () => {
-      setTimeout(() => {
+    ta.addEventListener('blur', /** Handle blur for ta; run setTimeout. */ () => {
+      setTimeout(/** Defer _exitEditMode until this scheduled callback. */ () => {
         if (_codeEditing && document.activeElement !== ta) {
           _exitEditMode(true);
         }
       }, 150);
     });
 
-    revertBtn && revertBtn.addEventListener('click', (e) => {
+    revertBtn && revertBtn.addEventListener('click', /** Handle click for revertBtn; run e.stopPropagation and _exitEditMode. */ (e) => {
       e.stopPropagation();
       _exitEditMode(false);
     });
 
     // Lang switch → commit current edit first
-    document.querySelectorAll('.code-lang-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
+    document.querySelectorAll('.code-lang-btn').forEach(/** Apply btn.addEventListener to this entry. */ btn => {
+      btn.addEventListener('click', /** Handle click for btn; run _exitEditMode. */ () => {
         if (_codeEditing) _exitEditMode(true);
       });
     });
@@ -1149,7 +1010,7 @@ REWRITE RULES:
     // Wire Run button here (inside _initCodeEditor so _runJSCode is in scope)
     const runBtnEl = document.getElementById('btn-run-code');
     if (runBtnEl) {
-      runBtnEl.addEventListener('click', (e) => {
+      runBtnEl.addEventListener('click', /** Handle click for runBtnEl; run e.stopPropagation and _runJSCode. */ (e) => {
         e.stopPropagation();
         _runJSCode();
       });
@@ -1157,6 +1018,7 @@ REWRITE RULES:
   }
 
   // ── Panel section contextual visibility ──────
+  /** Update panel sections. */
   function _updatePanelSections(el) {
     // HTML passthrough: only the Web inspector — hide canvas-layer noise
     if (typeof HtmlWebEdit !== 'undefined' && HtmlWebEdit.isPassthrough && HtmlWebEdit.isPassthrough()) {
@@ -1168,7 +1030,7 @@ REWRITE RULES:
         'prop-section-pen', 'prop-section-fill', 'prop-section-border',
         'prop-section-shadow', 'prop-section-typography', 'prop-section-codegen',
         'prop-section-quickcode',
-      ].forEach(function (id) { _showSection(id, false); });
+      ].forEach(/** Apply _showSection to this entry. */ function (id) { _showSection(id, false); });
       if (HtmlWebEdit.renderPanel) HtmlWebEdit.renderPanel();
       return;
     }
@@ -1185,7 +1047,7 @@ REWRITE RULES:
     _showSection('prop-section-quickcode', !!el && !isGroup);
 
     // Fill: hidden for pen and group
-    _showSection('prop-section-fill',   !!el && type !== 'pen' && !isGroup);
+    _showSection('prop-section-fill',   !!el && type !== 'text' && type !== 'pen' && !isGroup);
 
     // Pen path section — only for pen elements
     _showSection('prop-section-pen', !!el && type === 'pen');
@@ -1198,7 +1060,7 @@ REWRITE RULES:
     _showSection('prop-section-shadow', !!el && type !== 'pen' && !isGroup);
 
     // Typography: not for group
-    _showSection('prop-section-typography', !!el && !isGroup);
+    _showSection('prop-section-typography', !!el && !isGroup && (type === 'text' || !!el.text || !!el.textSpans?.length));
 
     // Content textarea: not for group or form controls (use Form panel)
     _showSection('prop-section-content', !!el && !isGroup && !(window.Forms && Forms.isFormType(type)));
@@ -1244,8 +1106,8 @@ REWRITE RULES:
     if (el) _populateConstraints(el);
 
     // Component panel — show for components and instances
-    _showSection('prop-section-component', !!el && (el._isMain || !!el.mainId || type === 'component'));
-    if (el && (el._isMain || el.mainId || type === 'component')) _populateComponentPanel(el);
+    _showSection('prop-section-component', !!el && (el._isMain || !!el.mainId || type === 'component' || (!!globalThis.ComponentPresets?.tableOwner(el) || !!el.interactive)));
+    if (el && (el._isMain || el.mainId || type === 'component' || (!!globalThis.ComponentPresets?.tableOwner(el) || !!el.interactive))) _populateComponentPanel(el);
 
     // Interactions — show for every selected element
     _showSection('prop-section-interactions', !!el);
@@ -1278,6 +1140,7 @@ REWRITE RULES:
   const _ACTIONS = [
     { value: 'navigate',       label: 'Navigate to Frame' },
     { value: 'overlay',        label: 'Open Overlay' },
+    { value: 'close_overlay',  label: 'Close Overlay' },
     { value: 'navigate_page',  label: 'Navigate to Page' },
     { value: 'url',            label: 'Open URL' },
     { value: 'scroll',         label: 'Scroll to Element' },
@@ -1311,11 +1174,12 @@ REWRITE RULES:
     submit: '#dc2626', change: '#0d9488', invalid: '#b91c1c',
   };
 
+  /** Compute triggers for element. Returns a derived array. */
   function _triggersForElement(elementId) {
     const el = State.getElement ? State.getElement(elementId) : null;
     const isForm = el && window.Forms && Forms.isFormType(el.type);
     const isField = el && ['form-input', 'form-textarea', 'form-select', 'form-db', 'form-checkbox'].includes(el.type);
-    return _TRIGGERS.filter(function (t) {
+    return _TRIGGERS.filter(/** Report success. */ function (t) {
       if (t.value === 'submit') return isForm && (el.type === 'form-container' || el.type === 'form-button');
       if (t.value === 'change' || t.value === 'invalid') return !!isField;
       if (t.value === 'submit' || t.value === 'change' || t.value === 'invalid') return false;
@@ -1326,20 +1190,22 @@ REWRITE RULES:
     });
   }
 
+  /** Create select. Returns s. */
   function _makeSelect(opts, selected, onChange, style = '') {
     const s = document.createElement('select');
     s.style.cssText = `width:100%;background:var(--surface,#fff);border:1px solid var(--border);border-radius:var(--radius-sm,5px);padding:5px 8px;font-size:11px;color:var(--text-primary);cursor:pointer;outline:none;appearance:none;-webkit-appearance:none;${style}`;
-    opts.forEach(o => {
+    opts.forEach(/** Update op.value, op.textContent, op.selected from opts. */ o => {
       const op = document.createElement('option');
       op.value = o.value; op.textContent = o.label;
       if (o.value === selected) op.selected = true;
       s.appendChild(op);
     });
-    s.addEventListener('change', () => onChange(s.value));
+    s.addEventListener('change', /** Handle change for s; run onChange. */ () => onChange(s.value));
     return s;
   }
 
   // ── Helpers ────────────────────────────────────────────────────────
+  /** Compute row. Returns row. */
   function _row(labelText, control, minLabelWidth = '56px') {
     const row = document.createElement('div');
     row.style.cssText = 'display:flex;align-items:center;gap:6px;';
@@ -1353,20 +1219,58 @@ REWRITE RULES:
     return row;
   }
 
+  /** Compute input text. Returns inp. */
   function _inputText(placeholder, value, onSave, width = '100%') {
     const inp = document.createElement('input');
     inp.type = 'text';
     inp.placeholder = placeholder;
     inp.value = value || '';
     inp.style.cssText = `width:${width};background:var(--surface,#fff);border:1px solid var(--border);border-radius:var(--radius-sm,5px);padding:5px 8px;font-size:11px;color:var(--text-primary);outline:none;box-sizing:border-box;transition:border-color 0.12s;font-family:var(--font-ui);`;
-    inp.addEventListener('focus', () => inp.style.borderColor = 'rgba(124,58,237,0.5)');
-    inp.addEventListener('blur',  () => { inp.style.borderColor = ''; onSave(inp.value); });
-    inp.addEventListener('change', () => onSave(inp.value));
-    inp.addEventListener('keydown', e => { if (e.key === 'Enter') { onSave(inp.value); inp.blur(); } });
+    inp.addEventListener('focus', /** Handle focus for inp; update inp.style.borderColor. */ () => inp.style.borderColor = 'rgba(124,58,237,0.5)');
+    inp.addEventListener('blur',  /** Handle blur for inp; run onSave. */ () => { inp.style.borderColor = ''; onSave(inp.value); });
+    inp.addEventListener('change', /** Handle change for inp; run onSave. */ () => onSave(inp.value));
+    inp.addEventListener('keydown', /** Handle keydown for inp; run onSave and inp.blur. */ e => { if (e.key === 'Enter') { onSave(inp.value); inp.blur(); } });
     return inp;
   }
 
   // ── Build card ─────────────────────────────────────────────────────
+  // Describe saved links without rebuilding controls while a user changes a target.
+  function _interactionNodes() {
+    const nodes=new Map();
+    function visit(n){if(!n)return;nodes.set(n.id,n);(n.children||[]).forEach(visit);Object.values(n.responsive||{}).forEach(v=>(v.children||[]).forEach(visit));}
+    Object.values(State.peekElements()).filter(n=>!n._groupChild).forEach(visit);
+    return nodes;
+  }
+  function _interactionDescription(link) {
+    const nodes=_interactionNodes();
+    const page=State.getPages().find(p=>p.id===link.targetPageId),target=nodes.get(link.action==='scroll'?link.scrollTargetId:link.targetFrameId);
+    let issue='',destination='';
+    if(link.action==='navigate_page'){issue=!page?'Choose a screen to open.':'';destination=page?.name||'';}
+    if(['navigate','overlay','scroll'].includes(link.action)){issue=!target?'Choose a target layer or frame.':'';destination=target?.label||target?.type||'';}
+    if(link.action==='url')issue=!link.url?'Enter a destination URL.':!CodeGen.safeLinkHref(link.url)?'Use a valid http, https, mailto, tel, or relative URL.':'';
+    if(link.action==='set_variable'&&!link.variableName)issue='Enter a variable name.';
+    if(['show_validation','hide_validation'].includes(link.action)&&!nodes.has(link.validationTargetId))issue='Choose a validation message.';
+    if(link.trigger==='keypress'&&!link.key)issue='Choose a key for this interaction.';
+    const trigger=_TRIGGERS.find(t=>t.value===link.trigger)?.label||link.trigger;
+    const action=_ACTIONS.find(a=>a.value===link.action)?.label||link.action;
+    return {issue,summary:trigger+' → '+action+(destination?' · '+destination:'')};
+  }
+  function _refreshInteractionStatus(){
+    const links=State.getProtoLinks();
+    document.querySelectorAll('#interactions-list .interaction-status').forEach(node=>{
+      const link=links.find(l=>l.id===node.dataset.statusLink);if(!link)return;
+      const status=_interactionDescription(link);node.dataset.ready=String(!status.issue);
+      node.textContent=status.issue||status.summary;
+    });
+    const preview=document.getElementById('interaction-preview');
+    if(preview){const current=State.getProtoLinksFrom(State.get('selectedElementId'));preview.disabled=!current.length||current.some(l=>_interactionDescription(l).issue);}
+  }
+  function _addGuidedInteraction(id,action){
+    const el=State.getElement(id);if(!el||el.locked)return;
+    State.addProtoLink({sourceId:id,trigger:'click',action,animation:'none'});
+    _renderInteractions(id);if(window.Proto)Proto._renderAllWires?.();
+  }
+  /** Build interaction card. Returns card. */
   function _buildInteractionCard(elementId, link) {
     const linkId = link.id;
     const triggerColor = _TRIGGER_COLORS[link.trigger] || '#7c3aed';
@@ -1395,7 +1299,7 @@ REWRITE RULES:
     trigLabel.style.cssText = 'font-size:9.5px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;color:var(--text-tertiary);flex-shrink:0;';
     trigLabel.textContent = 'Trigger';
 
-    const triggerSel = _makeSelect(_triggersForElement(elementId), link.trigger, val => {
+    const triggerSel = _makeSelect(_triggersForElement(elementId), link.trigger, /** Complete _makeSelect; run State.updateProtoLink and _refreshTriggerExtras. */ val => {
       State.updateProtoLink(linkId, { trigger: val });
       // Update card accent color
       const newColor = _TRIGGER_COLORS[val] || '#7c3aed';
@@ -1409,14 +1313,16 @@ REWRITE RULES:
     delBtn.innerHTML = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`;
     delBtn.style.cssText = 'background:none;border:none;cursor:pointer;color:var(--text-tertiary);padding:3px;border-radius:4px;display:flex;align-items:center;flex-shrink:0;transition:color 0.1s,background 0.1s;';
     delBtn.title = 'Remove interaction';
-    delBtn.addEventListener('mouseenter', () => { delBtn.style.color = '#ef4444'; delBtn.style.background = '#fee2e2'; });
-    delBtn.addEventListener('mouseleave', () => { delBtn.style.color = ''; delBtn.style.background = ''; });
-    delBtn.addEventListener('click', () => {
+    delBtn.setAttribute('aria-label','Remove interaction');
+    delBtn.addEventListener('mouseenter', /** Handle mouseenter for delBtn; update delBtn.style.color and delBtn.style.background. */ () => { delBtn.style.color = '#ef4444'; delBtn.style.background = '#fee2e2'; });
+    delBtn.addEventListener('mouseleave', /** Handle mouseleave for delBtn; update delBtn.style.color and delBtn.style.background. */ () => { delBtn.style.color = ''; delBtn.style.background = ''; });
+    delBtn.addEventListener('click', /** Handle click for delBtn; run State.removeProtoLinkById and _renderInteractions. */ () => {
       State.removeProtoLinkById(linkId);
       _renderInteractions(elementId);
       if (window.Proto) Proto.refreshPanel(elementId);
     });
 
+    triggerSel.setAttribute('aria-label','Interaction trigger');
     triggerRow.append(triggerIcon, trigLabel, triggerSel, delBtn);
     card.appendChild(triggerRow);
 
@@ -1424,10 +1330,11 @@ REWRITE RULES:
     const triggerExtras = document.createElement('div');
     triggerExtras.style.cssText = 'margin-bottom:7px;display:none;';
 
+    /** Refresh trigger extras. */
     function _refreshTriggerExtras(trigger) {
       triggerExtras.innerHTML = '';
       if (trigger === 'keypress') {
-        const keyInp = _inputText('e.g. Space, Enter, k, Ctrl+k', link.key || '', val => {
+        const keyInp = _inputText('e.g. Space, Enter, k, Ctrl+k', link.key || '', /** Complete _inputText; run State.updateProtoLink. */ val => {
           State.updateProtoLink(linkId, { key: val });
         });
         triggerExtras.appendChild(_row('Key', keyInp));
@@ -1435,7 +1342,7 @@ REWRITE RULES:
       } else if (trigger === 'after_delay') {
         const delayWrap = document.createElement('div');
         delayWrap.style.cssText = 'display:flex;align-items:center;gap:4px;width:100%;';
-        const delayInp = _inputText('milliseconds', String(link.delay || 1000), val => {
+        const delayInp = _inputText('milliseconds', String(link.delay || 1000), /** Complete _inputText; run State.updateProtoLink and parseInt. */ val => {
           State.updateProtoLink(linkId, { delay: parseInt(val) || 1000 });
         }, '100%');
         delayInp.type = 'number';
@@ -1478,7 +1385,7 @@ REWRITE RULES:
     animLabel2.style.cssText = 'font-size:9.5px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;color:var(--text-tertiary);display:block;margin-bottom:5px;';
     animLabel2.textContent = 'Transition';
 
-    const animSel = _makeSelect(_ANIMATIONS, link.animation || 'none', val => {
+    const animSel = _makeSelect(_ANIMATIONS, link.animation || 'none', /** Complete _makeSelect; run State.updateProtoLink and _refreshDurationRow. */ val => {
       State.updateProtoLink(linkId, { animation: val });
       _refreshDurationRow(val);
     });
@@ -1487,12 +1394,13 @@ REWRITE RULES:
     const durationRow = document.createElement('div');
     durationRow.style.cssText = 'display:none;';
 
+    /** Refresh duration row. */
     function _refreshDurationRow(anim) {
       durationRow.innerHTML = '';
       if (!anim || anim === 'none') { durationRow.style.display = 'none'; return; }
       const durWrap = document.createElement('div');
       durWrap.style.cssText = 'display:flex;align-items:center;gap:4px;width:100%;';
-      const durInp = _inputText('', String(link.duration || 300), val => {
+      const durInp = _inputText('', String(link.duration || 300), /** Complete _inputText; run State.updateProtoLink and parseInt. */ val => {
         State.updateProtoLink(linkId, { duration: parseInt(val) || 300 });
       }, '100%');
       durInp.type = 'number';
@@ -1506,7 +1414,7 @@ REWRITE RULES:
       durationRow.style.display = 'block';
     }
 
-    const _refreshAnimSection = (action) => {
+    const _refreshAnimSection = /** Refresh anim section. */ (action) => {
       const show = ['navigate','overlay','navigate_page','url','swap_component'].includes(action);
       animDivider.style.display  = show ? '' : 'none';
       animLabel2.style.display   = show ? '' : 'none';
@@ -1514,13 +1422,14 @@ REWRITE RULES:
       durationRow.style.display  = (show && (link.animation || 'none') !== 'none') ? '' : 'none';
     };
 
-    const actionSel = _makeSelect(_ACTIONS, link.action, val => {
+    const actionSel = _makeSelect(_ACTIONS, link.action, /** Complete _makeSelect; run State.updateProtoLink and State.getProtoLinksFrom.find. */ val => {
       State.updateProtoLink(linkId, { action: val });
-      const updated = State.getProtoLinksFrom(elementId).find(l => l.id === linkId);
+      const updated = State.getProtoLinksFrom(elementId).find(/** Match l.id to link id. */ l => l.id === linkId);
       _renderActionDetails(detailsContainer, linkId, updated || { ...link, action: val });
       _refreshAnimSection(val);
     });
 
+    actionSel.setAttribute('aria-label','Interaction action');
     card.appendChild(_row('', actionSel));
     card.appendChild(detailsContainer);
     _renderActionDetails(detailsContainer, linkId, link);
@@ -1537,13 +1446,18 @@ REWRITE RULES:
     _refreshAnimSection(link.action);
     _refreshDurationRow(link.animation || 'none');
 
+    const status=document.createElement('p');status.className='interaction-status';status.dataset.statusLink=linkId;status.setAttribute('role','status');card.appendChild(status);
+    if(State.getElement(elementId)?.locked)card.querySelectorAll('button,input,select').forEach(control=>control.disabled=true);
     return card;
   }
 
+  /** Render action details. */
   function _renderActionDetails(container, linkId, link) {
     container.innerHTML = '';
 
-    if (link.action === 'navigate' || link.action === 'overlay') {
+    if(link.action==='close_overlay'){
+      const hint=document.createElement('p');hint.className='panel-note';hint.textContent='Closes the active overlay. Test it in Preview.';container.appendChild(hint);
+    } else if (link.action === 'navigate' || link.action === 'overlay') {
       const frames = _getFrameOptions();
       if (!frames.length) {
         const hint = document.createElement('div');
@@ -1555,12 +1469,13 @@ REWRITE RULES:
         return;
       }
 
-      const frameOptions = frames.map(f => ({ value: f.id, label: f.label || f.id }));
+      const frameOptions = frames.map(/** Build a result with value, label. */ f => ({ value: f.id, label: f.label || f.id }));
       frameOptions.unshift({ value: '', label: link.action === 'overlay' ? '— choose overlay frame —' : '— choose frame —' });
-      const frameSel = _makeSelect(frameOptions, link.targetFrameId || '', val => {
+      const frameSel = _makeSelect(frameOptions, link.targetFrameId || '', /** Complete _makeSelect; run State.updateProtoLink and Proto.refreshPanel. */ val => {
         State.updateProtoLink(linkId, { targetFrameId: val });
         if (window.Proto) Proto.refreshPanel(link.sourceId);
       });
+      frameSel.setAttribute('aria-label',link.action==='overlay'?'Overlay frame':'Destination frame');
       container.appendChild(_row('To', frameSel));
 
       // Overlay-specific options
@@ -1570,12 +1485,12 @@ REWRITE RULES:
           { value: 'bottom', label: 'Bottom (Sheet)' }, { value: 'left', label: 'Left' },
           { value: 'right', label: 'Right' },
         ];
-        const posSel = _makeSelect(posOptions, link.overlayPosition || 'center', val => {
+        const posSel = _makeSelect(posOptions, link.overlayPosition || 'center', /** Complete _makeSelect; run State.updateProtoLink. */ val => {
           State.updateProtoLink(linkId, { overlayPosition: val });
         });
         container.appendChild(_row('Position', posSel));
 
-        const bgInp = _inputText('rgba(0,0,0,0.4)', link.overlayBackground || 'rgba(0,0,0,0.4)', val => {
+        const bgInp = _inputText('rgba(0,0,0,0.4)', link.overlayBackground || 'rgba(0,0,0,0.4)', /** Complete _inputText; run State.updateProtoLink. */ val => {
           State.updateProtoLink(linkId, { overlayBackground: val });
         });
         container.appendChild(_row('Backdrop', bgInp));
@@ -1584,7 +1499,7 @@ REWRITE RULES:
     } else if (link.action === 'navigate_page') {
       const pages = State.getPages ? State.getPages() : [];
       const activePgId = State.getActivePageId ? State.getActivePageId() : null;
-      const otherPages = pages.filter(p => p.id !== activePgId);
+      const otherPages = pages.filter(/** Exclude matching p.id and active pg id. */ p => p.id !== activePgId);
 
       if (!otherPages.length) {
         const hint = document.createElement('div');
@@ -1594,16 +1509,19 @@ REWRITE RULES:
         return;
       }
 
-      const pageOptions = otherPages.map(p => ({ value: p.id, label: p.name || p.id }));
+      const pageOptions = otherPages.map(/** Build a result with value, label. */ p => ({ value: p.id, label: p.name || p.id }));
       pageOptions.unshift({ value: '', label: '— choose page —' });
-      const pageSel = _makeSelect(pageOptions, link.targetPageId || '', val => {
+      const pageSel = _makeSelect(pageOptions, link.targetPageId || '', /** Complete _makeSelect; run State.updateProtoLink and Proto.refreshPanel. */ val => {
         State.updateProtoLink(linkId, { targetPageId: val });
         if (window.Proto) Proto.refreshPanel(link.sourceId);
       });
+      pageSel.setAttribute('aria-label','Destination screen');
       container.appendChild(_row('To', pageSel));
 
     } else if (link.action === 'url') {
-      const urlInp = _inputText('https://example.com', link.url || '', val => {
+      const urlInp = _inputText('https://example.com', link.url || '', /** Complete _inputText; run CodeGen.safeLinkHref and urlInp.setCustomValidity. */ val => {
+        if(val && typeof CodeGen!=='undefined' && CodeGen.safeLinkHref && !CodeGen.safeLinkHref(val)){urlInp.setCustomValidity('Use an http, https, mailto, tel or relative URL');urlInp.reportValidity();return;}
+        urlInp.setCustomValidity('');
         State.updateProtoLink(linkId, { url: val });
       });
       container.appendChild(urlInp);
@@ -1611,38 +1529,37 @@ REWRITE RULES:
       const targetSel = _makeSelect(
         [{ value: '_blank', label: 'New tab' }, { value: '_self', label: 'Same tab' }],
         link.externalTarget || '_blank',
-        val => State.updateProtoLink(linkId, { externalTarget: val })
+        /** Complete _makeSelect; update proto link. */ val => State.updateProtoLink(linkId, { externalTarget: val })
       );
       container.appendChild(_row('Open in', targetSel));
 
     } else if (link.action === 'scroll') {
-      const allElements = State.peekElements ? State.peekElements() : {};
-      const elements    = allElements && allElements.elements ? allElements.elements : allElements;
-      const layerOrder  = State.getLayerOrder ? State.getLayerOrder() : [];
-      const allEls      = layerOrder.map(id => elements[id]).filter(el => el && el.visible !== false);
-      const elOptions   = allEls.map(el => ({ value: el.id, label: el.label || el.type || el.id }));
+      // Native editing proxies are temporary; destinations must use saved layer IDs.
+      const allEls = [..._interactionNodes().values()].filter(el=>el.visible!==false);
+      const elOptions   = allEls.map(/** Build a result with value, label. */ el => ({ value: el.id, label: el.label || el.type || el.id }));
       elOptions.unshift({ value: '', label: '— choose element —' });
 
-      const elSel = _makeSelect(elOptions, link.scrollTargetId || '', val => {
+      const elSel = _makeSelect(elOptions, link.scrollTargetId || '', /** Complete _makeSelect; run State.updateProtoLink and Proto.refreshPanel. */ val => {
         State.updateProtoLink(linkId, { scrollTargetId: val });
         if (window.Proto) Proto.refreshPanel(link.sourceId);
       });
+      elSel.setAttribute('aria-label','Scroll target');
       container.appendChild(_row('To', elSel));
 
       const speedSel = _makeSelect(
         [{ value: 'smooth', label: 'Smooth' }, { value: 'instant', label: 'Instant' }],
         link.scrollBehavior || 'smooth',
-        val => State.updateProtoLink(linkId, { scrollBehavior: val })
+        /** Complete _makeSelect; update proto link. */ val => State.updateProtoLink(linkId, { scrollBehavior: val })
       );
       container.appendChild(_row('Scroll', speedSel));
 
     } else if (link.action === 'swap_component') {
-      const propInp = _inputText('Property name', link.variantProp || '', val => {
+      const propInp = _inputText('Property name', link.variantProp || '', /** Complete _inputText; run State.updateProtoLink. */ val => {
         State.updateProtoLink(linkId, { variantProp: val });
       });
       container.appendChild(_row('Prop', propInp));
 
-      const valInp = _inputText('Value', link.variantVal || '', val => {
+      const valInp = _inputText('Value', link.variantVal || '', /** Complete _inputText; run State.updateProtoLink. */ val => {
         State.updateProtoLink(linkId, { variantVal: val });
       });
       container.appendChild(_row('Value', valInp));
@@ -1663,17 +1580,17 @@ REWRITE RULES:
       const elements    = allElements && allElements.elements ? allElements.elements : allElements;
       const layerOrder  = State.getLayerOrder ? State.getLayerOrder() : [];
       const valEls = layerOrder
-        .map(id => elements[id])
-        .filter(el => el && el.type === 'form-validation');
-      const valOptions = valEls.map(el => ({ value: el.id, label: el.label || el.message || el.id }));
+        .map(/** Select elements.id. */ id => elements[id])
+        .filter(/** Reuse el and check el.type against form-validation. */ el => el && el.type === 'form-validation');
+      const valOptions = valEls.map(/** Build a result with value, label. */ el => ({ value: el.id, label: el.label || el.message || el.id }));
       valOptions.unshift({ value: '', label: '— choose message —' });
-      const valSel = _makeSelect(valOptions, link.validationTargetId || '', val => {
+      const valSel = _makeSelect(valOptions, link.validationTargetId || '', /** Complete _makeSelect; run State.updateProtoLink. */ val => {
         State.updateProtoLink(linkId, { validationTargetId: val });
       });
       container.appendChild(_row('Message', valSel));
 
     } else if (link.action === 'set_variable') {
-      const varInp = _inputText('Variable name', link.variableName || '', val => {
+      const varInp = _inputText('Variable name', link.variableName || '', /** Complete _inputText; run State.updateProtoLink. */ val => {
         State.updateProtoLink(linkId, { variableName: val });
       });
       container.appendChild(_row('Variable', varInp));
@@ -1688,7 +1605,7 @@ REWRITE RULES:
       validateRow.style.cssText = 'font-size:11px;display:flex;align-items:center;gap:6px;margin-top:4px;';
       validateRow.innerHTML = '<input type="checkbox" id="link-validate-' + linkId + '"' + (link.validate !== false ? ' checked' : '') + ' /> Validate fields before action';
       const chk = validateRow.querySelector('input');
-      chk.addEventListener('change', () => State.updateProtoLink(linkId, { validate: chk.checked }));
+      chk.addEventListener('change', /** Handle change for chk; run State.updateProtoLink. */ () => State.updateProtoLink(linkId, { validate: chk.checked }));
       container.appendChild(validateRow);
     }
   }
@@ -1699,6 +1616,8 @@ REWRITE RULES:
    * Called by populateProperties() and by Proto.refreshPanel() via Panel.renderInteractions.
    */
   function _renderInteractions(elementId) {
+    // Proto refreshes use the saved child ID; keep the active editing selection.
+    if(!State.getElement(elementId)){const proxy=Object.values(State.peekElements()).find(n=>n._groupChild&&n._origChildId===elementId);if(proxy)elementId=proxy.id;}
     const list    = document.getElementById('interactions-list');
     const empty   = document.getElementById('interactions-empty');
     const addBtn  = document.getElementById('btn-add-interaction');
@@ -1707,23 +1626,38 @@ REWRITE RULES:
     list.innerHTML = '';
 
     const links = (State.getProtoLinksFrom ? State.getProtoLinksFrom(elementId) : []) || [];
+    const section=document.getElementById('prop-section-interactions');
+    let guide=document.getElementById('interaction-guide');
+    if(!guide){guide=document.createElement('div');guide.id='interaction-guide';guide.className='interaction-guide';list.before(guide);}
+    guide.replaceChildren();
+    const selected=State.getElement(elementId),name=document.createElement('strong');name.textContent=selected?.label||selected?.type||'Selected layer';guide.appendChild(name);
+    const hint=document.createElement('p');hint.textContent='Choose what this layer does, select its destination, then test the flow in Preview.';guide.appendChild(hint);
+    const shortcuts=document.createElement('div');shortcuts.className='interaction-shortcuts';guide.appendChild(shortcuts);
+    for(const [action,title] of [['navigate_page','Go to screen'],['overlay','Open overlay'],['close_overlay','Close overlay'],['scroll','Scroll to layer']]){
+      const button=document.createElement('button');button.type='button';button.textContent=title;button.disabled=!selected||!!selected.locked;button.onclick=()=>_addGuidedInteraction(elementId,action);shortcuts.appendChild(button);
+    }
+    const preview=document.createElement('button');preview.type='button';preview.id='interaction-preview';preview.className='interaction-preview';preview.textContent='Preview interactions';preview.onclick=()=>document.getElementById('btn-preview')?.click();guide.appendChild(preview);
+    if(section)section.dataset.wwGroup='interact';
+
 
     if (empty)  empty.style.display  = links.length ? 'none' : '';
     if (addBtn) {
+      addBtn.disabled=!selected||!!selected.locked;
       // Wire add button once
       if (!addBtn._interactionWired) {
         addBtn._interactionWired = true;
-        addBtn.addEventListener('click', () => {
+        addBtn.addEventListener('click', /** Handle click for addBtn; run State.getElement and Forms.isFormType. */ () => {
           const id = State.get('selectedElementId');
           if (!id) return;
           const el = State.getElement ? State.getElement(id) : null;
+          if(el?.locked)return;
           const isForm = el && window.Forms && Forms.isFormType(el.type);
-          const used = new Set((State.getProtoLinksFrom?.(id) || []).map(l => l.trigger));
+          const used = new Set((State.getProtoLinksFrom?.(id) || []).map(/** Select l.trigger. */ l => l.trigger));
           const triggerPool = isForm
-            ? _triggersForElement(id).map(t => t.value)
+            ? _triggersForElement(id).map(/** Select t.value. */ t => t.value)
             : ['click','hover','mouseenter','mouseleave','dblclick','keypress','after_delay','load'];
-          const trigger = triggerPool.find(t => !used.has(t)) || (isForm ? 'submit' : 'click');
-          const defaultAction = (trigger === 'submit' && isForm) ? 'navigate_page' : 'navigate';
+          const trigger = isForm ? (triggerPool.find(t=>!used.has(t))||'click') : 'click';
+          const defaultAction = 'navigate_page';
           State.addProtoLink?.({ sourceId: id, targetFrameId: null, trigger, action: defaultAction, animation: 'none', validate: true });
           _renderInteractions(id);
           if (window.Proto) Proto._renderAllWires?.();
@@ -1731,23 +1665,26 @@ REWRITE RULES:
       }
     }
 
-    links.forEach(link => {
+    links.forEach(/** Apply _buildInteractionCard and list.appendChild to this entry. */ link => {
       const card = _buildInteractionCard(elementId, link);
       if (card) list.appendChild(card);
     });
+    _refreshInteractionStatus();
   }
 
+  /** Read frame options. Returns a derived array. */
   function _getFrameOptions() {
     const allElements = State.peekElements ? State.peekElements() : {};
     const elements    = allElements && allElements.elements ? allElements.elements : allElements;
     const layerOrder  = State.getLayerOrder ? State.getLayerOrder() : [];
     if (!elements || !layerOrder) return [];
     return layerOrder
-      .map(id => elements[id])
-      .filter(el => el && (el.type === 'frame' || el.type === 'rect' || el.type === 'group'));
+      .map(/** Select elements.id. */ id => elements[id])
+      .filter(/** Reuse el and check el.type against frame or check el.type against rect or check el.type against group. */ el => el && !el._groupChild && (el.type === 'frame' || el.type === 'rect' || el.type === 'group'));
   }
 
   // ── Pen / Path properties section ────────────
+  /** Compute populate pen section. */
   function _populatePenSection(el) {
     const strokeSwatch = document.getElementById('pen-stroke-swatch');
     const strokeInput  = document.getElementById('pen-stroke-input');
@@ -1771,6 +1708,7 @@ REWRITE RULES:
   }
 
   let _penSectionBound = false;
+  /** Bind pen section. */
   function _bindPenSection() {
     if (_penSectionBound) return;
     _penSectionBound = true;
@@ -1778,18 +1716,18 @@ REWRITE RULES:
     // Stroke color swatch
     const strokeSwatch = document.getElementById('pen-stroke-swatch');
     if (strokeSwatch) {
-      strokeSwatch.addEventListener('click', function () {
+      strokeSwatch.addEventListener('click', /** Handle click for strokeSwatch; run State.getElement and ColorPicker.open. */ function () {
         const id = State.get('selectedElementId');
         const el = id && State.getElement(id);
         if (!el || el.type !== 'pen') return;
         ColorPicker.open(this, el.fill || '#111827',
-          hex => {
+          /** Complete ColorPicker.open; run this.style.setProperty and document.getElementById. */ hex => {
             this.style.setProperty('--swatch-color', hex);
             const si = document.getElementById('pen-stroke-input');
             if (si) si.value = hex;
             _updateEl(id, { fill: hex }, true);
           },
-          hex => _updateEl(id, { fill: hex })
+          /** Complete ColorPicker.open; update el. */ hex => _updateEl(id, { fill: hex })
         );
       });
     }
@@ -1797,7 +1735,7 @@ REWRITE RULES:
     // Stroke color input
     const strokeInput = document.getElementById('pen-stroke-input');
     if (strokeInput) {
-      strokeInput.addEventListener('change', function () {
+      strokeInput.addEventListener('change', /** Handle change for strokeInput; run _updateEl and document.getElementById. */ function () {
         const id = State.get('selectedElementId');
         if (!id) return;
         const hex = this.value.trim();
@@ -1811,7 +1749,7 @@ REWRITE RULES:
     // Stroke width
     const strokeWidth = document.getElementById('pen-stroke-width');
     if (strokeWidth) {
-      strokeWidth.addEventListener('change', function () {
+      strokeWidth.addEventListener('change', /** Handle change for strokeWidth; run _updateEl and parseFloat. */ function () {
         const id = State.get('selectedElementId');
         if (!id) return;
         _updateEl(id, { borderWidth: parseFloat(this.value) || 2 });
@@ -1821,7 +1759,7 @@ REWRITE RULES:
     // Close path button
     const closeBtn = document.getElementById('pen-close-btn');
     if (closeBtn) {
-      closeBtn.addEventListener('click', () => {
+      closeBtn.addEventListener('click', /** Handle click for closeBtn; run State.getElement and _updateEl. */ () => {
         const id = State.get('selectedElementId');
         const el = id && State.getElement(id);
         if (!el || el.type !== 'pen' || el.penClosed) return;
@@ -1834,7 +1772,7 @@ REWRITE RULES:
     // Open path button
     const openBtn = document.getElementById('pen-open-btn');
     if (openBtn) {
-      openBtn.addEventListener('click', () => {
+      openBtn.addEventListener('click', /** Handle click for openBtn; run State.getElement and _updateEl. */ () => {
         const id = State.get('selectedElementId');
         const el = id && State.getElement(id);
         if (!el || el.type !== 'pen' || !el.penClosed) return;
@@ -1847,20 +1785,20 @@ REWRITE RULES:
     // Fill color swatch (closed path)
     const fillSwatch = document.getElementById('pen-fill-swatch');
     if (fillSwatch) {
-      fillSwatch.addEventListener('click', function () {
+      fillSwatch.addEventListener('click', /** Handle click for fillSwatch; run State.getElement and ColorPicker.open. */ function () {
         const id = State.get('selectedElementId');
         const el = id && State.getElement(id);
         if (!el || el.type !== 'pen') return;
         const init = (el.penFill && el.penFill !== 'none') ? el.penFill : '#ffffff';
         ColorPicker.open(this, init,
-          hex => {
+          /** Complete ColorPicker.open; run this.style.setProperty and document.getElementById. */ hex => {
             this.style.setProperty('--swatch-color', hex);
             const fi = document.getElementById('pen-fill-input');
             if (fi) fi.value = hex;
             _updateEl(id, { penFill: hex }, true);
             if (window.Canvas) Canvas.renderElement(State.getElement(id));
           },
-          hex => _updateEl(id, { penFill: hex })
+          /** Complete ColorPicker.open; update el. */ hex => _updateEl(id, { penFill: hex })
         );
       });
     }
@@ -1868,7 +1806,7 @@ REWRITE RULES:
     // Fill color input (closed path)
     const fillInput = document.getElementById('pen-fill-input');
     if (fillInput) {
-      fillInput.addEventListener('change', function () {
+      fillInput.addEventListener('change', /** Handle change for fillInput; run _updateEl and document.getElementById. */ function () {
         const id = State.get('selectedElementId');
         if (!id) return;
         _updateEl(id, { penFill: this.value.trim() });
@@ -1878,6 +1816,7 @@ REWRITE RULES:
     }
   }
 
+  /** Show group banner. */
   function _showGroupBanner(group) {
     let banner = document.getElementById('group-info-banner');
     if (!group) { if (banner) banner.style.display = 'none'; return; }
@@ -1915,6 +1854,7 @@ REWRITE RULES:
     `;
   }
 
+  /** Show section. */
   function _showSection(id, show) {
     const el = document.getElementById(id);
     if (el) el.style.display = show ? '' : 'none';
@@ -1922,8 +1862,9 @@ REWRITE RULES:
 
   // ── Collapsible section toggles ───────────────
   // Tracks which sections the user has collapsed (survives re-renders within a session).
-  const _collapsedSections = new Set();
+  const _collapsedSections = new Set(['prop-section-motion', 'prop-section-border', 'prop-section-shadow']);
 
+  /** Read section body. Returns body. */
   function _getSectionBody(section) {
     let body = section.querySelector('.prop-section-body');
     if (!body) {
@@ -1932,13 +1873,14 @@ REWRITE RULES:
       if (!labelEl) return null;
       body = document.createElement('div');
       body.className = 'prop-section-body';
-      const children = [...section.children].filter(c => c !== labelEl);
-      children.forEach(c => body.appendChild(c));
+      const children = [...section.children].filter(/** Exclude matching c and label el. */ c => c !== labelEl);
+      children.forEach(/** Apply body.appendChild to this entry. */ c => body.appendChild(c));
       section.appendChild(body);
     }
     return body;
   }
 
+  /** Initialize section toggles. */
   function _initSectionToggles() {
     if (!document.getElementById('section-toggle-styles')) {
       const s = document.createElement('style');
@@ -1966,7 +1908,7 @@ REWRITE RULES:
       document.head.appendChild(s);
     }
 
-    document.querySelectorAll('.prop-section').forEach(section => {
+    document.querySelectorAll('.prop-section').forEach(/** Update chevron.className, chevron.innerHTML, body.style.display from document.querySelectorAll. */ section => {
       const labelEl = section.querySelector('.prop-section-label, .prop-section-label-row');
       if (!labelEl) return;
 
@@ -1992,11 +1934,22 @@ REWRITE RULES:
       const newLabel = labelEl.cloneNode(true);
       labelEl.parentNode.replaceChild(newLabel, labelEl);
 
-      newLabel.addEventListener('click', e => {
+      if (body) {
+        body.id = sectionId + '-body';
+        newLabel.setAttribute('role', 'button');
+        newLabel.tabIndex = 0;
+        newLabel.setAttribute('aria-controls', body.id);
+        newLabel.setAttribute('aria-expanded', String(!section.classList.contains('collapsed')));
+        newLabel.addEventListener('keydown', e => {
+          if (e.target === newLabel && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); newLabel.click(); }
+        });
+      }
+      newLabel.addEventListener('click', /** Handle click for newLabel; run e.target.closest and section.classList.toggle. */ e => {
         // Don't collapse if the click came from an interactive element
         // (toggle switch, button, input, select) inside the label row
         if (e.target.closest('[role="switch"], button, input, select, label')) return;
         const isNowCollapsed = section.classList.toggle('collapsed');
+        newLabel.setAttribute('aria-expanded', String(!isNowCollapsed));
         const b = _getSectionBody(section);
         if (b) b.style.display = isNowCollapsed ? 'none' : '';
         if (sectionId) {
@@ -2010,6 +1963,7 @@ REWRITE RULES:
   // ── Populate property panel from element ──────
   let _lastPopulatedId = null;
 
+  /** Compute populate properties. */
   function populateProperties(el) {
     // Skip full rebuild if this element is already displayed and nothing changed.
     // The panel re-populates fully on element data changes via the 'elements' listener.
@@ -2026,6 +1980,16 @@ REWRITE RULES:
     }
 
     if (!el) { _clearProperties(); return; }
+
+    const scrollField = document.getElementById('scroll-position-field');
+    const scrollSelect = document.getElementById('scroll-position-select');
+    scrollField.hidden = !!el._groupChild;
+    scrollSelect.disabled = !!el.locked;
+    scrollSelect.value = el.scrollPosition || 'normal';
+    scrollSelect.onchange = () => {
+      const current = State.getElement(el.id);
+      if (current && !current.locked && !current._groupChild) _updateEl(el.id, { scrollPosition: scrollSelect.value });
+    };
 
     _updateBreakpointEditBanner(State.getElement(el.id) || el);
 
@@ -2056,7 +2020,7 @@ REWRITE RULES:
         const axes = TextEngine.getAxesForFamily(el.fontFamily || '');
         if (axes.length > 0) {
           axesContainer.style.display = '';
-          axesList.innerHTML = axes.map(tag => {
+          axesList.innerHTML = axes.map(/** Build the formatted text. */ tag => {
             const [min, max, step] = TextEngine.getAxisRange(tag);
             const val = (el.variationAxes || {})[tag] ??
               (tag === 'wght' ? (el.fontWeight || 400) : TextEngine.AXIS_RANGES[tag]?.[0] ?? 0);
@@ -2069,15 +2033,15 @@ REWRITE RULES:
             </div>`;
           }).join('');
           // Wire axis sliders
-          axesList.querySelectorAll('input[data-axis]').forEach(slider => {
-            slider.addEventListener('input', e => {
+          axesList.querySelectorAll('input[data-axis]').forEach(/** Apply slider.addEventListener to this entry. */ slider => {
+            slider.addEventListener('input', /** Handle input for slider; run parseFloat and document.getElementById. */ e => {
               const tag = e.target.dataset.axis;
               const v   = parseFloat(e.target.value);
               const valDisplay = document.getElementById(`axis-val-${tag}`);
               if (valDisplay) valDisplay.textContent = v;
               const sel = State.selectedIds();
               if (!sel.length) return;
-              sel.forEach(id => {
+              sel.forEach(/** Apply State.getElementById and State.updateElement to this entry. */ id => {
                 const cur = State.getElementById(id);
                 if (!cur) return;
                 const newAxes = { ...(cur.variationAxes || {}), [tag]: v };
@@ -2098,16 +2062,28 @@ REWRITE RULES:
       const isWrapping = !!el.textWrap;
       wrapBtn.setAttribute('aria-checked', String(isWrapping));
       wrapBtn.classList.toggle('active', isWrapping);
+      wrapBtn.disabled=!!(el.locked||el._groupChild&&!State.getActiveFrameEdit?.());
       if (!wrapBtn._wired) {
         wrapBtn._wired = true;
-        wrapBtn.addEventListener('click', () => {
-          const sel = State.selectedIds();
+        wrapBtn.addEventListener('click', /** Handle click for wrapBtn; run State.selectedIds and State.getElementById. */ () => {
+          const sel = State.getSelectedIds();
           if (!sel.length) return;
-          const cur = State.getElementById(sel[0]);
+          const cur = _resolvedEl(sel[0]);
           const next = !cur?.textWrap;
-          sel.forEach(id => State.updateElement(id, { textWrap: next }));
+          sel.forEach(/** Update wrapping only on editable text layers. */ id=>{const target=State.getElement(id);if(target?.type==='text'&&!target.locked&&(!target._groupChild||State.getActiveFrameEdit?.()))_updateEl(id,{textWrap:next});});
+          wrapBtn.setAttribute('aria-checked',String(next));wrapBtn.classList.toggle('active',next);
         });
       }
+    }
+
+    const fitHeight=document.getElementById('typo-fit-height');
+    if(fitHeight){
+      fitHeight.disabled=!!(fitHeight.dataset.busy||el.locked||el._groupChild||el.type!=='text'||el.textSpans?.length||!el.text?.trim());
+      if(!fitHeight._wired){fitHeight._wired=true;fitHeight.addEventListener('click',/** Measure current plain text and commit one device-aware height edit. */ async ()=>{
+        const id=State.get('selectedElementId');fitHeight.dataset.busy='true';fitHeight.disabled=true;
+        try{const changed=await Canvas.fitTextHeight(id);if(changed)UI.showToast('Text height fitted');}
+        finally{delete fitHeight.dataset.busy;const current=_selectedResolved();fitHeight.disabled=!current||current.locked||current._groupChild||current.type!=='text'||!!current.textSpans?.length||!current.text?.trim();}
+      });}
     }
 
     // Text decorations
@@ -2156,7 +2132,7 @@ REWRITE RULES:
 
     // Code-gen toggle options
     const opts = el.codeOptions || {};
-    document.querySelectorAll('.toggle-btn[data-toggle]').forEach(btn => {
+    document.querySelectorAll('.toggle-btn[data-toggle]').forEach(/** Apply _toggleKeyMap and btn.classList.toggle to this entry. */ btn => {
       const key = _toggleKeyMap(btn.dataset.toggle);
       const on  = !!opts[key];
       btn.classList.toggle('active', on);
@@ -2174,11 +2150,12 @@ REWRITE RULES:
 
     // Image fit
     const imageFitSel = document.getElementById('image-fit-select');
-    if (imageFitSel) imageFitSel.value = el.imageFit || 'cover';
+    if (imageFitSel) {imageFitSel.value = el.imageFit || 'cover';imageFitSel.disabled=!!el.locked;}
     const ioxEl = document.getElementById('image-offset-x');
     const ioyEl = document.getElementById('image-offset-y');
-    if (ioxEl) ioxEl.value = el.imageOffsetX ?? 50;
-    if (ioyEl) ioyEl.value = el.imageOffsetY ?? 50;
+    if (ioxEl) {ioxEl.value = el.imageOffsetX ?? 50;ioxEl.disabled=!!el.locked;}
+    if (ioyEl) {ioyEl.value = el.imageOffsetY ?? 50;ioyEl.disabled=!!el.locked;}
+    document.querySelectorAll('.image-position-preset,#image-reset-crop,#btn-pick-image').forEach(/** Update button.disabled from document.querySelectorAll. */ button=>button.disabled=!!el.locked);
 
     const lottieUrl = document.getElementById('lottie-url-input');
     if (lottieUrl) lottieUrl.value = (el.lottieSrc && !String(el.lottieSrc).startsWith('{')) ? el.lottieSrc : '';
@@ -2197,7 +2174,7 @@ REWRITE RULES:
 
     // Clip mask
     const clipMask = el.clipMask || '';
-    document.querySelectorAll('.clip-btn').forEach(b => {
+    document.querySelectorAll('.clip-btn').forEach(/** Apply b.classList.toggle to this entry. */ b => {
       b.classList.toggle('active', (b.dataset.mask || '') === clipMask);
     });
 
@@ -2218,6 +2195,7 @@ REWRITE RULES:
     if (clipLabel) clipLabel.textContent = clipOn ? 'On' : 'Off';
   }
 
+  /** Toggle key map. */
   function _toggleKeyMap(dataKey) {
     const map = {
       responsive: 'responsive', semantic: 'semantic',
@@ -2226,14 +2204,16 @@ REWRITE RULES:
     return map[dataKey] || dataKey;
   }
 
+  /** Set prop input. */
   function _setPropInput(prop, val) {
     const el = document.querySelector(`[data-prop="${prop}"]`);
     if (el) el.value = val ?? '';
   }
 
+  /** Clear properties. Accesses filesystem data. */
   function _clearProperties() {
     ['width','height','x','y','borderRadius','padding','opacity',
-     'rotation','fontSize','lineHeight','letterSpacing'].forEach(p => _setPropInput(p, ''));
+     'rotation','fontSize','lineHeight','letterSpacing'].forEach(/** Apply _setPropInput to this entry. */ p => _setPropInput(p, ''));
     const nameEl = document.getElementById('prop-el-name');
     if (nameEl) {
       if (!(typeof HtmlWebEdit !== 'undefined' && HtmlWebEdit.isPassthrough && HtmlWebEdit.isPassthrough()
@@ -2261,20 +2241,23 @@ REWRITE RULES:
   // 'input' fires on every keystroke: updates State silently (no history push).
   // 'change'/'blur' fires once when user leaves the field: commits with history.
   // This means typing "420" in the width box = 1 undo step, not 3.
+  /** Bind property inputs. */
   function bindPropertyInputs() {
-    document.querySelectorAll('[data-prop]').forEach(input => {
-      input.addEventListener('input', function () {
+    document.querySelectorAll('[data-prop]').forEach(/** Apply input.addEventListener to this entry. */ input => {
+      if (input.id === 'content-text-input') return; // Dedicated text gesture below owns history.
+      input.addEventListener('input', /** Handle input for input; run _applyPropChange. */ function () {
         _applyPropChange(this, /* silent */ true);
       });
-      input.addEventListener('change', function () {
+      input.addEventListener('change', /** Handle change for input; run _applyPropChange. */ function () {
         _applyPropChange(this, /* silent */ false);
       });
-      input.addEventListener('blur', function () {
+      input.addEventListener('blur', /** Handle blur for input; run _applyPropChange. */ function () {
         _applyPropChange(this, /* silent */ false);
       });
     });
   }
 
+  /** Apply prop change. */
   function _applyPropChange(inputEl, silent) {
     const prop = inputEl.dataset.prop;
     let val    = inputEl.value;
@@ -2293,6 +2276,7 @@ REWRITE RULES:
 
     const el = State.getElement(id);
 
+    /** Record font if needed. */
     function _recordFontIfNeeded() {
       if (prop === 'fontFamily' && val) {
         _spineRecordFont(val);
@@ -2316,7 +2300,7 @@ REWRITE RULES:
       'opacity','borderColor','borderWidth','borderRadius','shadow','shadows',
       'fontFamily','fontSize','fontWeight','lineHeight','letterSpacing','textAlign']);
     if (el && el.mainId && OVERRIDABLE.has(prop)) {
-      Object.keys(props).forEach(function (k) { State.setInstanceOverride(id, k, props[k]); });
+      Object.keys(props).forEach(/** Apply State.setInstanceOverride to this entry. */ function (k) { State.setInstanceOverride(id, k, props[k]); });
       if (window.Canvas) Canvas.renderAll();
       _populateComponentPanel(State.getElement(id));
       _recordFontIfNeeded();
@@ -2344,19 +2328,21 @@ REWRITE RULES:
   }
 
   // ── Constraints ───────────────────────────────
+  /** Compute populate constraints. */
   function _populateConstraints(el) {
     const c = el.constraints || { horizontal: 'left', vertical: 'top' };
-    document.querySelectorAll('.constraint-h-btn').forEach(btn => {
+    document.querySelectorAll('.constraint-h-btn').forEach(/** Apply btn.classList.toggle to this entry. */ btn => {
       btn.classList.toggle('active', btn.dataset.ch === c.horizontal);
     });
-    document.querySelectorAll('.constraint-v-btn').forEach(btn => {
+    document.querySelectorAll('.constraint-v-btn').forEach(/** Apply btn.classList.toggle to this entry. */ btn => {
       btn.classList.toggle('active', btn.dataset.cv === c.vertical);
     });
   }
 
+  /** Bind constraint inputs. */
   function bindConstraintInputs() {
-    document.querySelectorAll('.constraint-h-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
+    document.querySelectorAll('.constraint-h-btn').forEach(/** Apply btn.addEventListener to this entry. */ btn => {
+      btn.addEventListener('click', /** Handle click for btn; run State.getElement and _updateEl. */ () => {
         const id = State.get('selectedElementId');
         if (!id) return;
         const el = State.getElement(id);
@@ -2366,8 +2352,8 @@ REWRITE RULES:
         _populateConstraints(State.getElement(id));
       });
     });
-    document.querySelectorAll('.constraint-v-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
+    document.querySelectorAll('.constraint-v-btn').forEach(/** Apply btn.addEventListener to this entry. */ btn => {
+      btn.addEventListener('click', /** Handle click for btn; run State.getElement and _updateEl. */ () => {
         const id = State.get('selectedElementId');
         if (!id) return;
         const el = State.getElement(id);
@@ -2380,7 +2366,10 @@ REWRITE RULES:
   }
 
   // ── Component panel ───────────────────────────
+  /** Compute populate component panel. */
   function _populateComponentPanel(el) {
+    const section=document.getElementById('prop-section-component');
+    if(section)section.dataset.wwGroup=(el.interactive||globalThis.ComponentPresets?.tableOwner(el))?'layout':'advanced';
     // Delegate to the Components module which owns all component UI
     if (window.Components && typeof Components.renderComponentPanel === 'function') {
       Components.renderComponentPanel(el);
@@ -2412,7 +2401,7 @@ REWRITE RULES:
       if (varHint) varHint.style.display = variants.length === 0 ? '' : 'none';
       if (varList) {
         varList.innerHTML = '';
-        variants.forEach(v => {
+        variants.forEach(/** Update row.style.cssText, nameInput.type, nameInput.value from variants. */ v => {
           const row = document.createElement('div');
           row.style.cssText = 'display:flex;align-items:center;gap:4px;';
 
@@ -2420,13 +2409,13 @@ REWRITE RULES:
           nameInput.type = 'text';
           nameInput.value = v.name;
           nameInput.style.cssText = 'flex:1;padding:3px 6px;font-size:11px;border:1px solid var(--border);border-radius:4px;background:var(--surface);color:var(--text-primary);outline:none;';
-          nameInput.addEventListener('blur', () => {
+          nameInput.addEventListener('blur', /** Handle blur for nameInput; run State.renameVariant and _populateComponentPanel. */ () => {
             if (nameInput.value.trim() && nameInput.value !== v.name) {
               State.renameVariant(el.id, v.id, nameInput.value.trim());
               _populateComponentPanel(State.getElement(el.id));
             }
           });
-          nameInput.addEventListener('keydown', e => { if (e.key === 'Enter') nameInput.blur(); });
+          nameInput.addEventListener('keydown', /** Handle keydown for nameInput; run nameInput.blur. */ e => { if (e.key === 'Enter') nameInput.blur(); });
 
           // Props count badge
           const badge = document.createElement('span');
@@ -2439,13 +2428,13 @@ REWRITE RULES:
           captureBtn.title = 'Capture current style into this variant';
           captureBtn.style.cssText = 'padding:2px 5px;font-size:10px;border:1px solid var(--border);border-radius:4px;background:none;color:var(--text-secondary);cursor:pointer;white-space:nowrap;';
           captureBtn.textContent = '↓ Capture';
-          captureBtn.addEventListener('click', () => {
+          captureBtn.addEventListener('click', /** Handle click for captureBtn; run State.getElement and State.updateVariant. */ () => {
             const CAPTURABLE = ['fill','fillType','gradient','opacity','borderColor','borderWidth',
               'borderRadius','shadow','shadows','textColor','fontFamily','fontSize','fontWeight',
               'lineHeight','letterSpacing','textAlign'];
             const current = State.getElement(el.id);
             const props = {};
-            CAPTURABLE.forEach(k => { if (current[k] !== undefined) props[k] = JSON.parse(JSON.stringify(current[k])); });
+            CAPTURABLE.forEach(/** Update props.k from CAPTURABLE. */ k => { if (current[k] !== undefined) props[k] = JSON.parse(JSON.stringify(current[k])); });
             State.updateVariant(el.id, v.id, props);
             _populateComponentPanel(State.getElement(el.id));
             if (typeof UI !== 'undefined') UI.showToast(`Captured into "${v.name}"`);
@@ -2456,7 +2445,7 @@ REWRITE RULES:
           delBtn.title = 'Delete variant';
           delBtn.style.cssText = 'width:20px;height:20px;display:flex;align-items:center;justify-content:center;border:none;background:none;color:var(--text-tertiary);cursor:pointer;border-radius:3px;flex-shrink:0;';
           delBtn.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
-          delBtn.addEventListener('click', () => {
+          delBtn.addEventListener('click', /** Handle click for delBtn; run State.deleteVariant and _populateComponentPanel. */ () => {
             State.deleteVariant(el.id, v.id);
             _populateComponentPanel(State.getElement(el.id));
             if (typeof UI !== 'undefined') UI.showToast('Variant deleted');
@@ -2499,19 +2488,19 @@ REWRITE RULES:
         const baseBtn = document.createElement('button');
         baseBtn.textContent = 'Base';
         baseBtn.style.cssText = `padding:3px 9px;font-size:11px;border-radius:4px;cursor:pointer;border:1px solid var(--border);background:${el._activeVariant == null ? 'var(--accent-dim)' : 'var(--surface)'};color:${el._activeVariant == null ? 'var(--accent)' : 'var(--text-primary)'};font-weight:${el._activeVariant == null ? '600' : '400'};`;
-        baseBtn.addEventListener('click', () => {
+        baseBtn.addEventListener('click', /** Handle click for baseBtn; run State.applyVariantToInstance and Canvas.renderAll. */ () => {
           State.applyVariantToInstance(el.id, null);
           if (window.Canvas) Canvas.renderAll();
           _populateComponentPanel(State.getElement(el.id));
         });
         instVarList.appendChild(baseBtn);
 
-        mainVariants.forEach(v => {
+        mainVariants.forEach(/** Update vBtn.textContent, vBtn.style.cssText from mainVariants. */ v => {
           const vBtn = document.createElement('button');
           vBtn.textContent = v.name;
           const isActive = el._activeVariant === v.id;
           vBtn.style.cssText = `padding:3px 9px;font-size:11px;border-radius:4px;cursor:pointer;border:1px solid var(--border);background:${isActive ? 'var(--accent-dim)' : 'var(--surface)'};color:${isActive ? 'var(--accent)' : 'var(--text-primary)'};font-weight:${isActive ? '600' : '400'};`;
-          vBtn.addEventListener('click', () => {
+          vBtn.addEventListener('click', /** Handle click for vBtn; run State.applyVariantToInstance and Canvas.renderAll. */ () => {
             State.applyVariantToInstance(el.id, v.id);
             if (window.Canvas) Canvas.renderAll();
             _populateComponentPanel(State.getElement(el.id));
@@ -2529,6 +2518,7 @@ REWRITE RULES:
     }
   }
 
+  /** Bind component panel. */
   function bindComponentPanel() {
     // All component panel bindings are now handled by components.js
     // via Components.renderComponentPanel() which injects fresh DOM + bindings
@@ -2538,7 +2528,7 @@ REWRITE RULES:
     const makeCompBtn = document.getElementById('btn-make-component');
     if (makeCompBtn && !makeCompBtn._compBound) {
       makeCompBtn._compBound = true;
-      makeCompBtn.addEventListener('click', () => {
+      makeCompBtn.addEventListener('click', /** Handle click for makeCompBtn; run State.getElement and Components.createInstance. */ () => {
         const id = State.get('selectedElementId');
         if (!id) return;
         const el = State.getElement(id);
@@ -2557,11 +2547,13 @@ REWRITE RULES:
   }
 
   // ── Border inputs ─────────────────────────────
+  /** Bind border inputs. */
   function bindBorderInputs() {
     const colorInput = document.getElementById('border-color-input');
     const widthInput = document.getElementById('border-width-input');
     const swatch     = document.getElementById('border-swatch');
 
+    /** Apply border. */
     function applyBorder() {
       const id = State.get('selectedElementId');
       if (!id) return;
@@ -2582,19 +2574,19 @@ REWRITE RULES:
     }
 
     if (swatch) {
-      swatch.addEventListener('click', function () {
+      swatch.addEventListener('click', /** Handle click for swatch; run State.getSelectedElement and ColorPicker.open. */ function () {
         const el = State.getSelectedElement();
         const initial = (el && el.borderColor && el.borderColor !== 'transparent') ? el.borderColor : '#E5E7EB';
         ColorPicker.open(
           this,
           initial,
-          hex => { // live preview
+          /** Complete ColorPicker.open; run swatch.style.setProperty and _updateEl. */ hex => { // live preview
             if (colorInput) colorInput.value = hex;
             swatch.style.setProperty('--swatch-color', hex);
             const id = State.get('selectedElementId');
             if (id) { _updateEl(id, { borderColor: hex }, true); if (window.Canvas) Canvas.renderElement(State.getElement(id)); }
           },
-          hex => { // commit
+          /** Complete ColorPicker.open; run _updateEl. */ hex => { // commit
             if (colorInput) colorInput.value = hex;
             const id = State.get('selectedElementId');
             if (id) _updateEl(id, { borderColor: hex });
@@ -2607,10 +2599,11 @@ REWRITE RULES:
   // ── Multi-shadow list ─────────────────────────
   // Use event delegation on #panel-properties so the listener survives
   // _initSectionToggles's cloneNode() replacing #btn-add-shadow's parent node.
+  /** Bind shadow inputs. */
   function bindShadowInputs() {
     const panel = document.getElementById('panel-properties');
     if (!panel) return;
-    panel.addEventListener('click', e => {
+    panel.addEventListener('click', /** Handle click for panel; run e.target.closest and State.getElement. */ e => {
       if (!e.target.closest('#btn-add-shadow')) return;
       const id = State.get('selectedElementId');
       if (!id) return;
@@ -2622,6 +2615,7 @@ REWRITE RULES:
     });
   }
 
+  /** Render shadow list. */
   function _renderShadowList(elementId) {
     const list = document.getElementById('shadow-list');
     if (!list) return;
@@ -2631,7 +2625,7 @@ REWRITE RULES:
     const shadows = el.shadows || [];
     list.innerHTML = '';
 
-    shadows.forEach((sh, idx) => {
+    shadows.forEach(/** Update row.style.cssText, topRow.style.cssText, enabledToggle.type from shadows. */ (sh, idx) => {
       const row = document.createElement('div');
       row.style.cssText = 'display:flex;flex-direction:column;gap:4px;padding:6px 0;border-bottom:0.5px solid var(--color-border-tertiary);';
 
@@ -2664,7 +2658,7 @@ REWRITE RULES:
       // Input row: X Y Blur Spread
       const inputRow = document.createElement('div');
       inputRow.style.cssText = 'display:grid;grid-template-columns:repeat(4,1fr);gap:4px;';
-      ['x','y','blur','spread'].forEach(f => {
+      ['x','y','blur','spread'].forEach(/** Update wrap.style.cssText, lbl.textContent, lbl.style.cssText from the current entry. */ f => {
         const wrap = document.createElement('div');
         wrap.style.cssText = 'display:flex;flex-direction:column;gap:2px;';
         const lbl = document.createElement('label');
@@ -2681,7 +2675,7 @@ REWRITE RULES:
       list.appendChild(row);
 
       // Events
-      enabledToggle.addEventListener('change', () => {
+      enabledToggle.addEventListener('change', /** Handle change for enabledToggle; run State.getElement and _updateEl. */ () => {
         const id = State.get('selectedElementId'); if (!id) return;
         const el2 = State.getElement(id); if (!el2) return;
         const s2 = [...(el2.shadows || [])];
@@ -2690,7 +2684,7 @@ REWRITE RULES:
         _renderShadowList(id);
       });
 
-      typeBtn.addEventListener('click', () => {
+      typeBtn.addEventListener('click', /** Handle click for typeBtn; run State.getElement and _updateEl. */ () => {
         const id = State.get('selectedElementId'); if (!id) return;
         const el2 = State.getElement(id); if (!el2) return;
         const s2 = [...(el2.shadows || [])];
@@ -2699,19 +2693,19 @@ REWRITE RULES:
         _renderShadowList(id);
       });
 
-      delBtn.addEventListener('click', () => {
+      delBtn.addEventListener('click', /** Handle click for delBtn; run State.getElement and filter. */ () => {
         const id = State.get('selectedElementId'); if (!id) return;
         const el2 = State.getElement(id); if (!el2) return;
-        const s2 = (el2.shadows || []).filter((_, i) => i !== idx);
+        const s2 = (el2.shadows || []).filter(/** Exclude matching i and idx. */ (_, i) => i !== idx);
         _updateEl(id, { shadows: s2 });
         _renderShadowList(id);
       });
 
-      colorSwatch.addEventListener('click', function() {
+      colorSwatch.addEventListener('click', /** Handle click for colorSwatch; run startsWith and ColorPicker.open. */ function() {
         const id = State.get('selectedElementId'); if (!id) return;
         const hexInit = (sh.color || '#000000').startsWith('#') ? sh.color : '#000000';
         ColorPicker.open(this, hexInit,
-          hex => {
+          /** Complete ColorPicker.open; run State.getElement and _updateEl. */ hex => {
             colorSwatch.style.background = hex;
             const el2 = State.getElement(id); if (!el2) return;
             const s2 = [...(el2.shadows || [])];
@@ -2719,7 +2713,7 @@ REWRITE RULES:
             _updateEl(id, { shadows: s2 }, true);
             Canvas.renderAll();
           },
-          hex => {
+          /** Complete ColorPicker.open; run State.getElement and _updateEl. */ hex => {
             const el2 = State.getElement(id); if (!el2) return;
             const s2 = [...(el2.shadows || [])];
             s2[idx] = { ...s2[idx], color: hex };
@@ -2728,19 +2722,19 @@ REWRITE RULES:
         );
       });
 
-      inputRow.querySelectorAll('input').forEach(inp => {
-        const applyNums = (silent) => {
+      inputRow.querySelectorAll('input').forEach(/** Apply inp.addEventListener to this entry. */ inp => {
+        const applyNums = /** Apply nums. */ (silent) => {
           const id = State.get('selectedElementId'); if (!id) return;
           const el2 = State.getElement(id); if (!el2) return;
           const s2 = [...(el2.shadows || [])];
           const patch = {};
-          inputRow.querySelectorAll('input').forEach(i => { patch[i.dataset.shadowField] = parseFloat(i.value) || 0; });
+          inputRow.querySelectorAll('input').forEach(/** Update patch from inputRow.querySelectorAll. */ i => { patch[i.dataset.shadowField] = parseFloat(i.value) || 0; });
           s2[idx] = { ...s2[idx], ...patch };
           if (silent) _updateEl(id, { shadows: s2 }, true);
           else _updateEl(id, { shadows: s2 });
         };
-        inp.addEventListener('input',  () => applyNums(true));
-        inp.addEventListener('change', () => applyNums(false));
+        inp.addEventListener('input',  /** Handle input for inp; run applyNums. */ () => applyNums(true));
+        inp.addEventListener('change', /** Handle change for inp; run applyNums. */ () => applyNums(false));
       });
     });
 
@@ -2751,6 +2745,7 @@ REWRITE RULES:
   }
 
   // ── Populate border + shadow from element ──────
+  /** Compute populate border shadow. */
   function _populateBorderShadow(el) {
     if (!el) return;
     const colorInput = document.getElementById('border-color-input');
@@ -2765,28 +2760,41 @@ REWRITE RULES:
   }
 
   // ── Text color + alignment ────────────────────
+  /** Bind text controls. */
   function bindTextControls() {
     // ── Text content textarea ──
     const textArea = document.getElementById('content-text-input');
     if (textArea) {
+      // Capture native text before the first live mutation, rather than after typing.
+      let contentGesture = null;
+      function commitContent() {
+        const id = State.get('selectedElementId');
+        if (!id) return;
+        if (contentGesture === id) {
+          State.runWithoutHistory(() => _applyPropChange(textArea, false));
+        } else {
+          const el = State.getElement(id);
+          const current = globalThis.CanvasFeatures?.resolveElement(el) || el;
+          if (current && current.text !== textArea.value) _applyPropChange(textArea, false);
+        }
+      }
       textArea.addEventListener('input', () => {
         const id = State.get('selectedElementId');
         if (!id) return;
-        _updateEl(id, { text: textArea.value }, true);
+        if (contentGesture !== id) {
+          State.pushHistory();
+          contentGesture = id;
+        }
+        State.runWithoutHistory(() => _applyPropChange(textArea, true));
       });
-      textArea.addEventListener('change', () => {
-        const id = State.get('selectedElementId');
-        if (id) _updateEl(id, { text: textArea.value });
-      });
-      textArea.addEventListener('blur', () => {
-        const id = State.get('selectedElementId');
-        if (id) _updateEl(id, { text: textArea.value });
-      });
+      textArea.addEventListener('change', commitContent);
+      textArea.addEventListener('blur', () => { commitContent(); contentGesture = null; });
     }
 
     const colorInput = document.getElementById('text-color-input');
     const colorSwatch = document.getElementById('text-color-swatch');
 
+    /** Apply text color. */
     function applyTextColor(hex) {
       if (!hex) return;
       if (colorSwatch) colorSwatch.style.setProperty('--swatch-color', hex);
@@ -2797,28 +2805,28 @@ REWRITE RULES:
     }
 
     if (colorInput) {
-      colorInput.addEventListener('input',  () => {
+      colorInput.addEventListener('input',  /** Handle input for colorInput; run _updateEl and colorSwatch.style.setProperty. */ () => {
         const id = State.get('selectedElementId');
         if (id) { _updateEl(id, { textColor: colorInput.value }, true); }
         if (colorSwatch) colorSwatch.style.setProperty('--swatch-color', colorInput.value);
       });
-      colorInput.addEventListener('change', () => applyTextColor(colorInput.value));
-      colorInput.addEventListener('blur',   () => applyTextColor(colorInput.value));
+      colorInput.addEventListener('change', /** Handle change for colorInput; run applyTextColor. */ () => applyTextColor(colorInput.value));
+      colorInput.addEventListener('blur',   /** Handle blur for colorInput; run applyTextColor. */ () => applyTextColor(colorInput.value));
     }
 
     if (colorSwatch) {
-      colorSwatch.addEventListener('click', function () {
+      colorSwatch.addEventListener('click', /** Handle click for colorSwatch; run State.getSelectedElement and ColorPicker.open. */ function () {
         const el = State.getSelectedElement();
         ColorPicker.open(
           this,
           (el && el.textColor) ? el.textColor : '#111827',
-          hex => { // live preview
+          /** Complete ColorPicker.open; run colorSwatch.style.setProperty and _updateEl. */ hex => { // live preview
             colorSwatch.style.setProperty('--swatch-color', hex);
             if (colorInput) colorInput.value = hex;
             const id = State.get('selectedElementId');
             if (id) _updateEl(id, { textColor: hex }, true);
           },
-          hex => applyTextColor(hex) // commit
+          /** Complete ColorPicker.open; apply text color. */ hex => applyTextColor(hex) // commit
         );
       });
     }
@@ -2826,11 +2834,11 @@ REWRITE RULES:
     // Text alignment buttons
     const alignGroup = document.getElementById('text-align-group');
     if (alignGroup) {
-      alignGroup.addEventListener('click', function (e) {
+      alignGroup.addEventListener('click', /** Handle click for alignGroup; run e.target.closest and alignGroup.querySelectorAll. */ function (e) {
         const btn = e.target.closest('.align-btn');
         if (!btn) return;
         const align = btn.dataset.align;
-        alignGroup.querySelectorAll('.align-btn').forEach(b => b.classList.remove('active'));
+        alignGroup.querySelectorAll('.align-btn').forEach(/** Apply b.classList.remove to this entry. */ b => b.classList.remove('active'));
         btn.classList.add('active');
         const id = State.get('selectedElementId');
         if (id) _updateEl(id, { textAlign: align });
@@ -2840,10 +2848,10 @@ REWRITE RULES:
     // Vertical alignment buttons
     const valignGroup = document.getElementById('text-valign-group');
     if (valignGroup) {
-      valignGroup.addEventListener('click', function (e) {
+      valignGroup.addEventListener('click', /** Handle click for valignGroup; run e.target.closest and valignGroup.querySelectorAll. */ function (e) {
         const btn = e.target.closest('.align-btn');
         if (!btn || !btn.dataset.valign) return;
-        valignGroup.querySelectorAll('.align-btn').forEach(b => b.classList.remove('active'));
+        valignGroup.querySelectorAll('.align-btn').forEach(/** Apply b.classList.remove to this entry. */ b => b.classList.remove('active'));
         btn.classList.add('active');
         const id = State.get('selectedElementId');
         if (id) _updateEl(id, { verticalAlign: btn.dataset.valign });
@@ -2851,10 +2859,10 @@ REWRITE RULES:
     }
 
     // Italic / Underline / Strikethrough toggle buttons
-    ['typo-italic', 'typo-underline', 'typo-strike'].forEach(btnId => {
+    ['typo-italic', 'typo-underline', 'typo-strike'].forEach(/** Apply document.getElementById and btn.addEventListener to this entry. */ btnId => {
       const btn = document.getElementById(btnId);
       if (!btn) return;
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', /** Handle click for btn; run State.getElement and btn.classList.toggle. */ () => {
         const id = State.get('selectedElementId');
         if (!id) return;
         const el = State.getElement(id);
@@ -2870,7 +2878,7 @@ REWRITE RULES:
     // Text transform select
     const ttSel = document.getElementById('typo-transform');
     if (ttSel) {
-      ttSel.addEventListener('change', () => {
+      ttSel.addEventListener('change', /** Handle change for ttSel; run _updateEl. */ () => {
         const id = State.get('selectedElementId');
         if (id) _updateEl(id, { textTransform: ttSel.value });
       });
@@ -2879,11 +2887,12 @@ REWRITE RULES:
     // Text style quick-open button
     const tsOpenBtn = document.getElementById('ts-open-panel-btn');
     if (tsOpenBtn) {
-      tsOpenBtn.addEventListener('click', () => setPanelTab('textstyles'));
+      tsOpenBtn.addEventListener('click', /** Handle click for tsOpenBtn; run setPanelTab. */ () => setPanelTab('textstyles'));
     }
   }
 
   // ── Populate text color + align from element ──
+  /** Compute populate text controls. */
   function _populateTextControls(el) {
     if (!el) return;
 
@@ -2902,7 +2911,7 @@ REWRITE RULES:
     const alignGroup = document.getElementById('text-align-group');
     if (alignGroup) {
       const align = el.textAlign || 'left';
-      alignGroup.querySelectorAll('.align-btn').forEach(b => {
+      alignGroup.querySelectorAll('.align-btn').forEach(/** Apply b.classList.toggle to this entry. */ b => {
         b.classList.toggle('active', b.dataset.align === align);
       });
     }
@@ -2911,16 +2920,17 @@ REWRITE RULES:
     const valignGroup = document.getElementById('text-valign-group');
     if (valignGroup) {
       const valign = el.verticalAlign || 'center';
-      valignGroup.querySelectorAll('.align-btn').forEach(b => {
+      valignGroup.querySelectorAll('.align-btn').forEach(/** Apply b.classList.toggle to this entry. */ b => {
         b.classList.toggle('active', b.dataset.valign === valign);
       });
     }
   }
 
   // ── Toggle buttons ────────────────────────────
+  /** Bind toggle buttons. */
   function bindToggleButtons() {
-    document.querySelectorAll('.toggle-btn[data-toggle]').forEach(btn => {
-      btn.addEventListener('click', function () {
+    document.querySelectorAll('.toggle-btn[data-toggle]').forEach(/** Apply btn.addEventListener to this entry. */ btn => {
+      btn.addEventListener('click', /** Handle click for btn; run this.classList.contains and this.classList.toggle. */ function () {
         const on  = this.classList.contains('active');
         this.classList.toggle('active', !on);
         this.setAttribute('aria-checked', String(!on));
@@ -2936,12 +2946,14 @@ REWRITE RULES:
   }
 
   // ── Spine (cross-tool frequent colors / fonts) ──
+  /** Compute spine ensure init. */
   function _spineEnsureInit() {
     if (typeof moreSpine !== 'undefined' && moreSpine.init) {
       moreSpine.init({ tool: 'design' });
     }
   }
 
+  /** Compute spine record color. */
   function _spineRecordColor(hex) {
     if (!hex || hex === 'transparent') return;
     _spineEnsureInit();
@@ -2950,6 +2962,7 @@ REWRITE RULES:
     }
   }
 
+  /** Compute spine record font. */
   function _spineRecordFont(stack) {
     if (!stack) return;
     _spineEnsureInit();
@@ -2958,6 +2971,7 @@ REWRITE RULES:
     }
   }
 
+  /** Compute spine mount colors. */
   function _spineMountColors(hostEl, onPick, opts) {
     if (!hostEl) return;
     _spineEnsureInit();
@@ -2971,7 +2985,7 @@ REWRITE RULES:
   // Replaces hidden <input type="color"> across all swatches.
   // Usage: ColorPicker.open(anchorEl, initialHex, onChangeFn, onCommitFn)
 
-  const ColorPicker = (function () {
+  const ColorPicker = (/** Initialize the panel module in its private scope. */ function () {
     let _popup    = null;
     let _onChange = null;
     let _onCommit = null;
@@ -2980,9 +2994,10 @@ REWRITE RULES:
     let _h = 0, _s = 1, _b = 1; // current HSB
     let _a = 1; // opacity
 
+    /** Compute hex to hsb. Returns an object containing h, s, b. */
     function _hexToHsb(hex) {
       hex = hex.replace('#', '');
-      if (hex.length === 3) hex = hex.split('').map(c => c + c).join('');
+      if (hex.length === 3) hex = hex.split('').map(/** Combine c and c. */ c => c + c).join('');
       const r = parseInt(hex.slice(0,2),16)/255;
       const g = parseInt(hex.slice(2,4),16)/255;
       const b = parseInt(hex.slice(4,6),16)/255;
@@ -2996,6 +3011,7 @@ REWRITE RULES:
       return { h: h * 360, s: max === 0 ? 0 : d / max, b: max };
     }
 
+    /** Compute hsb to hex. */
     function _hsbToHex(h, s, b) {
       h = h / 360;
       const i = Math.floor(h * 6);
@@ -3007,11 +3023,13 @@ REWRITE RULES:
         case 2: r=p; g=b; bv=t; break; case 3: r=p; g=q; bv=b; break;
         case 4: r=t; g=p; bv=b; break; default: r=b; g=p; bv=q;
       }
-      return '#' + [r,g,bv].map(v => Math.round(v*255).toString(16).padStart(2,'0')).join('');
+      return '#' + [r,g,bv].map(/** Compute pad start. */ v => Math.round(v*255).toString(16).padStart(2,'0')).join('');
     }
 
+    /** Clamp v and lo and hi. Returns the result of Math.max. */
     function _clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
 
+    /** Build popup. Returns div. */
     function _buildPopup() {
       const div = document.createElement('div');
       div.id = 'more-color-picker';
@@ -3047,7 +3065,7 @@ REWRITE RULES:
         </div>
         <div class="cp-quick-row" id="cp-quick-row">
           ${['#111827','#6B7280','#ffffff','#1A56DB','#0EA5E9','#000000','#000000',
-             '#EF4444','#F59E0B','#10B981','#F97316','#8B5CF6','transparent'].map(c =>
+             '#EF4444','#F59E0B','#10B981','#F97316','#8B5CF6','transparent'].map(/** Build the formatted text. */ c =>
             `<button class="cp-quick" style="background:${c === 'transparent' ? 'linear-gradient(135deg,#fff 45%,#f00 45%,#f00 55%,#fff 55%)' : c};" data-hex="${c}" title="${c}"></button>`
           ).join('')}
         </div>
@@ -3140,6 +3158,7 @@ REWRITE RULES:
       return div;
     }
 
+    /** Render the supplied value. */
     function _render() {
       if (!_popup) return;
       const hex = _hsbToHex(_h, _s, _b);
@@ -3179,12 +3198,13 @@ REWRITE RULES:
     let _emitRafId = null;
     let _pendingCommit = false;
 
+    /** Emit commit. */
     function _emit(commit) {
       // Always flag a commit so mouseup doesn't get lost if a rAF is pending
       if (commit) _pendingCommit = true;
 
       if (_emitRafId) return; // already scheduled this frame
-      _emitRafId = requestAnimationFrame(() => {
+      _emitRafId = requestAnimationFrame(/** Defer _hsbToHex and _onChange until this scheduled callback. */ () => {
         _emitRafId = null;
         const hex = _hsbToHex(_h, _s, _b);
         if (_onChange) _onChange(hex);
@@ -3196,7 +3216,9 @@ REWRITE RULES:
       });
     }
 
+    /** Bind sb. */
     function _bindSB(sbEl) {
+      /** Handle move. */
       function onMove(e) {
         if (!_isDraggingSB) return;
         const rect = sbEl.getBoundingClientRect();
@@ -3204,59 +3226,62 @@ REWRITE RULES:
         _b = _clamp(1 - (e.clientY - rect.top)  / rect.height, 0, 1);
         _render(); _emit(false);
       }
-      sbEl.addEventListener('mousedown', e => {
+      sbEl.addEventListener('mousedown', /** Handle mousedown for sbEl; run onMove and e.preventDefault. */ e => {
         _isDraggingSB = true; onMove(e); e.preventDefault();
       });
       document.addEventListener('mousemove', onMove);
-      document.addEventListener('mouseup', () => {
+      document.addEventListener('mouseup', /** Handle mouseup for document; run _emit. */ () => {
         if (_isDraggingSB) { _isDraggingSB = false; _emit(true); }
       });
     }
 
+    /** Bind hue. */
     function _bindHue(hueEl) {
+      /** Handle move. */
       function onMove(e) {
         if (!_isDraggingHue) return;
         const rect = hueEl.getBoundingClientRect();
         _h = _clamp((e.clientX - rect.left) / rect.width, 0, 1) * 360;
         _render(); _emit(false);
       }
-      hueEl.addEventListener('mousedown', e => {
+      hueEl.addEventListener('mousedown', /** Handle mousedown for hueEl; run onMove and e.preventDefault. */ e => {
         _isDraggingHue = true; onMove(e); e.preventDefault();
       });
       document.addEventListener('mousemove', onMove);
-      document.addEventListener('mouseup', () => {
+      document.addEventListener('mouseup', /** Handle mouseup for document; run _emit. */ () => {
         if (_isDraggingHue) { _isDraggingHue = false; _emit(true); }
       });
     }
 
+    /** Bind inputs. */
     function _bindInputs() {
       const hexIn = _popup.querySelector('#cp-hex-in');
-      hexIn.addEventListener('input', function () {
+      hexIn.addEventListener('input', /** Handle input for hexIn; run test and _hexToHsb. */ function () {
         const v = this.value.trim();
         if (/^#[0-9a-fA-F]{6}$/.test(v)) {
           const hsb = _hexToHsb(v); _h = hsb.h; _s = hsb.s; _b = hsb.b;
           _render(); _emit(false);
         }
       });
-      hexIn.addEventListener('blur', () => _emit(true));
-      hexIn.addEventListener('keydown', e => { if (e.key === 'Enter') { _emit(true); close(); } });
+      hexIn.addEventListener('blur', /** Handle blur for hexIn; run _emit. */ () => _emit(true));
+      hexIn.addEventListener('keydown', /** Handle keydown for hexIn; run _emit and close. */ e => { if (e.key === 'Enter') { _emit(true); close(); } });
 
-      ['r','g','b'].forEach(ch => {
+      ['r','g','b'].forEach(/** Apply _popup.querySelector and inp.addEventListener to this entry. */ ch => {
         const inp = _popup.querySelector(`#cp-${ch}-in`);
-        inp.addEventListener('input', function () {
+        inp.addEventListener('input', /** Handle input for inp; run parseInt and _popup.querySelector. */ function () {
           const ri = parseInt(_popup.querySelector('#cp-r-in').value) || 0;
           const gi = parseInt(_popup.querySelector('#cp-g-in').value) || 0;
           const bi = parseInt(_popup.querySelector('#cp-b-in').value) || 0;
-          const hex = '#' + [ri,gi,bi].map(v => _clamp(v,0,255).toString(16).padStart(2,'0')).join('');
+          const hex = '#' + [ri,gi,bi].map(/** Compute pad start. */ v => _clamp(v,0,255).toString(16).padStart(2,'0')).join('');
           const hsb = _hexToHsb(hex); _h = hsb.h; _s = hsb.s; _b = hsb.b;
           _render(); _emit(false);
         });
-        inp.addEventListener('blur', () => _emit(true));
+        inp.addEventListener('blur', /** Handle blur for inp; run _emit. */ () => _emit(true));
       });
 
       // Quick swatches
-      _popup.querySelectorAll('.cp-quick').forEach(btn => {
-        btn.addEventListener('click', () => {
+      _popup.querySelectorAll('.cp-quick').forEach(/** Apply btn.addEventListener to this entry. */ btn => {
+        btn.addEventListener('click', /** Handle click for btn; run _onChange and _onCommit. */ () => {
           const hex = btn.dataset.hex;
           if (hex === 'transparent') {
             if (_onChange) _onChange('transparent');
@@ -3270,6 +3295,7 @@ REWRITE RULES:
       });
     }
 
+    /** Mount spine frequent. */
     function _mountSpineFrequent() {
       if (!_popup || typeof moreSpine === 'undefined' || !moreSpine.mountFrequentColors) return;
       let host = _popup.querySelector('#cp-spine-frequent');
@@ -3281,7 +3307,7 @@ REWRITE RULES:
         if (quick && quick.parentNode) quick.parentNode.insertBefore(host, quick.nextSibling);
         else _popup.appendChild(host);
       }
-      moreSpine.mountFrequentColors(host, function (hex) {
+      moreSpine.mountFrequentColors(host, /** Complete moreSpine.mountFrequentColors; run _onChange and _onCommit. */ function (hex) {
         if (!hex || hex === 'transparent') {
           if (_onChange) _onChange('transparent');
           if (_onCommit) _onCommit('transparent');
@@ -3295,6 +3321,7 @@ REWRITE RULES:
       }, { label: 'Often used', limit: 10, margin: '0' });
     }
 
+    /** Open anchor el and initial hex and on change fn and on commit fn. */
     function open(anchorEl, initialHex, onChangeFn, onCommitFn) {
       close(); // close any existing
       if (typeof _spineEnsureInit === 'function') _spineEnsureInit();
@@ -3324,11 +3351,12 @@ REWRITE RULES:
       _popup.style.top  = top  + 'px';
 
       // Close on outside click (next tick so this click doesn't immediately close)
-      setTimeout(() => {
+      setTimeout(/** Defer document.addEventListener until this scheduled callback. */ () => {
         document.addEventListener('mousedown', _outsideClose);
       }, 0);
     }
 
+    /** Compute outside close. */
     function _outsideClose(e) {
       if (_popup && !_popup.contains(e.target)) {
         _emit(true);
@@ -3336,6 +3364,7 @@ REWRITE RULES:
       }
     }
 
+    /** Close the supplied value. */
     function close() {
       if (_popup) { _popup.remove(); _popup = null; }
       document.removeEventListener('mousedown', _outsideClose);
@@ -3346,6 +3375,7 @@ REWRITE RULES:
   })();
 
   // ── Gradient fills ────────────────────────────────────────────────────────
+  /** Compute inject gradient ui. */
   function _injectGradientUI() {
     if (document.getElementById('gradient-panel')) return;
     const fillSection = document.getElementById('prop-section-fill');
@@ -3392,6 +3422,7 @@ REWRITE RULES:
     }
   }
 
+  /** Compute populate gradient. */
   function _populateGradient(el) {
     _injectGradientUI();
     const panel = document.getElementById('gradient-panel');
@@ -3405,7 +3436,7 @@ REWRITE RULES:
         : (el.gradient || _gradientFromSolid(el, null));
     }
 
-    panel.querySelectorAll('.fill-type-btn').forEach(btn =>
+    panel.querySelectorAll('.fill-type-btn').forEach(/** Apply btn.classList.toggle to this entry. */ btn =>
       btn.classList.toggle('active', btn.dataset.fillType === fillType));
 
     const controls = document.getElementById('gradient-controls');
@@ -3422,11 +3453,12 @@ REWRITE RULES:
     _updateGradientPreview(fillType, grad);
   }
 
+  /** Render gradient stops. */
   function _renderGradientStops(stops) {
     const container = document.getElementById('gradient-stops');
     if (!container) return;
     container.innerHTML = '';
-    stops.forEach((stop, idx) => {
+    stops.forEach(/** Update row.className, row.innerHTML from stops. */ (stop, idx) => {
       const row = document.createElement('div');
       row.className = 'gradient-stop-row';
       row.innerHTML = `
@@ -3439,15 +3471,17 @@ REWRITE RULES:
     });
   }
 
+  /** Update gradient preview. */
   function _updateGradientPreview(fillType, grad) {
     const preview = document.getElementById('gradient-preview');
     if (!preview) return;
-    const stops = (grad.stops || []).map(s => `${s.color} ${s.position}%`).join(', ');
+    const stops = (grad.stops || []).map(/** Build the formatted text. */ s => `${s.color} ${s.position}%`).join(', ');
     if (fillType === 'linear')      preview.style.background = `linear-gradient(${grad.angle ?? 90}deg, ${stops})`;
     else if (fillType === 'radial') preview.style.background = `radial-gradient(circle at center, ${stops})`;
     else                            preview.style.background = 'transparent';
   }
 
+  /** Compute solid fill hex. */
   function _solidFillHex(el) {
     const raw = (el && el.fill) || '#111827';
     if (raw === 'transparent') return '#111827';
@@ -3476,16 +3510,18 @@ REWRITE RULES:
     };
   }
 
+  /** Compute lighten hex. */
   function _lightenHex(hex, amount) {
     const h = String(hex || '#111827').replace('#', '');
     if (h.length !== 6) return '#ffffff';
-    const nums = [0, 2, 4].map(function (i) {
+    const nums = [0, 2, 4].map(/** Compute min. */ function (i) {
       const n = parseInt(h.slice(i, i + 2), 16);
       return Math.min(255, Math.round(n + (255 - n) * amount));
     });
-    return '#' + nums.map(function (n) { return n.toString(16).padStart(2, '0'); }).join('');
+    return '#' + nums.map(/** Compute pad start. */ function (n) { return n.toString(16).padStart(2, '0'); }).join('');
   }
 
+  /** Check whether default stock gradient. */
   function _isDefaultStockGradient(grad) {
     if (!grad || !grad.stops || grad.stops.length < 2) return true;
     const a = grad.stops[0] && grad.stops[0].color;
@@ -3493,9 +3529,10 @@ REWRITE RULES:
     return a === '#000000' && b === '#1A56DB';
   }
 
+  /** Bind gradient controls. */
   function bindGradientControls() {
     // Fill-type toggle
-    document.addEventListener('click', function (e) {
+    document.addEventListener('click', /** Handle click for document; run e.target.closest and State.getElement. */ function (e) {
       const btn = e.target.closest('.fill-type-btn');
       if (!btn) return;
       const fillType = btn.dataset.fillType;
@@ -3503,7 +3540,7 @@ REWRITE RULES:
       if (!id) return;
       const el = State.getElement(id);
       if (!el) return;
-      document.querySelectorAll('.fill-type-btn').forEach(b => b.classList.toggle('active', b.dataset.fillType === fillType));
+      document.querySelectorAll('.fill-type-btn').forEach(/** Apply b.classList.toggle to this entry. */ b => b.classList.toggle('active', b.dataset.fillType === fillType));
       const patch = { fillType };
       if (fillType === 'linear' || fillType === 'radial') {
         // Seed from solid fill so we don't jump to the stock black→deep-blue gradient
@@ -3516,7 +3553,7 @@ REWRITE RULES:
     });
 
     // Angle slider
-    document.addEventListener('input', function (e) {
+    document.addEventListener('input', /** Handle input for document; run parseInt and document.getElementById. */ function (e) {
       if (e.target.id !== 'gradient-angle') return;
       const val = parseInt(e.target.value);
       const label = document.getElementById('gradient-angle-label');
@@ -3529,7 +3566,7 @@ REWRITE RULES:
       Canvas.renderAll();
       _updateGradientPreview(el.fillType, grad);
     });
-    document.addEventListener('change', function (e) {
+    document.addEventListener('change', /** Handle change for document; run State.getElement and _updateEl. */ function (e) {
       if (e.target.id !== 'gradient-angle') return;
       const id = State.get('selectedElementId');
       const el = id && State.getElement(id);
@@ -3537,7 +3574,7 @@ REWRITE RULES:
     });
 
     // Stop position
-    document.addEventListener('change', function (e) {
+    document.addEventListener('change', /** Handle change for document; run e.target.classList.contains and parseInt. */ function (e) {
       if (!e.target.classList.contains('gradient-stop-pos')) return;
       const idx = parseInt(e.target.dataset.idx);
       const id  = State.get('selectedElementId');
@@ -3550,21 +3587,21 @@ REWRITE RULES:
     });
 
     // Stop delete
-    document.addEventListener('click', function (e) {
+    document.addEventListener('click', /** Handle click for document; run e.target.closest and parseInt. */ function (e) {
       const del = e.target.closest('.gradient-stop-del');
       if (!del) return;
       const idx = parseInt(del.dataset.idx);
       const id  = State.get('selectedElementId');
       const el  = id && State.getElement(id);
       if (!el?.gradient) return;
-      const stops = el.gradient.stops.filter((_, i) => i !== idx);
+      const stops = el.gradient.stops.filter(/** Exclude matching i and idx. */ (_, i) => i !== idx);
       if (stops.length < 2) { UI.showToast('Need at least 2 stops'); return; }
       _updateEl(id, { gradient: { ...el.gradient, stops } });
       _populateGradient({ ...el, gradient: { ...el.gradient, stops } });
     });
 
     // Stop swatch colour picker
-    document.addEventListener('click', function (e) {
+    document.addEventListener('click', /** Handle click for document; run e.target.closest and e.preventDefault. */ function (e) {
       const swatch = e.target.closest('.gradient-stop-swatch');
       if (!swatch) return;
       e.preventDefault();
@@ -3582,7 +3619,7 @@ REWRITE RULES:
       ColorPicker.open(
         swatch,
         (grad.stops[idx] && grad.stops[idx].color) || '#000000',
-        hex => {
+        /** Complete ColorPicker.open; run State.getElement and State.updateElementSilent. */ hex => {
           const cur = State.getElement(id);
           if (!cur) return;
           const base = cur.gradient || grad;
@@ -3594,7 +3631,7 @@ REWRITE RULES:
           Canvas.renderAll();
           _updateGradientPreview(cur.fillType || 'linear', next);
         },
-        hex => {
+        /** Complete ColorPicker.open; run State.getElement and _updateEl. */ hex => {
           const cur = State.getElement(id);
           if (!cur) return;
           const base = cur.gradient || grad;
@@ -3610,7 +3647,7 @@ REWRITE RULES:
     });
 
     // Add stop
-    document.addEventListener('click', function (e) {
+    document.addEventListener('click', /** Handle click for document; run State.getElement and UI.showToast. */ function (e) {
       if (e.target.id !== 'gradient-add-stop') return;
       const id = State.get('selectedElementId');
       const el = id && State.getElement(id);
@@ -3629,6 +3666,7 @@ REWRITE RULES:
   // ── Token fill helpers ───────────────────────
   // Resolve a fill value that might be a CSS var token name (e.g. '--color-accent')
   // to a displayable hex by reading computed style from the document root.
+  /** Resolve token fill. Returns fill. */
   function _resolveTokenFill(fill) {
     if (!fill) return '#ffffff';
     if (fill.startsWith('--')) {
@@ -3639,11 +3677,13 @@ REWRITE RULES:
     return fill;
   }
 
+  /** Check whether token fill. */
   function _isTokenFill(fill) {
     return typeof fill === 'string' && fill.startsWith('--');
   }
 
   // Sync swatch + input to correctly display token or raw hex
+  /** Synchronize fill ui. Accesses filesystem data. */
   function _syncFillUI(fill) {
     const fs = document.getElementById('fill-swatch');
     const fi = document.getElementById('fill-hex-input');
@@ -3666,6 +3706,7 @@ REWRITE RULES:
   }
 
   // Open a compact token picker dropdown anchored to the button
+  /** Open token picker. */
   function _openTokenPicker(anchorEl) {
     document.getElementById('fill-token-dropdown')?.remove();
     const tokens = State.get('tokens');
@@ -3688,7 +3729,7 @@ REWRITE RULES:
     const unlinkRow = document.createElement('div');
     unlinkRow.style.cssText = 'padding:6px 12px;font-size:12px;color:var(--color-text-secondary);cursor:pointer;display:flex;align-items:center;gap:8px;border-bottom:0.5px solid var(--color-border);';
     unlinkRow.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18.84 12.25l1.72-1.71h-.02a5.004 5.004 0 0 0-.12-7.07 5.006 5.006 0 0 0-6.95 0l-1.72 1.72"/><path d="M5.17 11.75l-1.71 1.71a5.004 5.004 0 0 0 .12 7.07 5.006 5.006 0 0 0 6.95 0l1.71-1.71"/><line x1="8" y1="2" x2="8" y2="5"/><line x1="2" y1="8" x2="5" y2="8"/><line x1="16" y1="19" x2="16" y2="22"/><line x1="19" y1="16" x2="22" y2="16"/></svg>Unlink token';
-    unlinkRow.addEventListener('click', () => {
+    unlinkRow.addEventListener('click', /** Handle click for unlinkRow; run dropdown.remove and State.getElement. */ () => {
       dropdown.remove();
       const id = State.get('selectedElementId');
       const el = id && State.getElement(id);
@@ -3698,7 +3739,7 @@ REWRITE RULES:
     });
     dropdown.appendChild(unlinkRow);
 
-    Object.entries(colors).forEach(([name, value]) => {
+    Object.entries(colors).forEach(/** Update row.style.cssText, row.innerHTML from Object.entries. */ ([name, value]) => {
       const row = document.createElement('div');
       row.style.cssText = 'padding:6px 12px;font-size:12px;cursor:pointer;display:flex;align-items:center;gap:8px;';
       row.innerHTML = `
@@ -3706,9 +3747,9 @@ REWRITE RULES:
         <span style="flex:1;color:var(--color-text-primary);font-weight:500;">${_escapeHtml(name)}</span>
         <span style="color:var(--color-text-secondary);font-size:11px;">${_escapeHtml(value)}</span>
       `;
-      row.addEventListener('mouseenter', () => row.style.background = 'var(--color-bg-hover,#f3f4f6)');
-      row.addEventListener('mouseleave', () => row.style.background = '');
-      row.addEventListener('click', () => {
+      row.addEventListener('mouseenter', /** Handle mouseenter for row; update row.style.background. */ () => row.style.background = 'var(--color-bg-hover,#f3f4f6)');
+      row.addEventListener('mouseleave', /** Handle mouseleave for row; update row.style.background. */ () => row.style.background = '');
+      row.addEventListener('click', /** Handle click for row; run dropdown.remove and _applyFill. */ () => {
         dropdown.remove();
         _applyFill(name); // store the token name as the fill
       });
@@ -3721,14 +3762,15 @@ REWRITE RULES:
     dropdown.style.left = Math.min(rect.left, window.innerWidth - 220) + 'px';
     dropdown.style.top  = (rect.bottom + 4) + 'px';
 
-    const close = e => { if (!dropdown.contains(e.target) && e.target !== anchorEl) { dropdown.remove(); document.removeEventListener('mousedown', close, true); } };
-    setTimeout(() => document.addEventListener('mousedown', close, true), 0);
+    const close = /** Close e. */ e => { if (!dropdown.contains(e.target) && e.target !== anchorEl) { dropdown.remove(); document.removeEventListener('mousedown', close, true); } };
+    setTimeout(/** Defer document.addEventListener until this scheduled callback. */ () => document.addEventListener('mousedown', close, true), 0);
   }
 
+  /** Bind color swatches. */
   function bindColorSwatches() {
-    document.querySelectorAll('.palette-swatch').forEach(swatch => {
-      swatch.addEventListener('click', function () {
-        document.querySelectorAll('.palette-swatch').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.palette-swatch').forEach(/** Apply swatch.addEventListener to this entry. */ swatch => {
+      swatch.addEventListener('click', /** Handle click for swatch; run document.querySelectorAll and this.classList.add. */ function () {
+        document.querySelectorAll('.palette-swatch').forEach(/** Apply s.classList.remove to this entry. */ s => s.classList.remove('active'));
         this.classList.add('active');
         _applyFill(this.dataset.hex);
       });
@@ -3736,8 +3778,8 @@ REWRITE RULES:
 
     const fillHexInput = document.getElementById('fill-hex-input');
     if (fillHexInput) {
-      fillHexInput.addEventListener('input',  function () { _applyFill(this.value.trim()); });
-      fillHexInput.addEventListener('change', function () { _applyFill(this.value.trim()); });
+      fillHexInput.addEventListener('input',  /** Handle input for fillHexInput; run _applyFill. */ function () { _applyFill(this.value.trim()); });
+      fillHexInput.addEventListener('change', /** Handle change for fillHexInput; run _applyFill. */ function () { _applyFill(this.value.trim()); });
     }
 
     // Token bind button — injected next to the fill hex input
@@ -3753,15 +3795,15 @@ REWRITE RULES:
         'color:var(--color-text-secondary);transition:background 80ms,color 80ms',
       ].join(';');
       tb.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5.5 20.5"/><path d="M14 4l-4 4"/><path d="M4 14l4-4"/></svg>';
-      tb.addEventListener('click', () => _openTokenPicker(tb));
-      tb.addEventListener('mouseenter', () => { tb.style.background = 'var(--color-bg-hover,#f3f4f6)'; tb.style.color = 'var(--color-accent,#1A56DB)'; });
-      tb.addEventListener('mouseleave', () => { tb.style.background = ''; tb.style.color = 'var(--color-text-secondary)'; });
+      tb.addEventListener('click', /** Handle click for tb; run _openTokenPicker. */ () => _openTokenPicker(tb));
+      tb.addEventListener('mouseenter', /** Handle mouseenter for tb; update tb.style.background and tb.style.color. */ () => { tb.style.background = 'var(--color-bg-hover,#f3f4f6)'; tb.style.color = 'var(--color-accent,#1A56DB)'; });
+      tb.addEventListener('mouseleave', /** Handle mouseleave for tb; update tb.style.background and tb.style.color. */ () => { tb.style.background = ''; tb.style.color = 'var(--color-text-secondary)'; });
       fillRow.appendChild(tb);
     }
 
     const fillSwatch = document.getElementById('fill-swatch');
     if (fillSwatch) {
-      fillSwatch.addEventListener('click', function () {
+      fillSwatch.addEventListener('click', /** Handle click for fillSwatch; run State.getSelectedElement and _isTokenFill. */ function () {
         const current = State.getSelectedElement();
         // Don't open color picker if currently token-bound — use token picker instead
         if (current && _isTokenFill(current.fill)) { _openTokenPicker(document.getElementById('fill-token-btn') || this); return; }
@@ -3769,12 +3811,12 @@ REWRITE RULES:
         ColorPicker.open(
           this,
           initial,
-          hex => {
+          /** Complete ColorPicker.open; run _updateEl and _syncFillUI. */ hex => {
             const id = State.get('selectedElementId');
             if (id) _updateEl(id, { fill: hex }, true);
             _syncFillUI(hex);
           },
-          hex => _applyFill(hex)
+          /** Complete ColorPicker.open; apply fill. */ hex => _applyFill(hex)
         );
       });
     }
@@ -3784,15 +3826,16 @@ REWRITE RULES:
     _mountSpineFrequentFonts();
   }
 
+  /** Mount spine frequent colors. */
   function _mountSpineFrequentColors() {
     const fillSection = document.getElementById('prop-section-fill');
     if (fillSection) {
-      _spineMountColors(fillSection, function (hex) { _applyFill(hex); }, { label: 'Often used', limit: 10 });
+      _spineMountColors(fillSection, /** Complete _spineMountColors; run _applyFill. */ function (hex) { _applyFill(hex); }, { label: 'Often used', limit: 10 });
     }
     const borderSection = document.getElementById('prop-section-border')
       || document.getElementById('prop-section-stroke');
     if (borderSection) {
-      _spineMountColors(borderSection, function (hex) {
+      _spineMountColors(borderSection, /** Complete _spineMountColors; run document.getElementById and swatch.style.setProperty. */ function (hex) {
         const colorInput = document.getElementById('border-color-input');
         const swatch = document.getElementById('border-swatch');
         if (colorInput) colorInput.value = hex;
@@ -3811,7 +3854,7 @@ REWRITE RULES:
     if (textSection) {
       const textColorHost = document.getElementById('text-color-swatch')
         && document.getElementById('text-color-swatch').closest('.prop-field, .prop-row, .fill-row');
-      _spineMountColors(textColorHost || textSection, function (hex) {
+      _spineMountColors(textColorHost || textSection, /** Complete _spineMountColors; run document.getElementById and colorSwatch.style.setProperty. */ function (hex) {
         const colorInput = document.getElementById('text-color-input');
         const colorSwatch = document.getElementById('text-color-swatch');
         if (colorSwatch) colorSwatch.style.setProperty('--swatch-color', hex);
@@ -3823,6 +3866,7 @@ REWRITE RULES:
     }
   }
 
+  /** Mount spine frequent fonts. */
   function _mountSpineFrequentFonts() {
     _spineEnsureInit();
     if (typeof moreSpine === 'undefined' || !moreSpine.mountFrequentFonts) return;
@@ -3830,10 +3874,10 @@ REWRITE RULES:
     if (!typo) return;
     const fontField = typo.querySelector('[data-prop="fontFamily"]');
     const hostParent = (fontField && fontField.closest('.prop-field')) || typo;
-    moreSpine.mountFrequentFonts(hostParent, function (stack) {
+    moreSpine.mountFrequentFonts(hostParent, /** Complete moreSpine.mountFrequentFonts; run document.querySelector and document.createElement. */ function (stack) {
       const sel = document.querySelector('[data-prop="fontFamily"]');
       if (sel) {
-        let opt = Array.from(sel.options).find(function (o) { return o.value === stack; });
+        let opt = Array.from(sel.options).find(/** Match o.value to stack. */ function (o) { return o.value === stack; });
         if (!opt) {
           opt = document.createElement('option');
           opt.value = stack;
@@ -3846,6 +3890,7 @@ REWRITE RULES:
     }, { label: 'Often used', limit: 8, margin: '4px 0 0' });
   }
 
+  /** Apply fill. */
   function _applyFill(value) {
     if (!value) return;
     _syncFillUI(value);
@@ -3874,7 +3919,7 @@ REWRITE RULES:
       State.updateMainComponent(id, patch);
       if (window.Canvas) Canvas.renderAll();
     } else if (el.mainId) {
-      Object.keys(patch).forEach(function (k) { State.setInstanceOverride(id, k, patch[k]); });
+      Object.keys(patch).forEach(/** Apply State.setInstanceOverride to this entry. */ function (k) { State.setInstanceOverride(id, k, patch[k]); });
       if (window.Canvas) Canvas.renderAll();
       _populateComponentPanel(State.getElement(id));
     } else {
@@ -3888,11 +3933,13 @@ REWRITE RULES:
   }
 
   // ── Layers panel (see panel-layers.js) ──
+  /** Compute rebuild layers. */
   function rebuildLayers() {
     if (typeof PanelLayers !== 'undefined') PanelLayers.rebuildLayers();
   }
 
 
+  /** Escape html. Returns the transformed text. */
   function _escapeHtml(str) {
     return String(str)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;')
@@ -3900,12 +3947,14 @@ REWRITE RULES:
   }
 
   // ── Component cards ───────────────────────────
+  /** Bind component cards. */
   function bindComponentCards() {
     // Delegated to Components.renderComponentsSidebar() in components.js
     if (window.Components) Components.renderComponentsSidebar();
   }
 
   // ── Component search ──────────────────────────
+  /** Bind component search. */
   function bindComponentSearch() {
     // Search binding is owned by Components.renderComponentsSidebar()
   }
@@ -3914,6 +3963,7 @@ REWRITE RULES:
   // Injected into the canvas toolbar area above the canvas.
   // Shows align + distribute buttons. Disabled state when nothing selected.
 
+  /** Compute inject align toolbar. */
   function _injectAlignToolbar() {
     // Don't double-inject
     if (document.getElementById('align-toolbar')) return;
@@ -3987,6 +4037,8 @@ REWRITE RULES:
       </div>
     `;
 
+    toolbar.insertAdjacentHTML('beforeend','<div class="align-sep"></div><button type="button" class="align-btn" data-create-stack="1" title="Create stack (Shift+A)" aria-label="Create stack"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor"><rect x="1" y="1" width="12" height="12" rx="2"/><path d="M4 5h6M4 9h6"/></svg></button>');
+
     // Inject into the left tools group so it sits with zoom/grid/snap controls
     const toolsLeft = document.querySelector('.canvas-tools-left');
     if (toolsLeft) {
@@ -4033,14 +4085,18 @@ REWRITE RULES:
     }
   }
 
+  /** Bind align toolbar. */
   function _bindAlignToolbar() {
     // Update disabled state when selection changes
     State.on('selectedElementId', _updateAlignState);
     State.on('elements', _updateAlignState);
+    State.on('protoLinks', _refreshInteractionStatus);
+    State.on('pages', _refreshInteractionStatus);
 
-    document.addEventListener('click', function (e) {
+    document.addEventListener('click', /** Handle click for document; run e.target.closest and AutoLayout.wrapSelection. */ function (e) {
       const btn = e.target.closest('.align-btn');
-      if (!btn) return;
+      if (!btn || btn.disabled) return;
+      if(btn.dataset.createStack && window.AutoLayout){AutoLayout.wrapSelection();return;}
 
       if (btn.dataset.align)      Canvas.align(btn.dataset.align);
       if (btn.dataset.distribute) Canvas.distribute(btn.dataset.distribute);
@@ -4049,10 +4105,11 @@ REWRITE RULES:
     _updateAlignState();
   }
 
+  /** Update align state. */
   function _updateAlignState() {
-    const hasSelection = State.getSelectedIds().length > 0;
-    document.querySelectorAll('#align-toolbar .align-btn').forEach(btn => {
-      btn.disabled = !hasSelection;
+    const count = State.getSelectedIds().filter(/** Reuse el and exclude el.locked. */ id => {const el=State.getElement(id);return el && !el.locked;}).length;
+    document.querySelectorAll('#align-toolbar .align-btn').forEach(/** Update btn.disabled from document.querySelectorAll. */ btn => {
+      btn.disabled = btn.dataset.createStack ? count < 2 : btn.dataset.distribute ? count < 3 : count < 1;
     });
   }
 
@@ -4075,18 +4132,19 @@ REWRITE RULES:
   let _tokenActiveCategory = 'colors';
   let _tokenSearchQ = '';
 
+  /** Render tokens tab. */
   function _renderTokensTab() {
     const panel = document.getElementById('panel-tokens');
     if (!panel) return;
     const tokens = State.get('tokens') || {};
 
     // Ensure all category keys exist
-    TOKEN_CATEGORIES.forEach(c => { if (!tokens[c.key]) tokens[c.key] = {}; });
+    TOKEN_CATEGORIES.forEach(/** Update tokens from TOKEN_CATEGORIES. */ c => { if (!tokens[c.key]) tokens[c.key] = {}; });
 
     // Count tokens per category
     const counts = {};
-    TOKEN_CATEGORIES.forEach(c => { counts[c.key] = Object.keys(tokens[c.key] || {}).length; });
-    const total = Object.values(counts).reduce((a, b) => a + b, 0);
+    TOKEN_CATEGORIES.forEach(/** Update counts from TOKEN_CATEGORIES. */ c => { counts[c.key] = Object.keys(tokens[c.key] || {}).length; });
+    const total = Object.values(counts).reduce(/** Combine a and b. */ (a, b) => a + b, 0);
 
     panel.innerHTML = `
       <div style="display:flex;flex-direction:column;height:100%;overflow:hidden;">
@@ -4119,7 +4177,7 @@ REWRITE RULES:
               style="padding:3px 8px;border-radius:12px;font-size:10px;cursor:pointer;border:1px solid ${_tokenActiveCategory==='__all__'?'var(--color-accent)':'var(--color-border)'};background:${_tokenActiveCategory==='__all__'?'var(--color-accent-dim,#EBF0FF)':'var(--color-surface)'};color:${_tokenActiveCategory==='__all__'?'var(--color-accent)':'var(--color-text-secondary)'};">
               All <span style="opacity:0.7;">${total}</span>
             </button>
-            ${TOKEN_CATEGORIES.map(c => `
+            ${TOKEN_CATEGORIES.map(/** Build the formatted text. */ c => `
               <button class="tk-cat-btn" data-cat="${c.key}"
                 style="padding:3px 8px;border-radius:12px;font-size:10px;cursor:pointer;border:1px solid ${_tokenActiveCategory===c.key?'var(--color-accent)':'var(--color-border)'};background:${_tokenActiveCategory===c.key?'var(--color-accent-dim,#EBF0FF)':'var(--color-surface)'};color:${_tokenActiveCategory===c.key?'var(--color-accent)':'var(--color-text-secondary)'};">
                 ${c.label}${counts[c.key] ? ` <span style="opacity:0.7;">${counts[c.key]}</span>` : ''}
@@ -4137,7 +4195,7 @@ REWRITE RULES:
           <button id="token-add-btn"
             style="width:100%;padding:6px;border-radius:6px;border:1px dashed var(--color-border);background:none;font-size:11px;cursor:pointer;color:var(--color-text-secondary);display:flex;align-items:center;justify-content:center;gap:4px;">
             <i data-lucide="plus" style="width:12px;height:12px;"></i>
-            Add ${_tokenActiveCategory === '__all__' ? 'token' : TOKEN_CATEGORIES.find(c=>c.key===_tokenActiveCategory)?.label.toLowerCase() + ' token'}
+            Add ${_tokenActiveCategory === '__all__' ? 'token' : TOKEN_CATEGORIES.find(/** Match c.key to token active category. */ c=>c.key===_tokenActiveCategory)?.label.toLowerCase() + ' token'}
           </button>
         </div>
       </div>
@@ -4146,19 +4204,20 @@ REWRITE RULES:
     if (window.Icons) Icons.refresh();
     _bindTokensTabEvents();
     if (typeof BrandKitsUI !== 'undefined' && BrandKitsUI.bindTokensStrip) {
-      BrandKitsUI.bindTokensStrip(panel, { onApplied: function () { _renderTokensTab(); } });
+      BrandKitsUI.bindTokensStrip(panel, { onApplied: /** Handle applied. */ function () { _renderTokensTab(); } });
     }
   }
 
+  /** Build token list html. */
   function _buildTokenListHTML(tokens) {
     const q = _tokenSearchQ.toLowerCase().trim();
     const cats = _tokenActiveCategory === '__all__'
       ? TOKEN_CATEGORIES
-      : TOKEN_CATEGORIES.filter(c => c.key === _tokenActiveCategory);
+      : TOKEN_CATEGORIES.filter(/** Match c.key to token active category. */ c => c.key === _tokenActiveCategory);
 
-    const sections = cats.map(cat => {
+    const sections = cats.map(/** Build the formatted text. */ cat => {
       const entries = Object.entries(tokens[cat.key] || {})
-        .filter(([name, val]) => !q || name.toLowerCase().includes(q) || String(val).toLowerCase().includes(q));
+        .filter(/** Exclude q or check membership in name.to lower case or check membership in string.to lower case. */ ([name, val]) => !q || name.toLowerCase().includes(q) || String(val).toLowerCase().includes(q));
 
       if (!entries.length && _tokenActiveCategory !== '__all__') {
         return `<div style="text-align:center;padding:24px 0;color:var(--color-text-secondary);font-size:11px;">
@@ -4169,7 +4228,7 @@ REWRITE RULES:
 
       // Group by prefix (before first slash)
       const groups = {};
-      entries.forEach(([name, val]) => {
+      entries.forEach(/** Update groups.cleanGroup from entries. */ ([name, val]) => {
         const slash = name.lastIndexOf('/');
         const group = slash > 0 ? name.slice(name.indexOf('--') >= 0 ? name.indexOf('--')+2 : 0, slash+1 > name.indexOf('--')+2 ? slash : name.length) : '_';
         const cleanGroup = name.startsWith('--') ? name.slice(2, slash > 0 ? slash : undefined).replace(/\/.*/, '') : name.slice(0, slash > 0 ? slash : undefined) || '_';
@@ -4178,7 +4237,7 @@ REWRITE RULES:
       });
 
       const isMultiGroup = Object.keys(groups).length > 1;
-      const rows = entries.map(([name, val]) => _buildTokenRow(name, val, cat.key)).join('');
+      const rows = entries.map(/** Build token row. */ ([name, val]) => _buildTokenRow(name, val, cat.key)).join('');
 
       return `
         ${cats.length > 1 ? `<div style="font-size:10px;font-weight:600;color:var(--color-text-secondary);text-transform:uppercase;letter-spacing:0.06em;padding:8px 0 4px;">${cat.label}</div>` : ''}
@@ -4189,6 +4248,7 @@ REWRITE RULES:
     return sections || `<div style="text-align:center;padding:32px 0;color:var(--color-text-secondary);font-size:11px;">No tokens match your search.</div>`;
   }
 
+  /** Build token row. */
   function _buildTokenRow(name, value, catKey) {
     const isAlias = typeof value === 'string' && value.startsWith('--');
     const isColor = catKey === 'colors';
@@ -4260,6 +4320,7 @@ REWRITE RULES:
       </div>`;
   }
 
+  /** Resolve token alias. */
   function _resolveTokenAlias(aliasValue) {
     // Follow alias chain, max 5 hops
     const tokens = State.get('tokens') || {};
@@ -4284,10 +4345,11 @@ REWRITE RULES:
     return val || '#888888';
   }
 
+  /** Bind tokens tab events. */
   function _bindTokensTabEvents() {
     // Category pills
-    document.querySelectorAll('.tk-cat-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
+    document.querySelectorAll('.tk-cat-btn').forEach(/** Apply btn.addEventListener to this entry. */ btn => {
+      btn.addEventListener('click', /** Handle click for btn; run _renderTokensTab. */ () => {
         _tokenActiveCategory = btn.dataset.cat;
         _renderTokensTab();
       });
@@ -4296,7 +4358,7 @@ REWRITE RULES:
     // Search
     const searchEl = document.getElementById('token-search');
     if (searchEl) {
-      searchEl.addEventListener('input', e => {
+      searchEl.addEventListener('input', /** Handle input for searchEl; run document.getElementById and _buildTokenListHTML. */ e => {
         _tokenSearchQ = e.target.value;
         const body = document.getElementById('token-list-body');
         if (body) body.innerHTML = _buildTokenListHTML(State.get('tokens') || {});
@@ -4305,24 +4367,24 @@ REWRITE RULES:
     }
 
     // Add button
-    document.getElementById('token-add-btn')?.addEventListener('click', () => {
+    document.getElementById('token-add-btn')?.addEventListener('click', /** Handle click for document.getElementById; run TOKEN_CATEGORIES.find and _openTokenEditModal. */ () => {
       const catKey = _tokenActiveCategory === '__all__' ? 'colors' : _tokenActiveCategory;
-      const cat = TOKEN_CATEGORIES.find(c => c.key === catKey);
+      const cat = TOKEN_CATEGORIES.find(/** Match c.key to cat key. */ c => c.key === catKey);
       _openTokenEditModal(null, catKey, cat?.addDefault?.name || 'new-token', cat?.addDefault?.value || '');
     });
 
     // Export button
-    document.getElementById('token-export-btn')?.addEventListener('click', () => _openTokenExportModal());
-    document.getElementById('token-import-btn')?.addEventListener('click', () => {
+    document.getElementById('token-export-btn')?.addEventListener('click', /** Handle click for document.getElementById; run _openTokenExportModal. */ () => _openTokenExportModal());
+    document.getElementById('token-import-btn')?.addEventListener('click', /** Handle click for document.getElementById; run CanvasFeatures.importTokensFile and setTimeout. */ () => {
       if (typeof CanvasFeatures !== 'undefined' && CanvasFeatures.importTokensFile) {
         CanvasFeatures.importTokensFile();
-        setTimeout(() => _renderTokensTab(), 300);
+        setTimeout(/** Defer _renderTokensTab until this scheduled callback. */ () => _renderTokensTab(), 300);
       }
     });
 
     // Color swatches
-    document.querySelectorAll('.tk-color-swatch').forEach(sw => {
-      sw.addEventListener('click', () => {
+    document.querySelectorAll('.tk-color-swatch').forEach(/** Apply sw.addEventListener to this entry. */ sw => {
+      sw.addEventListener('click', /** Handle click for sw; run document.createElement and cur.startsWith. */ () => {
         const name = sw.dataset.name;
         const t = State.get('tokens');
         const cur = t.colors[name] || '#000000';
@@ -4332,28 +4394,28 @@ REWRITE RULES:
         picker.style.cssText = 'position:fixed;left:-9999px;opacity:0;';
         document.body.appendChild(picker);
         picker.click();
-        picker.addEventListener('input', e => {
+        picker.addEventListener('input', /** Handle input for picker; run document.documentElement.style.setProperty. */ e => {
           t.colors[name] = e.target.value;
           State.set('tokens', t);
           document.documentElement.style.setProperty(name, e.target.value);
           sw.style.background = e.target.value;
         });
-        picker.addEventListener('change', () => { picker.remove(); _renderTokensTab(); });
+        picker.addEventListener('change', /** Handle change for picker; run picker.remove and _renderTokensTab. */ () => { picker.remove(); _renderTokensTab(); });
       });
     });
 
     // Copy CSS var
-    document.querySelectorAll('.tk-copy-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
+    document.querySelectorAll('.tk-copy-btn').forEach(/** Apply btn.addEventListener to this entry. */ btn => {
+      btn.addEventListener('click', /** Handle click for btn; run UI.showToast. */ () => {
         const txt = `var(${btn.dataset.var})`;
-        navigator.clipboard?.writeText(txt).catch(()=>{});
+        navigator.clipboard?.writeText(txt).catch(/** Ignore this rejected optional operation. */ ()=>{});
         if (typeof UI !== 'undefined') UI.showToast(`Copied: ${txt}`);
       });
     });
 
     // Edit
-    document.querySelectorAll('.tk-edit-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
+    document.querySelectorAll('.tk-edit-btn').forEach(/** Apply btn.addEventListener to this entry. */ btn => {
+      btn.addEventListener('click', /** Handle click for btn; run _openTokenEditModal. */ () => {
         const { name, cat } = btn.dataset;
         const t = State.get('tokens');
         _openTokenEditModal(name, cat, name, (t[cat] || {})[name] || '');
@@ -4361,8 +4423,8 @@ REWRITE RULES:
     });
 
     // Delete
-    document.querySelectorAll('.tk-del-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
+    document.querySelectorAll('.tk-del-btn').forEach(/** Apply btn.addEventListener to this entry. */ btn => {
+      btn.addEventListener('click', /** Handle click for btn; run document.documentElement.style.removeProperty and name.startsWith. */ () => {
         const { name, cat } = btn.dataset;
         const t = State.get('tokens');
         if (t[cat]) { delete t[cat][name]; State.set('tokens', t); }
@@ -4374,13 +4436,14 @@ REWRITE RULES:
 
   // ── Token edit modal ──────────────────────────────────────────────────────
 
+  /** Open token edit modal. */
   function _openTokenEditModal(existingName, catKey, defaultName, defaultValue) {
     const isNew = !existingName;
     const overlay = document.createElement('div');
     overlay.id = 'token-edit-overlay';
     overlay.style.cssText = 'position:fixed;inset:0;z-index:99998;background:rgba(0,0,0,0.4);display:flex;align-items:center;justify-content:center;';
 
-    const cat = TOKEN_CATEGORIES.find(c => c.key === catKey) || TOKEN_CATEGORIES[0];
+    const cat = TOKEN_CATEGORIES.find(/** Match c.key to cat key. */ c => c.key === catKey) || TOKEN_CATEGORIES[0];
 
     overlay.innerHTML = `
       <div style="background:var(--color-surface,#fff);border-radius:10px;padding:20px;width:320px;box-shadow:0 8px 32px rgba(0,0,0,0.16);">
@@ -4408,7 +4471,7 @@ REWRITE RULES:
             <select id="tkmod-alias-sel"
               style="width:100%;padding:5px 8px;border:1px solid var(--color-border);border-radius:5px;font-size:11px;background:var(--color-surface);color:var(--color-text-primary);">
               <option value="">— raw value —</option>
-              ${Object.keys(State.get('tokens')?.colors || {}).filter(n=>n!==existingName).map(n=>`<option value="${_escapeHtml(n)}" ${defaultValue===n?'selected':''}>${_escapeHtml(n)}</option>`).join('')}
+              ${Object.keys(State.get('tokens')?.colors || {}).filter(/** Exclude matching n and existing name. */ n=>n!==existingName).map(/** Build the formatted text. */ n=>`<option value="${_escapeHtml(n)}" ${defaultValue===n?'selected':''}>${_escapeHtml(n)}</option>`).join('')}
             </select>
           </div>` : ''}
 
@@ -4428,18 +4491,18 @@ REWRITE RULES:
     const aliasSel = overlay.querySelector('#tkmod-alias-sel');
 
     if (colorPkr) {
-      colorPkr.addEventListener('input', e => { valInp.value = e.target.value; });
+      colorPkr.addEventListener('input', /** Handle input for colorPkr; update valInp.value. */ e => { valInp.value = e.target.value; });
     }
     if (aliasSel) {
-      aliasSel.addEventListener('change', e => {
+      aliasSel.addEventListener('change', /** Handle change for aliasSel; update valInp.value. */ e => {
         if (e.target.value) valInp.value = e.target.value;
       });
     }
 
-    overlay.querySelector('#tkmod-cancel').addEventListener('click', () => overlay.remove());
-    overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
+    overlay.querySelector('#tkmod-cancel').addEventListener('click', /** Handle click for overlay.querySelector; run overlay.remove. */ () => overlay.remove());
+    overlay.addEventListener('click', /** Handle click for overlay; run overlay.remove. */ e => { if (e.target === overlay) overlay.remove(); });
 
-    overlay.querySelector('#tkmod-save').addEventListener('click', () => {
+    overlay.querySelector('#tkmod-save').addEventListener('click', /** Handle click for overlay.querySelector; run newName.startsWith and document.documentElement.style.removeProperty. */ () => {
       let newName  = nameInp.value.trim();
       const newVal = valInp.value.trim();
       if (!newName || !newVal) return;
@@ -4469,6 +4532,7 @@ REWRITE RULES:
 
   // ── Token export modal ────────────────────────────────────────────────────
 
+  /** Open token export modal. */
   function _openTokenExportModal() {
     const overlay = document.createElement('div');
     overlay.id = 'token-export-overlay';
@@ -4490,7 +4554,7 @@ REWRITE RULES:
             { id: 'dtcg',     label: 'W3C DTCG'   },
             { id: 'js',       label: 'JS / ESM'   },
             { id: 'tailwind', label: 'Tailwind'   },
-          ].map((f, i) => `
+          ].map(/** Build the formatted text. */ (f, i) => `
             <button class="tkexp-fmt-btn" data-fmt="${f.id}"
               style="flex:1;padding:8px 4px;font-size:11px;border:none;cursor:pointer;border-bottom:2px solid ${i===0?'var(--color-accent)':'transparent'};background:none;color:${i===0?'var(--color-accent)':'var(--color-text-secondary)'};">
               ${f.label}
@@ -4517,18 +4581,18 @@ REWRITE RULES:
 
     let _currentFmt = 'css';
     const fmtGenerators = {
-      css:      () => _generateTokenCSS(tokens),
-      dtcg:     () => _generateTokenDTCG(tokens),
-      js:       () => _generateTokenJS(tokens),
-      tailwind: () => _generateTokenTailwind(tokens),
+      css:      /** Compute css. Returns the result of _generateTokenCSS. */ () => _generateTokenCSS(tokens),
+      dtcg:     /** Compute dtcg. Returns the result of _generateTokenDTCG. */ () => _generateTokenDTCG(tokens),
+      js:       /** Compute js. Returns the result of _generateTokenJS. */ () => _generateTokenJS(tokens),
+      tailwind: /** Compute tailwind. Returns the result of _generateTokenTailwind. */ () => _generateTokenTailwind(tokens),
     };
     const fmtExtensions = { css: 'tokens.css', dtcg: 'tokens.json', js: 'tokens.js', tailwind: 'tailwind.config.js' };
 
     const pre = overlay.querySelector('#tkexp-pre');
 
-    overlay.querySelectorAll('.tkexp-fmt-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        overlay.querySelectorAll('.tkexp-fmt-btn').forEach(b => {
+    overlay.querySelectorAll('.tkexp-fmt-btn').forEach(/** Apply btn.addEventListener to this entry. */ btn => {
+      btn.addEventListener('click', /** Handle click for btn; run overlay.querySelectorAll and fmtGenerators._currentFmt. */ () => {
+        overlay.querySelectorAll('.tkexp-fmt-btn').forEach(/** Update b.style.borderBottomColor, b.style.color from overlay.querySelectorAll. */ b => {
           b.style.borderBottomColor = 'transparent';
           b.style.color = 'var(--color-text-secondary)';
         });
@@ -4539,15 +4603,15 @@ REWRITE RULES:
       });
     });
 
-    overlay.querySelector('#tkexp-close').addEventListener('click', () => overlay.remove());
-    overlay.addEventListener('click', e => { if (e.target === overlay) overlay.remove(); });
+    overlay.querySelector('#tkexp-close').addEventListener('click', /** Handle click for overlay.querySelector; run overlay.remove. */ () => overlay.remove());
+    overlay.addEventListener('click', /** Handle click for overlay; run overlay.remove. */ e => { if (e.target === overlay) overlay.remove(); });
 
-    overlay.querySelector('#tkexp-copy').addEventListener('click', () => {
-      navigator.clipboard?.writeText(pre.textContent).catch(()=>{});
+    overlay.querySelector('#tkexp-copy').addEventListener('click', /** Handle click for overlay.querySelector; run UI.showToast. */ () => {
+      navigator.clipboard?.writeText(pre.textContent).catch(/** Ignore this rejected optional operation. */ ()=>{});
       if (typeof UI !== 'undefined') UI.showToast('Copied to clipboard');
     });
 
-    overlay.querySelector('#tkexp-download').addEventListener('click', () => {
+    overlay.querySelector('#tkexp-download').addEventListener('click', /** Handle click for overlay.querySelector; run Blob and document.createElement. */ () => {
       const blob = new Blob([pre.textContent], { type: 'text/plain' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -4559,13 +4623,14 @@ REWRITE RULES:
 
   // ── Token format generators ───────────────────────────────────────────────
 
+  /** Generate token css. Returns the result of lines.join. */
   function _generateTokenCSS(tokens) {
     const lines = ['/* Design tokens — exported from more */\n:root {'];
-    TOKEN_CATEGORIES.forEach(cat => {
+    TOKEN_CATEGORIES.forEach(/** Collect this entry in lines. */ cat => {
       const entries = Object.entries(tokens[cat.key] || {});
       if (!entries.length) return;
       lines.push(`\n  /* ── ${cat.label} ── */`);
-      entries.forEach(([name, val]) => {
+      entries.forEach(/** Apply name.startsWith to this entry. */ ([name, val]) => {
         const cssName = name.startsWith('--') ? name : `--${name}`;
         lines.push(`  ${cssName}: ${val};`);
       });
@@ -4574,16 +4639,17 @@ REWRITE RULES:
     return lines.join('\n');
   }
 
+  /** Generate token dtcg. Returns serialized JSON. */
   function _generateTokenDTCG(tokens) {
     // W3C Design Token Community Group format
     const root = {};
-    TOKEN_CATEGORIES.forEach(cat => {
+    TOKEN_CATEGORIES.forEach(/** Visit each entry while preparing generate token dtcg. */ cat => {
       const entries = Object.entries(tokens[cat.key] || {});
-      entries.forEach(([name, val]) => {
+      entries.forEach(/** Apply name.startsWith to this entry. */ ([name, val]) => {
         const cleanName = name.startsWith('--') ? name.slice(2) : name;
         const parts = cleanName.split('/');
         let node = root;
-        parts.forEach((part, i) => {
+        parts.forEach(/** Update node.part, node from parts. */ (part, i) => {
           if (i < parts.length - 1) {
             if (!node[part]) node[part] = {};
             node = node[part];
@@ -4604,15 +4670,16 @@ REWRITE RULES:
     return JSON.stringify(root, null, 2);
   }
 
+  /** Generate token js. Returns the result of lines.join. */
   function _generateTokenJS(tokens) {
     const lines = ['// Design tokens — exported from more\n// Usage: import { tokens } from \'./tokens.js\';\n\nexport const tokens = {'];
-    TOKEN_CATEGORIES.forEach(cat => {
+    TOKEN_CATEGORIES.forEach(/** Collect this entry in lines. */ cat => {
       const entries = Object.entries(tokens[cat.key] || {});
       if (!entries.length) return;
       lines.push(`\n  // ${cat.label}`);
-      entries.forEach(([name, val]) => {
+      entries.forEach(/** Apply replace and name.startsWith to this entry. */ ([name, val]) => {
         const jsKey = (name.startsWith('--') ? name.slice(2) : name)
-          .replace(/-([a-z])/g, (_, c) => c.toUpperCase())
+          .replace(/-([a-z])/g, /** Complete replace; convert to upper case. */ (_, c) => c.toUpperCase())
           .replace(/[^a-zA-Z0-9_$]/g, '_');
         lines.push(`  '${name.startsWith('--') ? name : '--' + name}': ${JSON.stringify(val)},`);
       });
@@ -4623,38 +4690,39 @@ REWRITE RULES:
     return lines.join('\n');
   }
 
+  /** Generate token tailwind. */
   function _generateTokenTailwind(tokens) {
     const colors = {};
-    Object.entries(tokens.colors || {}).forEach(([name, val]) => {
+    Object.entries(tokens.colors || {}).forEach(/** Apply replace and name.startsWith to this entry. */ ([name, val]) => {
       const key = (name.startsWith('--') ? name.slice(2) : name).replace(/-/g, '.');
       const parts = key.split('.');
       let node = colors;
-      parts.forEach((p, i) => {
+      parts.forEach(/** Update node.p, node from parts. */ (p, i) => {
         if (i < parts.length - 1) { if (!node[p]) node[p] = {}; node = node[p]; }
         else node[p] = `var(${name.startsWith('--') ? name : '--' + name})`;
       });
     });
 
     const spacing = {};
-    Object.entries(tokens.spacing || {}).forEach(([name, val]) => {
+    Object.entries(tokens.spacing || {}).forEach(/** Update spacing.key from Object.entries. */ ([name, val]) => {
       const key = (name.startsWith('--') ? name.slice(2) : name).replace(/^space-?/, '');
       spacing[key] = `var(${name.startsWith('--') ? name : '--' + name})`;
     });
 
     const borderRadius = {};
-    Object.entries(tokens.radius || {}).forEach(([name, val]) => {
+    Object.entries(tokens.radius || {}).forEach(/** Update borderRadius.key from Object.entries. */ ([name, val]) => {
       const key = (name.startsWith('--') ? name.slice(2) : name).replace(/^radius-?/, '');
       borderRadius[key] = `var(${name.startsWith('--') ? name : '--' + name})`;
     });
 
     const boxShadow = {};
-    Object.entries(tokens.shadow || {}).forEach(([name, val]) => {
+    Object.entries(tokens.shadow || {}).forEach(/** Update boxShadow.key from Object.entries. */ ([name, val]) => {
       const key = (name.startsWith('--') ? name.slice(2) : name).replace(/^shadow-?/, '');
       boxShadow[key] = `var(${name.startsWith('--') ? name : '--' + name})`;
     });
 
     const transitionDuration = {};
-    Object.entries(tokens.duration || {}).forEach(([name, val]) => {
+    Object.entries(tokens.duration || {}).forEach(/** Update transitionDuration.key from Object.entries. */ ([name, val]) => {
       const key = (name.startsWith('--') ? name.slice(2) : name).replace(/^duration-?/, '');
       transitionDuration[key] = `var(${name.startsWith('--') ? name : '--' + name})`;
     });
@@ -4675,6 +4743,7 @@ REWRITE RULES:
   }
 
   // ── Init ─────────────────────────────────────
+  /** Initialize the supplied value. */
   function init() {
     _spineEnsureInit();
     if (typeof PanelLayers !== 'undefined') {
@@ -4684,24 +4753,24 @@ REWRITE RULES:
     if (window.TextEngine) TextEngine.init();
 
     // Right panel tabs
-    document.querySelectorAll('.panel-tab').forEach(btn => {
+    document.querySelectorAll('.panel-tab').forEach(/** Apply btn.addEventListener to this entry. */ btn => {
       if (!btn.dataset.panel) return;
-      btn.addEventListener('click', () => setPanelTab(btn.dataset.panel));
+      btn.addEventListener('click', /** Handle click for btn; run setPanelTab. */ () => setPanelTab(btn.dataset.panel));
     });
 
     // Sidebar tabs
-    document.querySelectorAll('.sidebar-tab').forEach(btn => {
-      btn.addEventListener('click', () => setSidebarTab(btn.dataset.sidebarTab));
+    document.querySelectorAll('.sidebar-tab').forEach(/** Apply btn.addEventListener to this entry. */ btn => {
+      btn.addEventListener('click', /** Handle click for btn; run setSidebarTab. */ () => setSidebarTab(btn.dataset.sidebarTab));
     });
 
     // View mode
-    document.querySelectorAll('[data-view]').forEach(btn => {
-      btn.addEventListener('click', () => setViewMode(btn.dataset.view));
+    document.querySelectorAll('[data-view]').forEach(/** Apply btn.addEventListener to this entry. */ btn => {
+      btn.addEventListener('click', /** Handle click for btn; run setViewMode. */ () => setViewMode(btn.dataset.view));
     });
 
     // Draw tools
-    document.querySelectorAll('[data-tool]').forEach(btn => {
-      btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-tool]').forEach(/** Apply btn.addEventListener to this entry. */ btn => {
+      btn.addEventListener('click', /** Handle click for btn; run btn.getAttribute and SiteTruth.blockFreeformTools. */ () => {
         if (btn.disabled || btn.getAttribute('aria-disabled') === 'true') {
           if (typeof SiteTruth !== 'undefined' && SiteTruth.blockFreeformTools) {
             SiteTruth.blockFreeformTools();
@@ -4713,12 +4782,12 @@ REWRITE RULES:
     });
 
     // ── Split-view divider drag-to-resize ──────────
-    (function () {
+    (/** Initialize the local init subtask immediately. */ function () {
       const divider = document.getElementById('split-divider');
       if (!divider) return;
       let dragging = false, startX = 0, startCanvasFlex = 0, startPanelFlex = 0;
 
-      divider.addEventListener('mousedown', e => {
+      divider.addEventListener('mousedown', /** Handle mousedown for divider; run document.body.classList.contains and document.getElementById. */ e => {
         if (!document.body.classList.contains('view-mode-split')) return;
         dragging = true;
         startX = e.clientX;
@@ -4731,7 +4800,7 @@ REWRITE RULES:
         document.body.style.cursor = 'col-resize';
       });
 
-      document.addEventListener('mousemove', e => {
+      document.addEventListener('mousemove', /** Handle mousemove for document; run document.getElementById. */ e => {
         if (!dragging) return;
         const dx     = e.clientX - startX;
         const total  = startCanvasFlex + startPanelFlex;
@@ -4745,7 +4814,7 @@ REWRITE RULES:
         if (pr) pr.style.flex = newPanel;
       });
 
-      document.addEventListener('mouseup', () => {
+      document.addEventListener('mouseup', /** Handle mouseup for document; run divider.classList.remove. */ () => {
         if (!dragging) return;
         dragging = false;
         divider.classList.remove('dragging');
@@ -4756,7 +4825,7 @@ REWRITE RULES:
 
 
     // ── Pen group split-button dropdown ───────────
-    (function () {
+    (/** Initialize the local init subtask immediately. */ function () {
       const chevron  = document.getElementById('tb-pen-chevron');
       const dropdown = document.getElementById('tb-pen-dropdown');
       const mainBtn  = document.getElementById('tool-pen');
@@ -4764,7 +4833,7 @@ REWRITE RULES:
       if (!chevron || !dropdown) return;
 
       // Toggle dropdown on chevron click
-      chevron.addEventListener('click', e => {
+      chevron.addEventListener('click', /** Handle click for chevron; run e.stopPropagation and dropdown.classList.contains. */ e => {
         e.stopPropagation();
         const open = !dropdown.classList.contains('hidden');
         dropdown.classList.toggle('hidden', open);
@@ -4772,10 +4841,10 @@ REWRITE RULES:
       });
 
       // Option click — select tool, update icon, close dropdown
-      dropdown.querySelectorAll('.tb-pen-option').forEach(opt => {
-        opt.addEventListener('click', () => {
+      dropdown.querySelectorAll('.tb-pen-option').forEach(/** Apply opt.addEventListener to this entry. */ opt => {
+        opt.addEventListener('click', /** Handle click for opt; run dropdown.querySelectorAll and opt.classList.add. */ () => {
           const tool = opt.dataset.tool;
-          dropdown.querySelectorAll('.tb-pen-option').forEach(o => o.classList.remove('active'));
+          dropdown.querySelectorAll('.tb-pen-option').forEach(/** Apply o.classList.remove to this entry. */ o => o.classList.remove('active'));
           opt.classList.add('active');
 
           // Swap the main button icon
@@ -4798,7 +4867,7 @@ REWRITE RULES:
       });
 
       // Close dropdown when clicking outside
-      document.addEventListener('click', e => {
+      document.addEventListener('click', /** Handle click for document; run document.getElementById and dropdown.classList.add. */ e => {
         if (!document.getElementById('tb-pen-group')?.contains(e.target)) {
           dropdown.classList.add('hidden');
           chevron.setAttribute('aria-expanded', 'false');
@@ -4806,9 +4875,9 @@ REWRITE RULES:
       });
 
       // When pen/pencil tool is activated externally (keyboard), sync dropdown active state
-      State.on('tool', tool => {
+      State.on('tool', /** Handle tool for State; run dropdown.querySelectorAll and icon.setAttribute. */ tool => {
         if (tool === 'pen' || tool === 'pencil') {
-          dropdown.querySelectorAll('.tb-pen-option').forEach(o => {
+          dropdown.querySelectorAll('.tb-pen-option').forEach(/** Apply o.classList.toggle to this entry. */ o => {
             o.classList.toggle('active', o.dataset.tool === tool);
           });
           // Sync icon
@@ -4823,13 +4892,13 @@ REWRITE RULES:
     })();
 
 
-    document.querySelectorAll('.code-lang-btn').forEach(btn => {
-      btn.addEventListener('click', () => setCodeLang(btn.dataset.lang));
+    document.querySelectorAll('.code-lang-btn').forEach(/** Apply btn.addEventListener to this entry. */ btn => {
+      btn.addEventListener('click', /** Handle click for btn; run setCodeLang. */ () => setCodeLang(btn.dataset.lang));
     });
 
     // Code scope toggle (Element / Page)
-    document.querySelectorAll('.code-scope-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
+    document.querySelectorAll('.code-scope-btn').forEach(/** Apply btn.addEventListener to this entry. */ btn => {
+      btn.addEventListener('click', /** Handle click for btn; run _setCodeScope. */ () => {
         if (_codeEditing) { _codeEditing = false; } // exit edit mode on scope switch
         _setCodeScope(btn.dataset.scope);
       });
@@ -4839,18 +4908,9 @@ REWRITE RULES:
     const copyBtn   = document.getElementById('btn-copy-code');
     const dlBtn     = document.getElementById('btn-download-code');
     const fmtBtn    = document.getElementById('btn-format');
-    const aiBtn     = document.getElementById('btn-ai-enhance');
     if (copyBtn) copyBtn.addEventListener('click', copyCode);
     if (dlBtn)   dlBtn  .addEventListener('click', downloadCode);
     if (fmtBtn)  fmtBtn .addEventListener('click', formatCode);
-    if (aiBtn)   aiBtn  .addEventListener('click', () => {
-      const raw       = _getRawCode();
-      const id        = State.get('selectedElementId');
-      const el        = id ? State.getElement(id) : null;
-      const elContext = _buildElementContext(el);
-      _streamAIEnhancement(currentLang, raw, elContext);
-    });
-
     // ── Two-way code editor ────────────────────
     _initCodeEditor();
 
@@ -4859,7 +4919,7 @@ REWRITE RULES:
     // Add layer button
     const addLayerBtn = document.getElementById('btn-add-layer');
     if (addLayerBtn) {
-      addLayerBtn.addEventListener('click', () => {
+      addLayerBtn.addEventListener('click', /** Handle click for addLayerBtn; run State.addElement and Canvas.selectElement. */ () => {
         const el = State.addElement({
           type: 'rect', label: 'Rectangle',
           width: 200, height: 120, fill: '#E5E7EB', borderRadius: 4,
@@ -4886,39 +4946,43 @@ REWRITE RULES:
     const imageOffsetX   = document.getElementById('image-offset-x');
     const imageOffsetY   = document.getElementById('image-offset-y');
     if (imageFitSelect) {
-      imageFitSelect.addEventListener('change', () => {
+      imageFitSelect.addEventListener('change', /** Handle change for imageFitSelect; run _updateEl. */ () => {
         const id = State.get('selectedElementId'); if (!id) return;
         _updateEl(id, { imageFit: imageFitSelect.value });
       });
     }
-    if (imageOffsetX) {
-      imageOffsetX.addEventListener('input', () => {
-        const id = State.get('selectedElementId'); if (!id) return;
-        _updateEl(id, { imageOffsetX: parseInt(imageOffsetX.value) }, true);
-        Canvas.renderAll();
+    /** Bind image offset. */
+    function bindImageOffset(input,key) {
+      if(!input)return;let gesture=null;
+      input.addEventListener('input',/** Handle input for input; run State.getElement and Number. Records undo history and marks the document as changed. */ ()=>{
+        const id=State.get('selectedElementId'),el=State.getElement(id);if(!el||el.locked)return;
+        const value=Math.max(0,Math.min(100,Number(input.value)||0));if(value===el[key])return;
+        if(!gesture){State.pushHistory();gesture={id};}
+        if(gesture.id!==id)return;
+        _updateEl(id,{[key]:value},true);State.scheduleDirty();Canvas.renderAll();
       });
-      imageOffsetX.addEventListener('change', () => {
-        const id = State.get('selectedElementId'); if (!id) return;
-        _updateEl(id, { imageOffsetX: parseInt(imageOffsetX.value) });
-      });
+      const finish=/** Compute finish. Marks the document as changed. */ ()=>{
+        const id=State.get('selectedElementId'),el=State.getElement(id),value=Math.max(0,Math.min(100,Number(input.value)||0));
+        if(gesture){gesture=null;State.notifyElements();State.markDirty();}
+        else if(el&&['image','video'].includes(el.type)&&!el.locked&&value!==el[key])_updateEl(id,{[key]:value});
+      };
+      input.addEventListener('change',finish);input.addEventListener('pointerup',finish);input.addEventListener('pointercancel',finish);
     }
-    if (imageOffsetY) {
-      imageOffsetY.addEventListener('input', () => {
-        const id = State.get('selectedElementId'); if (!id) return;
-        _updateEl(id, { imageOffsetY: parseInt(imageOffsetY.value) }, true);
-        Canvas.renderAll();
-      });
-      imageOffsetY.addEventListener('change', () => {
-        const id = State.get('selectedElementId'); if (!id) return;
-        _updateEl(id, { imageOffsetY: parseInt(imageOffsetY.value) });
-      });
-    }
+    bindImageOffset(imageOffsetX,'imageOffsetX');bindImageOffset(imageOffsetY,'imageOffsetY');
+    document.querySelectorAll('.image-position-preset').forEach(/** Apply button.addEventListener to this entry. */ button=>button.addEventListener('click',/** Handle click for button; run State.getElement and _updateEl. */ ()=>{
+      const id=State.get('selectedElementId'),el=State.getElement(id);if(!el||el.locked)return;
+      _updateEl(id,{imageOffsetX:Number(button.dataset.x),imageOffsetY:Number(button.dataset.y)});populateProperties(State.getElement(id));Canvas.renderAll();
+    }));
+    document.getElementById('image-reset-crop')?.addEventListener('click',/** Handle click for document.getElementById; run State.getElement and _updateEl. */ ()=>{
+      const id=State.get('selectedElementId'),el=State.getElement(id);if(!el||el.locked)return;
+      _updateEl(id,{imageFit:'cover',imageOffsetX:50,imageOffsetY:50});populateProperties(State.getElement(id));Canvas.renderAll();
+    });
 
     // ── Clip mask buttons ─────────────────────────
-    document.querySelectorAll('.clip-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
+    document.querySelectorAll('.clip-btn').forEach(/** Apply btn.addEventListener to this entry. */ btn => {
+      btn.addEventListener('click', /** Handle click for btn; run document.querySelectorAll and btn.classList.add. */ () => {
         const id = State.get('selectedElementId'); if (!id) return;
-        document.querySelectorAll('.clip-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.clip-btn').forEach(/** Apply b.classList.remove to this entry. */ b => b.classList.remove('active'));
         btn.classList.add('active');
         _updateEl(id, { clipMask: btn.dataset.mask || null });
       });
@@ -4927,7 +4991,7 @@ REWRITE RULES:
     // ── Blend mode ────────────────────────────────
     const blendSelect = document.getElementById('blend-mode-select');
     if (blendSelect) {
-      blendSelect.addEventListener('change', () => {
+      blendSelect.addEventListener('change', /** Handle change for blendSelect; run _updateEl. */ () => {
         const id = State.get('selectedElementId'); if (!id) return;
         _updateEl(id, { blendMode: blendSelect.value });
       });
@@ -4938,7 +5002,7 @@ REWRITE RULES:
     const clipThumb = document.getElementById('clip-content-thumb');
     const clipLabel = document.getElementById('clip-content-label');
     if (clipTrack) {
-      clipTrack.addEventListener('click', () => {
+      clipTrack.addEventListener('click', /** Handle click for clipTrack; run State.getElement and _updateEl. */ () => {
         const id = State.get('selectedElementId'); if (!id) return;
         const el = State.getElement(id); if (!el) return;
         const next = !(el.clipContent !== false);
@@ -4953,7 +5017,7 @@ REWRITE RULES:
     // ── Image replace button ──────────────────────
     const pickImgBtn = document.getElementById('btn-pick-image');
     if (pickImgBtn) {
-      pickImgBtn.addEventListener('click', () => {
+      pickImgBtn.addEventListener('click', /** Handle click for pickImgBtn; run Canvas._promptImageFile. */ () => {
         const id = State.get('selectedElementId');
         if (id && typeof Canvas !== 'undefined' && Canvas._promptImageFile) {
           Canvas._promptImageFile(id);
@@ -4963,7 +5027,7 @@ REWRITE RULES:
 
     const pickLottieBtn = document.getElementById('btn-pick-lottie');
     if (pickLottieBtn) {
-      pickLottieBtn.addEventListener('click', () => {
+      pickLottieBtn.addEventListener('click', /** Handle click for pickLottieBtn; run Canvas._promptLottieFile. */ () => {
         const id = State.get('selectedElementId');
         if (id && typeof Canvas !== 'undefined' && Canvas._promptLottieFile) {
           Canvas._promptLottieFile(id);
@@ -4973,17 +5037,17 @@ REWRITE RULES:
 
     const lottieUrlInput = document.getElementById('lottie-url-input');
     if (lottieUrlInput) {
-      lottieUrlInput.addEventListener('change', () => {
+      lottieUrlInput.addEventListener('change', /** Handle change for lottieUrlInput; run _updateEl. */ () => {
         const id = State.get('selectedElementId');
         if (!id) return;
         const url = lottieUrlInput.value.trim();
         if (url) _updateEl(id, { lottieSrc: url });
       });
     }
-    ['video-autoplay-chk', 'video-loop-chk', 'video-muted-chk'].forEach(function (chkId) {
+    ['video-autoplay-chk', 'video-loop-chk', 'video-muted-chk'].forEach(/** Apply document.getElementById and chk.addEventListener to this entry. */ function (chkId) {
       const chk = document.getElementById(chkId);
       if (!chk) return;
-      chk.addEventListener('change', () => {
+      chk.addEventListener('change', /** Handle change for chk; run _updateEl. */ () => {
         const id = State.get('selectedElementId');
         if (!id) return;
         const patch = chkId === 'video-autoplay-chk'
@@ -4994,10 +5058,10 @@ REWRITE RULES:
         _updateEl(id, patch);
       });
     });
-    ['lottie-loop-chk', 'lottie-autoplay-chk'].forEach(function (chkId) {
+    ['lottie-loop-chk', 'lottie-autoplay-chk'].forEach(/** Apply document.getElementById and chk.addEventListener to this entry. */ function (chkId) {
       const chk = document.getElementById(chkId);
       if (!chk) return;
-      chk.addEventListener('change', () => {
+      chk.addEventListener('change', /** Handle change for chk; run _updateEl. */ () => {
         const id = State.get('selectedElementId');
         if (!id) return;
         const patch = chkId === 'lottie-loop-chk' ? { lottieLoop: chk.checked } : { lottieAutoplay: chk.checked };
@@ -5006,7 +5070,7 @@ REWRITE RULES:
     });
     const lottieSpeedInput = document.getElementById('lottie-speed-input');
     if (lottieSpeedInput) {
-      lottieSpeedInput.addEventListener('change', () => {
+      lottieSpeedInput.addEventListener('change', /** Handle change for lottieSpeedInput; run _updateEl and parseFloat. */ () => {
         const id = State.get('selectedElementId');
         if (!id) return;
         _updateEl(id, { lottieSpeed: parseFloat(lottieSpeedInput.value) || 1 });
@@ -5016,7 +5080,7 @@ REWRITE RULES:
     // ── Element label inline rename ───────────────
     const propElName = document.getElementById('prop-el-name');
     if (propElName) {
-      propElName.addEventListener('dblclick', function () {
+      propElName.addEventListener('dblclick', /** Handle dblclick for propElName; run document.createRange and range.selectNodeContents. */ function () {
         if (!State.get('selectedElementId')) return;
         this.contentEditable = 'true';
         this.style.cursor    = 'text';
@@ -5029,7 +5093,7 @@ REWRITE RULES:
         sel.removeAllRanges();
         sel.addRange(range);
       });
-      propElName.addEventListener('blur', function () {
+      propElName.addEventListener('blur', /** Handle blur for propElName; run _updateEl and State.getElement. */ function () {
         this.contentEditable = 'false';
         this.style.cursor    = 'default';
         this.style.background = '';
@@ -5042,7 +5106,7 @@ REWRITE RULES:
           this.textContent = el ? el.label : 'Element';
         }
       });
-      propElName.addEventListener('keydown', function (e) {
+      propElName.addEventListener('keydown', /** Handle keydown for propElName; run e.preventDefault and this.blur. */ function (e) {
         if (e.key === 'Enter') { e.preventDefault(); this.blur(); }
         if (e.key === 'Escape') {
           const el = State.getElement(State.get('selectedElementId'));
@@ -5055,7 +5119,7 @@ REWRITE RULES:
     // ── Make component button ─────────────────────
     const makeCompBtn = document.getElementById('btn-make-component');
     if (makeCompBtn) {
-      makeCompBtn.addEventListener('click', () => {
+      makeCompBtn.addEventListener('click', /** Handle click for makeCompBtn; run State.getElement and State.createInstance. */ () => {
         const id = State.get('selectedElementId');
         if (!id) return;
         const el = State.getElement(id);
@@ -5085,7 +5149,7 @@ REWRITE RULES:
     // ── Group / Ungroup toolbar buttons ───────────
     const btnGroup   = document.getElementById('btn-group');
     const btnUngroup = document.getElementById('btn-ungroup');
-    if (btnGroup)   btnGroup.addEventListener('click',   () => {
+    if (btnGroup)   btnGroup.addEventListener('click',   /** Handle click for btnGroup; run SiteTruth.hasLiveHtml and SiteTruth.blockFreeformTools. */ () => {
       if (btnGroup.disabled || (typeof SiteTruth !== 'undefined' && SiteTruth.hasLiveHtml && SiteTruth.hasLiveHtml())) {
         if (typeof SiteTruth !== 'undefined' && SiteTruth.blockFreeformTools) {
           SiteTruth.blockFreeformTools('Group needs a freeform page — Duplicate as freeform first');
@@ -5094,7 +5158,7 @@ REWRITE RULES:
       }
       if (typeof Canvas !== 'undefined') Canvas.doGroup();
     });
-    if (btnUngroup) btnUngroup.addEventListener('click', () => {
+    if (btnUngroup) btnUngroup.addEventListener('click', /** Handle click for btnUngroup; run SiteTruth.hasLiveHtml and SiteTruth.blockFreeformTools. */ () => {
       if (btnUngroup.disabled || (typeof SiteTruth !== 'undefined' && SiteTruth.hasLiveHtml && SiteTruth.hasLiveHtml())) {
         if (typeof SiteTruth !== 'undefined' && SiteTruth.blockFreeformTools) {
           SiteTruth.blockFreeformTools('Ungroup needs a freeform page — Duplicate as freeform first');
@@ -5112,17 +5176,17 @@ REWRITE RULES:
     // ── Tokens tab ────────────────────────────────
     _renderTokensTab();
     // Re-render tokens panel when its tab is activated
-    document.querySelectorAll('.panel-tab[data-panel="tokens"]').forEach(btn => {
-      btn.addEventListener('click', () => setTimeout(_renderTokensTab, 0));
+    document.querySelectorAll('.panel-tab[data-panel="tokens"]').forEach(/** Apply btn.addEventListener to this entry. */ btn => {
+      btn.addEventListener('click', /** Handle click for btn; run setTimeout. */ () => setTimeout(_renderTokensTab, 0));
     });
 
     // Layer search — filter is re-applied inside rebuildLayers on every rebuild.
     // This handler re-runs the filter immediately when the user types.
     const layerSearch = document.getElementById('layers-search-input');
     if (layerSearch) {
-      layerSearch.addEventListener('input', function () {
+      layerSearch.addEventListener('input', /** Handle input for layerSearch; run this.value.toLowerCase and document.querySelectorAll. */ function () {
         const q = this.value.toLowerCase();
-        document.querySelectorAll('#layers-list .layer-item').forEach(li => {
+        document.querySelectorAll('#layers-list .layer-item').forEach(/** Update li.style.display from document.querySelectorAll. */ li => {
           const lbl = li.querySelector('.layer-label');
           li.style.display = (!q || (lbl && lbl.textContent.toLowerCase().includes(q))) ? '' : 'none';
         });
@@ -5131,7 +5195,7 @@ REWRITE RULES:
 
     // ── State reactivity ──────────────────────
     // When selection changes: populate properties + rebuild layers + refresh code
-    State.on('selectedElementId', id => {
+    State.on('selectedElementId', /** Handle selectedElementId for State; run _exitCodeEditMode and populateProperties. */ id => {
       // Exit code editor if open — selection changed
       if (_codeEditing && _exitCodeEditMode) _exitCodeEditMode(false);
       // populateProperties is the right panel — needed immediately
@@ -5139,14 +5203,14 @@ REWRITE RULES:
       // rebuildLayers has a fast path for selection-only changes (just toggles CSS class)
       rebuildLayers();
       // Defer heavier work to next frame so the selection highlight appears instantly
-      requestAnimationFrame(() => {
+      requestAnimationFrame(/** Defer refreshCode and _refreshQuickcode until this scheduled callback. */ () => {
         if (State.get('panelTab') === 'code') refreshCode();
         _refreshQuickcode();
         _updateCodePill();
       });
     });
 
-    State.on('activeBreakpointId', () => {
+    State.on('activeBreakpointId', /** Handle activeBreakpointId for State; run _selectedResolved and populateProperties. */ () => {
       const resolved = _selectedResolved();
       if (resolved) populateProperties(resolved);
       if (typeof Canvas !== 'undefined') Canvas.renderAll?.();
@@ -5154,17 +5218,19 @@ REWRITE RULES:
 
     // Prop edits fire elementChanged then elements — skip full panel rebuild on that path.
     let _skipPropPopulate = false;
-    State.on('elementChanged', function () { _skipPropPopulate = true; });
+    State.on('elementChanged', /** Handle elementChanged for State; update _skipPropPopulate. */ function () { _skipPropPopulate = true; });
 
     // When any element data changes: rebuild layers + refresh code
     // Gate: skip heavy DOM rebuild while user is actively dragging on canvas
     // (Canvas.renderAll handles the visual update via its own 'elements' listener)
-    State.on('elements', () => {
+    State.on('elements', /** Handle elements for State; run Canvas.isEditing and focused.closest. */ () => {
       // Don't touch inputs while user is inline-editing text on canvas
       if (typeof Canvas !== 'undefined' && Canvas.isEditing()) return;
 
       // Don't overwrite code editor while user is typing in it
       if (_codeEditing) return;
+
+      _updateBreakpointEditBanner(State.getElement(State.get('selectedElementId')));
 
       const skipProps = _skipPropPopulate;
       _skipPropPopulate = false;
@@ -5184,7 +5250,7 @@ REWRITE RULES:
       // Throttle layer rebuilds — at most once per animation frame
       if (!_layerRebuildPending) {
         _layerRebuildPending = true;
-        requestAnimationFrame(() => {
+        requestAnimationFrame(/** Defer rebuildLayers and refreshCode until this scheduled callback. */ () => {
           _layerRebuildPending = false;
           if (!skipProps) rebuildLayers();
           if (State.get('panelTab') === 'code' && !_codeEditing) refreshCode();
@@ -5193,7 +5259,7 @@ REWRITE RULES:
       }
     });
 
-    State.on('layerOrder', () => rebuildLayers());
+    State.on('layerOrder', /** Handle layerOrder for State; run rebuildLayers. */ () => rebuildLayers());
 
     // Section collapse toggles — call after all HTML is stable
     _initSectionToggles();
@@ -5224,26 +5290,27 @@ REWRITE RULES:
     // (step 9 — Icons.refresh). The first rebuildLayers() creates the <li> nodes
     // but <i data-lucide="..."> tags have no SVG yet. This rAF fires after app.js
     // has called Icons.refresh(), so the second pass renders all icon SVGs correctly.
-    requestAnimationFrame(() => {
+    requestAnimationFrame(/** Defer rebuildLayers and Icons.refresh until this scheduled callback. */ () => {
       rebuildLayers();
       if (window.Icons) Icons.refresh();
     });
   }
 
+  /** Initialize panel more menu. */
   function _initPanelMoreMenu() {
     const moreBtn = document.getElementById('ptab-more');
     const menu    = document.getElementById('panel-more-menu');
     if (!moreBtn || !menu) return;
 
-    moreBtn.addEventListener('click', e => {
+    moreBtn.addEventListener('click', /** Handle click for moreBtn; run e.stopPropagation and menu.classList.toggle. */ e => {
       e.stopPropagation();
       menu.classList.toggle('open');
       moreBtn.setAttribute('aria-expanded', String(menu.classList.contains('open')));
       if (window.Icons) Icons.refresh();
     });
 
-    menu.querySelectorAll('.panel-more-item').forEach(item => {
-      item.addEventListener('click', e => {
+    menu.querySelectorAll('.panel-more-item').forEach(/** Apply item.addEventListener to this entry. */ item => {
+      item.addEventListener('click', /** Handle click for item; run e.stopPropagation and setPanelTab. */ e => {
         e.stopPropagation();
         setPanelTab(item.dataset.panel);
         menu.classList.remove('open');
@@ -5251,13 +5318,14 @@ REWRITE RULES:
       });
     });
 
-    document.addEventListener('click', () => {
+    document.addEventListener('click', /** Handle click for document; run menu.classList.remove and moreBtn.setAttribute. */ () => {
       menu.classList.remove('open');
       moreBtn.setAttribute('aria-expanded', 'false');
     });
   }
 
   // ── Panel / Sidebar collapse toggles ─────────────────────────────────
+  /** Initialize panel toggles. */
   function _initPanelToggles() {
     const sidebar       = document.getElementById('sidebar-left');
     const panelRight    = document.getElementById('panel-right');
@@ -5266,6 +5334,7 @@ REWRITE RULES:
     const iconSidebar   = document.getElementById('icon-toggle-sidebar');
     const iconPanel     = document.getElementById('icon-toggle-panel-right');
 
+    /** Synchronize toggles. */
     function _syncToggles() {
       const sCollapsed = document.body.classList.contains('sidebar-collapsed');
       const pCollapsed = document.body.classList.contains('panel-right-collapsed');
@@ -5283,21 +5352,21 @@ REWRITE RULES:
     }
 
     if (btnSidebar) {
-      btnSidebar.addEventListener('click', () => {
+      btnSidebar.addEventListener('click', /** Handle click for btnSidebar; run document.body.classList.toggle and _syncToggles. */ () => {
         document.body.classList.toggle('sidebar-collapsed');
         _syncToggles();
       });
     }
 
     if (btnPanelRight) {
-      btnPanelRight.addEventListener('click', () => {
+      btnPanelRight.addEventListener('click', /** Handle click for btnPanelRight; run document.body.classList.toggle and _syncToggles. */ () => {
         document.body.classList.toggle('panel-right-collapsed');
         _syncToggles();
       });
     }
 
     // Keyboard shortcuts: Ctrl+\ for sidebar, Ctrl+Shift+\ for right panel
-    document.addEventListener('keydown', e => {
+    document.addEventListener('keydown', /** Handle keydown for document; run e.preventDefault and document.body.classList.toggle. */ e => {
       if (!e.ctrlKey && !e.metaKey) return;
       if (e.key === '\\' && !e.shiftKey) {
         e.preventDefault();
@@ -5314,6 +5383,7 @@ REWRITE RULES:
 
   // ── Auto Layout ───────────────────────────────
   // Populates the auto layout panel UI from the element's autoLayout property.
+  /** Compute populate auto layout. */
   function _populateAutoLayout(el) {
     // Delegate to AutoLayout module which fully re-renders the section
     if (window.AutoLayout && typeof AutoLayout.renderPanel === 'function') {
@@ -5347,7 +5417,7 @@ REWRITE RULES:
     const pl   = document.getElementById('al-pad-left');
 
     if (dir) {
-      dir.querySelectorAll('.al-dir-btn').forEach(b => {
+      dir.querySelectorAll('.al-dir-btn').forEach(/** Update b.style.background, b.style.borderColor, b.style.color from dir.querySelectorAll. */ b => {
         const on = b.dataset.alDir === (al.direction || 'row');
         b.classList.toggle('active', on);
         b.style.background = on ? '#EEF2FF' : '';
@@ -5365,6 +5435,7 @@ REWRITE RULES:
     if (pl) pl.value = pad.left   ?? 0;
   }
 
+  /** Bind auto layout. */
   function _bindAutoLayout() {
     // All binding is handled by AutoLayout.renderPanel() which injects
     // fresh DOM + event listeners each time a component is selected.
@@ -5373,12 +5444,14 @@ REWRITE RULES:
     const track = document.getElementById('al-toggle-track');
     const ctrls = document.getElementById('al-controls');
 
+    /** Read al. Returns the value selected by the condition. */
     function _getAL() {
       const id = State.get('selectedElementId');
       if (!id) return null;
       const el = State.getElement(id);
       return el ? (el.autoLayout || null) : null;
     }
+    /** Compute patch al. */
     function _patchAL(patch) {
       const id = State.get('selectedElementId');
       if (!id) return;
@@ -5390,7 +5463,7 @@ REWRITE RULES:
 
     // Toggle on/off
     if (track) {
-      track.addEventListener('click', () => {
+      track.addEventListener('click', /** Handle click for track; run State.getElement and _updateEl. */ () => {
         const id  = State.get('selectedElementId');
         if (!id) return;
         const el  = State.getElement(id);
@@ -5421,11 +5494,11 @@ REWRITE RULES:
     // Direction buttons
     const dirGroup = document.getElementById('al-direction-group');
     if (dirGroup) {
-      dirGroup.addEventListener('click', e => {
+      dirGroup.addEventListener('click', /** Handle click for dirGroup; run e.target.closest and _patchAL. */ e => {
         const btn = e.target.closest('.al-dir-btn');
         if (!btn) return;
         _patchAL({ direction: btn.dataset.alDir });
-        dirGroup.querySelectorAll('.al-dir-btn').forEach(b => {
+        dirGroup.querySelectorAll('.al-dir-btn').forEach(/** Update b.style.background, b.style.borderColor, b.style.color from dirGroup.querySelectorAll. */ b => {
           const on = b === btn;
           b.classList.toggle('active', on);
           b.style.background  = on ? '#EEF2FF' : '';
@@ -5439,6 +5512,7 @@ REWRITE RULES:
     }
 
     // Helper: re-render + refresh code after any AL change
+    /** Compute al changed. */
     function _alChanged() {
       if (typeof Canvas !== 'undefined') Canvas.renderAll();
       if (typeof Panel !== 'undefined' && Panel.refreshCode) Panel.refreshCode();
@@ -5448,11 +5522,12 @@ REWRITE RULES:
     const gap = document.getElementById('al-gap');
     const aln = document.getElementById('al-align');
     const jus = document.getElementById('al-justify');
-    if (gap) gap.addEventListener('input',  () => { _patchAL({ gap: parseFloat(gap.value) || 0 }); _alChanged(); });
-    if (aln) aln.addEventListener('change', () => { _patchAL({ align: aln.value });   _alChanged(); });
-    if (jus) jus.addEventListener('change', () => { _patchAL({ justify: jus.value }); _alChanged(); });
+    if (gap) gap.addEventListener('input',  /** Handle input for gap; run _patchAL and parseFloat. */ () => { _patchAL({ gap: parseFloat(gap.value) || 0 }); _alChanged(); });
+    if (aln) aln.addEventListener('change', /** Handle change for aln; run _patchAL and _alChanged. */ () => { _patchAL({ align: aln.value });   _alChanged(); });
+    if (jus) jus.addEventListener('change', /** Handle change for jus; run _patchAL and _alChanged. */ () => { _patchAL({ justify: jus.value }); _alChanged(); });
 
     // Padding
+    /** Compute pad change. */
     function _padChange() {
       const t = parseFloat(document.getElementById('al-pad-top')?.value)    || 0;
       const r = parseFloat(document.getElementById('al-pad-right')?.value)  || 0;
@@ -5461,7 +5536,7 @@ REWRITE RULES:
       _patchAL({ padding: { top: t, right: r, bottom: b, left: l } });
       _alChanged();
     }
-    ['al-pad-top','al-pad-right','al-pad-bottom','al-pad-left'].forEach(id => {
+    ['al-pad-top','al-pad-right','al-pad-bottom','al-pad-left'].forEach(/** Apply document.getElementById and inp.addEventListener to this entry. */ id => {
       const inp = document.getElementById(id);
       if (inp) inp.addEventListener('input', _padChange);
     });
@@ -5473,6 +5548,7 @@ REWRITE RULES:
   }
 
 
+  /** Refresh the supplied value. */
   function refresh() {
     rebuildLayers();
     populateProperties(_selectedResolved());

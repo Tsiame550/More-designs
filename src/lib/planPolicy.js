@@ -27,17 +27,20 @@ const {
 const { getUserDeployQuota, assertDeployAllowed } = require('./deployLimits');
 const { fileLimitError, projectLimitLabel } = require('./planCopy');
 
+/** Compute feature upgrade message. */
 function featureUpgradeMessage(feature) {
   const label = FEATURE_LABELS[feature] || feature;
   return `${label} requires Pro or Team.`;
 }
 
+/** Compute marketing plan bullets. Returns the result of meta.features.slice. */
 function marketingPlanBullets(plan) {
   const tier = normalizePlan(plan);
   const meta = PLAN_META[tier] || PLAN_META.free;
   return meta.features.slice();
 }
 
+/** Read policy summary. Returns an object containing plan, feature_flags, files_limit, files_unlimited, files, storage. */
 async function getPolicySummary(userId, plan) {
   const tier = normalizePlan(plan);
   const billing = await getBillingSummary(userId, tier);

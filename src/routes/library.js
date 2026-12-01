@@ -11,11 +11,12 @@ const { assertPlanFeature } = require('../lib/planFeatures');
 const router = express.Router();
 router.use(requireAuth);
 
+/** Read the current time for library. Returns the transformed text. */
 function now() {
   return new Date().toISOString().replace('T', ' ').replace('Z', '');
 }
 
-router.get('/', async (req, res) => {
+router.get('/', /** Handle GET / requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const { team_id } = req.query;
   try {
     let rows;
@@ -38,9 +39,9 @@ router.get('/', async (req, res) => {
       );
     }
     res.json({
-      items: (rows || []).map(r => ({
+      items: (rows || []).map(/** Build a result with payload. */ r => ({
         ...r,
-        payload: (() => { try { return JSON.parse(r.payload); } catch { return {}; } })(),
+        payload: (/** Initialize the library module in its private scope. */ () => { try { return JSON.parse(r.payload); } catch { return {}; } })(),
       })),
     });
   } catch (err) {
@@ -48,7 +49,7 @@ router.get('/', async (req, res) => {
   }
 });
 
-router.post('/', async (req, res) => {
+router.post('/', /** Handle POST / requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const { name, kind, payload, team_id } = req.body || {};
   if (!name || !String(name).trim()) {
     return res.status(400).json({ error: 'name is required' });
@@ -81,7 +82,7 @@ router.post('/', async (req, res) => {
   res.status(201).json({ item: { id, name: String(name).trim(), kind: kind || 'component' } });
 });
 
-router.delete('/:id', async (req, res) => {
+router.delete('/:id', /** Handle DELETE /:id requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const row = await db.get(`SELECT * FROM library_items WHERE id = ?`, [req.params.id]);
   if (!row) return res.status(404).json({ error: 'Not found' });
   if (row.owner_id !== req.user.id) return res.status(403).json({ error: 'Forbidden' });

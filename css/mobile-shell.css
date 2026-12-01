@@ -86,9 +86,8 @@ body.more-phone.phone-dashboard{
   min-height:100%;
   overflow:visible;
 }
-.more-phone.phone-dashboard .sidebar,
-.more-phone.phone-dashboard .tool-tabs,
-.more-phone.phone-dashboard .design-new,
+.more-phone.phone-dashboard [data-create-kind="design"],
+.more-phone.phone-dashboard [data-create-kind="studio"],
 .more-phone.phone-dashboard #ctx-open-canvas[hidden],
 .phone-dashboard #browse-media[hidden]{display:none !important}
 .more-phone.phone-dashboard .topbar{

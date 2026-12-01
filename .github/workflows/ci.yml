@@ -41,11 +41,11 @@ jobs:
 
       - run: npm run test:geometry
 
-      - run: npm run test:megstudio
-
-      - run: node scripts/test-megstudio-e2e.js
+      - run: npm run test:studio
 
       - name: Install Playwright Chromium
         run: npx playwright install chromium --with-deps
+
+      - run: node scripts/test-studio-e2e.js
 
       - run: npm run test:e2e

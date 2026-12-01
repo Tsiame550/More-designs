@@ -4,7 +4,7 @@
  * All icons are rendered from <i data-lucide="..."> elements.
  */
 
-(function initIcons() {
+(/** Initialize icons. */ function initIcons() {
   if (typeof lucide === 'undefined') {
     console.warn('[more] Lucide icon library not loaded.');
     return;
@@ -15,7 +15,7 @@
   // Re-render icons after dynamic DOM changes
   // Usage: Icons.refresh() after inserting new HTML with data-lucide attributes
   window.Icons = {
-    refresh() {
+    /** Refresh the supplied value. */ refresh() {
       lucide.createIcons();
     }
   };

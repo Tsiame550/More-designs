@@ -1,0 +1,12 @@
+'use strict';
+const assert=require('node:assert/strict'),model=require('../js/email-task-template'),service=require('../src/lib/flowEmailTasks');
+const rules=model.config({from:'@example.com',to:'support@business.com',subject:'help',list_name:'Customers'});
+assert.equal(model.match(rules,{from:'Customer <person@example.com>',to:'Support <support@business.com>',subject:'Please HELP'}).matches,true);
+assert.equal(model.match(rules,{from:'person@example.com.evil.invalid',to:'support@business.com',subject:'help'}).matches,false);
+assert.equal(model.match({...rules,from:'owner@example.com'},{from:'"owner@example.com" <attacker@elsewhere.com>',to:'support@business.com',subject:'help'}).matches,false);
+assert.equal(model.match(rules,{from:'person@example.com',to:'"support@business.com" <attacker@elsewhere.com>',subject:'help'}).matches,false);
+assert.equal(model.match({}, {from:'customer@example.com',subject:''}).title,'Email from customer@example.com');
+assert.equal(model.match({}, {from:'unknown',subject:'<img src=x>\r\n test'}).title,'<img src=x> test');
+for(const input of [{from:'not-email'},{to:'@example.com'},{script:'eval'},{list_name:{}},{subject:'x'.repeat(121)},{from:'a@example.com\n'}])assert.throws(()=>model.config(input));
+assert.equal(service.decode('=?UTF-8?B?SGVscCBtZQ==?='),'Help me');assert.equal(service.decode('=?UTF-8?Q?Can_you_help=3F?='),'Can you help?');
+console.log('Email-to-task rules: plain-language filters, exact sender/domain matching, spoof-resistant recipient parsing, bounded configuration, task titles and MIME header decoding passed');

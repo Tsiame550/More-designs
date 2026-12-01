@@ -1,5 +1,5 @@
 /* photolab.js — Photo editor with Writer handoff */
-(function () {
+(/** Initialize the photolab module in its private scope. May navigate the current page. */ function () {
   'use strict';
 
   const API = (typeof moreApiBase === 'function' && moreApiBase())
@@ -12,7 +12,6 @@
   let fileId = null;
   let fileName = 'Untitled photo';
   let doc = null;
-  let saveTimer = null;
   let returnCtx = null;
 
   const el = {
@@ -53,10 +52,21 @@
   let spotPreviewUrl = '';
   let spotPreviewKey = '';
 
+  const embeddedSession = new URLSearchParams(location.hash.slice(1)).get('embedded');
+  const isEmbedded = !!embeddedSession && window.parent !== window;
+  /** Compute embedded message. */
+  function embeddedMessage(type, result) {
+    if (!isEmbedded) return false;
+    window.parent.postMessage({ type: type, session: embeddedSession, result: result }, location.origin);
+    return true;
+  }
+  if (isEmbedded) document.documentElement.classList.add('pl-is-embedded');
+
+  /** Parse hash. Returns parts. */
   function parseHash() {
     const raw = (location.hash || '').replace(/^#/, '');
     const parts = {};
-    raw.split('&').forEach(function (pair) {
+    raw.split('&').forEach(/** Update parts from raw.split. */ function (pair) {
       const i = pair.indexOf('=');
       if (i < 0) return;
       parts[decodeURIComponent(pair.slice(0, i))] = decodeURIComponent(pair.slice(i + 1));
@@ -64,6 +74,7 @@
     return parts;
   }
 
+  /** Filter css. Returns basic. */
   function filterCss(f) {
     syncGradeFilter(f);
     const basic = window.moreImageOps && moreImageOps.basicFilterCss
@@ -81,6 +92,7 @@
     return basic;
   }
 
+  /** Compute playback filter css. Returns the result of join. */
   function playbackFilterCss(f) {
     f = f || {};
     const bright = (f.brightness != null ? Number(f.brightness) : 100) + (Number(f.exposure) || 0) * 0.45;
@@ -97,6 +109,7 @@
     ].join(' ');
   }
 
+  /** Synchronize grade filter. */
   function syncGradeFilter(f) {
     if (!window.moreImageOps || !moreImageOps.gradeSpec) return;
     const spec = moreImageOps.gradeSpec(f || {});
@@ -105,7 +118,7 @@
     const sharp = document.getElementById('pl-grade-sharp');
     if (matrix) matrix.setAttribute('values', spec.matrix);
     const curves = spec.curves || { r: spec.curve, g: spec.curve, b: spec.curve };
-    ['r', 'g', 'b'].forEach(function (ch) {
+    ['r', 'g', 'b'].forEach(/** Apply document.getElementById and node.setAttribute to this entry. */ function (ch) {
       const node = document.getElementById('pl-grade-' + ch);
       if (node) node.setAttribute('tableValues', curves[ch] || spec.curve);
     });
@@ -113,6 +126,7 @@
     if (sharp) sharp.setAttribute('kernelMatrix', spec.kernel);
   }
 
+  /** Transform css. */
   function transformCss(f) {
     let t = '';
     const angle = (Number(f.rotate) || 0) + (Number(f.straighten) || 0);
@@ -122,18 +136,21 @@
     return t.trim() || 'none';
   }
 
+  /** Check whether video file. Returns the result of test. */
   function isVideoFile(file) {
     if (!file) return false;
     if (file.type && file.type.indexOf('video/') === 0) return true;
     return /\.(mp4|webm|mov|m4v|ogv)$/i.test(file.name || '');
   }
 
+  /** Check whether video. Returns the result of test. */
   function isVideo() {
     if (!doc || !doc.src) return false;
     if (doc.media === 'video') return true;
     return /\.(mp4|webm|mov|m4v|ogv)(\?|#|$)/i.test(doc.src);
   }
 
+  /** Ensure video. Returns v. */
   function ensureVideo() {
     if (!doc.video) doc.video = { trimIn: 0, trimOut: null, volume: 1, speed: 1, fadeIn: 0, fadeOut: 0, muteIn: 0, muteOut: 0 };
     const v = doc.video;
@@ -144,6 +161,7 @@
     return v;
   }
 
+  /** Compute audible level. Returns g. */
   function audibleLevel(t, v, dur) {
     const start = Math.max(0, v.trimIn || 0);
     const end = v.trimOut == null ? (dur || t) : Math.min(dur || t, v.trimOut);
@@ -159,6 +177,7 @@
     return g;
   }
 
+  /** Ensure audio graph. */
   function ensureAudioGraph() {
     const Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx || !el.video) return null;
@@ -179,12 +198,14 @@
     }
   }
 
+  /** Apply live volume. */
   function applyLiveVolume() {
     if (!el.video) return;
     const v = ensureVideo();
     el.video.volume = el.video._plAudio ? 1 : (v.volume == null ? 1 : v.volume);
   }
 
+  /** Compute hold audible. */
   function holdAudible() {
     const bag = ensureAudioGraph();
     if (!bag || !el.video) return;
@@ -195,6 +216,7 @@
     gain.setValueAtTime(audibleLevel(el.video.currentTime || 0, ensureVideo(), timelineDuration() || el.video.duration || 0), now);
   }
 
+  /** Schedule audible. */
   function scheduleAudible() {
     const bag = ensureAudioGraph();
     if (!bag || !el.video) return;
@@ -219,6 +241,7 @@
     }
   }
 
+  /** Compute fmt time. */
   function fmtTime(sec) {
     sec = Math.max(0, Number(sec) || 0);
     const m = Math.floor(sec / 60);
@@ -230,6 +253,7 @@
     return m + ':' + (show < 10 ? '0' : '') + show + frac;
   }
 
+  /** Compute default filters. Returns an object containing brightness, contrast, saturation, blur, grayscale, exposure. */
   function defaultFilters() {
     return {
       brightness: 100, contrast: 100, saturation: 100, blur: 0, grayscale: 0,
@@ -259,12 +283,14 @@
   ];
   let shipGuide = '';
 
+  /** Clamp num. Returns the result of Math.max. */
   function clampNum(n, a, b, d) {
     n = Number(n);
     if (!isFinite(n)) n = d;
     return Math.max(a, Math.min(b, n));
   }
 
+  /** Normalize mask. Returns an object containing kind, x, y, size, feather, exposure. */
   function normalizeMask(m) {
     if (!m || (m.kind !== 'linear' && m.kind !== 'radial')) return null;
     return {
@@ -278,6 +304,7 @@
     };
   }
 
+  /** Normalize background. Returns an object containing tolerance, edge. */
   function normalizeBackground(bg) {
     if (!bg) return null;
     const tolerance = clampNum(bg.tolerance, 8, 90, 42);
@@ -285,9 +312,10 @@
     return { tolerance: tolerance, edge: edge };
   }
 
+  /** Normalize spots. Returns a derived array. */
   function normalizeSpots(list) {
     if (!Array.isArray(list)) return [];
-    return list.map(function (s) {
+    return list.map(/** Build a result with x, y, r. */ function (s) {
       if (!s) return null;
       return {
         x: clampNum(s.x, 0, 1, 0.5),
@@ -297,14 +325,16 @@
     }).filter(Boolean);
   }
 
+  /** Compute logo width for size. */
   function logoWidthForSize(size) {
     const n = clampNum(size, 12, 96, 28);
     return 0.08 + ((n - 12) / 84) * 0.84;
   }
 
+  /** Normalize marks. Returns the result of list.map.filter.slice. */
   function normalizeMarks(list) {
     if (!Array.isArray(list)) return [];
-    return list.map(function (m) {
+    return list.map(/** Build a result with id, kind, text, src, x, y. */ function (m) {
       if (!m) return null;
       const kind = m.kind === 'logo' ? 'logo' : 'text';
       const text = String(m.text || '').slice(0, 160);
@@ -330,17 +360,20 @@
     }).filter(Boolean).slice(0, 12);
   }
 
+  /** Compute active spots. */
   function activeSpots() {
     if (spotSession) return spotDraft || [];
     return (doc && doc.spots) || [];
   }
 
+  /** Compute spot key. */
   function spotKey() {
     const spots = activeSpots();
     if (!doc || !doc.src || isVideo() || !spots.length) return '';
     return doc.src + '|' + JSON.stringify(spots);
   }
 
+  /** Normalize crop. Returns an object containing x, y, w, h. */
   function normalizeCrop(c) {
     if (!c) return null;
     const x = Math.max(0, Math.min(0.99, Number(c.x) || 0));
@@ -351,15 +384,18 @@
     return { x: x, y: y, w: w, h: h };
   }
 
+  /** Compute view crop. Returns the result of normalizeCrop. */
   function viewCrop() {
     if (!doc || cropSession) return null;
     return normalizeCrop(doc.crop);
   }
 
+  /** Compute active media. Returns the value selected by the condition. */
   function activeMedia() {
     return isVideo() ? el.video : el.canvas;
   }
 
+  /** Compute default motion. Returns an object containing kind, dir, amount, spanFrom, spanTo, spanRate. */
   function defaultMotion() {
     return {
       kind: 'off', dir: 'right', amount: 18,
@@ -369,6 +405,7 @@
     };
   }
 
+  /** Normalize motion. Returns an object containing kind, dir, amount, spanFrom, spanTo, spanRate. */
   function normalizeMotion(m) {
     const base = defaultMotion();
     if (!m) return base;
@@ -389,6 +426,7 @@
     };
   }
 
+  /** Compute motion active. */
   function motionActive() {
     const m = normalizeMotion(doc && doc.motion);
     return m.kind !== 'off' && m.amount > 0;
@@ -401,12 +439,14 @@
   let holdLatch = false;
   let holdTimer = 0;
 
+  /** Reset motion latches. */
   function resetMotionLatches() {
     reverseLatch = false;
     holdLatch = false;
     if (holdTimer) { clearTimeout(holdTimer); holdTimer = 0; }
   }
 
+  /** Compute motion progress. Returns the result of Math.max. */
   function motionProgress() {
     if (isVideo() && el.video && isFinite(el.video.duration) && el.video.duration > 0) {
       const v = ensureVideo();
@@ -418,6 +458,7 @@
     return Math.max(0, Math.min(1, motionClock / PHOTO_MOTION_LEN));
   }
 
+  /** Compute motion frame. Returns an object containing zoom, x, y. */
   function motionFrame(p) {
     const m = normalizeMotion(doc && doc.motion);
     if (m.kind === 'off' || m.amount <= 0) return { zoom: 1, x: 0, y: 0 };
@@ -431,6 +472,7 @@
     };
   }
 
+  /** Compute motion view. Returns an object containing x, y, w, h. */
   function motionView(sw, sh, p) {
     const part = motionFrame(p);
     const viewW = sw / part.zoom;
@@ -442,6 +484,7 @@
     return { x: ox, y: oy, w: viewW, h: viewH };
   }
 
+  /** Synchronize motion look. */
   function syncMotionLook() {
     const frame = el.frame;
     if (!frame) return;
@@ -451,13 +494,14 @@
     const css = on
       ? 'translate(' + (part.x * 100) + '%, ' + (part.y * 100) + '%) scale(' + part.zoom + ')'
       : '';
-    [el.canvas, el.video, document.getElementById('video-view'), document.getElementById('cutout-still')].forEach(function (node) {
+    [el.canvas, el.video, document.getElementById('video-view'), document.getElementById('cutout-still')].forEach(/** Update node.style.transformOrigin, node.style.transform from the current entry. */ function (node) {
       if (!node) return;
       node.style.transformOrigin = 'center center';
       node.style.transform = css;
     });
   }
 
+  /** Compute span rate at. Returns base. */
   function spanRateAt(t) {
     const m = normalizeMotion(doc && doc.motion);
     const base = (doc && doc.video && doc.video.speed) || 1;
@@ -465,15 +509,18 @@
     return base;
   }
 
+  /** Apply playback rate. */
   function applyPlaybackRate() {
     if (!el.video || !isVideo()) return;
     el.video.playbackRate = spanRateAt(el.video.currentTime || 0);
   }
 
+  /** Compute step reverse. */
   function stepReverse() {
     const node = el.video;
     const m = normalizeMotion(doc.motion);
     let t = m.reverseTo;
+    /** Compute hop. */
     function hop() {
       if (!node || !doc) return;
       t -= 0.05;
@@ -484,14 +531,14 @@
         node.play();
         return;
       }
-      const onSeek = function () {
+      const onSeek = /** Handle seek. */ function () {
         node.removeEventListener('seeked', onSeek);
         setTimeout(hop, 30);
       };
       node.addEventListener('seeked', onSeek);
       node.currentTime = t;
     }
-    const onFirst = function () {
+    const onFirst = /** Handle first. */ function () {
       node.removeEventListener('seeked', onFirst);
       setTimeout(hop, 30);
     };
@@ -499,6 +546,7 @@
     node.currentTime = m.reverseTo;
   }
 
+  /** Compute drive motion playback. */
   function driveMotionPlayback() {
     if (exporting || !isVideo() || !el.video || el.video.paused) return;
     const m = normalizeMotion(doc.motion);
@@ -506,7 +554,7 @@
     if (!holdLatch && m.holdFor > 0.05 && t >= m.holdAt && t < m.holdAt + 0.1) {
       holdLatch = true;
       el.video.pause();
-      holdTimer = setTimeout(function () {
+      holdTimer = setTimeout(/** Defer el.video.play until this scheduled callback. */ function () {
         holdTimer = 0;
         if (el.video && doc) el.video.play();
       }, m.holdFor * 1000);
@@ -521,6 +569,7 @@
     applyPlaybackRate();
   }
 
+  /** Clone edit state. Returns an object containing src, media, assetId, filters, video, crop. */
   function cloneEditState() {
     return {
       src: doc.src || '',
@@ -549,10 +598,12 @@
     };
   }
 
+  /** Compute states equal. */
   function statesEqual(a, b) {
     return JSON.stringify(a) === JSON.stringify(b);
   }
 
+  /** Update history buttons. */
   function updateHistoryButtons() {
     const undoBtn = document.getElementById('btn-undo');
     const redoBtn = document.getElementById('btn-redo');
@@ -560,6 +611,7 @@
     if (redoBtn) redoBtn.disabled = !redoStack.length;
   }
 
+  /** Push history. */
   function pushHistory() {
     if (!doc) return false;
     const snap = cloneEditState();
@@ -572,12 +624,14 @@
     return true;
   }
 
+  /** Begin edit. */
   function beginEdit(key) {
     if (openEdit === key) return;
     editPushed = pushHistory();
     openEdit = key;
   }
 
+  /** End edit. */
   function endEdit(key) {
     if (openEdit !== key) return;
     if (editPushed) {
@@ -589,18 +643,21 @@
     updateHistoryButtons();
   }
 
+  /** Compute bg key. */
   function bgKey() {
     if (!doc || !doc.background || !doc.src) return '';
     const bg = normalizeBackground(doc.background);
     return doc.src + '|' + bg.tolerance + '|' + bg.edge + '|' + (isVideo() ? cutoutGen : 'photo');
   }
 
+  /** Clear bg preview. */
   function clearBgPreview() {
     if (bgPreviewUrl && bgPreviewUrl.indexOf('blob:') === 0) URL.revokeObjectURL(bgPreviewUrl);
     bgPreviewUrl = '';
     bgPreviewKey = '';
   }
 
+  /** Ensure bg preview. Performs a network request. */
   async function ensureBgPreview() {
     const key = bgKey();
     if (!key) return;
@@ -615,12 +672,14 @@
     bgPreviewKey = key;
   }
 
+  /** Compute shown image src. */
   function shownImageSrc() {
     if (!isVideo() && spotPreviewUrl && spotPreviewKey === spotKey()) return spotPreviewUrl;
     if (!isVideo() && doc && doc.background && bgPreviewUrl && bgPreviewKey === bgKey()) return bgPreviewUrl;
     return doc && doc.src;
   }
 
+  /** Capture video frame. Returns the result of c.toDataURL. */
   function captureVideoFrame() {
     const node = el.video;
     const c = document.createElement('canvas');
@@ -630,6 +689,7 @@
     return c.toDataURL('image/jpeg', 0.85);
   }
 
+  /** Apply state. */
   function applyState(snap) {
     doc.src = snap.src;
     doc.media = snap.media;
@@ -642,7 +702,7 @@
     doc.spots = normalizeSpots(snap.spots);
     doc.marks = normalizeMarks(snap.marks);
     doc.motion = normalizeMotion(snap.motion);
-    if (selectedMark && !doc.marks.some(function (m) { return m.id === selectedMark; })) selectedMark = null;
+    if (selectedMark && !doc.marks.some(/** Match m.id to selected mark. */ function (m) { return m.id === selectedMark; })) selectedMark = null;
     if (!doc.background) {
       cutoutSource = '';
       clearBgPreview();
@@ -657,12 +717,13 @@
         cutoutSource = captureVideoFrame();
         cutoutGen += 1;
       }
-      ensureBgPreview().then(function () { render(); }).catch(function (e) {
+      ensureBgPreview().then(/** Continue the apply state workflow after completion. */ function () { render(); }).catch(/** Handle a rejected apply state operation. */ function (e) {
         el.status.textContent = e.message || 'Background preview failed';
       });
     }
   }
 
+  /** Compute undo. */
   function undo() {
     if (openEdit) endEdit(openEdit);
     if (!undoStack.length || !doc) return;
@@ -671,6 +732,7 @@
     updateHistoryButtons();
   }
 
+  /** Compute redo. */
   function redo() {
     if (openEdit) endEdit(openEdit);
     if (!redoStack.length || !doc) return;
@@ -679,12 +741,14 @@
     updateHistoryButtons();
   }
 
+  /** Apply media looks. */
   function applyMediaLooks(node, f) {
     if (!node) return;
     node.style.filter = node === el.video ? 'none' : filterCss(f);
     node.style.transform = 'none';
   }
 
+  /** Compute playback is neutral. */
   function playbackIsNeutral(f) {
     if (window.moreImageOps && moreImageOps.splitActive && moreImageOps.splitActive(f)) return false;
     return playbackFilterCss(f || {}) === playbackFilterCss({});
@@ -693,6 +757,7 @@
   let videoViewTicket = 0;
   let videoViewMode = '';
 
+  /** Stop video view. */
   function stopVideoView() {
     const node = el.video;
     if (videoViewMode === 'rvfc' && node && node.cancelVideoFrameCallback) {
@@ -704,6 +769,7 @@
     videoViewTicket = 0;
   }
 
+  /** Paint video view. */
   function paintVideoView() {
     const node = el.video;
     const view = el.videoView;
@@ -743,11 +809,12 @@
     }
   }
 
+  /** Start video view. */
   function startVideoView() {
     if (videoViewMode) return;
     const node = el.video;
     if (!node) return;
-    const tick = function () {
+    const tick = /** Compute tick. */ function () {
       if (!el.frame || !el.frame.classList.contains('is-graded')) {
         videoViewMode = '';
         return;
@@ -765,6 +832,7 @@
     tick();
   }
 
+  /** Synchronize video view. */
   function syncVideoView() {
     const frame = el.frame;
     const node = el.video;
@@ -783,11 +851,13 @@
     else paintVideoView();
   }
 
+  /** Apply turn. */
   function applyTurn(frame, f) {
     if (!frame) return;
     frame.style.transform = transformCss(f);
   }
 
+  /** Compute stage filters. Returns base. */
   function stageFilters() {
     if (!doc) return defaultFilters();
     if (!comparing) return doc.filters || defaultFilters();
@@ -798,6 +868,7 @@
     return base;
   }
 
+  /** Synchronize vignette. */
   function syncVignette(f) {
     const node = document.getElementById('stage-vignette');
     if (!node) return;
@@ -805,12 +876,14 @@
     node.style.opacity = amount ? String(amount / 100) : '0';
   }
 
+  /** Clear looks. */
   function clearLooks(node) {
     if (!node) return;
     node.style.filter = '';
     node.style.transform = '';
   }
 
+  /** Compute layout crop. */
   function layoutCrop() {
     const crop = viewCrop();
     const frame = el.frame;
@@ -840,9 +913,10 @@
     node.style.top = (-crop.y * dh / crop.h) + 'px';
   }
 
+  /** Clear crop layout. */
   function clearCropLayout() {
     const frame = el.frame;
-    [el.canvas, el.video].forEach(function (node) {
+    [el.canvas, el.video].forEach(/** Update node.style.position, node.style.left, node.style.top from the current entry. */ function (node) {
       if (!node) return;
       node.style.position = '';
       node.style.left = '';
@@ -859,6 +933,7 @@
     frame.style.height = '';
   }
 
+  /** Compute fit stage. */
   function fitStage() {
     const frame = el.frame;
     const node = activeMedia();
@@ -880,6 +955,7 @@
     frame.style.height = Math.round(dh) + 'px';
   }
 
+  /** Synchronize crop layer. */
   function syncCropLayer() {
     const layer = document.getElementById('crop-layer');
     const tools = document.getElementById('frame-tools');
@@ -907,6 +983,7 @@
     if (lab) lab.textContent = String(angle);
   }
 
+  /** Synchronize local mask. */
   function syncLocalMask() {
     const node = document.getElementById('stage-mask');
     const handle = document.getElementById('mask-handle');
@@ -914,7 +991,7 @@
     const stored = doc ? normalizeMask(doc.mask) : null;
     const mask = comparing ? null : stored;
     if (tools) tools.hidden = !stored;
-    document.querySelectorAll('.mask-kind').forEach(function (btn) {
+    document.querySelectorAll('.mask-kind').forEach(/** Apply btn.classList.toggle and btn.getAttribute to this entry. */ function (btn) {
       btn.classList.toggle('is-on', btn.getAttribute('data-kind') === (stored ? stored.kind : 'none'));
     });
     if (node) {
@@ -943,7 +1020,7 @@
       ['sl-mask-exposure', 'val-mask-exposure', Math.round(mask.exposure)],
       ['sl-mask-temperature', 'val-mask-temperature', Math.round(mask.temperature)],
     ];
-    fields.forEach(function (row) {
+    fields.forEach(/** Update slider.value, lab.textContent from fields. */ function (row) {
       const slider = document.getElementById(row[0]);
       const lab = document.getElementById(row[1]);
       if (slider && document.activeElement !== slider) slider.value = String(row[2]);
@@ -951,6 +1028,7 @@
     });
   }
 
+  /** Synchronize cutout. */
   function syncCutout() {
     const tools = document.getElementById('cutout-tools');
     const still = document.getElementById('cutout-still');
@@ -970,24 +1048,27 @@
     if (el.video) el.video.style.visibility = showStill ? 'hidden' : '';
   }
 
+  /** Synchronize spot chrome. */
   function syncSpotChrome() {
     const tools = document.getElementById('spot-tools');
     if (tools) tools.hidden = !spotSession;
     if (el.frame) el.frame.classList.toggle('is-spot', !!spotSession);
   }
 
+  /** Compute selected mark record. */
   function selectedMarkRecord() {
     const marks = doc ? normalizeMarks(doc.marks) : [];
-    return marks.filter(function (m) { return m.id === selectedMark; })[0] || null;
+    return marks.filter(/** Match m.id to selected mark. */ function (m) { return m.id === selectedMark; })[0] || null;
   }
 
+  /** Synchronize marks. */
   function syncMarks() {
     const layer = document.getElementById('mark-layer');
     const tools = document.getElementById('mark-tools');
     if (!layer) return;
     const marks = (!comparing && doc) ? normalizeMarks(doc.marks) : [];
     const seen = {};
-    marks.forEach(function (m) {
+    marks.forEach(/** Update seen, node, node.className from marks. */ function (m) {
       seen[m.id] = true;
       let node = layer.querySelector('[data-id="' + m.id + '"]');
       if (!node) {
@@ -1017,7 +1098,7 @@
         node.textContent = m.text;
       }
     });
-    Array.prototype.forEach.call(layer.querySelectorAll('.pl-mark'), function (node) {
+    Array.prototype.forEach.call(layer.querySelectorAll('.pl-mark'), /** Complete Array.prototype.forEach.call; run node.remove. */ function (node) {
       if (!seen[node.dataset.id]) node.remove();
     });
     const current = selectedMarkRecord();
@@ -1040,19 +1121,22 @@
     }
   }
 
+  /** Compute patch mark. */
   function patchMark(id, partial) {
-    const next = normalizeMarks(doc.marks).map(function (m) {
+    const next = normalizeMarks(doc.marks).map(/** Compute assign or reuse m. */ function (m) {
       return m.id === id ? Object.assign({}, m, partial) : m;
     });
     doc.marks = normalizeMarks(next);
   }
 
+  /** Clear spot preview. */
   function clearSpotPreview() {
     if (spotPreviewUrl && spotPreviewUrl.indexOf('blob:') === 0) URL.revokeObjectURL(spotPreviewUrl);
     spotPreviewUrl = '';
     spotPreviewKey = '';
   }
 
+  /** Ensure spot preview. Performs a network request. */
   async function ensureSpotPreview() {
     const key = spotKey();
     if (!key || !window.moreImageOps || !moreImageOps.healSpots) return;
@@ -1065,6 +1149,7 @@
     spotPreviewKey = key;
   }
 
+  /** Compute media pixel size. Returns an object containing w, h. */
   function mediaPixelSize() {
     const node = activeMedia();
     return {
@@ -1073,9 +1158,10 @@
     };
   }
 
+  /** Compute fit frame ratio. */
   function fitFrameRatio(ratio) {
     frameRatio = ratio || 0;
-    document.querySelectorAll('.frame-ratio').forEach(function (btn) {
+    document.querySelectorAll('.frame-ratio').forEach(/** Apply btn.classList.toggle and Number to this entry. */ function (btn) {
       btn.classList.toggle('is-on', Number(btn.getAttribute('data-ratio')) === frameRatio);
     });
     if (!frameRatio || !cropDraft) {
@@ -1106,6 +1192,7 @@
     syncCropLayer();
   }
 
+  /** Paint stage. */
   function paintStage() {
     if (!doc) return;
     const f = stageFilters();
@@ -1164,6 +1251,7 @@
     layoutShipGuide();
   }
 
+  /** Synchronize video chrome. */
   function syncVideoChrome() {
     const v = ensureVideo();
     const node = el.video;
@@ -1214,11 +1302,13 @@
 
   let stripKey = '';
 
+  /** Compute timeline duration. Returns the value selected by the condition. */
   function timelineDuration() {
     const node = el.video;
     return node && isFinite(node.duration) && node.duration > 0 ? node.duration : 0;
   }
 
+  /** Compute layout timeline. */
   function layoutTimeline() {
     const bar = document.getElementById('timeline');
     if (!bar) return;
@@ -1254,6 +1344,7 @@
     buildWaveform();
   }
 
+  /** Compute layout sound marks. */
   function layoutSoundMarks(dur, v) {
     const fadeIn = document.getElementById('tl-fade-in');
     const fadeOut = document.getElementById('tl-fade-out');
@@ -1285,6 +1376,7 @@
 
   let waveKey = '';
 
+  /** Paint wave. */
   function paintWave(canvas, audio) {
     const w = Math.max(1, canvas.clientWidth || 0);
     const h = 48;
@@ -1321,6 +1413,7 @@
     return true;
   }
 
+  /** Build waveform. Performs a network request. */
   function buildWaveform() {
     const canvas = document.getElementById('tl-wave');
     if (!canvas || !doc || !doc.src) return;
@@ -1330,16 +1423,16 @@
     canvas.dataset.loading = key;
     const Ctx = window.AudioContext || window.webkitAudioContext;
     if (!Ctx) return;
-    fetch(doc.src).then(function (r) { return r.arrayBuffer(); }).then(function (raw) {
+    fetch(doc.src).then(/** Compute array buffer. */ function (r) { return r.arrayBuffer(); }).then(/** Compute then. */ function (raw) {
       const ctx = new Ctx();
-      return ctx.decodeAudioData(raw.slice(0)).then(function (audio) {
+      return ctx.decodeAudioData(raw.slice(0)).then(/** Reuse audio. */ function (audio) {
         ctx.close();
         return audio;
-      }, function () {
+      }, /** Continue the build waveform workflow after completion. */ function () {
         ctx.close();
         return null;
       });
-    }).then(function (audio) {
+    }).then(/** Continue the build waveform workflow after completion. */ function (audio) {
       if (canvas.dataset.loading !== key) return;
       if (!paintWave(canvas, audio)) {
         canvas.dataset.loading = '';
@@ -1347,13 +1440,14 @@
       }
       waveKey = key;
       canvas.dataset.loading = '';
-    }).catch(function () {
+    }).catch(/** Handle a rejected build waveform operation; run paintWave. */ function () {
       if (canvas.dataset.loading !== key) return;
       if (paintWave(canvas, null)) waveKey = key;
       canvas.dataset.loading = '';
     });
   }
 
+  /** Build filmstrip. */
   function buildFilmstrip() {
     const host = document.getElementById('filmstrip');
     const dur = timelineDuration();
@@ -1368,14 +1462,15 @@
     probe.preload = 'auto';
     probe.src = doc.src;
     const count = 8;
-    probe.addEventListener('loadeddata', function onReady() {
+    probe.addEventListener('loadeddata', /** Handle ready. */ function onReady() {
       probe.removeEventListener('loadeddata', onReady);
       let index = 0;
+      /** Compute take. */
       function take() {
         if (stripKey !== key) return;
         if (index >= count) return;
         const at = Math.min(dur - 0.02, ((index + 0.5) / count) * dur);
-        probe.onseeked = function () {
+        probe.onseeked = /** Compute probe.onseeked. */ function () {
           const canvas = document.createElement('canvas');
           canvas.width = 64;
           canvas.height = 36;
@@ -1394,6 +1489,7 @@
     }, { once: true });
   }
 
+  /** Paint return frame. Returns canvas. */
   function paintReturnFrame() {
     const node = el.video;
     const f = stageFilters();
@@ -1439,15 +1535,18 @@
     return canvas;
   }
 
+  /** Compute graded frame data url. Returns the result of paintReturnFrame.toDataURL. */
   function gradedFrameDataUrl() {
     return paintReturnFrame().toDataURL('image/jpeg', 0.92);
   }
 
+  /** Compute seek video. Returns a new Promise value. */
   function seekVideo(node, time) {
-    return new Promise(function (resolve) {
+    return new Promise(/** Connect completion and rejection for the seek video promise. */ function (resolve) {
       if (!node || !isFinite(time)) { resolve(); return; }
       if (Math.abs((node.currentTime || 0) - time) < 0.03) { resolve(); return; }
       let settled = false;
+      /** Compute done. */
       function done() {
         if (settled) return;
         settled = true;
@@ -1461,15 +1560,16 @@
     });
   }
 
+  /** Synchronize motion controls. */
   function syncMotionControls() {
     const m = normalizeMotion(doc && doc.motion);
-    ['off', 'push', 'pan'].forEach(function (kind) {
+    ['off', 'push', 'pan'].forEach(/** Apply document.getElementById and btn.classList.toggle to this entry. */ function (kind) {
       const btn = document.getElementById('mot-' + kind);
       if (btn) btn.classList.toggle('is-on', m.kind === kind);
     });
     const dirs = document.getElementById('mot-dirs');
     if (dirs) dirs.hidden = m.kind !== 'pan';
-    document.querySelectorAll('#mot-dirs [data-dir]').forEach(function (btn) {
+    document.querySelectorAll('#mot-dirs [data-dir]').forEach(/** Apply btn.classList.toggle and btn.getAttribute to this entry. */ function (btn) {
       btn.classList.toggle('is-on', btn.getAttribute('data-dir') === m.dir);
     });
     const clip = document.getElementById('motion-clip');
@@ -1481,7 +1581,7 @@
     const amountLab = document.getElementById('val-motion');
     if (amountLab) amountLab.textContent = String(Math.round(m.amount));
     const dur = timelineDuration() || 1;
-    ['sl-span-from', 'sl-span-to', 'sl-rev-from', 'sl-rev-to'].forEach(function (id) {
+    ['sl-span-from', 'sl-span-to', 'sl-rev-from', 'sl-rev-to'].forEach(/** Update node.max from the current entry. */ function (id) {
       const node = document.getElementById(id);
       if (node) node.max = String(dur);
     });
@@ -1511,6 +1611,7 @@
     if (holdLab) holdLab.textContent = (Math.round(m.holdFor * 10) / 10) + 's';
   }
 
+  /** Synchronize stage meta. */
   function syncStageMeta() {
     const lab = document.getElementById('stage-size');
     if (!lab) return;
@@ -1523,6 +1624,7 @@
     lab.textContent = w + ' × ' + h;
   }
 
+  /** Render the supplied value. */
   function render() {
     const f = doc.filters || {};
     const video = isVideo();
@@ -1587,7 +1689,7 @@
       }
     }
     paintStage();
-    sliders.forEach(function (k) {
+    sliders.forEach(/** Update node.value, lab.textContent from sliders. */ function (k) {
       const node = document.getElementById('sl-' + k);
       const base = defaultFilters();
       if (node && document.activeElement !== node) {
@@ -1599,41 +1701,45 @@
     if (video) syncVideoChrome();
     mountVersions();
     if (spotKey() && spotPreviewKey !== spotKey()) {
-      ensureSpotPreview().then(function () { render(); }).catch(function (e) {
+      ensureSpotPreview().then(/** Continue the render workflow after completion. */ function () { render(); }).catch(/** Handle a rejected render operation. */ function (e) {
         el.status.textContent = e.message || 'Spot preview failed';
       });
     }
   }
 
-  function scheduleSave() {
-    clearTimeout(saveTimer);
-    el.status.textContent = 'Saving…';
-    saveTimer = setTimeout(save, 900);
-  }
-
-  async function save() {
-    if (!fileId) return;
-    try {
-      const r = await fetch(API + '/files/' + fileId, {
+  const autosave = moreDocumentSave({
+    tool: 'photolab',
+    fileId: () => fileId,
+    status: message => { el.status.textContent = message; },
+    snapshot: () => ({ data: doc, name: fileName }),
+    async request(id, payload) {
+      const response = await fetch(API + '/files/' + encodeURIComponent(id), {
         method: 'PUT',
         headers: { Authorization: 'Bearer ' + TOKEN, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ data: doc, name: fileName }),
+        body: JSON.stringify(payload),
       });
-      if (!r.ok) throw new Error();
-      el.status.textContent = 'Saved';
-    } catch (_) {
-      el.status.textContent = 'Save failed';
-    }
-  }
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const error = new Error(result.error || 'Save failed');
+        error.status = response.status;
+        throw error;
+      }
+      return result;
+    },
+  });
+  const scheduleSave = autosave.schedule;
+  const save = autosave.save;
 
+  /** Load id. Performs a network request. */
   async function load(id) {
     const r = await fetch(API + '/files/' + id, { headers: { Authorization: 'Bearer ' + TOKEN } });
     if (!r.ok) throw new Error();
     const d = await r.json();
     fileId = id;
-    fileName = d.file.name;
+    const recovered = autosave.restore(d.file.revision);
+    fileName = recovered?.name || d.file.name;
     if (window.moreSpine && moreSpine.rememberProject) moreSpine.rememberProject(fileId, 'photolab');
-    doc = d.file.data;
+    doc = recovered?.data || d.file.data;
     if (!doc || doc.product !== 'photolab') throw new Error();
     if (!doc.filters) doc.filters = defaultFilters();
     doc.filters = Object.assign(defaultFilters(), doc.filters);
@@ -1651,12 +1757,13 @@
     updateHistoryButtons();
     render();
     if (doc.background) {
-      ensureBgPreview().then(function () { render(); }).catch(function (e) {
+      ensureBgPreview().then(/** Continue the load workflow after completion. */ function () { render(); }).catch(/** Handle a rejected load operation. */ function (e) {
         el.status.textContent = e.message || 'Background preview failed';
       });
     }
   }
 
+  /** Upload file. Returns asset from d. Performs a network request. */
   async function upload(file) {
     const fd = new FormData();
     fd.append('file', file);
@@ -1670,6 +1777,7 @@
     return d.asset;
   }
 
+  /** Upload data url. Returns asset from d. Performs a network request. */
   async function uploadDataUrl(dataUrl, name) {
     const res = await fetch(dataUrl);
     const blob = await res.blob();
@@ -1685,6 +1793,7 @@
     return d.asset;
   }
 
+  /** Export audio track. */
   function exportAudioTrack() {
     const bag = ensureAudioGraph();
     if (!bag) return null;
@@ -1701,11 +1810,13 @@
     }
   }
 
+  /** Compute even px. */
   function evenPx(n) {
     n = Math.max(2, Math.round(n));
     return n - (n % 2);
   }
 
+  /** Compute cover rect. Returns an object containing x, y, w, h. */
   function coverRect(sw, sh, ratio) {
     const srcRatio = sw / Math.max(1, sh);
     if (srcRatio > ratio) {
@@ -1722,10 +1833,11 @@
     print: { name: 'print', label: 'Print', ratio: 2 / 3, width: 1200, height: 1800 },
   };
 
+  /** Export video blob. Returns a new Promise value. */
   function exportVideoBlob(opts) {
     opts = opts || {};
     const bakeLooks = opts.bakeLooks !== false;
-    return new Promise(function (resolve, reject) {
+    return new Promise(/** Connect completion and rejection for the export video blob promise. */ function (resolve, reject) {
       const node = el.video;
       if (!node || !isVideo()) { reject(new Error('Open a video first')); return; }
       if (!node.videoWidth) { reject(new Error('Video is still loading')); return; }
@@ -1786,7 +1898,7 @@
         stream = out.captureStream(0);
         manualFrames = !!(stream.getVideoTracks()[0] && stream.getVideoTracks()[0].requestFrame);
         if (!manualFrames) {
-          stream.getTracks().forEach(function (track) { track.stop(); });
+          stream.getTracks().forEach(/** Apply track.stop to this entry. */ function (track) { track.stop(); });
           stream = out.captureStream(30);
         }
       } catch (err) { reject(new Error('This browser cannot export video')); return; }
@@ -1815,15 +1927,16 @@
       let aborted = false;
       let guard = 0;
       let frameWait = 0;
-      rec.ondataavailable = function (ev) { if (ev.data && ev.data.size) chunks.push(ev.data); };
-      rec.onerror = function () { reject(new Error('Export failed')); };
-      rec.onstop = function () {
+      rec.ondataavailable = /** Compute rec.ondataavailable. */ function (ev) { if (ev.data && ev.data.size) chunks.push(ev.data); };
+      rec.onerror = /** Compute rec.onerror. */ function () { reject(new Error('Export failed')); };
+      rec.onstop = /** Compute rec.onstop. */ function () {
         clearTimeout(guard);
         if (frameWait) cancelAnimationFrame(frameWait);
         if (aborted) reject(new Error('cancelled'));
         else resolve(new Blob(chunks, { type: 'video/webm' }));
       };
       const videoTrack = stream.getVideoTracks()[0];
+      /** Draw the supplied value. */
       function draw() {
         ctx.save();
         ctx.filter = bakeLooks ? playbackFilterCss(f) : 'none';
@@ -1852,6 +1965,7 @@
         }
         if (manualFrames && videoTrack && videoTrack.requestFrame) videoTrack.requestFrame();
       }
+      /** Compute finish. */
       function finish() {
         if (opts.signal && opts.signal.cancelled) aborted = true;
         exporting = false;
@@ -1863,6 +1977,7 @@
         }
         if (rec.state === 'recording') rec.stop();
       }
+      /** Compute tick. */
       function tick() {
         if (opts.signal && opts.signal.cancelled) { finish(); return; }
         if (opts.onProgress) {
@@ -1874,6 +1989,7 @@
           holdDone = true;
           node.pause();
           const until = performance.now() + motion.holdFor * 1000;
+          /** Compute hold draw. */
           function holdDraw() {
             draw();
             if (performance.now() < until) {
@@ -1881,10 +1997,10 @@
               return;
             }
             node.playbackRate = spanRateAt(node.currentTime || 0);
-            node.play().then(function () {
+            node.play().then(/** Continue the hold draw workflow after completion. */ function () {
               if (node.requestVideoFrameCallback) node.requestVideoFrameCallback(tick);
               else frameWait = requestAnimationFrame(tick);
-            }).catch(function (err) { exporting = false; reject(err); });
+            }).catch(/** Handle a rejected hold draw operation; run reject. */ function (err) { exporting = false; reject(err); });
           }
           holdDraw();
           return;
@@ -1893,28 +2009,29 @@
           reverseDone = true;
           node.pause();
           let rt = motion.reverseTo;
+          /** Compute rev draw. */
           function revDraw() {
             draw();
             rt -= 0.05;
             if (rt <= motion.reverseFrom) {
-              node.onseeked = function () {
+              node.onseeked = /** Compute node.onseeked. */ function () {
                 node.onseeked = null;
                 node.playbackRate = spanRateAt(motion.reverseTo);
-                node.play().then(function () {
+                node.play().then(/** Continue the rev draw workflow after completion. */ function () {
                   if (node.requestVideoFrameCallback) node.requestVideoFrameCallback(tick);
                   else frameWait = requestAnimationFrame(tick);
-                }).catch(function (err) { exporting = false; reject(err); });
+                }).catch(/** Handle a rejected rev draw operation; run reject. */ function (err) { exporting = false; reject(err); });
               };
               node.currentTime = Math.min(node.duration || motion.reverseTo, motion.reverseTo + 0.02);
               return;
             }
-            node.onseeked = function () {
+            node.onseeked = /** Compute node.onseeked. */ function () {
               node.onseeked = null;
               setTimeout(revDraw, 20);
             };
             node.currentTime = rt;
           }
-          node.onseeked = function () {
+          node.onseeked = /** Compute node.onseeked. */ function () {
             node.onseeked = null;
             setTimeout(revDraw, 20);
           };
@@ -1930,28 +2047,30 @@
       node.pause();
       node.playbackRate = speed;
       applyLiveVolume();
+      /** Begin the supplied value. */
       function begin() {
         exporting = true;
         draw();
         holdAudible();
         rec.start();
         guard = setTimeout(finish, (Math.max(0.2, (end - start) / speed) + extra + 1.5) * 1000);
-        node.play().then(function () {
+        node.play().then(/** Continue the begin workflow after completion. */ function () {
           scheduleAudible();
           if (node.requestVideoFrameCallback) node.requestVideoFrameCallback(tick);
           else frameWait = requestAnimationFrame(tick);
-        }).catch(function (err) { exporting = false; reject(err); });
+        }).catch(/** Handle a rejected begin operation; run reject. */ function (err) { exporting = false; reject(err); });
       }
       if (Math.abs(node.currentTime - start) < 0.05) begin();
       else {
-        node.onseeked = function () { node.onseeked = null; begin(); };
+        node.onseeked = /** Compute node.onseeked. */ function () { node.onseeked = null; begin(); };
         node.currentTime = start;
       }
     });
   }
 
+  /** Export still motion blob. Returns a new Promise value. */
   function exportStillMotionBlob() {
-    return new Promise(function (resolve, reject) {
+    return new Promise(/** Connect completion and rejection for the export still motion blob promise. */ function (resolve, reject) {
       const img = el.canvas;
       if (!img || !img.naturalWidth) { reject(new Error('Open a photo first')); return; }
       if (typeof MediaRecorder === 'undefined') { reject(new Error('This browser cannot export video')); return; }
@@ -1973,12 +2092,13 @@
       try { rec = new MediaRecorder(stream, { mimeType: mime }); }
       catch (err) { reject(new Error('This browser cannot export video')); return; }
       const chunks = [];
-      rec.ondataavailable = function (ev) { if (ev.data && ev.data.size) chunks.push(ev.data); };
-      rec.onerror = function () { reject(new Error('Export failed')); };
-      rec.onstop = function () { resolve(new Blob(chunks, { type: 'video/webm' })); };
+      rec.ondataavailable = /** Compute rec.ondataavailable. */ function (ev) { if (ev.data && ev.data.size) chunks.push(ev.data); };
+      rec.onerror = /** Compute rec.onerror. */ function () { reject(new Error('Export failed')); };
+      rec.onstop = /** Compute rec.onstop. */ function () { resolve(new Blob(chunks, { type: 'video/webm' })); };
       const len = PHOTO_MOTION_LEN;
       const t0 = performance.now();
       rec.start();
+      /** Compute frame. */
       function frame(now) {
         const p = Math.min(1, ((now - t0) / 1000) / len);
         const view = motionView(sw, sh, p);
@@ -1992,6 +2112,7 @@
     });
   }
 
+  /** Upload blob. Returns asset from d. Performs a network request. */
   async function uploadBlob(blob, name) {
     const fd = new FormData();
     fd.append('file', blob, name);
@@ -2006,7 +2127,8 @@
     return d.asset;
   }
 
-  async function sourceForBake() {
+  /** Compute source for bake. Returns src. */
+  async function sourceForBake(lossless) {
     let src = doc.src;
     if (!isVideo() && doc.spots && doc.spots.length && moreImageOps.healSpots) {
       src = await moreImageOps.healSpots(src, doc.spots);
@@ -2019,10 +2141,11 @@
         : await moreImageOps.removeBackground(src, bg.tolerance, bg.edge);
     }
     const crop = !isVideo() && normalizeCrop(doc.crop);
-    if (crop) src = await moreImageOps.bakeCrop(src, crop, doc.background ? 'image/png' : 'image/jpeg');
+    if (crop) src = await moreImageOps.bakeCrop(src, crop, lossless || doc.background ? 'image/png' : 'image/jpeg');
     return src;
   }
 
+  /** Compute bake and upload. Returns asset from d. Performs a network request. */
   async function bakeAndUpload(opts) {
     opts = opts || {};
     if (!doc.src) throw new Error('Upload an image first');
@@ -2052,6 +2175,7 @@
     return d.asset;
   }
 
+  /** Compute assign opened. */
   function assignOpened(asset, media) {
     pushHistory();
     clearBgPreview();
@@ -2074,25 +2198,28 @@
     scheduleSave();
   }
 
+  /** Mount recent assets. */
   function mountRecentAssets() {
     const host = document.getElementById('spine-recent-assets');
     if (!host || !window.moreSpine || !moreSpine.mountFrequentAssets) return;
-    moreSpine.mountFrequentAssets(host, function (item) {
+    moreSpine.mountFrequentAssets(host, /** Complete moreSpine.mountFrequentAssets; run assignOpened and test. */ function (item) {
       if (!item || !item.url) return;
       assignOpened(item, /\.(mp4|webm|mov|m4v|ogv)(\?|#|$)/i.test(item.url || '') ? 'video' : 'image');
       el.status.textContent = 'Loaded recent asset';
     }, { label: 'Recent', limit: 8, thumbSize: 72, margin: '0' });
   }
 
+  /** Compute return label. */
   function returnLabel(ctx) {
     if (!ctx) return 'Done / Return';
     if (ctx.returnTo === 'writer') return 'Done / Return to Writer';
-    if (ctx.returnTo === 'megstudio') return 'Done / Return to MegStudio';
+    if (ctx.returnTo === 'studio') return 'Done / Return to Studio';
     if (ctx.returnTo === 'design') return 'Done / Return to Design';
     if (ctx.returnTo === 'formbuilder') return 'Done / Return to FormBuilder';
     return 'Done / Return';
   }
 
+  /** Apply return ui. */
   function applyReturnUi() {
     if (!el.btnReturn) return;
     const ready = !!(returnCtx && returnCtx.returnHref);
@@ -2100,6 +2227,7 @@
     if (ready) el.btnReturn.textContent = returnLabel(returnCtx);
   }
 
+  /** Read looks. Returns an array. */
   function readLooks() {
     try {
       const raw = JSON.parse(localStorage.getItem(LOOK_KEY) || '[]');
@@ -2109,35 +2237,38 @@
     }
   }
 
+  /** Write looks. Updates browser storage. */
   function writeLooks(list) {
     try { localStorage.setItem(LOOK_KEY, JSON.stringify(list.slice(0, 24))); } catch (_) {}
   }
 
+  /** Compute fill look select. */
   function fillLookSelect() {
     const pick = document.getElementById('look-pick');
     if (!pick) return;
     const current = pick.value;
     const looks = readLooks();
     pick.innerHTML = '<option value="">Apply a saved look</option>';
-    looks.forEach(function (look) {
+    looks.forEach(/** Update opt.value, opt.textContent from looks. */ function (look) {
       if (!look || !look.name) return;
       const opt = document.createElement('option');
       opt.value = look.name;
       opt.textContent = look.name;
       pick.appendChild(opt);
     });
-    if (current && looks.some(function (look) { return look && look.name === current; })) pick.value = current;
+    if (current && looks.some(/** Reuse look and match look.name to current. */ function (look) { return look && look.name === current; })) pick.value = current;
   }
 
+  /** Save look. */
   function saveLook(name) {
     name = String(name || '').trim().slice(0, 40);
     if (!name || !doc) return false;
     const filters = {};
     const base = defaultFilters();
-    LOOK_FIELDS.forEach(function (k) {
+    LOOK_FIELDS.forEach(/** Update filters.k from LOOK_FIELDS. */ function (k) {
       filters[k] = doc.filters[k] != null ? doc.filters[k] : base[k];
     });
-    const looks = readLooks().filter(function (look) { return !look || look.name !== name; });
+    const looks = readLooks().filter(/** Exclude look or exclude matching look.name and name. */ function (look) { return !look || look.name !== name; });
     looks.unshift({ name: name, filters: filters });
     writeLooks(looks);
     fillLookSelect();
@@ -2146,15 +2277,17 @@
     return true;
   }
 
+  /** Compute grade snapshot. Returns filters. */
   function gradeSnapshot() {
     const filters = {};
     const base = defaultFilters();
-    LOOK_FIELDS.forEach(function (k) {
+    LOOK_FIELDS.forEach(/** Update filters.k from LOOK_FIELDS. */ function (k) {
       filters[k] = doc && doc.filters && doc.filters[k] != null ? doc.filters[k] : base[k];
     });
     return filters;
   }
 
+  /** Apply grade fields. */
   function applyGradeFields(filters) {
     if (!doc) return;
     const base = defaultFilters();
@@ -2167,9 +2300,10 @@
     doc.filters = Object.assign(base, filters || {}, keep);
   }
 
+  /** Normalize versions. Returns a derived array. */
   function normalizeVersions(list) {
     if (!Array.isArray(list)) return [];
-    return list.slice(0, 8).map(function (v) {
+    return list.slice(0, 8).map(/** Build a result with id, name, at, filters, crop, mask. */ function (v) {
       if (!v || !v.name) return null;
       return {
         id: String(v.id || ''),
@@ -2196,6 +2330,7 @@
     }).filter(Boolean);
   }
 
+  /** Compute version snapshot. Returns an object containing id, name, at, filters, crop, mask. */
   function versionSnapshot() {
     const v = doc.video;
     return {
@@ -2222,6 +2357,7 @@
     };
   }
 
+  /** Mount versions. */
   function mountVersions() {
     const host = document.getElementById('version-list');
     if (!host || !doc) return;
@@ -2232,7 +2368,7 @@
       return;
     }
     host.hidden = false;
-    list.forEach(function (v) {
+    list.forEach(/** Update row.className, name.textContent, restore.type from list. */ function (v) {
       const row = document.createElement('div');
       row.className = 'version-row';
       const name = document.createElement('span');
@@ -2241,12 +2377,12 @@
       restore.type = 'button';
       restore.className = 'btn';
       restore.textContent = 'Restore';
-      restore.addEventListener('click', function () { restoreVersion(v.id); });
+      restore.addEventListener('click', /** Handle click for restore; run restoreVersion. */ function () { restoreVersion(v.id); });
       const remove = document.createElement('button');
       remove.type = 'button';
       remove.className = 'btn';
       remove.textContent = 'Delete';
-      remove.addEventListener('click', function () { deleteVersion(v.id); });
+      remove.addEventListener('click', /** Handle click for remove; run deleteVersion. */ function () { deleteVersion(v.id); });
       row.appendChild(name);
       row.appendChild(restore);
       row.appendChild(remove);
@@ -2254,12 +2390,13 @@
     });
   }
 
+  /** Save version. */
   function saveVersion(name) {
     name = String(name || '').trim().slice(0, 40);
     if (!name || !doc) return false;
     const snap = versionSnapshot();
     snap.name = name;
-    const list = normalizeVersions(doc.versions).filter(function (v) { return v.name !== name; });
+    const list = normalizeVersions(doc.versions).filter(/** Exclude matching v.name and name. */ function (v) { return v.name !== name; });
     list.unshift(snap);
     doc.versions = list.slice(0, 8);
     mountVersions();
@@ -2267,8 +2404,9 @@
     return true;
   }
 
+  /** Restore version. */
   function restoreVersion(id) {
-    const v = normalizeVersions(doc.versions).filter(function (item) { return item.id === id; })[0];
+    const v = normalizeVersions(doc.versions).filter(/** Match item.id to id. */ function (item) { return item.id === id; })[0];
     if (!v || !doc) return;
     pushHistory();
     doc.filters = Object.assign(defaultFilters(), v.filters || {});
@@ -2281,13 +2419,15 @@
     el.status.textContent = 'Restored ' + v.name;
   }
 
+  /** Delete version. */
   function deleteVersion(id) {
     if (!doc) return;
-    doc.versions = normalizeVersions(doc.versions).filter(function (v) { return v.id !== id; });
+    doc.versions = normalizeVersions(doc.versions).filter(/** Exclude matching v.id and id. */ function (v) { return v.id !== id; });
     mountVersions();
     scheduleSave();
   }
 
+  /** Compute layout ship guide. */
   function layoutShipGuide() {
     const guide = document.getElementById('ship-guide');
     const frame = el.frame;
@@ -2317,54 +2457,55 @@
     guide.style.top = Math.round((h - gh) / 2) + 'px';
   }
 
+  /** Apply named look. */
   function applyNamedLook(name) {
-    const look = readLooks().filter(function (item) { return item && item.name === name; })[0];
+    const look = readLooks().filter(/** Reuse item and match item.name to name. */ function (item) { return item && item.name === name; })[0];
     if (!look || !doc) return;
     pushHistory();
     const base = defaultFilters();
-    LOOK_FIELDS.forEach(function (k) {
+    LOOK_FIELDS.forEach(/** Update doc.filters.k from LOOK_FIELDS. */ function (k) {
       doc.filters[k] = look.filters && look.filters[k] != null ? look.filters[k] : base[k];
     });
     render();
     scheduleSave();
   }
 
-  sliders.forEach(function (k) {
+  sliders.forEach(/** Apply document.getElementById and node.addEventListener to this entry. */ function (k) {
     const node = document.getElementById('sl-' + k);
     if (!node) return;
     const key = 'filter-' + k;
-    node.addEventListener('pointerdown', function () { beginEdit(key); });
-    node.addEventListener('input', function () {
+    node.addEventListener('pointerdown', /** Handle pointerdown for node; run beginEdit. */ function () { beginEdit(key); });
+    node.addEventListener('input', /** Handle input for node; run beginEdit and parseFloat. */ function () {
       if (openEdit !== key) beginEdit(key);
       doc.filters[k] = parseFloat(node.value);
       document.getElementById('val-' + k).textContent = node.value;
       paintStage();
       scheduleSave();
     });
-    node.addEventListener('change', function () { endEdit(key); });
-    node.addEventListener('pointerup', function () { endEdit(key); });
-    node.addEventListener('keyup', function () { endEdit(key); });
+    node.addEventListener('change', /** Handle change for node; run endEdit. */ function () { endEdit(key); });
+    node.addEventListener('pointerup', /** Handle pointerup for node; run endEdit. */ function () { endEdit(key); });
+    node.addEventListener('keyup', /** Handle keyup for node; run endEdit. */ function () { endEdit(key); });
   });
 
-  document.getElementById('btn-rotate').addEventListener('click', function () {
+  document.getElementById('btn-rotate').addEventListener('click', /** Handle click for document.getElementById; run pushHistory and render. */ function () {
     pushHistory();
     doc.filters.rotate = ((doc.filters.rotate || 0) + 90) % 360;
     render();
     scheduleSave();
   });
-  document.getElementById('btn-flip-h').addEventListener('click', function () {
+  document.getElementById('btn-flip-h').addEventListener('click', /** Handle click for document.getElementById; run pushHistory and render. */ function () {
     pushHistory();
     doc.filters.flipH = !doc.filters.flipH;
     render();
     scheduleSave();
   });
-  document.getElementById('btn-flip-v').addEventListener('click', function () {
+  document.getElementById('btn-flip-v').addEventListener('click', /** Handle click for document.getElementById; run pushHistory and render. */ function () {
     pushHistory();
     doc.filters.flipV = !doc.filters.flipV;
     render();
     scheduleSave();
   });
-  document.getElementById('btn-reset').addEventListener('click', function () {
+  document.getElementById('btn-reset').addEventListener('click', /** Handle click for document.getElementById; run pushHistory and defaultFilters. */ function () {
     pushHistory();
     const rot = doc.filters.rotate || 0;
     const flipH = !!doc.filters.flipH;
@@ -2378,13 +2519,14 @@
   });
 
   const compareBtn = document.getElementById('btn-compare');
+  /** End compare. */
   function endCompare() {
     if (!comparing) return;
     comparing = false;
     paintStage();
   }
   if (compareBtn) {
-    compareBtn.addEventListener('pointerdown', function (e) {
+    compareBtn.addEventListener('pointerdown', /** Handle pointerdown for compareBtn; run compareBtn.setPointerCapture and paintStage. */ function (e) {
       comparing = true;
       try { if (compareBtn.setPointerCapture && e.pointerId != null) compareBtn.setPointerCapture(e.pointerId); } catch (_) {}
       paintStage();
@@ -2392,9 +2534,9 @@
     compareBtn.addEventListener('pointerup', endCompare);
     compareBtn.addEventListener('pointercancel', endCompare);
   }
-  document.querySelectorAll('[data-built-look]').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      const look = BUILT_LOOKS.filter(function (item) { return item.id === btn.getAttribute('data-built-look'); })[0];
+  document.querySelectorAll('[data-built-look]').forEach(/** Apply btn.addEventListener to this entry. */ function (btn) {
+    btn.addEventListener('click', /** Handle click for btn; run pushHistory and applyGradeFields. */ function () {
+      const look = BUILT_LOOKS.filter(/** Match item.id to btn.get attribute. */ function (item) { return item.id === btn.getAttribute('data-built-look'); })[0];
       if (!look || !doc || !doc.src) { el.status.textContent = 'Open a photo or video first'; return; }
       pushHistory();
       applyGradeFields(Object.assign(defaultFilters(), look.filters));
@@ -2405,12 +2547,12 @@
   });
   const copyGrade = document.getElementById('btn-copy-grade');
   const pasteGrade = document.getElementById('btn-paste-grade');
-  if (copyGrade) copyGrade.addEventListener('click', function () {
+  if (copyGrade) copyGrade.addEventListener('click', /** Handle click for copyGrade; run localStorage.setItem and gradeSnapshot. Updates browser storage. */ function () {
     if (!doc || !doc.src) { el.status.textContent = 'Open a photo or video first'; return; }
     try { localStorage.setItem(GRADE_CLIP_KEY, JSON.stringify(gradeSnapshot())); } catch (_) {}
     el.status.textContent = 'Grade copied';
   });
-  if (pasteGrade) pasteGrade.addEventListener('click', function () {
+  if (pasteGrade) pasteGrade.addEventListener('click', /** Handle click for pasteGrade; run localStorage.getItem and pushHistory. */ function () {
     if (!doc || !doc.src) { el.status.textContent = 'Open a photo or video first'; return; }
     let filters;
     try { filters = JSON.parse(localStorage.getItem(GRADE_CLIP_KEY) || 'null'); } catch (_) { filters = null; }
@@ -2422,7 +2564,7 @@
     el.status.textContent = 'Grade pasted';
   });
   const saveVersionBtn = document.getElementById('btn-save-version');
-  if (saveVersionBtn) saveVersionBtn.addEventListener('click', function () {
+  if (saveVersionBtn) saveVersionBtn.addEventListener('click', /** Handle click for saveVersionBtn; run document.getElementById and saveVersion. */ function () {
     const input = document.getElementById('version-name');
     const name = input ? input.value : '';
     if (!doc || !doc.src) { el.status.textContent = 'Open a photo or video first'; return; }
@@ -2430,31 +2572,31 @@
     if (input) input.value = '';
     el.status.textContent = 'Version saved';
   });
-  document.querySelectorAll('[data-guide]').forEach(function (btn) {
-    btn.addEventListener('click', function () {
+  document.querySelectorAll('[data-guide]').forEach(/** Apply btn.addEventListener to this entry. */ function (btn) {
+    btn.addEventListener('click', /** Handle click for btn; run btn.getAttribute and document.querySelectorAll. */ function () {
       shipGuide = btn.getAttribute('data-guide') || '';
-      document.querySelectorAll('[data-guide]').forEach(function (other) {
+      document.querySelectorAll('[data-guide]').forEach(/** Apply other.classList.toggle to this entry. */ function (other) {
         other.classList.toggle('is-on', other === btn);
       });
       layoutShipGuide();
     });
   });
 
-  document.getElementById('btn-save-look').addEventListener('click', function () {
+  document.getElementById('btn-save-look').addEventListener('click', /** Handle click for document.getElementById; run document.getElementById and saveLook. */ function () {
     const input = document.getElementById('look-name');
     const name = input ? input.value : '';
     if (!doc || !doc.src) { el.status.textContent = 'Open a photo or video first'; return; }
     if (!saveLook(name)) { el.status.textContent = 'Name the look first'; return; }
     el.status.textContent = 'Look saved';
   });
-  document.getElementById('look-pick').addEventListener('change', function () {
+  document.getElementById('look-pick').addEventListener('change', /** Handle change for document.getElementById; run applyNamedLook. */ function () {
     if (!this.value) return;
     if (!doc || !doc.src) { el.status.textContent = 'Open a photo or video first'; this.value = ''; return; }
     applyNamedLook(this.value);
     el.status.textContent = 'Look applied';
   });
 
-  document.getElementById('btn-crop').addEventListener('click', function () {
+  document.getElementById('btn-crop').addEventListener('click', /** Handle click for document.getElementById; run normalizeCrop and Number. */ function () {
     if (!doc || !doc.src) { el.status.textContent = 'Open a photo or video first'; return; }
     if (cropSession) return;
     frameBefore = {
@@ -2466,20 +2608,20 @@
     cropDraft = frameBefore.crop
       ? Object.assign({}, frameBefore.crop)
       : { x: 0.08, y: 0.08, w: 0.84, h: 0.84 };
-    document.querySelectorAll('.frame-ratio').forEach(function (btn) {
+    document.querySelectorAll('.frame-ratio').forEach(/** Apply btn.classList.toggle and btn.getAttribute to this entry. */ function (btn) {
       btn.classList.toggle('is-on', btn.getAttribute('data-ratio') === '0');
     });
     render();
     el.status.textContent = 'Drag the frame, then Done';
   });
 
-  document.getElementById('frame-ratios').addEventListener('click', function (e) {
+  document.getElementById('frame-ratios').addEventListener('click', /** Handle click for document.getElementById; run e.target.closest and fitFrameRatio. */ function (e) {
     const btn = e.target.closest && e.target.closest('[data-ratio]');
     if (!btn || !cropSession) return;
     fitFrameRatio(Number(btn.getAttribute('data-ratio')) || 0);
   });
 
-  document.getElementById('sl-straighten').addEventListener('input', function () {
+  document.getElementById('sl-straighten').addEventListener('input', /** Handle input for document.getElementById; run Number and document.getElementById. */ function () {
     if (!doc) return;
     doc.filters.straighten = Number(this.value) || 0;
     const lab = document.getElementById('val-straighten');
@@ -2487,7 +2629,7 @@
     applyTurn(el.frame, doc.filters);
   });
 
-  document.getElementById('btn-frame-cancel').addEventListener('click', function () {
+  document.getElementById('btn-frame-cancel').addEventListener('click', /** Handle click for document.getElementById; run render. */ function () {
     if (!cropSession || !frameBefore) return;
     doc.filters.straighten = frameBefore.straighten;
     cropSession = false;
@@ -2497,7 +2639,7 @@
     el.status.textContent = 'Frame cancelled';
   });
 
-  document.getElementById('btn-frame-done').addEventListener('click', function () {
+  document.getElementById('btn-frame-done').addEventListener('click', /** Handle click for document.getElementById; run normalizeCrop and Number. */ function () {
     if (!cropSession) return;
     const next = normalizeCrop(cropDraft);
     const straighten = Number(doc.filters.straighten) || 0;
@@ -2521,11 +2663,11 @@
     el.status.textContent = next ? 'Frame preview' : 'Frame cleared';
   });
 
-  (function bindCropDrag() {
+  (/** Bind crop drag. */ function bindCropDrag() {
     const layer = document.getElementById('crop-layer');
     if (!layer) return;
     let drag = null;
-    layer.addEventListener('pointerdown', function (e) {
+    layer.addEventListener('pointerdown', /** Handle pointerdown for layer; run e.target.getAttribute and e.preventDefault. */ function (e) {
       if (!cropSession || !cropDraft) return;
       const handle = e.target.getAttribute && e.target.getAttribute('data-h');
       const kind = handle || (e.target.id === 'crop-box' ? 'move' : '');
@@ -2541,7 +2683,7 @@
       };
       try { layer.setPointerCapture(e.pointerId); } catch (_) {}
     });
-    layer.addEventListener('pointermove', function (e) {
+    layer.addEventListener('pointermove', /** Handle pointermove for layer; run applyTurn and document.getElementById. */ function (e) {
       if (!drag || !drag.rect.width || !drag.rect.height) return;
       const dx = (e.clientX - drag.x) / drag.rect.width;
       const dy = (e.clientY - drag.y) / drag.rect.height;
@@ -2579,12 +2721,13 @@
       cropDraft = { x: c.x, y: c.y, w: Math.min(c.w, 1 - c.x), h: Math.min(c.h, 1 - c.y) };
       syncCropLayer();
     });
+    /** End drag. */
     function endDrag() { drag = null; }
     layer.addEventListener('pointerup', endDrag);
     layer.addEventListener('pointercancel', endDrag);
   })();
 
-  document.getElementById('btn-bg-remove').addEventListener('click', async function () {
+  document.getElementById('btn-bg-remove').addEventListener('click', /** Handle click for document.getElementById; run pushHistory and clearBgPreview. */ async function () {
     if (!doc.src) { el.status.textContent = 'Open a photo or video first'; return; }
     if (!window.moreImageOps) { el.status.textContent = 'Image tools missing'; return; }
     if (doc.background) {
@@ -2628,7 +2771,7 @@
 
   const maskKinds = document.getElementById('mask-kinds');
   if (maskKinds) {
-    maskKinds.addEventListener('click', function (e) {
+    maskKinds.addEventListener('click', /** Handle click for maskKinds; run e.target.closest and btn.getAttribute. */ function (e) {
       const btn = e.target.closest('.mask-kind');
       if (!btn || !doc || !doc.src) return;
       const kind = btn.getAttribute('data-kind');
@@ -2648,57 +2791,58 @@
     });
   }
 
+  /** Bind mask slider. */
   function bindMaskSlider(id, write) {
     const node = document.getElementById(id);
     if (!node) return;
-    node.addEventListener('pointerdown', function () { if (doc && doc.mask) beginEdit(id); });
-    node.addEventListener('input', function () {
+    node.addEventListener('pointerdown', /** Handle pointerdown for node; run beginEdit. */ function () { if (doc && doc.mask) beginEdit(id); });
+    node.addEventListener('input', /** Handle input for node; run normalizeMask and write. */ function () {
       if (!doc || !normalizeMask(doc.mask)) return;
       write(Number(node.value));
       paintStage();
       scheduleSave();
     });
-    node.addEventListener('change', function () { endEdit(id); });
-    node.addEventListener('pointerup', function () { endEdit(id); });
-    node.addEventListener('keyup', function () { endEdit(id); });
+    node.addEventListener('change', /** Handle change for node; run endEdit. */ function () { endEdit(id); });
+    node.addEventListener('pointerup', /** Handle pointerup for node; run endEdit. */ function () { endEdit(id); });
+    node.addEventListener('keyup', /** Handle keyup for node; run endEdit. */ function () { endEdit(id); });
   }
-  bindMaskSlider('sl-mask-place', function (v) { doc.mask.y = v / 100; });
-  bindMaskSlider('sl-mask-size', function (v) { doc.mask.size = v / 100; });
-  bindMaskSlider('sl-mask-feather', function (v) { doc.mask.feather = v; });
-  bindMaskSlider('sl-mask-exposure', function (v) { doc.mask.exposure = v; });
-  bindMaskSlider('sl-mask-temperature', function (v) { doc.mask.temperature = v; });
+  bindMaskSlider('sl-mask-place', /** Complete bindMaskSlider. */ function (v) { doc.mask.y = v / 100; });
+  bindMaskSlider('sl-mask-size', /** Complete bindMaskSlider. */ function (v) { doc.mask.size = v / 100; });
+  bindMaskSlider('sl-mask-feather', /** Complete bindMaskSlider. */ function (v) { doc.mask.feather = v; });
+  bindMaskSlider('sl-mask-exposure', /** Complete bindMaskSlider. */ function (v) { doc.mask.exposure = v; });
+  bindMaskSlider('sl-mask-temperature', /** Complete bindMaskSlider. */ function (v) { doc.mask.temperature = v; });
 
   const edgeSlider = document.getElementById('sl-edge');
   if (edgeSlider) {
-    edgeSlider.addEventListener('pointerdown', function () { if (doc && doc.background) beginEdit('edge'); });
-    edgeSlider.addEventListener('input', function () {
+    edgeSlider.addEventListener('pointerdown', /** Handle pointerdown for edgeSlider; run beginEdit. */ function () { if (doc && doc.background) beginEdit('edge'); });
+    edgeSlider.addEventListener('input', /** Handle input for edgeSlider; run clampNum and document.getElementById. */ function () {
       if (!doc || !doc.background) return;
       const tolerance = clampNum(edgeSlider.value, 8, 90, 42);
       doc.background = { tolerance: tolerance, edge: Math.round(tolerance * 0.45) };
       const lab = document.getElementById('val-edge');
       if (lab) lab.textContent = String(tolerance);
-      ensureBgPreview().then(function () { render(); }).catch(function (e) {
+      ensureBgPreview().then(/** Continue the photolab workflow after completion. */ function () { render(); }).catch(/** Handle a rejected photolab operation. */ function (e) {
         el.status.textContent = e.message || 'Edge preview failed';
       });
       scheduleSave();
     });
-    edgeSlider.addEventListener('change', function () { endEdit('edge'); });
-    edgeSlider.addEventListener('pointerup', function () { endEdit('edge'); });
-    edgeSlider.addEventListener('keyup', function () { endEdit('edge'); });
+    edgeSlider.addEventListener('change', /** Handle change for edgeSlider; run endEdit. */ function () { endEdit('edge'); });
+    edgeSlider.addEventListener('pointerup', /** Handle pointerup for edgeSlider; run endEdit. */ function () { endEdit('edge'); });
+    edgeSlider.addEventListener('keyup', /** Handle keyup for edgeSlider; run endEdit. */ function () { endEdit('edge'); });
   }
 
-  (function bindMaskDrag() {
+  (/** Bind mask drag. */ function bindMaskDrag() {
     const handle = document.getElementById('mask-handle');
     if (!handle || !el.frame) return;
     let drag = null;
-    handle.addEventListener('pointerdown', function (e) {
+    handle.addEventListener('pointerdown', /** Handle pointerdown for handle; run normalizeMask and beginEdit. */ function (e) {
       if (!doc || !normalizeMask(doc.mask)) return;
       drag = true;
       beginEdit('mask-drag');
       try { if (e.pointerId != null) handle.setPointerCapture(e.pointerId); } catch (_) {}
       e.preventDefault();
     });
-    handle.addEventListener('pointermove', function (e) {
+    handle.addEventListener('pointermove', /** Handle pointermove for handle; run el.frame.getBoundingClientRect and clampNum. */ function (e) {
       if (!drag || !doc || !doc.mask) return;
       const rect = el.frame.getBoundingClientRect();
       if (!rect.width || !rect.height) return;
@@ -2707,6 +2851,7 @@
       paintStage();
       scheduleSave();
     });
+    /** End mask drag. */
     function endMaskDrag() {
       if (!drag) return;
       drag = null;
@@ -2718,7 +2863,7 @@
 
   const spotBtn = document.getElementById('btn-spot');
   if (spotBtn) {
-    spotBtn.addEventListener('click', function () {
+    spotBtn.addEventListener('click', /** Handle click for spotBtn; run isVideo and normalizeSpots. */ function () {
       if (!doc || !doc.src || isVideo() || cropSession) return;
       spotDraft = normalizeSpots(doc.spots).slice();
       spotSession = true;
@@ -2728,7 +2873,7 @@
   }
   const spotDone = document.getElementById('btn-spot-done');
   if (spotDone) {
-    spotDone.addEventListener('click', function () {
+    spotDone.addEventListener('click', /** Handle click for spotDone; run normalizeSpots and pushHistory. */ function () {
       if (!spotSession || !doc) return;
       const next = normalizeSpots(spotDraft);
       spotSession = false;
@@ -2742,7 +2887,7 @@
   }
   const spotCancel = document.getElementById('btn-spot-cancel');
   if (spotCancel) {
-    spotCancel.addEventListener('click', function () {
+    spotCancel.addEventListener('click', /** Handle click for spotCancel; run clearSpotPreview and render. */ function () {
       spotSession = false;
       spotDraft = null;
       clearSpotPreview();
@@ -2751,7 +2896,7 @@
     });
   }
   if (el.frame) {
-    el.frame.addEventListener('click', function (e) {
+    el.frame.addEventListener('click', /** Handle click for el.frame; run isVideo and e.target.closest. */ function (e) {
       if (!spotSession || !doc || isVideo()) return;
       if (e.target && e.target.closest && e.target.closest('#mask-handle, #crop-layer')) return;
       const rect = el.frame.getBoundingClientRect();
@@ -2770,6 +2915,7 @@
     });
   }
 
+  /** Add text mark. */
   function addTextMark() {
     if (!doc || !doc.src) return;
     pushHistory();
@@ -2790,11 +2936,11 @@
   const addLogo = document.getElementById('btn-add-logo');
   const logoInput = document.getElementById('logo-upload');
   if (addLogo && logoInput) {
-    addLogo.addEventListener('click', function () {
+    addLogo.addEventListener('click', /** Handle click for addLogo; run logoInput.click. */ function () {
       if (!doc || !doc.src) return;
       logoInput.click();
     });
-    logoInput.addEventListener('change', async function () {
+    logoInput.addEventListener('change', /** Handle change for logoInput; run upload and pushHistory. */ async function () {
       const file = logoInput.files && logoInput.files[0];
       logoInput.value = '';
       if (!file || !doc) return;
@@ -2820,20 +2966,20 @@
   }
   const markText = document.getElementById('mark-text');
   if (markText) {
-    markText.addEventListener('focus', function () { if (selectedMark) beginEdit('mark-text'); });
-    markText.addEventListener('input', function () {
+    markText.addEventListener('focus', /** Handle focus for markText; run beginEdit. */ function () { if (selectedMark) beginEdit('mark-text'); });
+    markText.addEventListener('input', /** Handle input for markText; run patchMark and syncMarks. */ function () {
       if (!selectedMark) return;
       patchMark(selectedMark, { text: markText.value || 'Caption' });
       syncMarks();
       scheduleSave();
     });
-    markText.addEventListener('change', function () { endEdit('mark-text'); });
-    markText.addEventListener('blur', function () { endEdit('mark-text'); });
+    markText.addEventListener('change', /** Handle change for markText; run endEdit. */ function () { endEdit('mark-text'); });
+    markText.addEventListener('blur', /** Handle blur for markText; run endEdit. */ function () { endEdit('mark-text'); });
   }
   const markSize = document.getElementById('sl-mark-size');
   if (markSize) {
-    markSize.addEventListener('pointerdown', function () { if (selectedMark) beginEdit('mark-size'); });
-    markSize.addEventListener('input', function () {
+    markSize.addEventListener('pointerdown', /** Handle pointerdown for markSize; run beginEdit. */ function () { if (selectedMark) beginEdit('mark-size'); });
+    markSize.addEventListener('input', /** Handle input for markSize; run patchMark and Number. */ function () {
       if (!selectedMark) return;
       patchMark(selectedMark, { size: Number(markSize.value) });
       const lab = document.getElementById('val-mark-size');
@@ -2841,23 +2987,23 @@
       syncMarks();
       scheduleSave();
     });
-    markSize.addEventListener('change', function () { endEdit('mark-size'); });
-    markSize.addEventListener('pointerup', function () { endEdit('mark-size'); });
+    markSize.addEventListener('change', /** Handle change for markSize; run endEdit. */ function () { endEdit('mark-size'); });
+    markSize.addEventListener('pointerup', /** Handle pointerup for markSize; run endEdit. */ function () { endEdit('mark-size'); });
   }
   const markColor = document.getElementById('mark-color');
   if (markColor) {
-    markColor.addEventListener('input', function () {
+    markColor.addEventListener('input', /** Handle input for markColor; run beginEdit and patchMark. */ function () {
       if (!selectedMark) return;
       if (openEdit !== 'mark-color') beginEdit('mark-color');
       patchMark(selectedMark, { color: markColor.value });
       syncMarks();
       scheduleSave();
     });
-    markColor.addEventListener('change', function () { endEdit('mark-color'); });
+    markColor.addEventListener('change', /** Handle change for markColor; run endEdit. */ function () { endEdit('mark-color'); });
   }
   const markWeight = document.getElementById('btn-mark-weight');
   if (markWeight) {
-    markWeight.addEventListener('click', function () {
+    markWeight.addEventListener('click', /** Handle click for markWeight; run selectedMarkRecord and pushHistory. */ function () {
       const current = selectedMarkRecord();
       if (!current) return;
       pushHistory();
@@ -2868,7 +3014,7 @@
   }
   const markAlign = document.getElementById('btn-mark-align');
   if (markAlign) {
-    markAlign.addEventListener('click', function () {
+    markAlign.addEventListener('click', /** Handle click for markAlign; run selectedMarkRecord and order.indexOf. */ function () {
       const current = selectedMarkRecord();
       if (!current) return;
       const order = ['left', 'center', 'right'];
@@ -2881,10 +3027,10 @@
   }
   const markDelete = document.getElementById('btn-mark-delete');
   if (markDelete) {
-    markDelete.addEventListener('click', function () {
+    markDelete.addEventListener('click', /** Handle click for markDelete; run pushHistory and normalizeMarks. */ function () {
       if (!selectedMark) return;
       pushHistory();
-      doc.marks = normalizeMarks(doc.marks).filter(function (m) { return m.id !== selectedMark; });
+      doc.marks = normalizeMarks(doc.marks).filter(/** Exclude matching m.id and selected mark. */ function (m) { return m.id !== selectedMark; });
       selectedMark = null;
       render();
       scheduleSave();
@@ -2893,7 +3039,7 @@
   const markLayer = document.getElementById('mark-layer');
   if (markLayer) {
     let drag = null;
-    markLayer.addEventListener('pointerdown', function (e) {
+    markLayer.addEventListener('pointerdown', /** Handle pointerdown for markLayer; run e.target.closest and el.frame.getBoundingClientRect. */ function (e) {
       const node = e.target.closest && e.target.closest('.pl-mark');
       if (!node || !doc) return;
       selectedMark = node.dataset.id;
@@ -2906,7 +3052,7 @@
       syncMarks();
       e.preventDefault();
     });
-    markLayer.addEventListener('pointermove', function (e) {
+    markLayer.addEventListener('pointermove', /** Handle pointermove for markLayer; run patchMark and clampNum. */ function (e) {
       if (!drag) return;
       patchMark(drag.id, {
         x: clampNum(drag.x + (e.clientX - drag.px) / drag.w, 0, 0.92, drag.x),
@@ -2915,6 +3061,7 @@
       syncMarks();
       scheduleSave();
     });
+    /** End mark drag. */
     function endMarkDrag() {
       if (!drag) return;
       drag = null;
@@ -2924,7 +3071,7 @@
     markLayer.addEventListener('pointercancel', endMarkDrag);
   }
 
-  document.getElementById('btn-apply-pending').addEventListener('click', async function () {
+  document.getElementById('btn-apply-pending').addEventListener('click', /** Handle click for document.getElementById; run normalizeCrop and isVideo. */ async function () {
     if (!doc || !doc.src) return;
     if (!normalizeCrop(doc.crop) && (isVideo() || !doc.background)) return;
     const applyBtn = this;
@@ -2970,27 +3117,29 @@
     }
   });
 
+  /** Close menus. */
   function closeMenus() {
-    document.querySelectorAll('.topbar .menu').forEach(function (menu) {
+    document.querySelectorAll('.topbar .menu').forEach(/** Update menu.hidden from document.querySelectorAll. */ function (menu) {
       menu.hidden = true;
       const btn = document.querySelector('[aria-controls="' + menu.id + '"]');
       if (btn) btn.setAttribute('aria-expanded', 'false');
     });
   }
 
+  /** Bind menu. */
   function bindMenu(id) {
     const btn = document.getElementById(id);
     if (!btn) return;
     const menu = document.getElementById(btn.getAttribute('aria-controls'));
     if (!menu) return;
-    btn.addEventListener('click', function (e) {
+    btn.addEventListener('click', /** Handle click for btn; run e.stopPropagation and closeMenus. */ function (e) {
       e.stopPropagation();
       const willOpen = menu.hidden;
       closeMenus();
       menu.hidden = !willOpen;
       btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
     });
-    menu.addEventListener('click', function (e) {
+    menu.addEventListener('click', /** Handle click for menu; run e.target.closest and closeMenus. */ function (e) {
       if (e.target && e.target.closest('button')) closeMenus();
     });
   }
@@ -2998,7 +3147,7 @@
   bindMenu('btn-edit-menu');
   document.addEventListener('click', closeMenus);
 
-  document.getElementById('btn-delete').addEventListener('click', async function () {
+  document.getElementById('btn-delete').addEventListener('click', /** Handle click for document.getElementById; run isVideo and MoreDialog.confirm. */ async function () {
     if (!doc || !doc.src) return;
     const label = isVideo() ? 'video' : 'photo';
     const ok = window.MoreDialog
@@ -3026,13 +3175,13 @@
     el.status.textContent = 'Deleted';
   });
 
-  document.getElementById('btn-upload').addEventListener('click', function () { el.upload.click(); });
+  document.getElementById('btn-upload').addEventListener('click', /** Handle click for document.getElementById; run el.upload.click. */ function () { el.upload.click(); });
   const libraryBtn = document.getElementById('btn-library');
   if (libraryBtn) {
-    libraryBtn.addEventListener('click', function () {
+    libraryBtn.addEventListener('click', /** Handle click for libraryBtn; run MoreLibrary.open. */ function () {
       if (!window.MoreLibrary || !doc) return;
       MoreLibrary.open({
-        onPick: async function (item) {
+        onPick: /** Handle pick. */ async function (item) {
           el.status.textContent = 'Adding from library…';
           const file = await MoreLibrary.toFile(item);
           const asset = await upload(file);
@@ -3042,7 +3191,7 @@
       });
     });
   }
-  el.upload.addEventListener('change', async function () {
+  el.upload.addEventListener('change', /** Handle change for el.upload; run document.getElementById and moreLoad.action. */ async function () {
     const f = el.upload.files && el.upload.files[0];
     el.upload.value = '';
     if (!f) return;
@@ -3060,15 +3209,17 @@
     }
   });
 
+  /** Save blob. */
   function saveBlob(blob, filename) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
     a.download = filename;
     a.click();
-    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+    setTimeout(/** Defer URL.revokeObjectURL until this scheduled callback. */ function () { URL.revokeObjectURL(url); }, 4000);
   }
 
+  /** Export still size. Returns blob. */
   async function exportStillSize(size) {
     const src = await sourceForBake();
     const mime = (doc.background || (doc.spots && doc.spots.length)) ? 'image/png' : 'image/jpeg';
@@ -3096,13 +3247,14 @@
     canvas.width = outW;
     canvas.height = outH;
     canvas.getContext('2d').drawImage(img, rect.x, rect.y, rect.w, rect.h, 0, 0, outW, outH);
-    const blob = await new Promise(function (resolve) { canvas.toBlob(resolve, mime, 0.92); });
+    const blob = await new Promise(/** Connect completion and rejection for the export still size promise. */ function (resolve) { canvas.toBlob(resolve, mime, 0.92); });
     if (!blob) throw new Error('Export failed');
     return blob;
   }
 
   let exportSignal = null;
 
+  /** Compute run ship. */
   async function runShip(keys) {
     if (!doc || !doc.src || exportSignal) return;
     const signal = { cancelled: false };
@@ -3120,7 +3272,7 @@
           blob = await exportVideoBlob({
             size: size,
             signal: signal,
-            onProgress: function (frac) {
+            onProgress: /** Handle progress. */ function (frac) {
               el.status.textContent = 'Exporting ' + label + ' · ' + Math.round(frac * 100) + '%';
             },
           });
@@ -3141,6 +3293,7 @@
     }
   }
 
+  /** Check preview frame. Returns delta. */
   function checkPreviewFrame() {
     const view = document.getElementById('video-view');
     const video = el.video;
@@ -3168,6 +3321,7 @@
     return delta;
   }
 
+  /** Download current. */
   async function downloadCurrent(flat) {
     if (!doc.src) return;
     try {
@@ -3181,7 +3335,7 @@
         a.href = url;
         a.download = fileName.replace(/[^\w\-]+/g, '-') + '.webm';
         a.click();
-        setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+        setTimeout(/** Defer URL.revokeObjectURL until this scheduled callback. */ function () { URL.revokeObjectURL(url); }, 4000);
       } else {
         const asset = await bakeAndUpload(flat ? { flat: true } : {});
         const a = document.createElement('a');
@@ -3194,27 +3348,27 @@
       el.status.textContent = e.message || 'Download failed';
     }
   }
-  document.getElementById('btn-download').addEventListener('click', function () { downloadCurrent(false); });
+  document.getElementById('btn-download').addEventListener('click', /** Handle click for document.getElementById; run downloadCurrent. */ function () { downloadCurrent(false); });
   const flatBtn = document.getElementById('btn-download-flat');
-  if (flatBtn) flatBtn.addEventListener('click', function () { downloadCurrent(true); });
+  if (flatBtn) flatBtn.addEventListener('click', /** Handle click for flatBtn; run downloadCurrent. */ function () { downloadCurrent(true); });
   const shipWeb = document.getElementById('btn-ship-web');
   const shipSocial = document.getElementById('btn-ship-social');
   const shipPrint = document.getElementById('btn-ship-print');
   const shipPair = document.getElementById('btn-ship-pair');
-  if (shipWeb) shipWeb.addEventListener('click', function () { runShip(['web']); });
-  if (shipSocial) shipSocial.addEventListener('click', function () { runShip(['social']); });
-  if (shipPrint) shipPrint.addEventListener('click', function () { runShip(['print']); });
-  if (shipPair) shipPair.addEventListener('click', function () { runShip(['social', 'print']); });
+  if (shipWeb) shipWeb.addEventListener('click', /** Handle click for shipWeb; run runShip. */ function () { runShip(['web']); });
+  if (shipSocial) shipSocial.addEventListener('click', /** Handle click for shipSocial; run runShip. */ function () { runShip(['social']); });
+  if (shipPrint) shipPrint.addEventListener('click', /** Handle click for shipPrint; run runShip. */ function () { runShip(['print']); });
+  if (shipPair) shipPair.addEventListener('click', /** Handle click for shipPair; run runShip. */ function () { runShip(['social', 'print']); });
   const exportCancel = document.getElementById('btn-export-cancel');
   if (exportCancel) {
-    exportCancel.addEventListener('click', function () {
+    exportCancel.addEventListener('click', /** Handle click for exportCancel; update exportSignal.cancelled. */ function () {
       if (exportSignal) exportSignal.cancelled = true;
     });
   }
   const frameCheck = document.getElementById('btn-frame-check');
   if (frameCheck) frameCheck.addEventListener('click', checkPreviewFrame);
 
-  document.getElementById('btn-save-library').addEventListener('click', async function () {
+  document.getElementById('btn-save-library').addEventListener('click', /** Handle click for document.getElementById; run moreLoad.action and isVideo. */ async function () {
     if (!doc.src) { el.status.textContent = 'Upload an image first'; return; }
     const libBtn = this;
     if (window.moreLoad) moreLoad.action(libBtn, true, 'Saving…');
@@ -3249,17 +3403,47 @@
     }
   });
 
+  const selectArea = document.getElementById('btn-select-area');
+  if (selectArea) selectArea.addEventListener('click', /** Handle click for selectArea; run isVideo and sourceForBake. */ async function () {
+    if (!doc || !doc.src || isVideo()) { el.status.textContent = 'Open a still photo to select an area'; return; }
+    selectArea.disabled = true;
+    let previewUrl = '';
+    try {
+      const source = await sourceForBake(true);
+      const blob = await moreImageOps.bakePixels(source, Object.assign({}, doc.filters || {}, { _png: true, mask: normalizeMask(doc.mask) }), 'image/png');
+      previewUrl = URL.createObjectURL(blob);
+      await PhotoLabSelection.open({
+        src: previewUrl,
+        onApply: /** Handle apply. */ async function (editedBlob) {
+          const asset = await uploadBlob(editedBlob, 'selected-area.png');
+          pushHistory();
+          clearBgPreview();
+          doc.src = asset.url;
+          doc.assetId = asset.id || '';
+          doc.filters = defaultFilters();
+          doc.crop = null;
+          doc.mask = null;
+          doc.background = null;
+          doc.spots = [];
+          if (el.canvas) el.canvas.dataset.shown = '';
+          render();
+          scheduleSave();
+        },
+      });
+    } catch (error) {
+      el.status.textContent = error.message || 'Could not open area selection';
+    } finally {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+      selectArea.disabled = false;
+    }
+  });
+
   if (el.btnReturn) {
-    el.btnReturn.addEventListener('click', async function () {
+    el.btnReturn.addEventListener('click', /** Handle click for el.btnReturn; run save. May navigate the current page. */ async function () {
       if (!returnCtx || !returnCtx.returnHref) return;
       if (!doc.src) { el.status.textContent = 'Upload an image first'; return; }
       try {
-        if (saveTimer) clearTimeout(saveTimer);
         await save();
-        if (el.status.textContent === 'Save failed') {
-          el.status.textContent = 'Save the edit before returning';
-          return;
-        }
         const asClip = isVideo() || motionActive();
         el.status.textContent = asClip ? 'Sending the clip back…' : 'Sending the picture back…';
         let posterUrl = '';
@@ -3290,12 +3474,13 @@
           } catch (_) {}
         }
         if (window.PhotoLabHandoff) {
-          PhotoLabHandoff.writeResult(asset, {
+          const result = PhotoLabHandoff.writeResult(asset, {
             marks: normalizeMarks(doc.marks),
             poster: posterUrl,
             width: frameW,
             height: frameH,
           });
+          if (embeddedMessage('more:photolab-apply', result)) return;
         }
         location.href = returnCtx.returnHref;
       } catch (e) {
@@ -3305,7 +3490,7 @@
   }
 
   if (el.video) {
-    el.video.addEventListener('loadedmetadata', function () {
+    el.video.addEventListener('loadedmetadata', /** Handle loadedmetadata for el.video; run ensureVideo and syncVideoChrome. */ function () {
       const v = ensureVideo();
       if (v.trimOut == null || v.trimOut > el.video.duration) v.trimOut = el.video.duration;
       if ((v.trimIn || 0) > 0) el.video.currentTime = v.trimIn;
@@ -3315,10 +3500,10 @@
       if (doc && doc.background && isVideo()) {
         cutoutSource = captureVideoFrame();
         cutoutGen += 1;
-        ensureBgPreview().then(function () { render(); }).catch(function () {});
+        ensureBgPreview().then(/** Continue the photolab workflow after completion. */ function () { render(); }).catch(/** Ignore this rejected optional operation. */ function () {});
       }
     });
-    el.video.addEventListener('timeupdate', function () {
+    el.video.addEventListener('timeupdate', /** Handle timeupdate for el.video; run ensureVideo and el.video.pause. */ function () {
       const v = ensureVideo();
       const end = v.trimOut == null ? el.video.duration : v.trimOut;
       if (!el.video.paused) {
@@ -3332,18 +3517,18 @@
       syncMotionLook();
       if (!exporting) driveMotionPlayback();
     });
-    el.video.addEventListener('play', function () {
+    el.video.addEventListener('play', /** Handle play for el.video; run resetMotionLatches and applyPlaybackRate. */ function () {
       if ((el.video.currentTime || 0) < 0.08 && !exporting) resetMotionLatches();
       applyPlaybackRate();
       syncVideoChrome();
       scheduleAudible();
       syncMotionLook();
     });
-    el.video.addEventListener('pause', function () {
+    el.video.addEventListener('pause', /** Handle pause for el.video; run syncVideoChrome and holdAudible. */ function () {
       syncVideoChrome();
       holdAudible();
     });
-    el.video.addEventListener('seeked', function () {
+    el.video.addEventListener('seeked', /** Handle seeked for el.video; run el.frame.classList.contains and paintVideoView. */ function () {
       if (el.frame && el.frame.classList.contains('is-graded')) paintVideoView();
       syncVideoChrome();
       if (el.video.paused) holdAudible();
@@ -3351,17 +3536,18 @@
     });
   }
 
-  (function bindTimeline() {
+  (/** Bind timeline. */ function bindTimeline() {
     const bar = document.getElementById('timeline');
     if (!bar) return;
     let drag = null;
+    /** Compute at. Returns the result of Math.max. */
     function at(clientX) {
       const rect = bar.getBoundingClientRect();
       const dur = timelineDuration();
       if (!rect.width || !dur) return 0;
       return Math.max(0, Math.min(dur, ((clientX - rect.left) / rect.width) * dur));
     }
-    bar.addEventListener('pointerdown', function (e) {
+    bar.addEventListener('pointerdown', /** Handle pointerdown for bar; run isVideo and e.target.closest. */ function (e) {
       if (!isVideo()) return;
       const handle = e.target.closest && e.target.closest('#tl-in, #tl-out');
       if (handle) {
@@ -3384,7 +3570,7 @@
       el.video.currentTime = t;
       syncVideoChrome();
     });
-    bar.addEventListener('pointermove', function (e) {
+    bar.addEventListener('pointermove', /** Handle pointermove for bar; run isVideo and ensureVideo. */ function (e) {
       if (!drag || !isVideo()) return;
       const v = ensureVideo();
       const t = at(e.clientX);
@@ -3399,6 +3585,7 @@
       layoutTimeline();
       scheduleSave();
     });
+    /** End trim. */
     function endTrim() {
       if (!drag) return;
       drag = null;
@@ -3411,7 +3598,7 @@
 
   const splitBtn = document.getElementById('btn-split');
   if (splitBtn) {
-    splitBtn.addEventListener('click', function () {
+    splitBtn.addEventListener('click', /** Handle click for splitBtn; run isVideo and ensureVideo. */ function () {
       if (!isVideo() || !el.video) return;
       const v = ensureVideo();
       if (v.split != null) return;
@@ -3431,7 +3618,7 @@
   }
   const liftBtn = document.getElementById('btn-lift');
   if (liftBtn) {
-    liftBtn.addEventListener('click', async function () {
+    liftBtn.addEventListener('click', /** Handle click for liftBtn; run isVideo and moreLoad.action. */ async function () {
       if (!isVideo() || !el.video || !el.video.videoWidth) {
         el.status.textContent = 'Wait for the clip to load';
         return;
@@ -3466,14 +3653,14 @@
     });
   }
 
-  document.getElementById('btn-play').addEventListener('click', function () {
+  document.getElementById('btn-play').addEventListener('click', /** Handle click for document.getElementById; run isVideo and ensureVideo. */ function () {
     if (!isVideo() || !el.video) return;
     const node = el.video;
     const v = ensureVideo();
     if (!node.paused) { node.pause(); return; }
     const end = v.trimOut == null ? node.duration : v.trimOut;
     if (node.currentTime < (v.trimIn || 0) || (end && node.currentTime >= end - 0.05)) {
-      const onSeek = function () {
+      const onSeek = /** Handle seek. */ function () {
         node.removeEventListener('seeked', onSeek);
         node.play();
       };
@@ -3483,7 +3670,7 @@
     }
     node.play();
   });
-  document.getElementById('btn-trim-in').addEventListener('click', function () {
+  document.getElementById('btn-trim-in').addEventListener('click', /** Handle click for document.getElementById; run isVideo and pushHistory. */ function () {
     if (!isVideo()) return;
     pushHistory();
     const v = ensureVideo();
@@ -3492,7 +3679,7 @@
     syncVideoChrome();
     scheduleSave();
   });
-  document.getElementById('btn-trim-out').addEventListener('click', function () {
+  document.getElementById('btn-trim-out').addEventListener('click', /** Handle click for document.getElementById; run isVideo and pushHistory. */ function () {
     if (!isVideo()) return;
     pushHistory();
     const v = ensureVideo();
@@ -3501,14 +3688,14 @@
     syncVideoChrome();
     scheduleSave();
   });
-  document.getElementById('sl-time').addEventListener('input', function () {
+  document.getElementById('sl-time').addEventListener('input', /** Handle input for document.getElementById; run isVideo and parseFloat. */ function () {
     if (!isVideo() || !el.video) return;
     el.video.currentTime = parseFloat(this.value) || 0;
     if (el.frame && el.frame.classList.contains('is-graded')) paintVideoView();
     syncVideoChrome();
   });
-  document.getElementById('sl-volume').addEventListener('pointerdown', function () { beginEdit('volume'); });
-  document.getElementById('sl-volume').addEventListener('input', function () {
+  document.getElementById('sl-volume').addEventListener('pointerdown', /** Handle pointerdown for document.getElementById; run beginEdit. */ function () { beginEdit('volume'); });
+  document.getElementById('sl-volume').addEventListener('input', /** Handle input for document.getElementById; run isVideo and beginEdit. */ function () {
     if (!isVideo()) return;
     if (openEdit !== 'volume') beginEdit('volume');
     const v = ensureVideo();
@@ -3520,14 +3707,15 @@
     else holdAudible();
     scheduleSave();
   });
-  document.getElementById('sl-volume').addEventListener('change', function () { endEdit('volume'); });
-  document.getElementById('sl-volume').addEventListener('pointerup', function () { endEdit('volume'); });
-  document.getElementById('sl-volume').addEventListener('keyup', function () { endEdit('volume'); });
+  document.getElementById('sl-volume').addEventListener('change', /** Handle change for document.getElementById; run endEdit. */ function () { endEdit('volume'); });
+  document.getElementById('sl-volume').addEventListener('pointerup', /** Handle pointerup for document.getElementById; run endEdit. */ function () { endEdit('volume'); });
+  document.getElementById('sl-volume').addEventListener('keyup', /** Handle keyup for document.getElementById; run endEdit. */ function () { endEdit('volume'); });
+  /** Bind sound slider. */
   function bindSoundSlider(id, key, labelId) {
     const node = document.getElementById(id);
     if (!node) return;
-    node.addEventListener('pointerdown', function () { beginEdit(key); });
-    node.addEventListener('input', function () {
+    node.addEventListener('pointerdown', /** Handle pointerdown for node; run beginEdit. */ function () { beginEdit(key); });
+    node.addEventListener('input', /** Handle input for node; run isVideo and beginEdit. */ function () {
       if (!isVideo()) return;
       if (openEdit !== key) beginEdit(key);
       const v = ensureVideo();
@@ -3542,9 +3730,9 @@
       else holdAudible();
       scheduleSave();
     });
-    node.addEventListener('change', function () { endEdit(key); });
-    node.addEventListener('pointerup', function () { endEdit(key); });
-    node.addEventListener('keyup', function () { endEdit(key); });
+    node.addEventListener('change', /** Handle change for node; run endEdit. */ function () { endEdit(key); });
+    node.addEventListener('pointerup', /** Handle pointerup for node; run endEdit. */ function () { endEdit(key); });
+    node.addEventListener('keyup', /** Handle keyup for node; run endEdit. */ function () { endEdit(key); });
   }
   bindSoundSlider('sl-fade-in', 'fadeIn', 'val-fade-in');
   bindSoundSlider('sl-fade-out', 'fadeOut', 'val-fade-out');
@@ -3552,7 +3740,7 @@
   bindSoundSlider('sl-mute-out', 'muteOut', 'val-mute-out');
   const motionRoot = document.getElementById('motion-tools');
   if (motionRoot) {
-    motionRoot.addEventListener('click', function (e) {
+    motionRoot.addEventListener('click', /** Handle click for motionRoot; run e.target.closest and pushHistory. */ function (e) {
       if (!doc || !doc.src) return;
       const kindBtn = e.target.closest && e.target.closest('[data-mot]');
       const dirBtn = e.target.closest && e.target.closest('[data-dir]');
@@ -3569,11 +3757,12 @@
       scheduleSave();
     });
   }
+  /** Bind motion slider. */
   function bindMotionSlider(id, key) {
     const node = document.getElementById(id);
     if (!node) return;
-    node.addEventListener('pointerdown', function () { beginEdit('motion-' + key); });
-    node.addEventListener('input', function () {
+    node.addEventListener('pointerdown', /** Handle pointerdown for node; run beginEdit. */ function () { beginEdit('motion-' + key); });
+    node.addEventListener('input', /** Handle input for node; run beginEdit and normalizeMotion. */ function () {
       if (!doc || !doc.src) return;
       if (openEdit !== 'motion-' + key) beginEdit('motion-' + key);
       const m = normalizeMotion(doc.motion);
@@ -3584,8 +3773,8 @@
       applyPlaybackRate();
       scheduleSave();
     });
-    node.addEventListener('change', function () { endEdit('motion-' + key); });
-    node.addEventListener('pointerup', function () { endEdit('motion-' + key); });
+    node.addEventListener('change', /** Handle change for node; run endEdit. */ function () { endEdit('motion-' + key); });
+    node.addEventListener('pointerup', /** Handle pointerup for node; run endEdit. */ function () { endEdit('motion-' + key); });
   }
   bindMotionSlider('sl-motion', 'amount');
   bindMotionSlider('sl-span-from', 'spanFrom');
@@ -3595,7 +3784,7 @@
   bindMotionSlider('sl-rev-to', 'reverseTo');
   const spanRate = document.getElementById('sl-span-rate');
   if (spanRate) {
-    spanRate.addEventListener('change', function () {
+    spanRate.addEventListener('change', /** Handle change for spanRate; run isVideo and pushHistory. */ function () {
       if (!isVideo()) return;
       pushHistory();
       const m = normalizeMotion(doc.motion);
@@ -3607,7 +3796,7 @@
   }
   const holdBtn = document.getElementById('btn-hold');
   if (holdBtn) {
-    holdBtn.addEventListener('click', function () {
+    holdBtn.addEventListener('click', /** Handle click for holdBtn; run isVideo and pushHistory. */ function () {
       if (!isVideo() || !el.video) return;
       pushHistory();
       const m = normalizeMotion(doc.motion);
@@ -3621,9 +3810,10 @@
   }
   const playMove = document.getElementById('btn-motion-play');
   if (playMove) {
-    playMove.addEventListener('click', function () {
+    playMove.addEventListener('click', /** Handle click for playMove; run isVideo and performance.now. */ function () {
       if (!doc || !doc.src || isVideo()) return;
       const t0 = performance.now();
+      /** Compute frame. */
       function frame(now) {
         motionClock = Math.min(PHOTO_MOTION_LEN, (now - t0) / 1000);
         syncMotionLook();
@@ -3632,7 +3822,7 @@
       requestAnimationFrame(frame);
     });
   }
-  document.getElementById('sl-speed').addEventListener('change', function () {
+  document.getElementById('sl-speed').addEventListener('change', /** Handle change for document.getElementById; run isVideo and pushHistory. */ function () {
     if (!isVideo()) return;
     pushHistory();
     const v = ensureVideo();
@@ -3642,20 +3832,24 @@
     scheduleSave();
   });
 
+  /** Close stage menu. */
   function closeStageMenu() {
     const menu = document.getElementById('stage-menu');
     if (menu) menu.hidden = true;
   }
 
+  /** Open stage menu. */
   function openStageMenu(x, y) {
     const menu = document.getElementById('stage-menu');
     if (!menu || !doc || !doc.src) return;
     const video = isVideo();
     const items = [];
+    /** Add label and id. */
     function add(label, id) {
       const target = document.getElementById(id);
       items.push({ label: label, id: id, disabled: !!(target && target.disabled) });
     }
+    /** Compute sep. */
     function sep() { items.push({ sep: true }); }
     if (video) {
       const playing = el.video && !el.video.paused;
@@ -3677,7 +3871,7 @@
     add('Redo', 'btn-redo');
     add('Reset adjustments', 'btn-reset');
     menu.innerHTML = '';
-    items.forEach(function (item) {
+    items.forEach(/** Update rule.className, btn.type, btn.textContent from items. */ function (item) {
       if (item.sep) {
         const rule = document.createElement('div');
         rule.className = 'sep';
@@ -3688,7 +3882,7 @@
       btn.type = 'button';
       btn.textContent = item.label;
       btn.disabled = item.disabled;
-      btn.addEventListener('click', function (ev) {
+      btn.addEventListener('click', /** Handle click for btn; run ev.stopPropagation and closeStageMenu. */ function (ev) {
         ev.stopPropagation();
         closeStageMenu();
         const target = document.getElementById(item.id);
@@ -3708,7 +3902,7 @@
 
   const stageHit = document.getElementById('canvas-wrap');
   if (stageHit) {
-    stageHit.addEventListener('contextmenu', function (e) {
+    stageHit.addEventListener('contextmenu', /** Handle contextmenu for stageHit; run document.getElementById and frame.classList.contains. */ function (e) {
       const frame = document.getElementById('stage-frame');
       if (!frame || !frame.classList.contains('is-on') || !frame.contains(e.target)) return;
       e.preventDefault();
@@ -3716,18 +3910,18 @@
     });
   }
   const stageMenu = document.getElementById('stage-menu');
-  if (stageMenu) stageMenu.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-  document.addEventListener('click', function (e) {
+  if (stageMenu) stageMenu.addEventListener('contextmenu', /** Handle contextmenu for stageMenu; run e.preventDefault. */ function (e) { e.preventDefault(); });
+  document.addEventListener('click', /** Handle click for document; run e.target.closest and closeStageMenu. */ function (e) {
     if (e.target && e.target.closest && e.target.closest('#stage-menu')) return;
     closeStageMenu();
   });
-  document.addEventListener('keydown', function (e) {
+  document.addEventListener('keydown', /** Handle keydown for document; run closeStageMenu. */ function (e) {
     if (e.key === 'Escape') closeStageMenu();
   });
 
   document.getElementById('btn-undo').addEventListener('click', undo);
   document.getElementById('btn-redo').addEventListener('click', redo);
-  document.addEventListener('keydown', function (e) {
+  document.addEventListener('keydown', /** Handle keydown for document; run paintStage and isVideo. */ function (e) {
     const tag = e.target && e.target.tagName;
     const type = e.target && e.target.type;
     if ((tag === 'INPUT' && type !== 'range') || tag === 'TEXTAREA') {
@@ -3763,19 +3957,20 @@
     if (key === 'z' && !e.shiftKey) { e.preventDefault(); undo(); }
     else if (key === 'y' || (key === 'z' && e.shiftKey)) { e.preventDefault(); redo(); }
   });
-  document.addEventListener('keyup', function (e) {
+  document.addEventListener('keyup', /** Handle keyup for document; run endCompare. */ function (e) {
     if (e.key === '\\') endCompare();
   });
-  if (el.canvas) el.canvas.addEventListener('load', function () {
+  if (el.canvas) el.canvas.addEventListener('load', /** Handle load for el.canvas; run viewCrop and layoutCrop. */ function () {
     if (viewCrop()) layoutCrop();
     else fitStage();
   });
-  window.addEventListener('resize', function () {
+  window.addEventListener('resize', /** Handle resize for window; run viewCrop and layoutCrop. */ function () {
     if (viewCrop()) layoutCrop();
     else fitStage();
   });
 
-  document.getElementById('btn-back').addEventListener('click', function () {
+  document.getElementById('btn-back').addEventListener('click', /** Handle click for document.getElementById; run embeddedMessage. May navigate the current page. */ function () {
+    if (embeddedMessage('more:photolab-cancel')) return;
     if (returnCtx && returnCtx.returnHref) {
       location.href = returnCtx.returnHref;
       return;
@@ -3783,11 +3978,12 @@
     location.href = 'dashboard.html#photolab';
   });
 
-  el.title.addEventListener('change', function () {
+  el.title.addEventListener('input', /** Handle input for el.title; run scheduleSave. */ function () {
     fileName = el.title.value.trim() || 'Untitled photo';
     scheduleSave();
   });
 
+  /** Open photo. Updates browser storage and may navigate the current page. */
   async function openPhoto() {
     const hash = parseHash();
     const handoff = window.PhotoLabHandoff && PhotoLabHandoff.read();
@@ -3802,6 +3998,7 @@
       };
     }
     applyReturnUi();
+    if (isEmbedded && el.btnReturn) el.btnReturn.textContent = 'Apply to layout';
     mountRecentAssets();
     if (!hash.file) { location.href = 'dashboard.html#photolab'; return; }
     if (window.moreLoad) moreLoad.boot(null, 'Opening photo…');
@@ -3838,13 +4035,14 @@
       }
     }
   }
+  /** Show pane. */
   function showPane(name) {
-    document.querySelectorAll('.rail-btn').forEach(function (btn) {
+    document.querySelectorAll('.rail-btn').forEach(/** Apply btn.getAttribute and btn.classList.toggle to this entry. */ function (btn) {
       const on = btn.getAttribute('data-pane') === name;
       btn.classList.toggle('is-on', on);
       btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
-    document.querySelectorAll('.browser .pane').forEach(function (pane) {
+    document.querySelectorAll('.browser .pane').forEach(/** Update pane.hidden from document.querySelectorAll. */ function (pane) {
       pane.hidden = pane.getAttribute('data-pane') !== name;
     });
     const title = document.getElementById('browser-title');
@@ -3852,44 +4050,45 @@
     if (title && current) title.textContent = current.getAttribute('data-label') || name;
   }
 
+  /** Show insp. */
   function showInsp(name) {
-    document.querySelectorAll('.insp-tab').forEach(function (tab) {
+    document.querySelectorAll('.insp-tab').forEach(/** Apply tab.getAttribute and tab.classList.toggle to this entry. */ function (tab) {
       const on = tab.getAttribute('data-insp') === name;
       tab.classList.toggle('is-on', on);
       tab.setAttribute('aria-selected', on ? 'true' : 'false');
     });
-    document.querySelectorAll('.insp-pane').forEach(function (pane) {
+    document.querySelectorAll('.insp-pane').forEach(/** Update pane.hidden from document.querySelectorAll. */ function (pane) {
       pane.hidden = pane.getAttribute('data-insp') !== name;
     });
   }
 
-  document.querySelectorAll('.rail-btn').forEach(function (btn) {
-    btn.addEventListener('click', function () { showPane(btn.getAttribute('data-pane')); });
+  document.querySelectorAll('.rail-btn').forEach(/** Apply btn.addEventListener to this entry. */ function (btn) {
+    btn.addEventListener('click', /** Handle click for btn; run showPane and btn.getAttribute. */ function () { showPane(btn.getAttribute('data-pane')); });
   });
-  document.querySelectorAll('.insp-tab').forEach(function (tab) {
-    tab.addEventListener('click', function () { showInsp(tab.getAttribute('data-insp')); });
+  document.querySelectorAll('.insp-tab').forEach(/** Apply tab.addEventListener to this entry. */ function (tab) {
+    tab.addEventListener('click', /** Handle click for tab; run showInsp and tab.getAttribute. */ function () { showInsp(tab.getAttribute('data-insp')); });
   });
   showPane('media');
   showInsp('adjust');
 
   const openProxy = document.getElementById('btn-open-proxy');
-  if (openProxy) openProxy.addEventListener('click', function () {
+  if (openProxy) openProxy.addEventListener('click', /** Handle click for openProxy; run el.upload.click. */ function () {
     if (el.upload) el.upload.click();
   });
   const libProxy = document.getElementById('btn-library-proxy');
-  if (libProxy) libProxy.addEventListener('click', function () {
+  if (libProxy) libProxy.addEventListener('click', /** Handle click for libProxy; run document.getElementById and libraryBtn.click. */ function () {
     const libraryBtn = document.getElementById('btn-library');
     if (libraryBtn) libraryBtn.click();
   });
-  [['btn-crop', 'frame'], ['btn-spot', 'local'], ['btn-bg-remove', 'local'], ['btn-add-caption', 'type'], ['btn-add-logo', 'type']].forEach(function (pair) {
+  [['btn-crop', 'frame'], ['btn-spot', 'local'], ['btn-bg-remove', 'local'], ['btn-add-caption', 'type'], ['btn-add-logo', 'type']].forEach(/** Apply document.getElementById and node.addEventListener to this entry. */ function (pair) {
     const node = document.getElementById(pair[0]);
-    if (node) node.addEventListener('click', function () { showPane(pair[1]); });
+    if (node) node.addEventListener('click', /** Handle click for node; run showPane. */ function () { showPane(pair[1]); });
   });
 
   const toolSearch = document.getElementById('tool-search');
-  if (toolSearch) toolSearch.addEventListener('input', function () {
+  if (toolSearch) toolSearch.addEventListener('input', /** Handle input for toolSearch; run this.value.trim.toLowerCase and document.querySelectorAll. */ function () {
     const q = this.value.trim().toLowerCase();
-    document.querySelectorAll('.browser .pane label, .browser .pane .row, .insp-pane label').forEach(function (node) {
+    document.querySelectorAll('.browser .pane label, .browser .pane .row, .insp-pane label').forEach(/** Apply toLowerCase and node.classList.toggle to this entry. */ function (node) {
       const text = (node.textContent || '').toLowerCase();
       node.classList.toggle('is-filtered-out', !!(q && text.indexOf(q) < 0));
     });

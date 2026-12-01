@@ -1,8 +1,8 @@
 # Readly
 
-Reader-facing publishing network for Megstudio. **No more login** required.
+Reader-facing publishing network for Studio. **No more login** required.
 
-Publishers design in Megstudio; readers use **Readly** at `/readly`.
+Publishers design in Studio; readers use **Readly** at `/readly`.
 
 ## URLs
 
@@ -14,7 +14,7 @@ Publishers design in Megstudio; readers use **Readly** at `/readly`.
 
 Legacy `/press/*` URLs redirect to `/readly/*`.
 
-## Megstudio
+## Studio
 
 Use **Publish desk** (workflow bar or Publish menu) → **Publish to Readly**.
 

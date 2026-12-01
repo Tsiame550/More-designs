@@ -1,13 +1,14 @@
 /**
  * writer/editor.js — Paginated paper UI bound to WriterModel JSON.
  */
-const WriterEditor = (() => {
+const WriterEditor = (/** Initialize the editor module in its private scope. */ () => {
   'use strict';
 
-  const M = () => WriterModel;
-  const L = () => WriterLayout;
-  const H = () => WriterHistory;
+  const M = /** Compute m. Returns writer model. */ () => WriterModel;
+  const L = /** Compute l. Returns writer layout. */ () => WriterLayout;
+  const H = /** Compute h. Returns writer history. */ () => WriterHistory;
 
+  /** Escape text before inserting it into generated markup. Returns the transformed text. */
   function escapeHtml(s) {
     return String(s || '')
       .replace(/&/g, '&amp;')
@@ -16,6 +17,7 @@ const WriterEditor = (() => {
       .replace(/"/g, '&quot;');
   }
 
+  /** Compute channel lum. */
   function channelLum(input) {
     let s = String(input || '').trim().toLowerCase();
     if (s === 'white') s = '#ffffff';
@@ -40,12 +42,14 @@ const WriterEditor = (() => {
     return color || '';
   }
 
+  /** Render inline. */
   function renderInline(text, marks) {
     text = text || '';
     marks = marks || [];
+    /** Insert ghosts at. Returns out. */
     function insertGhostsAt(pos) {
       let out = '';
-      marks.forEach(function (m) {
+      marks.forEach(/** Update out from marks. */ function (m) {
         if (m.type === 'tcInsert' && m.from === pos && m.ghost) {
           out += '<ins class="w-tc-ins" data-sug="' + escapeHtml(m.suggestionId || '') + '">' +
             escapeHtml(m.ghost) + '</ins>';
@@ -58,11 +62,11 @@ const WriterEditor = (() => {
     }
     const pts = { 0: 1 };
     pts[text.length] = 1;
-    marks.forEach(function (m) {
+    marks.forEach(/** Update pts from marks. */ function (m) {
       if (m.from >= 0 && m.from <= text.length) pts[m.from] = 1;
       if (m.to >= 0 && m.to <= text.length) pts[m.to] = 1;
     });
-    const uniq = Object.keys(pts).map(Number).sort(function (a, b) { return a - b; });
+    const uniq = Object.keys(pts).map(Number).sort(/** Compare a with b. */ function (a, b) { return a - b; });
     let html = '';
     for (let i = 0; i < uniq.length - 1; i++) {
       const a = uniq[i];
@@ -70,8 +74,8 @@ const WriterEditor = (() => {
       html += insertGhostsAt(a);
       if (b <= a) continue;
       let inner = escapeHtml(text.slice(a, b)).replace(/\n/g, '<br>');
-      const active = marks.filter(function (m) { return m.from <= a && m.to >= b; });
-      active.forEach(function (m) {
+      const active = marks.filter(/** Complete marks.filter. */ function (m) { return m.from <= a && m.to >= b; });
+      active.forEach(/** Update inner from active. */ function (m) {
         if (m.type === 'bold') inner = '<strong>' + inner + '</strong>';
         else if (m.type === 'italic') inner = '<em>' + inner + '</em>';
         else if (m.type === 'underline') inner = '<u>' + inner + '</u>';
@@ -112,9 +116,11 @@ const WriterEditor = (() => {
     return html || '<br>';
   }
 
+  /** Parse editable. Returns an object containing text, marks. */
   function parseEditable(el) {
     let text = '';
     const marks = [];
+    /** Walk node and flags. */
     function walk(node, flags) {
       if (!node) return;
       if (node.nodeType === 3) {
@@ -169,19 +175,21 @@ const WriterEditor = (() => {
         targetId: flags.targetId || (xrefEl ? (xrefEl.getAttribute('data-target') || '') : ''),
         kind: flags.kind || (xrefEl ? (xrefEl.getAttribute('data-kind') || '') : ''),
       };
-      Array.prototype.forEach.call(node.childNodes, function (c) { walk(c, next); });
+      Array.prototype.forEach.call(node.childNodes, /** Complete Array.prototype.forEach.call; run walk. */ function (c) { walk(c, next); });
     }
     walk(el, {});
     text = text.replace(/\n$/, '');
     return { text: text, marks: M().normalizeMarks(marks) };
   }
 
+  /** Compute style class. */
   function styleClass(block) {
     if (block.type === 'heading') return 'w-h w-h' + (block.level || 1);
     if (block.type === 'listItem') return 'w-li' + (block.ordered ? ' w-ol' : ' w-ul');
     return 'w-p';
   }
 
+  /** Create host and opts. Returns an object containing setDoc, switchDocument, clearDocumentHistories, getFocusId, getDoc, replaceDocument. */
   function create(host, opts) {
     opts = opts || {};
     const state = {
@@ -189,42 +197,57 @@ const WriterEditor = (() => {
       hist: H().create(),
       focusId: null,
       host: host,
-      onChange: opts.onChange || function () {},
-      onEdit: opts.onEdit || function () {},
-      onRender: opts.onRender || function () {},
-      onSlash: opts.onSlash || function () {},
-      onTrash: opts.onTrash || function () {},
-      getComments: opts.getComments || function () { return []; },
-      zoom: 0.75,
+      onChange: opts.onChange || /** Use an empty fallback when this callback has no work. */ function () {},
+      onEdit: opts.onEdit || /** Use an empty fallback when this callback has no work. */ function () {},
+      onRender: opts.onRender || /** Use an empty fallback when this callback has no work. */ function () {},
+      onSlash: opts.onSlash || /** Use an empty fallback when this callback has no work. */ function () {},
+      onTrash: opts.onTrash || /** Use an empty fallback when this callback has no work. */ function () {},
+      getComments: opts.getComments || /** Build a result tuple. */ function () { return []; },
+      zoom: 1,
       findHit: null,
       proofHits: [],
       docSelected: false,
       typeToken: 0,
     };
 
+    /** Compute by id. Returns the result of find. */
     function byId(id) {
-      return (state.doc.content || []).find(function (b) { return b.id === id; });
+      return (state.doc.content || []).find(/** Match b.id to id. */ function (b) { return b.id === id; });
     }
 
+    /** Commit coalesce key. */
     function commit(coalesceKey) {
       state.onChange(state.doc, { coalesceKey: coalesceKey });
     }
 
+    /** Push hist. */
     function pushHist(key) {
       H().push(state.hist, state.doc, key);
     }
 
+    /** Render pages. */
     function renderPages(opts) {
       opts = opts || {};
       if (!state.doc) return;
       if (typeof WriterLayout !== 'undefined' && WriterLayout.applyPrintGeometry) {
         try { WriterLayout.applyPrintGeometry(state.doc); } catch (_) {}
       }
+      // Pagination compares block IDs, so edits that keep those IDs still need repainting.
+      const signatures = {}, changed = new Set(opts.changedIds || []);
+      (state.doc.content || []).forEach(/** Update signatures from the current entry. */ function (block) {
+        signatures[block.id] = JSON.stringify(block);
+        if (!state.renderedSignatures || state.renderedSignatures[block.id] !== signatures[block.id]) {
+          changed.add(block.id);
+          if (state.measuredHeights) delete state.measuredHeights[block.id];
+        }
+      });
+      state.renderedSignatures = signatures;
+      const changedIds = Array.from(changed);
       const layout = L().paginate(state.doc, { heights: state.measuredHeights || null });
       const setup = state.doc.pageSetup;
       const m = setup.margins || { top: 96, right: 96, bottom: 96, left: 96 };
       const map = {};
-      (state.doc.content || []).forEach(function (b) { map[b.id] = b; });
+      (state.doc.content || []).forEach(/** Update map from the current entry. */ function (b) { map[b.id] = b; });
 
       const stage = host.querySelector('[data-writer-pages]');
       if (!stage) return;
@@ -232,7 +255,7 @@ const WriterEditor = (() => {
       const focused = document.activeElement;
       const keepId = focused && focused.getAttribute && focused.getAttribute('data-block');
       const keepOff = keepId && typeof window.getSelection === 'function'
-        ? (function () {
+        ? (/** Initialize the local renderPages subtask immediately. */ function () {
           try {
             const sel = window.getSelection();
             if (!sel || !sel.rangeCount) return 0;
@@ -248,12 +271,8 @@ const WriterEditor = (() => {
 
       const pageW = setup.width || 816;
       const pageH = setup.height || 1056;
-      const cw = stage.clientWidth || 0;
-      const ch = stage.clientHeight || 0;
-      const availW = Math.max(160, cw > 80 ? cw - 80 : 640);
-      const availH = Math.max(220, ch > 132 ? ch - 132 : pageH);
-      const fit = Math.min(1, availW / pageW, availH / pageH);
-      const scale = fit * (state.zoom || 1);
+      // Zoom is the displayed percentage, independent of window height.
+      const scale = state.zoom || 1;
       const scaleChanged = Math.abs((state.pageScale || 0) - (scale || 1)) > 0.001;
       state.pageScale = scale || 1;
 
@@ -264,17 +283,18 @@ const WriterEditor = (() => {
         scaleChanged || opts.full;
       let dirty = [];
       if (firstOnly || geoChanged || !stage.querySelector('[data-page="0"]')) {
-        dirty = firstOnly ? [0] : layout.pages.map(function (_, i) { return i; });
+        dirty = firstOnly ? [0] : layout.pages.map(/** Reuse i. */ function (_, i) { return i; });
       } else {
-        dirty = L().dirtyPages ? L().dirtyPages(state.lastLayout, layout) : layout.pages.map(function (_, i) { return i; });
+        dirty = L().dirtyPages ? L().dirtyPages(state.lastLayout, layout) : layout.pages.map(/** Reuse i. */ function (_, i) { return i; });
         if (L().pagesForBlocks) {
-          L().pagesForBlocks(layout, opts.changedIds || []).forEach(function (i) {
+          L().pagesForBlocks(layout, changedIds).forEach(/** Apply dirty.indexOf to this entry. */ function (i) {
             if (dirty.indexOf(i) < 0) dirty.push(i);
           });
         }
       }
       state.lastLayout = layout;
 
+      /** Build page wrap. Returns wrap. */
       function buildPageWrap(page, pi, pending) {
         const wrap = document.createElement('div');
         wrap.className = 'w-page-fit' + (pending ? ' is-pending' : '');
@@ -346,10 +366,11 @@ const WriterEditor = (() => {
           : Math.max(1, Number(setup.columns) || 1);
         if (page.blockIds && page.blockIds.length && typeof WriterSections !== 'undefined' && WriterSections.columnsAt) {
           const firstId = page.blockIds[0];
-          const idx = (state.doc.content || []).findIndex(function (b) { return b && b.id === firstId; });
+          const idx = (state.doc.content || []).findIndex(/** Reuse b and match b.id to first id. */ function (b) { return b && b.id === firstId; });
           if (idx >= 0) activeCols = WriterSections.columnsAt(state.doc, idx);
         }
 
+        /** Ensure region. Returns region. */
         function ensureRegion(cols) {
           if (region && region._cols === cols) return region;
           region = document.createElement('div');
@@ -365,7 +386,7 @@ const WriterEditor = (() => {
           return region;
         }
 
-        (page.blockIds || []).forEach(function (id) {
+        (page.blockIds || []).forEach(/** Update activeCols, region from the current entry. */ function (id) {
           const block = map[id];
           if (!block) return;
           if (block.type === 'sectionBreak') {
@@ -413,13 +434,14 @@ const WriterEditor = (() => {
         return wrap;
       }
 
+      /** Add button. Returns add. */
       function addButton() {
         const add = document.createElement('button');
         add.type = 'button';
         add.className = 'w-page-add';
         add.setAttribute('data-add-page', '1');
         add.textContent = '+ new page';
-        add.addEventListener('click', function (e) {
+        add.addEventListener('click', /** Handle click for add; run e.preventDefault and addPage. */ function (e) {
           e.preventDefault();
           addPage();
         });
@@ -427,13 +449,13 @@ const WriterEditor = (() => {
       }
 
       const existing = {};
-      Array.prototype.forEach.call(stage.querySelectorAll('[data-page]'), function (n) {
+      Array.prototype.forEach.call(stage.querySelectorAll('[data-page]'), /** Complete Array.prototype.forEach.call; run n.getAttribute. */ function (n) {
         existing[n.getAttribute('data-page')] = n;
       });
       const addEl = stage.querySelector('[data-add-page]');
       if (geoChanged && !firstOnly) {
         stage.innerHTML = '';
-        layout.pages.forEach(function (page, pi) {
+        layout.pages.forEach(/** Apply stage.appendChild and buildPageWrap to this entry. */ function (page, pi) {
           stage.appendChild(buildPageWrap(page, pi, false));
         });
         stage.appendChild(addButton());
@@ -454,7 +476,7 @@ const WriterEditor = (() => {
             existing[String(pi)].style.height = Math.round(pageH * scale) + 'px';
           }
         }
-        Object.keys(existing).forEach(function (k) {
+        Object.keys(existing).forEach(/** Apply Number and existing.k.remove to this entry. */ function (k) {
           if (Number(k) >= targetCount && existing[k] && existing[k].parentNode) existing[k].remove();
         });
         if (!stage.querySelector('[data-add-page]')) stage.appendChild(addButton());
@@ -471,7 +493,7 @@ const WriterEditor = (() => {
         state._allPainted = false;
         try { state.onRender(state.doc); } catch (_) {}
         if (typeof requestAnimationFrame === 'function') {
-          requestAnimationFrame(function () {
+          requestAnimationFrame(/** Defer renderPages until this scheduled callback. */ function () {
             state._allPainted = true;
             renderPages({ allPages: true });
           });
@@ -485,10 +507,10 @@ const WriterEditor = (() => {
 
       const nextHeights = Object.assign({}, state.measuredHeights || {});
       const measureRoot = dirty.length && dirty.length < layout.pages.length
-        ? dirty.map(function (i) { return stage.querySelector('[data-page="' + i + '"]'); }).filter(Boolean)
+        ? dirty.map(/** Compute query selector. */ function (i) { return stage.querySelector('[data-page="' + i + '"]'); }).filter(Boolean)
         : [stage];
-      measureRoot.forEach(function (root) {
-        Array.prototype.forEach.call(root.querySelectorAll('[data-block]'), function (n) {
+      measureRoot.forEach(/** Apply root.querySelectorAll to this entry. */ function (root) {
+        Array.prototype.forEach.call(root.querySelectorAll('[data-block]'), /** Complete Array.prototype.forEach.call; run n.getAttribute and n.closest. */ function (n) {
           const id = n.getAttribute('data-block');
           if (!id) return;
           const region = n.closest && n.closest('.w-region');
@@ -516,26 +538,30 @@ const WriterEditor = (() => {
       stage.scrollTop = savedScroll;
     }
 
+    /** Paint doc sel. */
     function paintDocSel() {
       host.classList.toggle('is-doc-sel', !!state.docSelected);
-      Array.prototype.forEach.call(host.querySelectorAll('[data-block]'), function (n) {
+      Array.prototype.forEach.call(host.querySelectorAll('[data-block]'), /** Complete Array.prototype.forEach.call; run n.classList.toggle. */ function (n) {
         n.classList.toggle('is-all', !!state.docSelected);
       });
     }
 
+    /** Clear doc sel. */
     function clearDocSel() {
       if (!state.docSelected) return;
       state.docSelected = false;
       paintDocSel();
     }
 
+    /** Compute doc plain text. Returns the result of map.filter.join. */
     function docPlainText() {
-      return (state.doc.content || []).map(function (b) {
+      return (state.doc.content || []).map(/** Build the formatted text. */ function (b) {
         if (M().isTextBlock(b)) return b.text || '';
         return '';
       }).filter(Boolean).join('\n\n');
     }
 
+    /** Select all. Returns an object containing ok. */
     function selectAll() {
       state.docSelected = true;
       paintDocSel();
@@ -557,6 +583,7 @@ const WriterEditor = (() => {
       return { ok: true };
     }
 
+    /** Delete selection. Returns an object containing ok. */
     function deleteSelection() {
       if (state.docSelected) {
         pushHist('clear');
@@ -599,6 +626,7 @@ const WriterEditor = (() => {
       return { ok: false };
     }
 
+    /** Restore caret. */
     function restoreCaret(el, offset) {
       if (el.focus) {
         try { el.focus({ preventScroll: true }); }
@@ -626,6 +654,7 @@ const WriterEditor = (() => {
       sel.addRange(range);
     }
 
+    /** Render object. Returns wrap. */
     function renderObject(block) {
       const wrap = document.createElement('div');
       wrap.className = 'w-obj w-obj-' + block.type;
@@ -701,11 +730,13 @@ const WriterEditor = (() => {
       return wrap;
     }
 
+    /** Check whether framed type. */
     function isFramedType(type) {
       return type === 'stamp' || type === 'figure' || type === 'table' || type === 'chart' ||
         type === 'qr' || type === 'barcode' || type === 'signature';
     }
 
+    /** Compute decorate frame. Returns node. */
     function decorateFrame(node, block) {
       if (!node || !block || !isFramedType(block.type)) return node;
       if (!node.getAttribute('data-object')) node.setAttribute('data-object', block.type);
@@ -737,6 +768,7 @@ const WriterEditor = (() => {
       return node;
     }
 
+    /** Compute stamp mark. Returns svg. */
     function stampMark(label, color, px) {
       const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
       svg.setAttribute('viewBox', '0 0 120 120');
@@ -749,6 +781,7 @@ const WriterEditor = (() => {
       return svg;
     }
 
+    /** Render block. Returns p. */
     function renderBlock(block) {
       if (block.type === 'toc') {
         if (typeof WriterToc !== 'undefined' && WriterToc.refresh) WriterToc.refresh(block, state.doc);
@@ -767,7 +800,7 @@ const WriterEditor = (() => {
         refreshBtn.type = 'button';
         refreshBtn.className = 'w-toc-refresh';
         refreshBtn.textContent = 'Refresh';
-        refreshBtn.addEventListener('click', function (e) {
+        refreshBtn.addEventListener('click', /** Handle click for refreshBtn; run e.preventDefault and e.stopPropagation. */ function (e) {
           e.preventDefault();
           e.stopPropagation();
           if (typeof WriterToc !== 'undefined') WriterToc.refresh(block, state.doc);
@@ -785,14 +818,14 @@ const WriterEditor = (() => {
           empty.textContent = 'No headings yet. Add Heading 1–3, then Refresh.';
           wrap.appendChild(empty);
         } else {
-          entries.forEach(function (e) {
+          entries.forEach(/** Update li.className, li.style.marginLeft, a.href from entries. */ function (e) {
             const li = document.createElement('li');
             li.className = 'w-toc-item w-toc-l' + (e.level || 1);
             li.style.marginLeft = (Math.max(0, (e.level || 1) - 1) * 14) + 'px';
             const a = document.createElement('a');
             a.href = '#';
             a.textContent = e.text || '';
-            a.addEventListener('click', function (ev) {
+            a.addEventListener('click', /** Handle click for a; run ev.preventDefault and stage.querySelector. */ function (ev) {
               ev.preventDefault();
               const target = stage.querySelector('[data-block="' + e.headingId + '"]');
               if (target && target.scrollIntoView) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -823,7 +856,7 @@ const WriterEditor = (() => {
           p.textContent = 'No verified sources yet. Search, verify a DOI, then insert a citation.';
           wrap.appendChild(p);
         } else {
-          lines.forEach(function (line) {
+          lines.forEach(/** Update p.className, p.textContent from lines. */ function (line) {
             const p = document.createElement('p');
             p.className = 'w-p w-bib-item';
             p.textContent = line;
@@ -893,7 +926,7 @@ const WriterEditor = (() => {
           input.checked = !!field.value;
         } else if (field.kind === 'select') {
           input = document.createElement('select');
-          (field.options.length ? field.options : ['Option 1', 'Option 2']).forEach(function (opt) {
+          (field.options.length ? field.options : ['Option 1', 'Option 2']).forEach(/** Update o.value, o.textContent, o.selected from the current entry. */ function (opt) {
             const o = document.createElement('option');
             o.value = opt;
             o.textContent = opt;
@@ -997,13 +1030,13 @@ const WriterEditor = (() => {
         table.style.tableLayout = block.colWidth === 'auto' ? 'auto' : 'fixed';
         const rows = block.rows || [];
         const last = rows.length - 1;
-        rows.forEach(function (row, ri) {
+        rows.forEach(/** Update tr.className, thead, tbody from rows. */ function (row, ri) {
           const tr = document.createElement('tr');
           const isHead = block.headerRow && ri === 0;
           const isFoot = block.footerRow && ri === last && last > 0;
           if (isHead) tr.className = 'w-tr-head';
           if (isFoot) tr.className = (tr.className ? tr.className + ' ' : '') + 'w-tr-foot';
-          row.forEach(function (cell, ci) {
+          row.forEach(/** Update td.innerHTML from row. */ function (cell, ci) {
             const isColHead = block.headerCol && ci === 0;
             const td = document.createElement(isHead || isColHead ? 'th' : 'td');
             td.setAttribute('contenteditable', 'true');
@@ -1045,7 +1078,9 @@ const WriterEditor = (() => {
       p.className = styleClass(block);
       p.setAttribute('data-block', block.id);
       p.setAttribute('contenteditable', 'true');
-      p.setAttribute('spellcheck', 'true');
+      const writing = opts.getWritingPreferences ? opts.getWritingPreferences() : {};
+      p.setAttribute('spellcheck', writing.nativeSpelling === false ? 'false' : 'true');
+      if (writing.language) p.lang = writing.language;
       if (block.type === 'heading') {
         const anchor = (typeof WriterToc !== 'undefined' && WriterToc.slug)
           ? WriterToc.slug(block.text, block.id)
@@ -1077,25 +1112,27 @@ const WriterEditor = (() => {
       return p;
     }
 
+    /** Paint marks. Returns marks. */
     function paintMarks(block) {
       const marks = (block.marks || []).slice();
       if (state.findHit && state.findHit.blockId === block.id && state.findHit.to > state.findHit.from) {
         marks.push({ type: 'findHit', from: state.findHit.from, to: state.findHit.to });
       }
-      (state.proofHits || []).forEach(function (hit) {
+      (state.proofHits || []).forEach(/** Collect this entry in marks. */ function (hit) {
         if (hit.blockId === block.id && hit.to > hit.from) {
           marks.push({ type: 'proofHit', from: hit.from, to: hit.to, message: hit.message });
         }
       });
       if (typeof WriterTrack !== 'undefined' && WriterTrack.marksForBlock) {
-        WriterTrack.marksForBlock(state.doc, block.id).forEach(function (m) { marks.push(m); });
+        WriterTrack.marksForBlock(state.doc, block.id).forEach(/** Collect this entry in marks. */ function (m) { marks.push(m); });
       }
       if (typeof WriterComments !== 'undefined' && WriterComments.marksForBlock) {
-        WriterComments.marksForBlock(state.getComments() || [], block.id).forEach(function (m) { marks.push(m); });
+        WriterComments.marksForBlock(state.getComments() || [], block.id).forEach(/** Collect this entry in marks. */ function (m) { marks.push(m); });
       }
       return marks;
     }
 
+    /** Refresh text block. */
     function refreshTextBlock(block) {
       const el = host.querySelector('[data-block="' + block.id + '"][contenteditable="true"]');
       if (!el || !block) return false;
@@ -1103,6 +1140,7 @@ const WriterEditor = (() => {
       return true;
     }
 
+    /** Paint block style. */
     function paintBlockStyle(block) {
       const el = host.querySelector('[data-block="' + block.id + '"][contenteditable="true"]');
       if (!el || !block) return false;
@@ -1117,6 +1155,7 @@ const WriterEditor = (() => {
       return true;
     }
 
+    /** Restore selection. */
     function restoreSelection(el, from, to) {
       if (!el) return;
       if (el.focus) {
@@ -1125,6 +1164,7 @@ const WriterEditor = (() => {
       }
       const sel = window.getSelection();
       if (!sel) return;
+      /** Compute point. */
       function point(offset) {
         const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null);
         let left = Math.max(0, offset);
@@ -1150,6 +1190,7 @@ const WriterEditor = (() => {
       rememberSelection(selectionRange());
     }
 
+    /** Compute selection range. Returns an object containing el, id, from, to, collapsed. */
     function selectionRange() {
       const sel = window.getSelection();
       if (!sel || !sel.rangeCount) return null;
@@ -1166,11 +1207,13 @@ const WriterEditor = (() => {
       return { el: blockEl, id: blockEl.getAttribute('data-block'), from: from, to: to, collapsed: r.collapsed };
     }
 
+    /** Compute remember selection. */
     function rememberSelection(range) {
       if (!range) return;
       state.stickySel = { id: range.id, from: range.from, to: range.to, collapsed: range.collapsed };
     }
 
+    /** Mark range. Returns an object containing id, from, to, collapsed. */
     function markRange() {
       const live = selectionRange();
       if (live) {
@@ -1187,6 +1230,7 @@ const WriterEditor = (() => {
       return { id: saved.id, from: from, to: to, collapsed: !!saved.collapsed || to === from };
     }
 
+    /** Apply mark. */
     async function applyMark(type, attrs) {
       const range = markRange();
       if (!range) return;
@@ -1198,7 +1242,7 @@ const WriterEditor = (() => {
         const from = range.collapsed ? 0 : range.from;
         const to = range.collapsed ? (block.text || '').length : range.to;
         if (to <= from) return;
-        block.marks = M().normalizeMarks((block.marks || []).concat(state.painterMarks.map(function (m) {
+        block.marks = M().normalizeMarks((block.marks || []).concat(state.painterMarks.map(/** Compute assign. */ function (m) {
           return Object.assign({}, m, { from: from, to: to });
         })));
         state.painterMarks = null;
@@ -1226,6 +1270,7 @@ const WriterEditor = (() => {
       commit();
     }
 
+    /** Show marks. */
     function showMarks(block, from, to) {
       state._suppressInput = true;
       const painted = refreshTextBlock(block);
@@ -1235,6 +1280,7 @@ const WriterEditor = (() => {
       if (el) restoreSelection(el, from, to);
     }
 
+    /** Capture painter. */
     function capturePainter() {
       const range = selectionRange();
       if (!range) return false;
@@ -1243,15 +1289,16 @@ const WriterEditor = (() => {
       const from = range.collapsed ? 0 : range.from;
       const to = range.collapsed ? (block.text || '').length : range.to;
       if (to <= from) return false;
-      state.painterMarks = (block.marks || []).filter(function (m) {
+      state.painterMarks = (block.marks || []).filter(/** Complete filter. */ function (m) {
         return m.from <= from && m.to >= to && m.type !== 'findHit' && m.type !== 'proofHit';
-      }).map(function (m) {
+      }).map(/** Compute assign. */ function (m) {
         return Object.assign({}, m, { from: 0, to: 1 });
       });
       document.body.classList.add('writer-painter');
       return !!state.painterMarks.length;
     }
 
+    /** Compute change indent. */
     function changeIndent(delta) {
       const range = selectionRange();
       const id = range ? range.id : state.focusId;
@@ -1264,6 +1311,7 @@ const WriterEditor = (() => {
       commit();
     }
 
+    /** Apply style. */
     function applyStyle(styleId) {
       const range = selectionRange();
       const id = range ? range.id : state.focusId;
@@ -1275,37 +1323,41 @@ const WriterEditor = (() => {
       commit();
     }
 
+    /** Insert block. */
     function insertBlock(factory) {
       if (typeof WriterEdition !== 'undefined' && WriterEdition.atCap && WriterEdition.atCap(state.doc)) {
         try { state.onChange(state.doc, { cap: true }); } catch (_) {}
         return;
       }
       const range = selectionRange();
-      const id = range ? range.id : (state.doc.content[state.doc.content.length - 1] || {}).id;
+      const id = range ? range.id : (byId(state.focusId) ? state.focusId : (state.doc.content[state.doc.content.length - 1] || {}).id);
+      pushHist('insert');
       if (!id) {
         state.doc.content.push(factory());
       } else {
         M().insertAfter(state.doc, id, factory());
       }
-      pushHist('insert');
       renderPages({ changedIds: [id] });
       commit();
     }
 
+    /** Compute marks same. */
     function marksSame(a, b) {
+      /** Compute key. Returns serialized JSON. */
       function key(marks) {
-        return JSON.stringify((marks || []).map(function (m) {
+        return JSON.stringify((marks || []).map(/** Build a result with type, from, to, href, color. */ function (m) {
           return {
             type: m.type, from: m.from, to: m.to,
             href: m.href || '', color: m.color || '',
           };
-        }).sort(function (x, y) {
+        }).sort(/** Compare x.from with y.from or compare x.to with y.to or compute locale compare. */ function (x, y) {
           return x.from - y.from || x.to - y.to || String(x.type).localeCompare(String(y.type));
         }));
       }
       return key(a) === key(b);
     }
 
+    /** Handle input. */
     function onInput(e) {
       if (state._suppressInput) return;
       const t = e.target;
@@ -1356,7 +1408,7 @@ const WriterEditor = (() => {
         cell.marks = parsed.marks;
         const dirty = [block.id];
         if (typeof WriterChart !== 'undefined' && WriterChart.chartsForTable) {
-          WriterChart.chartsForTable(state.doc, block.id).forEach(function (c) { dirty.push(c.id); });
+          WriterChart.chartsForTable(state.doc, block.id).forEach(/** Collect this entry in dirty. */ function (c) { dirty.push(c.id); });
         }
         commit('cell:' + block.id);
         renderPages({ changedIds: dirty });
@@ -1389,6 +1441,7 @@ const WriterEditor = (() => {
       commit('type:' + id);
     }
 
+    /** Handle keydown. */
     function onKeydown(e) {
       if ((e.ctrlKey || e.metaKey) && (e.key === 'a' || e.key === 'A')) {
         e.preventDefault();
@@ -1470,15 +1523,17 @@ const WriterEditor = (() => {
       }
     }
 
+    /** Hide ctx. */
     function hideCtx() {
       const menu = document.getElementById('wr-ctx');
       if (menu) menu.hidden = true;
     }
 
+    /** Show ctx. */
     function showCtx(x, y, items) {
       const menu = document.getElementById('wr-ctx');
       if (!menu) return;
-      menu.innerHTML = items.map(function (it) {
+      menu.innerHTML = items.map(/** Complete items.map. */ function (it) {
         if (it === 'sep') return '<div class="wr-ctx-sep"></div>';
         return '<button type="button" role="menuitem" data-act="' + it.id + '">' + it.label + '</button>';
       }).join('');
@@ -1487,8 +1542,8 @@ const WriterEditor = (() => {
       const h = menu.offsetHeight || 200;
       menu.style.left = Math.min(x, window.innerWidth - w - 8) + 'px';
       menu.style.top = Math.min(y, window.innerHeight - h - 8) + 'px';
-      menu.querySelectorAll('[data-act]').forEach(function (btn) {
-        btn.addEventListener('click', async function () {
+      menu.querySelectorAll('[data-act]').forEach(/** Apply btn.addEventListener to this entry. */ function (btn) {
+        btn.addEventListener('click', /** Handle click for btn; run hideCtx and runCtx. */ async function () {
           hideCtx();
           runCtx(btn.getAttribute('data-act'));
         });
@@ -1496,6 +1551,7 @@ const WriterEditor = (() => {
     }
 
     let ctxTarget = null;
+    /** Compute run ctx. */
     function runCtx(act) {
       const t = ctxTarget || {};
       if (act === 'cut') cutBlock(t.blockId);
@@ -1509,6 +1565,7 @@ const WriterEditor = (() => {
       else if (act === 'delete-page') deletePage(t.page);
     }
 
+    /** Copy block. */
     function copyBlock(id) {
       const block = byId(id);
       if (!block) return;
@@ -1518,11 +1575,13 @@ const WriterEditor = (() => {
       } catch (_) {}
     }
 
+    /** Compute cut block. */
     function cutBlock(id) {
       copyBlock(id);
       deleteBlock(id);
     }
 
+    /** Delete block. */
     function deleteBlock(id) {
       if (!id || !byId(id)) return;
       pushHist('del');
@@ -1531,6 +1590,7 @@ const WriterEditor = (() => {
       commit();
     }
 
+    /** Duplicate block. */
     function duplicateBlock(id) {
       const block = byId(id);
       if (!block) return;
@@ -1540,6 +1600,7 @@ const WriterEditor = (() => {
       commit();
     }
 
+    /** Compute paste at. */
     function pasteAt(afterId, pageIndex) {
       if (!state.clip) return;
       pushHist('paste');
@@ -1558,6 +1619,7 @@ const WriterEditor = (() => {
       commit();
     }
 
+    /** Compute edit object. */
     async function editObject(id) {
       const block = byId(id);
       if (!block) return;
@@ -1575,8 +1637,9 @@ const WriterEditor = (() => {
       }
     }
 
+    /** Compute sheet text. Returns the value selected by the condition. */
     function sheetText(blocks) {
-      const hit = (blocks || []).find(function (b) {
+      const hit = (blocks || []).find(/** Complete find. */ function (b) {
         return b && typeof b.text === 'string' && b.text.trim();
       });
       if (!hit) return 'Empty page';
@@ -1584,6 +1647,7 @@ const WriterEditor = (() => {
       return text.length > 72 ? text.slice(0, 69) + '…' : text;
     }
 
+    /** Add page. */
     function addPage(pageIndex) {
       if (state._pageOp) return;
       state._pageOp = true;
@@ -1599,6 +1663,7 @@ const WriterEditor = (() => {
       }
     }
 
+    /** Delete page. */
     async function deletePage(pageIndex, opts) {
       opts = opts || {};
       if (state._pageOp) return false;
@@ -1642,9 +1707,10 @@ const WriterEditor = (() => {
       }
     }
 
+    /** Restore page. */
     function restorePage(trashId) {
       if (!trashId || !Array.isArray(state.doc.trash)) return;
-      const i = state.doc.trash.findIndex(function (t) { return t && t.id === trashId; });
+      const i = state.doc.trash.findIndex(/** Reuse t and match t.id to trash id. */ function (t) { return t && t.id === trashId; });
       if (i < 0) return;
       const item = state.doc.trash[i];
       pushHist('restorepage');
@@ -1654,25 +1720,28 @@ const WriterEditor = (() => {
       commit();
     }
 
+    /** Clear frames. */
     function clearFrames(except) {
-      host.querySelectorAll('.w-obj.is-on,.w-fig.is-on,.w-table-wrap.is-on,.w-chart.is-on').forEach(function (n) {
+      host.querySelectorAll('.w-obj.is-on,.w-fig.is-on,.w-table-wrap.is-on,.w-chart.is-on').forEach(/** Apply n.classList.remove to this entry. */ function (n) {
         if (except && n === except) return;
         n.classList.remove('is-on');
       });
     }
 
+    /** Check whether page surface. */
     function isPageSurface(t) {
       if (!t || !t.closest) return false;
       if (t.closest('[data-block],[data-object],[data-add-page],button,a,input,textarea,select,label')) return false;
       return !!t.closest('.w-page,.w-body,.w-region,.w-page-fit');
     }
 
+    /** Compute place caret on page. */
     function placeCaretOnPage(e) {
       const page = e.target.closest && e.target.closest('[data-page]');
       if (!page || !state.doc) return;
       const y = e.clientY;
       let afterEl = null;
-      page.querySelectorAll('[data-block]').forEach(function (el) {
+      page.querySelectorAll('[data-block]').forEach(/** Update afterEl from page.querySelectorAll. */ function (el) {
         const box = el.getBoundingClientRect();
         if (y >= box.top - 4) afterEl = el;
       });
@@ -1686,9 +1755,10 @@ const WriterEditor = (() => {
           return;
         }
       }
-      const idx = afterId ? (state.doc.content || []).findIndex(function (b) { return b && b.id === afterId; }) : -1;
+      const idx = afterId ? (state.doc.content || []).findIndex(/** Reuse b and match b.id to after id. */ function (b) { return b && b.id === afterId; }) : -1;
       const next = idx >= 0 ? state.doc.content[idx + 1] : (state.doc.content || [])[0];
-      if (next && M().isTextBlock(next)) {
+      const pageIds = (state.lastLayout.pages[Number(page.getAttribute('data-page'))] || {}).blockIds || [];
+      if (next && pageIds.includes(next.id) && M().isTextBlock(next)) {
         const el = host.querySelector('[data-block="' + next.id + '"][contenteditable="true"]');
         if (el) {
           state.focusId = next.id;
@@ -1700,7 +1770,14 @@ const WriterEditor = (() => {
       const para = M().emptyParagraph();
       pushHist('insert');
       if (afterId) M().insertAfter(state.doc, afterId, para);
-      else state.doc.content.unshift(para);
+      else {
+        const sheet = state.lastLayout.pages[Number(page.getAttribute('data-page'))] || {};
+        const beforeId = pageIds[0] || sheet.createdByBreakId || sheet.closerBreakId;
+        const before = state.doc.content.findIndex(/** Match b.id to before id. */ b => b.id === beforeId);
+        if (before >= 0) state.doc.content.splice(before, 0, para);
+        else if (sheet.openerBreakId) M().insertAfter(state.doc, sheet.openerBreakId, para);
+        else state.doc.content.push(para);
+      }
       renderPages({ changedIds: [para.id] });
       commit();
       const el = host.querySelector('[data-block="' + para.id + '"][contenteditable="true"]');
@@ -1708,13 +1785,16 @@ const WriterEditor = (() => {
       if (el) restoreSelection(el, 0, 0);
     }
 
+    /** Bind interact. */
     function bindInteract() {
       let drag = null;
 
+      /** Scale the supplied value. */
       function scale() {
         return state.pageScale || 1;
       }
 
+      /** Apply offset. */
       function applyOffset(el, block) {
         if (!el || !block) return;
         el.style.position = 'relative';
@@ -1723,6 +1803,7 @@ const WriterEditor = (() => {
         el.style.zIndex = '8';
       }
 
+      /** Compute wants edit. */
       function wantsEdit(t) {
         if (!t || !t.closest) return false;
         if (t.closest('[data-grab], [data-resize]')) return false;
@@ -1730,11 +1811,11 @@ const WriterEditor = (() => {
         return false;
       }
 
-      host.addEventListener('dragstart', function (e) {
+      host.addEventListener('dragstart', /** Handle dragstart for host; run e.target.closest and e.preventDefault. */ function (e) {
         if (e.target && e.target.closest && e.target.closest('[data-object]')) e.preventDefault();
       });
 
-      host.addEventListener('pointerdown', function (e) {
+      host.addEventListener('pointerdown', /** Handle pointerdown for host; run t.closest and isFramedType. */ function (e) {
         if (e.button !== 0) return;
         const t = e.target;
         if (!t || !t.closest) return;
@@ -1783,7 +1864,7 @@ const WriterEditor = (() => {
         };
       });
 
-      host.addEventListener('pointermove', function (e) {
+      host.addEventListener('pointermove', /** Handle pointermove for host; run byId and scale. */ function (e) {
         if (!drag) return;
         if (drag.pointerId != null && e.pointerId !== drag.pointerId) return;
         const block = byId(drag.id);
@@ -1823,6 +1904,7 @@ const WriterEditor = (() => {
         applyOffset(drag.el, block);
       });
 
+      /** End drag. */
       function endDrag(e) {
         if (!drag) return;
         if (e && drag.pointerId != null && e.pointerId !== drag.pointerId) return;
@@ -1836,7 +1918,7 @@ const WriterEditor = (() => {
 
       host.addEventListener('pointerup', endDrag);
       host.addEventListener('pointercancel', endDrag);
-      host.addEventListener('lostpointercapture', function () {
+      host.addEventListener('lostpointercapture', /** Handle lostpointercapture for host; run document.body.classList.remove and pushHist. */ function () {
         if (drag) {
           document.body.classList.remove('wr-grabbing', 'wr-resizing');
           pushHist(drag.kind === 'resize' ? 'resize' : 'move');
@@ -1845,7 +1927,7 @@ const WriterEditor = (() => {
           commit();
         }
       });
-      host.addEventListener('contextmenu', function (e) {
+      host.addEventListener('contextmenu', /** Handle contextmenu for host; run e.target.closest and e.preventDefault. */ function (e) {
         const obj = e.target.closest && e.target.closest('[data-block]');
         const pageEl = e.target.closest && e.target.closest('[data-page]');
         if (!obj && !pageEl) return;
@@ -1876,13 +1958,22 @@ const WriterEditor = (() => {
       document.addEventListener('click', hideCtx);
     }
 
+    /** Bind the supplied value. */
     function bind() {
+      host.addEventListener('beforeinput', /** Handle beforeinput for host; run opts.getWritingPreferences and WriterTrack.isEnabled. */ function (event) {
+        if (!opts.getWritingPreferences || !opts.getWritingPreferences().smartPunctuation || typeof WriterWriting === 'undefined' || event.isComposing || event.inputType !== 'insertText' || !event.data || event.data.length !== 1 || typeof WriterTrack !== 'undefined' && WriterTrack.isEnabled(state.doc)) return;
+        const element = event.target.closest?.('[data-block][contenteditable=true]'), range = selectionRange(), block = element && byId(element.dataset.block);
+        if (!range?.collapsed || range.id !== block?.id) return;
+        const edit = WriterWriting.typing(block, range.from, event.data); if (!edit) return;
+        event.preventDefault(); pushHist('type:' + block.id); WriterWriting.replace(state.doc, block, range.from, range.from, event.data); pushHist('smart-punctuation'); WriterWriting.replace(state.doc, block, edit.from, edit.to + event.data.length, edit.replacement); state.focusId = block.id;
+        renderPages({ changedIds: [block.id] }); const next = host.querySelector('[data-block="' + block.id + '"][contenteditable=true]'); restoreSelection(next, edit.from + edit.replacement.length, edit.from + edit.replacement.length); commit('type:' + block.id);
+      });
       host.addEventListener('input', onInput);
       host.addEventListener('keydown', onKeydown);
-      document.addEventListener('selectionchange', function () {
+      document.addEventListener('selectionchange', /** Handle selectionchange for document; run rememberSelection and selectionRange. */ function () {
         rememberSelection(selectionRange());
       });
-      host.addEventListener('click', function (e) {
+      host.addEventListener('click', /** Handle click for host; run e.target.closest and e.preventDefault. */ function (e) {
         const btn = e.target.closest && e.target.closest('[data-edit-photolab]');
         if (!btn) return;
         e.preventDefault();
@@ -1891,16 +1982,16 @@ const WriterEditor = (() => {
         if (id) state.focusId = id;
         state.onEdit({ type: 'photolab', id: id });
       });
-      host.addEventListener('focusin', function (e) {
+      host.addEventListener('focusin', /** Handle focusin for host; run e.target.closest and el.getAttribute. */ function (e) {
         const el = e.target.closest && e.target.closest('[data-block]');
         const id = el && el.getAttribute('data-block');
         if (id) state.focusId = id;
       });
-      host.addEventListener('change', function (e) {
+      host.addEventListener('change', /** Handle change for host; run t.getAttribute and onInput. */ function (e) {
         const t = e.target;
         if (t && t.getAttribute && t.getAttribute('data-field-input')) onInput(e);
       });
-      host.addEventListener('click', function (e) {
+      host.addEventListener('click', /** Handle click for host; run e.target.closest and isFramedType. */ function (e) {
         const obj = e.target.closest && e.target.closest('[data-object]');
         const framed = obj && isFramedType(obj.getAttribute('data-object'));
         clearFrames(framed ? obj : null);
@@ -1916,7 +2007,7 @@ const WriterEditor = (() => {
           clearDocSel();
         }
       });
-      host.addEventListener('dblclick', async function (e) {
+      host.addEventListener('dblclick', /** Handle dblclick for host; run e.target.closest and e.preventDefault. */ async function (e) {
         const chart = e.target.closest && e.target.closest('[data-object="chart"]');
         if (chart) {
           e.preventDefault();
@@ -1959,6 +2050,7 @@ const WriterEditor = (() => {
       });
     }
 
+    /** Set doc. */
     function setDoc(next) {
       state.doc = M().ensureDoc(next);
       state._allPainted = false;
@@ -1966,20 +2058,35 @@ const WriterEditor = (() => {
       state.lastLayout = null;
       renderPages();
     }
+    const documentHistories = new Map();
+    let documentKey = '';
+    /** Compute switch document. */
+    function switchDocument(next, key) {
+      if (documentKey) documentHistories.set(documentKey, state.hist);
+      documentKey = key;
+      state.hist = documentHistories.get(key) || H().create();
+      if (documentHistories.size > 4) documentHistories.delete(documentHistories.keys().next().value);
+      state.focusId = null; state.stickySel = null; state.docSelected = false;
+      state.findHit = null; state.proofHits = []; state.typeToken++;
+      setDoc(next);
+    }
 
-    function replaceDocument(next) {
-      pushHist('replace');
+    /** Replace document. */
+    function replaceDocument(next, options) {
+      pushHist(options?.coalesceKey===undefined?'replace':options.coalesceKey);
       state.doc = M().ensureDoc(next);
       state._allPainted = false;
       state.measuredHeights = null;
       renderPages({ full: true });
-      commit();
+      if (!options?.saved) commit();
     }
 
+    /** Read doc. Returns doc from state. */
     function getDoc() {
       return state.doc;
     }
 
+    /** Compute undo. */
     function undo() {
       if (H().undo(state.hist, state.doc)) {
         const ids = H().lastTouched ? H().lastTouched() : [];
@@ -1989,6 +2096,7 @@ const WriterEditor = (() => {
         commit();
       }
     }
+    /** Compute redo. */
     function redo() {
       if (H().redo(state.hist, state.doc)) {
         const ids = H().lastTouched ? H().lastTouched() : [];
@@ -1999,6 +2107,7 @@ const WriterEditor = (() => {
       }
     }
 
+    /** Find replace. Returns n. */
     function findReplace(q, r, findOpts) {
       pushHist('find');
       const n = M().findReplace(state.doc, q, r, findOpts);
@@ -2007,6 +2116,7 @@ const WriterEditor = (() => {
       return n;
     }
 
+    /** Compute page setup. */
     function pageSetup(size, orientation, margins) {
       pushHist('page');
       if (size) M().applyPageSize(state.doc, size, orientation || state.doc.pageSetup.orientation);
@@ -2015,6 +2125,7 @@ const WriterEditor = (() => {
       commit();
     }
 
+    /** Apply align. */
     function applyAlign(align) {
       const range = markRange();
       const id = range ? range.id : state.focusId;
@@ -2028,6 +2139,7 @@ const WriterEditor = (() => {
       commit();
     }
 
+    /** Apply font. */
     function applyFont(family, size) {
       const range = markRange();
       const id = range ? range.id : state.focusId;
@@ -2041,13 +2153,15 @@ const WriterEditor = (() => {
       commit();
     }
 
+    /** Set zoom. Returns zoom from state. */
     function setZoom(z) {
-      const pct = Math.max(40, Math.min(160, Math.round(Number(z) * 100)));
+      const pct = Math.max(25, Math.min(200, Math.round(Number(z) * 100)));
       state.zoom = pct / 100;
       renderPages();
       return state.zoom;
     }
 
+    /** Compute stats. Returns an object containing pages, words, zoom, readingMinutes, flesch. */
     function stats() {
       const pages = L().paginate(state.doc).pages.length;
       const words = M().wordCount(state.doc);
@@ -2061,9 +2175,10 @@ const WriterEditor = (() => {
       };
     }
 
+    /** Insert image. */
     function insertImage(dataUrl, meta) {
       meta = meta || {};
-      insertBlock(function () {
+      insertBlock(/** Complete insertBlock; reuse fig. */ function () {
         const fig = M().figureBlock(dataUrl, {
           alt: meta.alt || '',
           width: meta.width,
@@ -2083,10 +2198,11 @@ const WriterEditor = (() => {
 
     bind();
     bindInteract();
-    window.addEventListener('resize', function () {
+    window.addEventListener('resize', /** Handle resize for window; run renderPages. */ function () {
       if (state.doc) renderPages();
     });
 
+    /** Focus block. */
     function focusBlock(id) {
       if (!id) return;
       state.focusId = id;
@@ -2099,16 +2215,17 @@ const WriterEditor = (() => {
       }
     }
 
+    /** Compute type blocks. Returns an object containing ok, cancelled, doc. */
     async function typeBlocks(specs, opts) {
       opts = opts || {};
-      const list = (specs || []).filter(function (spec) {
+      const list = (specs || []).filter(/** Reuse spec and trim the supplied value. */ function (spec) {
         return spec && String(spec.text || '').trim();
       });
       if (!list.length || !state.doc) return { ok: false, doc: state.doc };
       const myToken = ++state.typeToken;
       const pageBg = (state.doc.pageSetup && state.doc.pageSetup.background) || '#ffffff';
       const ink = readableInk('#111827', pageBg) || '#111827';
-      const made = list.map(function (spec) {
+      const made = list.map(/** Build a result with block, text. */ function (spec) {
         let block;
         if (spec.type === 'heading') block = M().headingBlock(Math.min(3, Math.max(1, Number(spec.level) || 1)), '');
         else if (spec.type === 'listItem') block = M().listItemBlock(!!spec.ordered, '');
@@ -2120,15 +2237,15 @@ const WriterEditor = (() => {
       const content = state.doc.content || [];
       const onlyEmpty = content.length === 1 && M().isTextBlock(content[0]) && !String(content[0].text || '').trim();
       if (opts.replace) {
-        const kept = content.filter(function (b) { return b && !M().isTextBlock(b); });
-        state.doc.content = made.map(function (item) { return item.block; }).concat(kept);
+        const kept = content.filter(/** Reuse b and exclude m.is text block. */ function (b) { return b && !M().isTextBlock(b); });
+        state.doc.content = made.map(/** Select item.block. */ function (item) { return item.block; }).concat(kept);
       } else if (onlyEmpty) {
-        state.doc.content = made.map(function (item) { return item.block; });
+        state.doc.content = made.map(/** Select item.block. */ function (item) { return item.block; });
       } else {
-        let after = state.focusId && content.some(function (b) { return b.id === state.focusId; })
+        let after = state.focusId && content.some(/** Match b.id to state.focus id. */ function (b) { return b.id === state.focusId; })
           ? state.focusId
           : content[content.length - 1].id;
-        made.forEach(function (item) {
+        made.forEach(/** Update after from made. */ function (item) {
           M().insertAfter(state.doc, after, item.block);
           after = item.block.id;
         });
@@ -2140,7 +2257,9 @@ const WriterEditor = (() => {
       renderPages({ full: true });
       if (document.body) document.body.classList.add('writer-typing');
 
+      /** Compute cancelled. */
       function cancelled() { return state.typeToken !== myToken; }
+      /** Handle escape. */
       function onEscape(e) {
         if (e.key !== 'Escape') return;
         state.typeToken += 1;
@@ -2148,6 +2267,7 @@ const WriterEditor = (() => {
       }
       document.addEventListener('keydown', onEscape);
 
+      /** Paint block. Returns el. */
       function paint(block) {
         const el = host.querySelector('[data-block="' + block.id + '"]');
         if (!el) return null;
@@ -2156,6 +2276,7 @@ const WriterEditor = (() => {
         el.classList.add('w-typing');
         return el;
       }
+      /** Compute clipped. */
       function clipped(el) {
         const page = el.closest && el.closest('.w-page');
         if (!page) return false;
@@ -2188,13 +2309,13 @@ const WriterEditor = (() => {
               if (opts.onTick) opts.onTick({ blockId: block.id, index: c, length: full.length });
             }
             const delay = /[.!?]/.test(ch) ? 52 : (ch === ' ' ? 16 : 13);
-            await new Promise(function (resolve) { setTimeout(resolve, delay); });
+            await new Promise(/** Connect completion and rejection for the type blocks promise. */ function (resolve) { setTimeout(resolve, delay); });
           }
           const done = host.querySelector('[data-block="' + block.id + '"]');
           if (done) done.classList.remove('w-typing');
           if (state.measuredHeights) delete state.measuredHeights[block.id];
           if (i < made.length - 1) {
-            await new Promise(function (resolve) { setTimeout(resolve, 90); });
+            await new Promise(/** Connect completion and rejection for the type blocks promise. */ function (resolve) { setTimeout(resolve, 90); });
           }
         }
       } finally {
@@ -2213,7 +2334,9 @@ const WriterEditor = (() => {
 
     return {
       setDoc: setDoc,
-      getFocusId: function () { return state.focusId || ''; },
+      switchDocument: switchDocument,
+      clearDocumentHistories: /** Clear document histories. */ function () { documentHistories.clear(); state.hist = H().create(); },
+      getFocusId: /** Read focus id. */ function () { return state.focusId || ''; },
       getDoc: getDoc,
       replaceDocument: replaceDocument,
       render: renderPages,
@@ -2221,15 +2344,15 @@ const WriterEditor = (() => {
       selectionRange: selectionRange,
       selectAll: selectAll,
       deleteSelection: deleteSelection,
-      isDocSelected: function () { return !!state.docSelected; },
+      isDocSelected: /** Check whether doc selected. */ function () { return !!state.docSelected; },
       getDocText: docPlainText,
       capturePainter: capturePainter,
       changeIndent: changeIndent,
       applyStyle: applyStyle,
-      insertTable: function (r, c, opts) { insertBlock(function () { return M().tableBlock(r, c, opts); }); },
-      insertBreak: function () { insertBlock(function () { return M().pageBreakBlock(); }); },
-      insertColumnBreak: function () { insertBlock(function () { return M().columnBreakBlock(); }); },
-      insertSectionBreak: function (opts) {
+      insertTable: /** Insert table. */ function (r, c, opts) { insertBlock(/** Complete insertBlock; compute table block. */ function () { return M().tableBlock(r, c, opts); }); },
+      insertBreak: /** Insert break. */ function () { insertBlock(/** Complete insertBlock; compute page break block. */ function () { return M().pageBreakBlock(); }); },
+      insertColumnBreak: /** Insert column break. */ function () { insertBlock(/** Complete insertBlock; compute column break block. */ function () { return M().columnBreakBlock(); }); },
+      insertSectionBreak: /** Insert section break. */ function (opts) {
         pushHist('section');
         let block;
         if (typeof WriterSections !== 'undefined' && WriterSections.startNewSection) {
@@ -2244,28 +2367,28 @@ const WriterEditor = (() => {
         renderPages();
         commit();
       },
-      setDifferentFirstPage: function (on, sectionIndex) {
+      setDifferentFirstPage: /** Set different first page. */ function (on, sectionIndex) {
         pushHist('firstpage');
         M().setDifferentFirstPage(state.doc, on, sectionIndex);
         renderPages();
         commit();
       },
-      getDifferentFirstPage: function (sectionIndex) {
+      getDifferentFirstPage: /** Read different first page. */ function (sectionIndex) {
         const sections = state.doc.sections || [];
         const sec = sections[sectionIndex || 0] || sections[0];
         return !!(sec && sec.differentFirstPage);
       },
       insertImage: insertImage,
-      insertQr: function (value, size) {
-        insertBlock(function () { return M().qrBlock(value, size); });
+      insertQr: /** Insert qr. */ function (value, size) {
+        insertBlock(/** Complete insertBlock; compute qr block. */ function () { return M().qrBlock(value, size); });
       },
-      insertBarcode: function (value, opts) {
-        insertBlock(function () { return M().barcodeBlock(value, opts); });
+      insertBarcode: /** Insert barcode. */ function (value, opts) {
+        insertBlock(/** Complete insertBlock; compute barcode block. */ function () { return M().barcodeBlock(value, opts); });
       },
-      insertStamp: function (label, opts) {
-        insertBlock(function () { return M().stampBlock(label, opts); });
+      insertStamp: /** Insert stamp. */ function (label, opts) {
+        insertBlock(/** Complete insertBlock; compute stamp block. */ function () { return M().stampBlock(label, opts); });
       },
-      updateStamp: function (id, opts) {
+      updateStamp: /** Update stamp. */ function (id, opts) {
         const block = byId(id);
         if (!block || block.type !== 'stamp') return;
         pushHist('stamp');
@@ -2278,27 +2401,27 @@ const WriterEditor = (() => {
         renderPages();
         commit();
       },
-      focusedBlock: function () { return byId(state.focusId); },
+      focusedBlock: /** Compute focused block. Returns the result of byId. */ function () { return byId(state.focusId); },
       addPage: addPage,
       deletePage: deletePage,
       restorePage: restorePage,
-      insertSignature: function (opts) {
-        insertBlock(function () { return M().signatureBlock(opts); });
+      insertSignature: /** Insert signature. */ function (opts) {
+        insertBlock(/** Complete insertBlock; compute signature block. */ function () { return M().signatureBlock(opts); });
       },
-      insertField: function (opts) {
-        insertBlock(function () { return M().fieldBlock(opts); });
+      insertField: /** Insert field. */ function (opts) {
+        insertBlock(/** Complete insertBlock; compute field block. */ function () { return M().fieldBlock(opts); });
       },
-      insertChart: function (opts) {
-        insertBlock(function () { return M().chartBlock(opts); });
+      insertChart: /** Insert chart. */ function (opts) {
+        insertBlock(/** Complete insertBlock; compute chart block. */ function () { return M().chartBlock(opts); });
       },
-      insertToc: function (opts) {
-        insertBlock(function () {
+      insertToc: /** Insert toc. */ function (opts) {
+        insertBlock(/** Complete insertBlock; reuse block. */ function () {
           const block = M().tocBlock(opts || {});
           if (typeof WriterToc !== 'undefined' && WriterToc.refresh) WriterToc.refresh(block, state.doc);
           return block;
         });
       },
-      refreshToc: function (id) {
+      refreshToc: /** Refresh toc. */ function (id) {
         const block = byId(id);
         if (!block || block.type !== 'toc') return;
         pushHist('toc');
@@ -2306,27 +2429,27 @@ const WriterEditor = (() => {
         renderPages();
         commit();
       },
-      insertBlocks: function (blocks) {
+      insertBlocks: /** Insert blocks. */ function (blocks) {
         if (!blocks || !blocks.length) return;
         pushHist('blocks');
         const range = selectionRange();
         let last = range ? range.id : (state.doc.content[state.doc.content.length - 1] || {}).id;
-        blocks.forEach(function (b) {
+        blocks.forEach(/** Update last from blocks. */ function (b) {
           M().insertAfter(state.doc, last, b);
           last = b.id;
         });
         renderPages();
         commit();
       },
-      updateChart: function (id, patch) {
+      updateChart: /** Update chart. */ function (id, patch) {
         const block = byId(id);
         if (!block || block.type !== 'chart') return;
         pushHist('chart');
-        Object.keys(patch || {}).forEach(function (k) { block[k] = patch[k]; });
+        Object.keys(patch || {}).forEach(/** Update block.k from Object.keys. */ function (k) { block[k] = patch[k]; });
         renderPages();
         commit();
       },
-      insertCitation: function (source) {
+      insertCitation: /** Insert citation. Returns an object containing ok. */ function (source) {
         const R = typeof WriterResearch !== 'undefined' ? WriterResearch : null;
         if (!R || !R.canInsert(source)) return { ok: false, error: 'Only a verified DOI can be inserted.' };
         pushHist('cite');
@@ -2334,7 +2457,7 @@ const WriterEditor = (() => {
         const range = selectionRange();
         let block = range ? byId(range.id) : byId(state.focusId);
         if (!block || !M().isTextBlock(block)) {
-          block = (state.doc.content || []).filter(function (b) { return M().isTextBlock(b); }).pop();
+          block = (state.doc.content || []).filter(/** Check whether text block. */ function (b) { return M().isTextBlock(b); }).pop();
         }
         if (!block) {
           block = M().emptyParagraph();
@@ -2348,16 +2471,16 @@ const WriterEditor = (() => {
         commit();
         return { ok: true };
       },
-      insertBibliography: function () {
-        const exists = (state.doc.content || []).some(function (b) { return b.type === 'citationGroup'; });
+      insertBibliography: /** Insert bibliography. */ function () {
+        const exists = (state.doc.content || []).some(/** Check b.type against citationGroup. */ function (b) { return b.type === 'citationGroup'; });
         if (!exists) {
-          insertBlock(function () { return M().citationGroupBlock(); });
+          insertBlock(/** Complete insertBlock; compute citation group block. */ function () { return M().citationGroupBlock(); });
         } else {
           renderPages();
           commit();
         }
       },
-      insertFootnote: function (text) {
+      insertFootnote: /** Insert footnote. Returns an object containing ok, note. */ function (text) {
         if (typeof WriterNotes === 'undefined') return { ok: false };
         pushHist('footnote');
         WriterNotes.ensure(state.doc);
@@ -2365,7 +2488,7 @@ const WriterEditor = (() => {
         const range = selectionRange();
         let block = range ? byId(range.id) : byId(state.focusId);
         if (!block || !M().isTextBlock(block)) {
-          block = (state.doc.content || []).filter(function (b) { return M().isTextBlock(b); }).pop();
+          block = (state.doc.content || []).filter(/** Check whether text block. */ function (b) { return M().isTextBlock(b); }).pop();
         }
         if (!block) {
           block = M().emptyParagraph();
@@ -2378,7 +2501,7 @@ const WriterEditor = (() => {
         commit();
         return { ok: true, note: note };
       },
-      insertXref: function (targetId) {
+      insertXref: /** Insert xref. Returns an object containing ok. */ function (targetId) {
         if (typeof WriterNotes === 'undefined' || !targetId) return { ok: false };
         pushHist('xref');
         const target = WriterNotes.targetOf(state.doc, targetId);
@@ -2386,7 +2509,7 @@ const WriterEditor = (() => {
         const range = selectionRange();
         let block = range ? byId(range.id) : byId(state.focusId);
         if (!block || !M().isTextBlock(block)) {
-          block = (state.doc.content || []).filter(function (b) { return M().isTextBlock(b); }).pop();
+          block = (state.doc.content || []).filter(/** Check whether text block. */ function (b) { return M().isTextBlock(b); }).pop();
         }
         if (!block) {
           block = M().emptyParagraph();
@@ -2398,7 +2521,7 @@ const WriterEditor = (() => {
         commit();
         return { ok: true };
       },
-      insertMergeField: function (name) {
+      insertMergeField: /** Insert merge field. Returns an object containing ok, token. */ function (name) {
         if (typeof WriterMerge === 'undefined') return { ok: false };
         const token = WriterMerge.tokenFor(name);
         if (!token || token === '{{}}') return { ok: false };
@@ -2410,7 +2533,7 @@ const WriterEditor = (() => {
         const range = selectionRange();
         let block = range ? byId(range.id) : byId(state.focusId);
         if (!block || !M().isTextBlock(block)) {
-          block = (state.doc.content || []).filter(function (b) { return M().isTextBlock(b); }).pop();
+          block = (state.doc.content || []).filter(/** Check whether text block. */ function (b) { return M().isTextBlock(b); }).pop();
         }
         if (!block) {
           block = M().emptyParagraph();
@@ -2429,14 +2552,14 @@ const WriterEditor = (() => {
         commit();
         return { ok: true, token: token };
       },
-      previewMerge: function (index) {
+      previewMerge: /** Compute preview merge. Returns result. */ function (index) {
         if (typeof WriterMerge === 'undefined') return { ok: false };
         const result = WriterMerge.preview(state.doc, index);
         if (!result.ok) return result;
         replaceDocument(result.doc);
         return result;
       },
-      finishMerge: function () {
+      finishMerge: /** Compute finish merge. Returns result. */ function () {
         if (typeof WriterMerge === 'undefined') return { ok: false };
         const result = WriterMerge.mergeAll(state.doc);
         if (!result.ok) return result;
@@ -2446,7 +2569,7 @@ const WriterEditor = (() => {
         }
         return result;
       },
-      restoreMergeTemplate: function () {
+      restoreMergeTemplate: /** Restore merge template. Returns r. */ function () {
         if (typeof WriterMerge === 'undefined') return { ok: false };
         pushHist('mergerestore');
         const r = WriterMerge.restoreTemplate(state.doc);
@@ -2456,14 +2579,14 @@ const WriterEditor = (() => {
         }
         return r;
       },
-      refreshNotes: function () {
+      refreshNotes: /** Refresh notes. */ function () {
         if (typeof WriterNotes === 'undefined') return;
         pushHist('notes');
         WriterNotes.renumber(state.doc);
         renderPages();
         commit();
       },
-      removeCitationSource: function (sourceId) {
+      removeCitationSource: /** Remove citation source. */ function (sourceId) {
         const R = typeof WriterResearch !== 'undefined' ? WriterResearch : null;
         if (!R) return;
         pushHist('uncite');
@@ -2475,31 +2598,31 @@ const WriterEditor = (() => {
       applyFont: applyFont,
       setZoom: setZoom,
       stats: stats,
-      setHeaderEnabled: function (on) {
+      setHeaderEnabled: /** Set header enabled. */ function (on) {
         pushHist('chrome');
         M().setHeaderEnabled(state.doc, on);
         renderPages();
         commit();
       },
-      setFooterEnabled: function (on) {
+      setFooterEnabled: /** Set footer enabled. */ function (on) {
         pushHist('chrome');
         M().setFooterEnabled(state.doc, on);
         renderPages();
         commit();
       },
-      setPageNumbers: function (on) {
+      setPageNumbers: /** Set page numbers. */ function (on) {
         pushHist('chrome');
         M().setPageNumbers(state.doc, on);
         renderPages();
         commit();
       },
-      setBackground: function (color) {
+      setBackground: /** Set background. */ function (color) {
         pushHist('page');
         state.doc.pageSetup.background = color || '#ffffff';
         renderPages();
         commit();
       },
-      setColumns: function (n) {
+      setColumns: /** Set columns. */ function (n) {
         pushHist('page');
         state.doc.pageSetup.columns = Math.max(1, Math.min(3, Number(n) || 1));
         renderPages();
@@ -2508,7 +2631,7 @@ const WriterEditor = (() => {
       undo: undo,
       redo: redo,
       findReplace: findReplace,
-      findNext: function (query, dir, opts) {
+      findNext: /** Find next. Returns an object containing ok, count, index, hit. */ function (query, dir, opts) {
         if (typeof WriterReview === 'undefined') return { ok: false, count: 0 };
         const matches = WriterReview.findMatches(state.doc, query, opts || {});
         if (!matches.length) {
@@ -2532,18 +2655,18 @@ const WriterEditor = (() => {
         if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
         return { ok: true, count: matches.length, index: next, hit: hit };
       },
-      clearFindHit: function () {
+      clearFindHit: /** Clear find hit. */ function () {
         state.findHit = null;
         renderPages();
       },
-      runProof: function () {
+      runProof: /** Compute run proof. Returns an object containing ok, issues, count. */ function () {
         if (typeof WriterReview === 'undefined') return { ok: false, issues: [] };
         const issues = WriterReview.proofScan(state.doc);
-        state.proofHits = issues.filter(function (i) { return i.to > i.from; }).slice(0, 120);
+        state.proofHits = issues.filter(/** Complete issues.filter. */ function (i) { return i.to > i.from; }).slice(0, 120);
         renderPages();
         return { ok: true, issues: issues, count: issues.length };
       },
-      applyProofFixes: function () {
+      applyProofFixes: /** Apply proof fixes. Returns r. */ function () {
         if (typeof WriterReview === 'undefined' || !WriterReview.applyAllFixes) return { ok: false, count: 0 };
         const issues = WriterReview.proofScan(state.doc);
         pushHist('proof-fix');
@@ -2553,11 +2676,11 @@ const WriterEditor = (() => {
         commit();
         return r;
       },
-      clearProof: function () {
+      clearProof: /** Clear proof. */ function () {
         state.proofHits = [];
         renderPages();
       },
-      setSectionLocked: function (on) {
+      setSectionLocked: /** Set section locked. Returns the result of WriterSections.isLocked. */ function (on) {
         if (typeof WriterSections === 'undefined') return false;
         const focus = state.focusId;
         const idx = focus
@@ -2570,13 +2693,13 @@ const WriterEditor = (() => {
         commit();
         return WriterSections.isLocked(state.doc, secIdx);
       },
-      isSectionLocked: function () {
+      isSectionLocked: /** Check whether section locked. Returns the result of WriterSections.isContentIndexLocked. */ function () {
         if (typeof WriterSections === 'undefined') return false;
         const focus = state.focusId;
         const idx = focus ? M().blockIndex(state.doc, focus) : 0;
         return WriterSections.isContentIndexLocked(state.doc, Math.max(0, idx));
       },
-      setTrackEnabled: function (on) {
+      setTrackEnabled: /** Set track enabled. Returns enabled. */ function (on) {
         if (typeof WriterTrack === 'undefined') return false;
         pushHist('track');
         const enabled = WriterTrack.setEnabled(state.doc, on);
@@ -2584,10 +2707,10 @@ const WriterEditor = (() => {
         commit();
         return enabled;
       },
-      isTrackEnabled: function () {
+      isTrackEnabled: /** Check whether track enabled. */ function () {
         return typeof WriterTrack !== 'undefined' && WriterTrack.isEnabled(state.doc);
       },
-      suggestDelete: function () {
+      suggestDelete: /** Compute suggest delete. Returns r. */ function () {
         if (typeof WriterTrack === 'undefined') return { ok: false };
         const range = selectionRange();
         if (!range || range.collapsed) return { ok: false, error: 'Select text to delete' };
@@ -2596,7 +2719,7 @@ const WriterEditor = (() => {
         if (r.ok) { renderPages(); commit(); }
         return r;
       },
-      suggestReplace: function (newText) {
+      suggestReplace: /** Compute suggest replace. Returns r. */ function (newText) {
         if (typeof WriterTrack === 'undefined') return { ok: false };
         const range = selectionRange();
         if (!range || range.collapsed) return { ok: false, error: 'Select text to replace' };
@@ -2605,13 +2728,13 @@ const WriterEditor = (() => {
         if (r.ok) { renderPages(); commit(); }
         return r;
       },
-      suggestInsert: function (newText) {
+      suggestInsert: /** Compute suggest insert. Returns r. */ function (newText) {
         if (typeof WriterTrack === 'undefined') return { ok: false };
         const range = selectionRange();
         let blockId = range ? range.id : state.focusId;
         let at = range ? range.from : 0;
         if (!blockId) {
-          const last = (state.doc.content || []).filter(function (b) { return M().isTextBlock(b); }).pop();
+          const last = (state.doc.content || []).filter(/** Check whether text block. */ function (b) { return M().isTextBlock(b); }).pop();
           if (last) { blockId = last.id; at = (last.text || '').length; }
         }
         if (!blockId) return { ok: false, error: 'Click in a paragraph first' };
@@ -2620,21 +2743,21 @@ const WriterEditor = (() => {
         if (r.ok) { renderPages(); commit(); }
         return r;
       },
-      acceptSuggestion: function (id) {
+      acceptSuggestion: /** Accept suggestion. Returns r. */ function (id) {
         if (typeof WriterTrack === 'undefined') return { ok: false };
         pushHist('accept');
         const r = id ? WriterTrack.acceptOne(state.doc, id) : WriterTrack.acceptAll(state.doc);
         if (r.ok) { renderPages(); commit(); }
         return r;
       },
-      rejectSuggestion: function (id) {
+      rejectSuggestion: /** Reject suggestion. Returns r. */ function (id) {
         if (typeof WriterTrack === 'undefined') return { ok: false };
         pushHist('reject');
         const r = id ? WriterTrack.rejectOne(state.doc, id) : WriterTrack.rejectAll(state.doc);
         if (r.ok) { renderPages(); commit(); }
         return r;
       },
-      nextSuggestion: function (dir) {
+      nextSuggestion: /** Compute next suggestion. Returns n. */ function (dir) {
         if (typeof WriterTrack === 'undefined') return null;
         const cur = WriterTrack.active(state.doc);
         const n = WriterTrack.next(state.doc, cur && cur.id, dir);
@@ -2649,16 +2772,17 @@ const WriterEditor = (() => {
       },
       pageSetup: pageSetup,
       getSelection: selectionRange,
-      getFocusId: function () { return state.focusId; },
+      getFocusId: /** Read focus id. Returns focus id from state. */ function () { return state.focusId; },
       goToBlock: focusBlock,
       focusBlock: focusBlock,
-      moveOutlineSection: function (headingId, dir) {
+      showWritingHit: /** Show writing hit. */ function (hit) { state.proofHits = [hit]; state.focusId = hit.blockId; renderPages(); const el = host.querySelector('[data-block="' + hit.blockId + '"][contenteditable=true]'); if (el) { restoreSelection(el, hit.from, hit.to); el.scrollIntoView({ block: 'center' }); } },
+      moveOutlineSection: /** Move outline section. Returns result. */ function (headingId, dir) {
         if (typeof WriterOutline === 'undefined') return { ok: false };
         pushHist('outline');
         const result = WriterOutline.moveSection(state.doc, headingId, dir);
         if (result.ok) {
           if (typeof WriterToc !== 'undefined' && WriterToc.refresh) {
-            (state.doc.content || []).forEach(function (b) {
+            (state.doc.content || []).forEach(/** Apply WriterToc.refresh to this entry. */ function (b) {
               if (b && b.type === 'toc') WriterToc.refresh(b, state.doc);
             });
           }

@@ -45,6 +45,7 @@ function esc(s) {
   return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
+/** Compute slugify. Returns the transformed text. */
 function slugify(label) {
   const key = String(label || '').toLowerCase().trim();
   const aliases = {
@@ -67,6 +68,7 @@ function slugify(label) {
   return key.replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
 }
 
+/** Create builder. Returns an object containing brand, theme, stock, shell, nav, footer. */
 function createBuilder(config) {
   const brand = config.brand || 'Brand';
   const t = {
@@ -286,6 +288,7 @@ a{outline-color:${t.accent}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 `;
 
+  /** Compute shell. */
   function shell(title, sections) {
     return `<!DOCTYPE html>
 <html lang="en">
@@ -303,6 +306,7 @@ ${sections}
 </html>`;
   }
 
+  /** Compute photo. */
   function photo(slot, src, alt, className) {
     const cls = className ? ` class="${className}"` : '';
     const fallback = 'https://picsum.photos/seed/' + encodeURIComponent(slot || 'photo') + '/1200/800';
@@ -311,6 +315,7 @@ ${sections}
       ` onerror="this.onerror=null;this.src='${fallback}'"${cls}/>`;
   }
 
+  /** Compute form field. */
   function formField(label, opts) {
     opts = opts || {};
     const type = opts.type || 'text';
@@ -323,7 +328,7 @@ ${sections}
       return `<div class="form-group"><label for="${id}">${esc(label)}</label><textarea id="${id}" name="${esc(name)}" class="input"${ph}${ac} rows="${opts.rows || 4}"></textarea></div>`;
     }
     if (type === 'select') {
-      const optsHtml = (opts.options || []).map(function (o) {
+      const optsHtml = (opts.options || []).map(/** Build the formatted text. */ function (o) {
         if (typeof o === 'string') return `<option>${esc(o)}</option>`;
         return `<option value="${esc(o.value || o.label)}">${esc(o.label)}</option>`;
       }).join('');
@@ -332,6 +337,7 @@ ${sections}
     return `<div class="form-group"><label for="${id}">${esc(label)}</label><input id="${id}" type="${esc(type)}" name="${esc(name)}" class="input"${ph}${ac}${val}/></div>`;
   }
 
+  /** Compute form actions. Returns html. */
   function formActions(cta, ctaSlug, secondary, opts) {
     opts = opts || {};
     const nav = ctaSlug || slugify(cta);
@@ -343,6 +349,7 @@ ${sections}
     return html;
   }
 
+  /** Compute auth card. */
   function authCard(title, sub, bodyHtml, hint) {
     return `<section class="auth-wrap"><div class="auth-card a-scale">
   <h1>${esc(title)}</h1>
@@ -352,13 +359,15 @@ ${sections}
 </div></section>`;
   }
 
+  /** Render btn. */
   function renderBtn(a) {
     const slug = a.navTo || slugify(a.label);
     return `<a href="#" role="button" data-more-nav="${esc(slug)}" class="btn ${a.primary ? 'btn-primary' : 'btn-secondary'}">${esc(a.label)}</a>`;
   }
 
+  /** Compute nav. */
   function nav(links, ctaLabel, ctaSlug) {
-    const linkHtml = (links || []).map(function (l) {
+    const linkHtml = (links || []).map(/** Build the formatted text. */ function (l) {
       if (typeof l === 'string') {
         const s = slugify(l);
         return `<a href="#" data-more-nav="${esc(s)}">${esc(l)}</a>`;
@@ -376,14 +385,15 @@ ${sections}
 </section>`;
   }
 
+  /** Compute footer. */
   function footer(opts) {
     const isPlain = typeof opts === 'string' || !opts;
     const tagline = isPlain ? 'Built by a small team that cares about the details.' : (opts.tagline || 'Built by a small team that cares about the details.');
     const columns = isPlain ? [] : (opts.columns || []);
     const copyright = isPlain ? opts : opts.copyright;
 
-    const colsHtml = columns.map(col => {
-      const links = (col.links || []).map(l => {
+    const colsHtml = columns.map(/** Build the formatted text. */ col => {
+      const links = (col.links || []).map(/** Build the formatted text. */ l => {
         const label = typeof l === 'string' ? l : l.label;
         const slug = typeof l === 'string' ? slugify(l) : (l.slug || slugify(l.label));
         return `<a href="#" data-more-nav="${esc(slug)}">${esc(label)}</a>`;
@@ -407,20 +417,23 @@ ${sections}
 </section>`;
   }
 
+  /** Compute stats bar. */
   function statsBar(items) {
-    const html = (items || []).map((s, i) =>
+    const html = (items || []).map(/** Build the formatted text. */ (s, i) =>
       `<div class="stat a-scale d${Math.min(i + 1, 4)}"><strong>${esc(s.value)}</strong><span>${esc(s.label)}</span></div>`
     ).join('');
     return `<section style="padding:8px 0 0"><div class="wrap stats-bar">${html}</div></section>`;
   }
 
+  /** Compute faq. */
   function faq(items) {
-    const html = (items || []).map((f, i) =>
+    const html = (items || []).map(/** Build the formatted text. */ (f, i) =>
       `<div class="faq-item a-rise d${Math.min(i + 1, 4)}"><h3>${esc(f.q)}</h3><p>${esc(f.a)}</p></div>`
     ).join('');
     return `<section style="padding:16px 0 0"><div class="wrap"><div class="section-head a-rise"><h2>Frequently asked questions</h2></div></div><div class="wrap faq-list">${html}</div></section>`;
   }
 
+  /** Compute hero. */
   function hero(opts) {
     return `<section style="background:${t.bg}">
 <div class="wrap hero">
@@ -434,6 +447,7 @@ ${sections}
 </section>`;
   }
 
+  /** Compute hero split. */
   function heroSplit(opts) {
     const imgSrc = opts.image || STOCK_PHOTOS.office;
     const slot = opts.imageSlot || 'hero';
@@ -452,8 +466,9 @@ ${sections}
 </section>`;
   }
 
+  /** Compute features. */
   function features(title, sub, cards) {
-    const cardsHtml = cards.map((c, i) =>
+    const cardsHtml = cards.map(/** Build the formatted text. */ (c, i) =>
       `<article class="feat-card a-scale d${Math.min(i + 1, 4)}"><div class="feat-icon">${esc(c.icon)}</div><h3>${esc(c.title)}</h3><p>${esc(c.body)}</p></article>`
     ).join('');
     return `<section style="padding:80px 0">
@@ -464,19 +479,22 @@ ${sections}
 </section>`;
   }
 
+  /** Compute photo gallery. */
   function photoGallery(slots) {
-    const html = (slots || []).map((s, i) =>
+    const html = (slots || []).map(/** Compute photo. */ (s, i) =>
       photo(s.slot, s.src || STOCK_PHOTOS.gallery1, s.alt || s.slot, `a-scale d${Math.min(i + 1, 4)}`)
     ).join('');
     return `<section><div class="wrap photo-grid">${html}</div></section>`;
   }
 
+  /** Compute photo wide. */
   function photoWide(slot, src, alt) {
     return `<section style="padding:32px 0"><div class="wrap">${photo(slot, src || STOCK_PHOTOS.office, alt || slot, 'photo-wide a-rise')}</div></section>`;
   }
 
+  /** Compute testimonials. */
   function testimonials(items) {
-    const html = (items || []).map((item, i) =>
+    const html = (items || []).map(/** Build the formatted text. */ (item, i) =>
       `<article class="testimonial-card a-scale d${Math.min(i + 1, 4)}">
         <p>"${esc(item.quote)}"</p>
         <div class="testimonial-author">
@@ -488,12 +506,13 @@ ${sections}
     return `<section style="background:${t.surface2}"><div class="wrap"><div class="section-head a-rise" style="padding-top:48px"><h2>What teams say</h2></div><div class="testimonial-grid">${html}</div></div></section>`;
   }
 
+  /** Compute pricing. */
   function pricing(plans) {
-    const html = plans.map((p, i) =>
+    const html = plans.map(/** Build the formatted text. */ (p, i) =>
       `<article class="price-card a-scale d${Math.min(i + 1, 4)}${p.featured ? ' featured' : ''}">
         <h3>${esc(p.name)}</h3>
         <div class="amt">${esc(p.price)}</div>
-        <ul>${(p.items || []).map(i => `<li>${esc(i)}</li>`).join('')}</ul>
+        <ul>${(p.items || []).map(/** Build the formatted text. */ i => `<li>${esc(i)}</li>`).join('')}</ul>
         <div style="margin-top:20px"><a href="#" role="button" data-more-nav="${esc(p.navTo || slugify(p.cta))}" class="btn ${p.featured ? 'btn-primary' : 'btn-secondary'}" style="width:100%">${esc(p.cta)}</a></div>
       </article>`
     ).join('');
@@ -506,6 +525,7 @@ ${sections}
 </section>`;
   }
 
+  /** Compute auth. Returns the result of authCard. */
   function auth(title, sub, cta, ctaSlug, fields, opts) {
     opts = opts || {};
     const nav = ctaSlug || slugify(cta);
@@ -514,12 +534,13 @@ ${sections}
       { label: 'Password', type: 'password', name: 'password', placeholder: '••••••••', autocomplete: 'current-password' },
     ];
     const body = `<form class="auth-form" action="#" method="post" novalidate>
-      ${fieldList.map(function (f) { return formField(f.label, f); }).join('')}
+      ${fieldList.map(/** Compute form field. */ function (f) { return formField(f.label, f); }).join('')}
       ${formActions(cta, nav, opts.secondary)}
     </form>`;
     return authCard(title, sub, body, opts.hint);
   }
 
+  /** Compute signup form. Returns the result of auth. */
   function signupForm(title, sub, cta, ctaSlug) {
     return auth(title, sub, cta, ctaSlug, [
       { label: 'Full name', type: 'text', name: 'name', placeholder: 'Alex Morgan', autocomplete: 'name' },
@@ -529,6 +550,7 @@ ${sections}
     ], { secondary: 'Already have an account? <a href="#" data-more-nav="login">Sign in</a>' });
   }
 
+  /** Compute reservation form. Returns the result of authCard. */
   function reservationForm(title, sub, cta, ctaSlug) {
     const nav = ctaSlug || slugify(cta || 'reserve');
     const body = `<form class="auth-form" action="#" method="post" novalidate>
@@ -547,6 +569,7 @@ ${sections}
     return authCard(title, sub, body);
   }
 
+  /** Subscribe to form. Returns the result of authCard. */
   function subscribeForm(title, sub) {
     const body = `<form class="auth-form" action="#" method="post" novalidate>
       ${formField('Email', { type: 'email', name: 'email', placeholder: 'you@newsletter.com', autocomplete: 'email' })}
@@ -556,6 +579,7 @@ ${sections}
     return authCard(title, sub, body);
   }
 
+  /** Compute dashboard greeting. */
   function dashboardGreeting(name, stat, extras) {
     extras = extras || {};
     const tableBlock = extras.table ? dataTable(extras.table.title, extras.table.columns, extras.table.rows) : '';
@@ -574,10 +598,11 @@ ${tableBlock}${activityBlock}
 </section>`;
   }
 
+  /** Compute data table. */
   function dataTable(title, columns, rows) {
-    const head = (columns || []).map(function (c) { return `<th>${esc(c)}</th>`; }).join('');
-    const body = (rows || []).map(function (row) {
-      const cells = row.map(function (cell) { return `<td>${cell}</td>`; }).join('');
+    const head = (columns || []).map(/** Build the formatted text. */ function (c) { return `<th>${esc(c)}</th>`; }).join('');
+    const body = (rows || []).map(/** Build the formatted text. */ function (row) {
+      const cells = row.map(/** Build the formatted text. */ function (cell) { return `<td>${cell}</td>`; }).join('');
       return `<tr>${cells}</tr>`;
     }).join('');
     return `<section style="padding:0 0 48px"><div class="wrap">
@@ -586,8 +611,9 @@ ${tableBlock}${activityBlock}
     </div></section>`;
   }
 
+  /** Compute activity feed. */
   function activityFeed(title, items) {
-    const html = (items || []).map(function (item) {
+    const html = (items || []).map(/** Build the formatted text. */ function (item) {
       return `<li class="activity-item"><span class="activity-dot"></span><div><div>${item}</div><div class="activity-meta">Just now · automated</div></div></li>`;
     }).join('');
     return `<section style="padding:0 0 64px"><div class="wrap"><article class="dash-card">
@@ -596,11 +622,13 @@ ${tableBlock}${activityBlock}
     </article></div></section>`;
   }
 
+  /** Compute code block. */
   function codeBlock(lines) {
-    const html = (lines || []).map(function (line) { return esc(line); }).join('\n');
+    const html = (lines || []).map(/** Compute esc. */ function (line) { return esc(line); }).join('\n');
     return `<section style="padding:32px 0"><div class="wrap"><pre class="code-block a-rise">${html}</pre></div></section>`;
   }
 
+  /** Compute product mockup. */
   function productMockup() {
     return `<section style="padding:0 0 72px"><div class="wrap"><div class="mockup a-scale d2">
 <div class="mockup-bar"><span class="mockup-dot"></span><span class="mockup-dot"></span><span class="mockup-dot"></span></div>
@@ -615,23 +643,26 @@ ${photo('dashboard', STOCK_PHOTOS.analytics, 'Dashboard preview', 'photo-wide')}
 </div></div></div></section>`;
   }
 
+  /** Compute logo strip. */
   function logoStrip(names) {
     const list = names || ['Northwind', 'Parcel', 'Helix', 'Monocle', 'Driftwood'];
-    const html = list.map(function (n, i) {
-      const initials = String(n).split(/\s+/).map(function (w) { return w[0]; }).join('').slice(0, 2).toUpperCase();
+    const html = list.map(/** Build the formatted text. */ function (n, i) {
+      const initials = String(n).split(/\s+/).map(/** Select w. */ function (w) { return w[0]; }).join('').slice(0, 2).toUpperCase();
       return `<div class="logo-client a-scale d${Math.min(i + 1, 4)}"><span class="logo-client-mark">${esc(initials)}</span>${esc(n)}</div>`;
     }).join('');
     return `<section class="logos"><div class="wrap"><p>Trusted by teams at</p>
 <div class="logos-row">${html}</div></div></section>`;
   }
 
+  /** Compute cta band. */
   function ctaBand(title, sub, label) {
     return `<section class="cta-band a-rise"><div class="wrap"><h2>${esc(title)}</h2><p>${esc(sub)}</p><a href="#" role="button" data-more-nav="${esc(slugify(label))}" class="btn btn-primary">${esc(label)}</a></div></section>`;
   }
 
+  /** Compute cart review. */
   function cartReview(items, opts) {
     opts = opts || {};
-    const rows = (items || []).map(function (item, i) {
+    const rows = (items || []).map(/** Build the formatted text. */ function (item, i) {
       const thumb = item.image
         ? photo(item.imageSlot || 'cart-' + i, item.image, item.name, 'cart-thumb')
         : '';
@@ -651,28 +682,32 @@ ${photo('dashboard', STOCK_PHOTOS.analytics, 'Dashboard preview', 'photo-wide')}
     </div></section>`;
   }
 
+  /** Compute products. */
   function products(items) {
-    const html = items.map((p, i) =>
+    const html = items.map(/** Build the formatted text. */ (p, i) =>
       `<article class="product-card a-scale d${Math.min(i + 1, 4)}"><div class="product-img">${p.image ? photo(p.imageSlot || `product-${i}`, p.image, p.name) : ''}</div><div class="product-body"><h3>${esc(p.name)}</h3><p>${esc(p.desc)}</p><strong>${esc(p.price)}</strong></div></article>`
     ).join('');
     return `<section><div class="wrap grid-2">${html}</div></section>`;
   }
 
+  /** Compute menu. */
   function menu(items) {
-    const html = items.map((m, i) =>
+    const html = items.map(/** Build the formatted text. */ (m, i) =>
       `<article class="menu-item a-scale d${Math.min(i + 1, 4)}"><div><h3>${esc(m.name)}</h3><p>${esc(m.desc)}</p></div><span>${esc(m.price)}</span></article>`
     ).join('');
     return `<section><div class="wrap menu-grid">${html}</div></section>`;
   }
 
+  /** Compute article page. */
   function articlePage(title, meta, paragraphs, opts) {
-    const body = paragraphs.map(p => `<p>${esc(p)}</p>`).join('');
+    const body = paragraphs.map(/** Build the formatted text. */ p => `<p>${esc(p)}</p>`).join('');
     const heroImg = opts && opts.image
       ? `<div style="margin-bottom:28px">${photo(opts.imageSlot || 'article-hero', opts.image, title, 'photo-wide a-rise')}</div>`
       : '';
     return `<section class="article"><div class="wrap">${heroImg}<h1 class="serif a-rise">${esc(title)}</h1><div class="meta a-rise d1">${esc(meta)}</div>${body}</div></section>`;
   }
 
+  /** Compute contact form. */
   function contactForm(opts) {
     opts = opts || {};
     const body = `<form class="auth-form" action="#" method="post" novalidate>
@@ -695,6 +730,7 @@ ${photo('dashboard', STOCK_PHOTOS.analytics, 'Dashboard preview', 'photo-wide')}
 </div></section>`;
   }
 
+  /** Compute bundle meta. Returns serialized JSON. */
   function bundleMeta(pages, navigation) {
     return JSON.stringify({ moreTemplate: 2, pages, navigation: navigation || [] });
   }
@@ -707,6 +743,7 @@ ${photo('dashboard', STOCK_PHOTOS.analytics, 'Dashboard preview', 'photo-wide')}
   };
 }
 
+/** Create template record. Returns an object containing name, category, description, preview_url, featured, published. */
 function makeTemplateRecord(meta) {
   return {
     name: meta.name,
@@ -719,12 +756,13 @@ function makeTemplateRecord(meta) {
   };
 }
 
+/** Create bundle record. Returns the result of makeTemplateRecord. */
 function makeBundleRecord(meta, pages, navigation) {
   return makeTemplateRecord({
     ...meta,
     code: JSON.stringify({
       moreTemplate: 2,
-      pages: pages.map(p => ({ name: p.name, slug: p.slug, html: p.html })),
+      pages: pages.map(/** Build a result with name, slug, html. */ p => ({ name: p.name, slug: p.slug, html: p.html })),
       navigation: navigation || [],
     }),
   });

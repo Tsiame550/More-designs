@@ -11,6 +11,8 @@
  */
 
 'use strict';
+const photoDiagnostics=require('./photoSourceDiagnostics');
+const imageDownload=require('./mediaImageDownload');
 
 const dns = require('dns');
 
@@ -79,7 +81,7 @@ const LOGOS = [
   ['netlify', 'Netlify'], ['safari', 'Safari'], ['asana', 'Asana'], ['trello', 'Trello'],
   ['sketch', 'Sketch'], ['miro', 'Miro'], ['linear', 'Linear'], ['medium', 'Medium'],
   ['newyorktimes', 'The New York Times'], ['theguardian', 'The Guardian'], ['firefox', 'Firefox'],
-].map(function (pair) { return { id: pair[0], name: pair[1], width: 256, height: 256 }; });
+].map(/** Build a result with id, name, width, height. */ function (pair) { return { id: pair[0], name: pair[1], width: 256, height: 256 }; });
 
 const ICONS = [
   'home', 'user', 'settings', 'search', 'bell', 'mail', 'phone', 'calendar', 'clock', 'heart',
@@ -87,8 +89,8 @@ const ICONS = [
   'trash-2', 'plus', 'check', 'download', 'upload', 'sun', 'moon', 'cloud', 'zap', 'shield',
   'info', 'layers', 'code', 'terminal', 'credit-card', 'type', 'smile', 'coffee', 'gift', 'truck',
   'printer', 'book-open', 'palette', 'newspaper', 'file-text', 'share-2', 'monitor', 'smartphone',
-].map(function (id) {
-  return { id: id, name: id.replace(/-/g, ' ').replace(/\b\w/g, function (c) { return c.toUpperCase(); }), width: 256, height: 256 };
+].map(/** Build a result with id, name, width, height. */ function (id) {
+  return { id: id, name: id.replace(/-/g, ' ').replace(/\b\w/g, /** Complete id.replace.replace; convert to upper case. */ function (c) { return c.toUpperCase(); }), width: 256, height: 256 };
 });
 
 const FLAGS = [
@@ -98,7 +100,7 @@ const FLAGS = [
   ['es', 'Spain'], ['it', 'Italy'], ['mx', 'Mexico'], ['za', 'South Africa'],
   ['ng', 'Nigeria'], ['ke', 'Kenya'], ['ae', 'United Arab Emirates'], ['sg', 'Singapore'],
   ['ch', 'Switzerland'], ['no', 'Norway'], ['pt', 'Portugal'], ['ie', 'Ireland'],
-].map(function (pair) { return { id: pair[0], name: pair[1], width: 640, height: 480 }; });
+].map(/** Build a result with id, name, width, height. */ function (pair) { return { id: pair[0], name: pair[1], width: 640, height: 480 }; });
 
 const EMOJI = [
   ['1f600', 'Grin'], ['1f44d', 'Thumbs up'], ['1f389', 'Party'], ['2705', 'Check'],
@@ -106,7 +108,7 @@ const EMOJI = [
   ['1f4dd', 'Memo'], ['2728', 'Sparkles'], ['1f525', 'Fire'], ['1f33f', 'Herb'],
   ['1f4da', 'Books'], ['1f3a8', 'Art'], ['1f4c8', 'Chart'], ['1f4e7', 'Mail'],
   ['1f512', 'Lock'], ['2b50', 'Star'], ['1f3af', 'Target'], ['1f4f0', 'Newspaper'],
-].map(function (pair) { return { id: pair[0], name: pair[1], width: 256, height: 256 }; });
+].map(/** Build a result with id, name, width, height. */ function (pair) { return { id: pair[0], name: pair[1], width: 256, height: 256 }; });
 
 const FALLBACK_PHOTOS = [
   ['1015', 'River'], ['1016', 'Canyon'], ['1025', 'Dog'], ['1035', 'Forest'],
@@ -115,7 +117,7 @@ const FALLBACK_PHOTOS = [
   ['292', 'Street'], ['306', 'Window'], ['342', 'Studio'], ['367', 'Market'],
   ['399', 'Harbor'], ['429', 'Field'], ['433', 'City'], ['445', 'Trail'],
   ['48', 'Door'], ['57', 'Bridge'], ['64', 'Alley'], ['65', 'Table'],
-].map(function (pair) {
+].map(/** Build a result with id, name, credit, width, height. */ function (pair) {
   return { id: pair[0], name: pair[1], credit: 'Lorem Picsum', width: 1200, height: 800 };
 });
 
@@ -124,10 +126,12 @@ const ID_RE = /^[a-z0-9][a-z0-9-]{0,40}$/;
 const photoPageCache = new Map();
 const PHOTO_SHUFFLE_PAGES = 20;
 
+/** Compute category by id. */
 function categoryById(id) {
-  return CATEGORIES.find(function (c) { return c.id === id; }) || null;
+  return CATEGORIES.find(/** Match c.id to id. */ function (c) { return c.id === id; }) || null;
 }
 
+/** Check id. Returns value. */
 function assertId(id) {
   const value = String(id || '').toLowerCase();
   if (!ID_RE.test(value)) {
@@ -138,16 +142,19 @@ function assertId(id) {
   return value;
 }
 
+/** Compute svg doc. */
 function svgDoc(w, h, body) {
   return '<?xml version="1.0" encoding="UTF-8"?>\n' +
     '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '">' +
     body + '</svg>';
 }
 
+/** Compute esc xml. Returns the transformed text. */
 function escXml(s) {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+/** Compute named. Returns an object containing id, name, width, height, svg, meta. */
 function named(id, name, width, height, svg, meta) {
   return { id: id, name: name, width: width, height: height, svg: svg, meta: meta || null, credit: 'More Library' };
 }
@@ -161,7 +168,7 @@ const ILLUSTRATIONS = [
   ['night', 'Night edition', '#0f172a', '#e2e8f0', '#38bdf8'],
   ['archive', 'Archive', '#fef3c7', '#78350f', '#d97706'],
   ['harbor', 'Harbor', '#e0f2fe', '#0c4a6e', '#0284c7'],
-].map(function (row, i) {
+].map(/** Compute named. */ function (row, i) {
   const bg = row[2];
   const ink = row[3];
   const accent = row[4];
@@ -204,7 +211,7 @@ const PATTERNS = [
   ['waves', 'Waves', '#0c4a6e', '#f0f9ff'],
   ['confetti', 'Confetti', '#831843', '#fdf2f8'],
   ['linen', 'Linen', '#44403c', '#faf7f2'],
-].map(function (row) {
+].map(/** Compute named. */ function (row) {
   const id = row[0];
   const fg = row[2];
   const bg = row[3];
@@ -233,7 +240,7 @@ const PATTERNS = [
     for (let y = 20; y < 240; y += 28) marks += '<path d="M0 ' + y + ' Q60 ' + (y - 16) + ' 120 ' + y + ' T240 ' + y + '" fill="none" stroke="' + fg + '" stroke-width="3"/>';
   } else if (id === 'confetti') {
     const bits = [[20, 30, 8], [70, 80, 6], [130, 24, 10], [190, 90, 7], [40, 150, 9], [110, 170, 5], [180, 160, 8], [210, 40, 6]];
-    bits.forEach(function (b, i) {
+    bits.forEach(/** Update marks from bits. */ function (b, i) {
       marks += '<rect x="' + b[0] + '" y="' + b[1] + '" width="' + b[2] + '" height="' + (b[2] + 4) + '" rx="2" fill="' + fg + '" opacity="' + (0.4 + (i % 3) * 0.2) + '" transform="rotate(' + (i * 18) + ' ' + b[0] + ' ' + b[1] + ')"/>';
     });
   } else {
@@ -251,7 +258,7 @@ const GRADIENTS = [
   ['ember', 'Ember', '#7c2d12', '#fdba74'],
   ['lilac', 'Lilac', '#3b0764', '#e9d5ff'],
   ['noon', 'Noon', '#fef9c3', '#ffffff'],
-].map(function (row) {
+].map(/** Compute named. */ function (row) {
   const body = '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + row[2] + '"/><stop offset="1" stop-color="' + row[3] + '"/></linearGradient></defs><rect width="800" height="480" fill="url(#g)"/>';
   return named(row[0], row[1], 800, 480, svgDoc(800, 480, body), { from: row[2], to: row[3] });
 });
@@ -265,10 +272,10 @@ const PALETTES = [
   ['harbor', 'Harbor', ['#0c4a6e', '#0284c7', '#7dd3fc', '#e0f2fe', '#f8fafc']],
   ['sand', 'Sand', ['#78350f', '#d97706', '#fcd34d', '#fef3c7', '#fffbeb']],
   ['signal', 'Signal', ['#111827', '#2563eb', '#f8fafc', '#e2e8f0', '#f97316']],
-].map(function (row) {
+].map(/** Compute named. */ function (row) {
   const colors = row[2];
   let body = '';
-  colors.forEach(function (color, i) {
+  colors.forEach(/** Update body from colors. */ function (color, i) {
     body += '<rect x="' + (i * 160) + '" y="0" width="160" height="200" fill="' + color + '"/>';
   });
   return named(row[0], row[1], 800, 200, svgDoc(800, 200, body), { colors: colors });
@@ -283,7 +290,7 @@ const TYPE_PAIRS = [
   ['plex', 'Plex Serif + Plex Sans', 'IBM Plex Serif', 'IBM Plex Sans'],
   ['spectral-karla', 'Spectral + Karla', 'Spectral', 'Karla'],
   ['literata-figtree', 'Literata + Figtree', 'Literata', 'Figtree'],
-].map(function (row) {
+].map(/** Compute named. */ function (row) {
   const body = '<rect width="800" height="420" fill="#faf7f2"/>' +
     '<text x="48" y="86" fill="#a8a29e" font-family="Georgia, serif" font-size="18">' + escXml(row[2]) + ' / ' + escXml(row[3]) + '</text>' +
     '<text x="48" y="190" fill="#1c1917" font-family="Georgia, serif" font-size="64">The edition</text>' +
@@ -300,7 +307,7 @@ const SHAPES = [
   ['pill', 'Pill', '<rect x="40" y="140" width="320" height="120" rx="60" fill="#be123c"/>'],
   ['star', 'Star', '<polygon points="200,28 244,148 372,148 268,220 308,344 200,268 92,344 132,220 28,148 156,148" fill="#ca8a04"/>'],
   ['blob', 'Blob', '<path d="M210 40c70 0 140 40 150 110 12 70-20 120-70 160-50 40-130 50-180 10-60-48-70-140-30-200 30-48 70-80 130-80z" fill="#0369a1"/>'],
-].map(function (row) {
+].map(/** Compute named. */ function (row) {
   return named(row[0], row[1], 400, 400, svgDoc(400, 400, '<rect width="400" height="400" fill="#fafaf9"/>' + row[2]));
 });
 
@@ -311,7 +318,7 @@ const FRAMES = [
   ['rule', 'Double rule', 8, '#1c1917', 0],
   ['ticket', 'Ticket', 10, '#9a3412', 16],
   ['night', 'Night', 16, '#0f172a', 0],
-].map(function (row) {
+].map(/** Compute named. */ function (row) {
   const stroke = row[2];
   const color = row[3];
   const radius = row[4];
@@ -330,7 +337,7 @@ const DIVIDERS = [
   ['double', 'Double', '<line x1="40" y1="32" x2="760" y2="32" stroke="#1c1917" stroke-width="2"/><line x1="40" y1="48" x2="760" y2="48" stroke="#1c1917" stroke-width="1"/>'],
   ['diamond', 'Diamond break', '<line x1="40" y1="40" x2="360" y2="40" stroke="#1c1917" stroke-width="1"/><polygon points="400,28 412,40 400,52 388,40" fill="#1c1917"/><line x1="440" y1="40" x2="760" y2="40" stroke="#1c1917" stroke-width="1"/>'],
   ['asterisk', 'Asterisk', '<line x1="40" y1="40" x2="340" y2="40" stroke="#1c1917" stroke-width="1"/><text x="400" y="48" text-anchor="middle" font-size="22" fill="#1c1917">*</text><line x1="460" y1="40" x2="760" y2="40" stroke="#1c1917" stroke-width="1"/>'],
-].map(function (row) {
+].map(/** Compute named. */ function (row) {
   return named(row[0], row[1], 800, 80, svgDoc(800, 80, '<rect width="800" height="80" fill="#faf7f2"/>' + row[2]));
 });
 
@@ -341,7 +348,7 @@ const ORNAMENTS = [
   ['stars', 'Stars', '<polygon points="80,40 88,60 110,60 92,74 98,96 80,82 62,96 68,74 50,60 72,60" fill="#ca8a04"/><polygon points="200,40 208,60 230,60 212,74 218,96 200,82 182,96 188,74 170,60 192,60" fill="#1c1917"/><polygon points="320,40 328,60 350,60 332,74 338,96 320,82 302,96 308,74 290,60 312,60" fill="#ca8a04"/>'],
   ['diamond-row', 'Diamond row', '<polygon points="70,60 90,40 110,60 90,80" fill="#1c1917"/><polygon points="170,60 190,40 210,60 190,80" fill="#b45309"/><polygon points="270,60 290,40 310,60 290,80" fill="#1c1917"/>'],
   ['swash', 'Swash', '<path d="M30 70 C80 10 140 110 200 50 C260 -10 320 110 370 40" fill="none" stroke="#1c1917" stroke-width="3"/>'],
-].map(function (row) {
+].map(/** Compute named. */ function (row) {
   return named(row[0], row[1], 400, 120, svgDoc(400, 120, '<rect width="400" height="120" fill="#faf7f2"/>' + row[2]));
 });
 
@@ -354,7 +361,7 @@ const BADGES = [
   ['team', 'Team', '#166534', '#fff'],
   ['pdf', 'PDF', '#9a3412', '#fff'],
   ['edition', 'Edition', '#3b0764', '#fff'],
-].map(function (row) {
+].map(/** Compute named. */ function (row) {
   const body = '<rect width="240" height="96" rx="48" fill="' + row[2] + '"/>' +
     '<text x="120" y="58" text-anchor="middle" font-family="Georgia, serif" font-size="28" fill="' + row[3] + '">' + escXml(row[1]) + '</text>';
   return named(row[0], row[1], 240, 96, svgDoc(240, 96, body), { label: row[1] });
@@ -367,7 +374,7 @@ const TEXTURES = [
   ['halftone', 'Halftone', 'dots', '#fafaf9', '#1c1917'],
   ['concrete', 'Concrete', '0.35', '#e7e5e4', '#78716c'],
   ['newsprint', 'Newsprint', '1.1', '#f5f5f4', '#a8a29e'],
-].map(function (row) {
+].map(/** Compute named. */ function (row) {
   let body = '<rect width="400" height="400" fill="' + row[3] + '"/>';
   if (row[2] === 'dots') {
     for (let y = 10; y < 400; y += 16) {
@@ -387,7 +394,7 @@ const DEVICES = [
   ['browser', 'Browser', '<rect x="70" y="70" width="500" height="320" rx="12" fill="#fff" stroke="#e7e5e4" stroke-width="2"/><rect x="70" y="70" width="500" height="40" rx="12" fill="#f5f5f4"/><circle cx="96" cy="90" r="6" fill="#fca5a5"/><circle cx="118" cy="90" r="6" fill="#fde68a"/><circle cx="140" cy="90" r="6" fill="#86efac"/>'],
   ['desktop', 'Desktop', '<rect x="90" y="50" width="460" height="280" rx="10" fill="#1c1917"/><rect x="106" y="66" width="428" height="248" fill="#fafaf9"/><rect x="270" y="340" width="100" height="28" fill="#44403c"/><rect x="210" y="368" width="220" height="12" rx="4" fill="#a8a29e"/>'],
   ['watch', 'Watch', '<rect x="230" y="80" width="180" height="220" rx="36" fill="#1c1917"/><rect x="248" y="108" width="144" height="164" rx="24" fill="#fafaf9"/><rect x="300" y="48" width="40" height="36" rx="8" fill="#44403c"/><rect x="300" y="296" width="40" height="36" rx="8" fill="#44403c"/>'],
-].map(function (row) {
+].map(/** Compute named. */ function (row) {
   return named(row[0], row[1], 640, 480, svgDoc(640, 480, '<rect width="640" height="480" fill="#f5f5f4"/>' + row[2]));
 });
 
@@ -398,14 +405,14 @@ const CHARTS = [
   ['area', 'Area', [30, 70, 40, 110, 80]],
   ['pie', 'Pie', [40, 25, 20, 15]],
   ['donut', 'Donut', [45, 30, 25]],
-].map(function (row) {
+].map(/** Compute named. */ function (row) {
   const data = row[2];
   let body = '<rect width="640" height="400" fill="#fafaf9"/>';
   if (row[0] === 'pie' || row[0] === 'donut') {
     const colors = ['#1e3a5f', '#c2410c', '#0f766e', '#ca8a04'];
     let angle = -90;
-    const total = data.reduce(function (a, b) { return a + b; }, 0);
-    data.forEach(function (n, i) {
+    const total = data.reduce(/** Combine a and b. */ function (a, b) { return a + b; }, 0);
+    data.forEach(/** Update body, angle from data. */ function (n, i) {
       const sweep = (n / total) * 360;
       const large = sweep > 180 ? 1 : 0;
       const a1 = (angle * Math.PI) / 180;
@@ -419,7 +426,7 @@ const CHARTS = [
     });
     if (row[0] === 'donut') body += '<circle cx="320" cy="200" r="62" fill="#fafaf9"/>';
   } else if (row[0] === 'line' || row[0] === 'area') {
-    const pts = data.map(function (n, i) {
+    const pts = data.map(/** Complete data.map. */ function (n, i) {
       const x = 80 + i * ((480) / (data.length - 1));
       const y = 320 - n;
       return x + ',' + y;
@@ -431,7 +438,7 @@ const CHARTS = [
     body += '<polyline points="' + pts + '" fill="none" stroke="#0369a1" stroke-width="4" stroke-linejoin="round"/>';
     body += '<line x1="70" y1="320" x2="580" y2="320" stroke="#d6d3d1"/>';
   } else {
-    data.forEach(function (n, i) {
+    data.forEach(/** Update body from data. */ function (n, i) {
       const x = 90 + i * 100;
       body += '<rect x="' + x + '" y="' + (320 - n) + '" width="56" height="' + n + '" rx="6" fill="' + (i % 2 ? '#c2410c' : '#1e3a5f') + '"/>';
     });
@@ -448,7 +455,7 @@ const BACKGROUNDS = [
   ['glacier', 'Glacier', '#ecfeff', '#67e8f9', '#ffffff'],
   ['plum', 'Plum', '#2e1065', '#a21caf', '#fae8ff'],
   ['newsprint-bg', 'Newsprint field', '#f5f5f4', '#e7e5e4', '#a8a29e'],
-].map(function (row) {
+].map(/** Compute named. */ function (row) {
   const body = '<defs><linearGradient id="g" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="' + row[2] + '"/><stop offset="0.55" stop-color="' + row[3] + '"/><stop offset="1" stop-color="' + row[4] + '"/></linearGradient>' +
     '<filter id="n"><feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2"/></filter></defs>' +
     '<rect width="1200" height="800" fill="url(#g)"/><rect width="1200" height="800" filter="url(#n)" opacity="0.12"/>';
@@ -462,7 +469,7 @@ const QUOTES = [
   ['hold-press', 'Hold the press', 'Hold the press for the picture.'],
   ['margins', 'Margins', 'Margins are where the work breathes.'],
   ['keep-files', 'Keep the files', 'Ship the issue. Keep the files.'],
-].map(function (row) {
+].map(/** Compute named. */ function (row) {
   const body = '<rect width="800" height="420" fill="#faf7f2"/>' +
     '<rect x="48" y="48" width="8" height="324" fill="#b45309"/>' +
     '<text x="84" y="200" fill="#1c1917" font-family="Georgia, serif" font-size="36">' + escXml(row[2]) + '</text>';
@@ -476,7 +483,7 @@ const MAPS = [
   ['subway', 'Subway', '#0f172a', '#f8fafc', '#fb7185'],
   ['region', 'Region', '#fffbeb', '#92400e', '#fcd34d'],
   ['island', 'Island', '#ecfeff', '#155e75', '#67e8f9'],
-].map(function (row) {
+].map(/** Compute named. */ function (row) {
   const body = '<rect width="640" height="480" fill="' + row[2] + '"/>' +
     '<path d="M40 360 C160 300 220 420 340 340 C460 260 500 300 620 240" fill="none" stroke="' + row[3] + '" stroke-width="18" stroke-linecap="round" opacity="0.85"/>' +
     '<g stroke="' + row[4] + '" stroke-width="3">' +
@@ -507,10 +514,12 @@ const GENERATED = {
   maps: MAPS,
 };
 
+/** Compute generated rows. */
 function generatedRows(category) {
   return GENERATED[category] || null;
 }
 
+/** Map photo. Returns an object containing id, name, credit, width, height. */
 function mapPhoto(p) {
   if (!p || !ID_RE.test(String(p.id))) return null;
   const author = p.author ? String(p.author) : 'Picsum';
@@ -523,6 +532,7 @@ function mapPhoto(p) {
   };
 }
 
+/** Compute photo page. Returns an array. Performs a network request and writes the HTTP response. */
 async function photoPage(page, limit) {
   const size = Math.min(60, Math.max(1, limit || 24));
   const key = page + ':' + size;
@@ -530,7 +540,7 @@ async function photoPage(page, limit) {
   if (hit && Date.now() - hit.at < 10 * 60 * 1000) return hit.rows;
   try {
     const ctrl = new AbortController();
-    const timer = setTimeout(function () { ctrl.abort(); }, 4000);
+    const timer = setTimeout(/** Defer ctrl.abort until this scheduled callback. */ function () { ctrl.abort(); }, 4000);
     const res = await fetch(
       'https://picsum.photos/v2/list?page=' + page + '&limit=' + size,
       { signal: ctrl.signal }
@@ -548,22 +558,26 @@ async function photoPage(page, limit) {
   }
 }
 
+/** Check whether openverse id. Returns the result of test. */
 function isOpenverseId(id) {
   return /^ov-[a-f0-9]{32}$/.test(String(id || ''));
 }
 
+/** Compute openverse uuid. */
 function openverseUuid(id) {
   const hex = String(id || '').replace(/^ov-/, '');
   if (!/^[a-f0-9]{32}$/.test(hex)) return '';
   return hex.slice(0, 8) + '-' + hex.slice(8, 12) + '-' + hex.slice(12, 16) + '-' + hex.slice(16, 20) + '-' + hex.slice(20);
 }
 
+/** Pack openverse id. */
 function packOpenverseId(uuid) {
   const hex = String(uuid || '').toLowerCase().replace(/-/g, '');
   if (!/^[a-f0-9]{32}$/.test(hex)) return '';
   return 'ov-' + hex;
 }
 
+/** Compute subject label. Returns the value selected by the condition. */
 function subjectLabel(title, query) {
   const text = String(title || '').replace(/\s+/g, ' ').trim();
   const label = text || String(query || '').trim();
@@ -571,13 +585,14 @@ function subjectLabel(title, query) {
   return shown.length > 64 ? shown.slice(0, 61).trim() + '…' : shown;
 }
 
+/** Compute blocked image host. */
 function blockedImageHost(hostname) {
   const host = String(hostname || '').toLowerCase().replace(/\.+$/, '');
   if (!host || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local')) return true;
   const parts = host.split('.');
-  if (parts.length === 4 && parts.every(function (part) { return /^\d{1,3}$/.test(part); })) {
+  if (parts.length === 4 && parts.every(/** Test the text against this pattern. */ function (part) { return /^\d{1,3}$/.test(part); })) {
     const n = parts.map(Number);
-    if (n.some(function (octet) { return octet > 255; })) return true;
+    if (n.some(/** Check octet against 255. */ function (octet) { return octet > 255; })) return true;
     if (n[0] === 0 || n[0] === 10 || n[0] === 127) return true;
     if (n[0] === 169 && n[1] === 254) return true;
     if (n[0] === 172 && n[1] >= 16 && n[1] <= 31) return true;
@@ -586,9 +601,13 @@ function blockedImageHost(hostname) {
   return false;
 }
 
-async function openverseGet(path) {
+/** Compute openverse get. Returns the result of res.json. Performs a network request and writes the HTTP response. */
+async function openverseGet(path, signal) {
   const ctrl = new AbortController();
-  const timer = setTimeout(function () { ctrl.abort(); }, 8000);
+  const cancel = () => ctrl.abort(signal.reason);
+  signal?.throwIfAborted();
+  signal?.addEventListener('abort', cancel, {once:true});
+  const timer = setTimeout(/** Defer ctrl.abort until this scheduled callback. */ function () { ctrl.abort(); }, 8000);
   try {
     const res = await fetch('https://api.openverse.org' + path, {
       signal: ctrl.signal,
@@ -596,33 +615,40 @@ async function openverseGet(path) {
     });
     if (!res.ok) {
       const err = new Error('Photo search failed');
-      err.status = 502;
+      err.status = 502;err.providerStatus=res.status;
       throw err;
     }
     return await res.json();
   } finally {
     clearTimeout(timer);
+    signal?.removeEventListener('abort',cancel);
   }
 }
 
 const openverseSearchCache = new Map();
+const openverseImagesById = new Map();
 
-async function openverseSearch(query, page, limit) {
+/** Compute openverse search. Returns packed. */
+async function openverseSearch(query, page, limit, signal) {
   const size = Math.min(20, Math.max(1, limit || 20));
   const key = query + '\0' + page + '\0' + size;
   const hit = openverseSearchCache.get(key);
   if (hit && Date.now() - hit.at < 10 * 60 * 1000) return hit.data;
   const data = await openverseGet(
-    '/v1/images/?q=' + encodeURIComponent(query) + '&page=' + page + '&page_size=' + size + '&license_type=commercial'
+    '/v1/images/?q=' + encodeURIComponent(query) + '&page=' + page + '&page_size=' + size + '&license_type=commercial', signal
   );
-  const photos = Array.isArray(data.results) ? data.results : [];
-  const rows = photos.map(function (photo) {
+  if (!Array.isArray(data?.results)) throw Object.assign(Error('Photo search returned an unreadable result list.'),{code:'PHOTO_RESULT_INVALID'});
+  const photos = data.results;
+  const rows = photos.map(/** Build a result with id, name, credit, meta, width, height. */ function (photo) {
     const id = packOpenverseId(photo && photo.id);
     if (!id) return null;
+    openverseImagesById.set(id,{original:typeof photo.url==='string'?photo.url:'',thumbnail:typeof photo.thumbnail==='string'?photo.thumbnail:'',at:Date.now()});
+    while(openverseImagesById.size>1000)openverseImagesById.delete(openverseImagesById.keys().next().value);
     return {
       id: id,
       name: subjectLabel(photo.title, query),
       credit: 'Openverse / ' + (photo.creator || 'Openverse'),
+      meta: { sourceUrl: photo.foreign_landing_url || '', creator: photo.creator || '', creatorUrl: photo.creator_url || '', license: photo.license || '', licenseVersion: photo.license_version || '', licenseUrl: photo.license_url || '', attribution: photo.attribution || '' },
       width: photo.width || 1200,
       height: photo.height || 800,
     };
@@ -634,25 +660,29 @@ async function openverseSearch(query, page, limit) {
   return packed;
 }
 
-async function openverseImageUrl(id) {
+/** Compute openverse image url. */
+async function openverseImageUrl(id,signal) {
   const uuid = openverseUuid(id);
   if (!uuid) {
     const err = new Error('Library file was not found');
     err.status = 404;
     throw err;
   }
-  const data = await openverseGet('/v1/images/' + uuid + '/');
+  const cached=openverseImagesById.get(id);
+  const data=cached && Date.now()-cached.at<10*60*1000 && cached.original?{url:cached.original}:await openverseGet('/v1/images/' + uuid + '/',signal);
   const original = data && data.url;
   let host = '';
   try { host = original ? new URL(original).hostname : ''; } catch (_) { host = ''; }
   if (original && new URL(original).protocol === 'https:' && !blockedImageHost(host)) return original;
-  return 'https://api.openverse.org/v1/images/' + uuid + '/thumb/';
+  return '';
 }
 
+/** Compute avatar slug. Returns the result of String.toLowerCase.replace.replace.slice. */
 function avatarSlug(term) {
   return String(term || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24);
 }
 
+/** Compute avatar rows. Returns rows. */
 function avatarRows(count, salt) {
   const n = Math.min(60, Math.max(1, count || 24));
   const rows = [];
@@ -675,6 +705,7 @@ function avatarRows(count, salt) {
   return rows;
 }
 
+/** Compute avatar search rows. Returns rows. */
 function avatarSearchRows(term) {
   const slug = avatarSlug(term);
   if (!slug || !ID_RE.test(slug)) return [];
@@ -693,6 +724,7 @@ function avatarSearchRows(term) {
   return rows;
 }
 
+/** Compute rows for. Returns the result of generatedRows. */
 async function rowsFor(category) {
   if (category === 'logos') return LOGOS;
   if (category === 'icons') return ICONS;
@@ -705,11 +737,55 @@ const VIDEO_BYTES = 12 * 1024 * 1024;
 const PIXABAY_CACHE_MS = 24 * 60 * 60 * 1000;
 const pixabayCache = new Map();
 const videoById = new Map();
+const pixabayPhotosById = new Map();
 
+async function pixabayPhotos(query, page, limit, signal, id) {
+  const key=pixabayKey();
+  if(!key)throw Object.assign(Error('Photo search is not configured.'),{status:503});
+  const url=new URL('https://pixabay.com/api/');url.searchParams.set('key',key);url.searchParams.set('safesearch','true');
+  if(id)url.searchParams.set('id',id);
+  else {url.searchParams.set('q',query);url.searchParams.set('page',String(page));url.searchParams.set('per_page',String(Math.max(3,Math.min(20,limit))));url.searchParams.set('image_type','photo');}
+  const cacheKey='photos:'+JSON.stringify([query,page,limit,id || '']);
+  const cached=pixabayCache.get(cacheKey);
+  let data=cached && Date.now()-cached.at<PIXABAY_CACHE_MS?cached.data:null;
+  if(!data) {
+    const controller=new AbortController(),abort=()=>controller.abort(signal.reason);
+    signal?.throwIfAborted();signal?.addEventListener('abort',abort,{once:true});
+    const timer=setTimeout(()=>controller.abort(),8000);
+    try {
+      const response=await fetch(url.href,{signal:controller.signal,headers:{Accept:'application/json'}});
+      if(!response.ok)throw Object.assign(Error('Photo search could not complete.'),{status:response.status===429?429:502,providerStatus:response.status});
+      data=await response.json();
+      if(!Array.isArray(data?.hits))throw Object.assign(Error('Photo search returned an unreadable result list.'),{code:'PHOTO_RESULT_INVALID'});
+      pixabayCache.set(cacheKey,{at:Date.now(),data});
+      if(pixabayCache.size>200)pixabayCache.clear();
+    } finally {clearTimeout(timer);signal?.removeEventListener('abort',abort);}
+  }
+  const rows=(Array.isArray(data.hits)?data.hits:[]).filter(hit=>/^\d{1,12}$/.test(String(hit.id))).slice(0,limit).map(hit=>{
+    const src=pixabayCdnUrl(hit.largeImageURL || hit.webformatURL);if(!src)return null;
+    const row={id:'pxp-'+hit.id,name:subjectLabel(hit.tags,query),width:hit.webformatWidth || hit.imageWidth || 1200,height:hit.webformatHeight || hit.imageHeight || 800,credit:'Pixabay / '+String(hit.user || 'Pixabay'),meta:{sourceUrl:pixabayPageUrl(hit.pageURL),creator:hit.user || '',license:'Pixabay Content License',licenseUrl:'https://pixabay.com/service/license-summary/'}};
+    pixabayPhotosById.set(row.id,{src,at:Date.now()});return row;
+  }).filter(Boolean);
+  while(pixabayPhotosById.size>1000)pixabayPhotosById.delete(pixabayPhotosById.keys().next().value);
+  return {rows,hasMore:page*Math.max(3,limit)<Math.min(Number(data.totalHits) || 0,500)};
+}
+
+async function pixabayPhotoUrl(id,signal) {
+  const cached=pixabayPhotosById.get(id);
+  if(cached && Date.now()-cached.at<PIXABAY_CACHE_MS)return cached.src;
+  pixabayPhotosById.delete(id);
+  await pixabayPhotos('',1,1,signal,id.slice(4));
+  const found=pixabayPhotosById.get(id);
+  if(!found)throw Object.assign(Error('Photo was not found.'),{status:404});
+  return found.src;
+}
+
+/** Compute pixabay key. Returns the result of String.trim. */
 function pixabayKey() {
   return String(process.env.PIXABAY_API_KEY || '').trim();
 }
 
+/** Compute pixabay cdn url. */
 function pixabayCdnUrl(url) {
   try {
     const parsed = new URL(String(url || ''));
@@ -721,6 +797,7 @@ function pixabayCdnUrl(url) {
   }
 }
 
+/** Compute pixabay page url. */
 function pixabayPageUrl(url) {
   try {
     const parsed = new URL(String(url || ''));
@@ -731,6 +808,7 @@ function pixabayPageUrl(url) {
   }
 }
 
+/** Compute pick rendition. */
 function pickRendition(videos) {
   const bag = videos || {};
   const order = ['small', 'tiny', 'medium'];
@@ -751,6 +829,7 @@ function pickRendition(videos) {
   return null;
 }
 
+/** Map pixabay video. Returns an object containing id, name, credit, width, height, kind. */
 function mapPixabayVideo(hit) {
   if (!hit) return null;
   const num = String(hit.id == null ? '' : hit.id);
@@ -775,6 +854,7 @@ function mapPixabayVideo(hit) {
   };
 }
 
+/** Compute remember video. */
 function rememberVideo(row) {
   videoById.set(row.id, {
     at: Date.now(),
@@ -783,6 +863,7 @@ function rememberVideo(row) {
   });
 }
 
+/** Compute video item from hit. Returns the result of publicItem. */
 function videoItemFromHit(hit) {
   const row = mapPixabayVideo(hit);
   if (!row) return null;
@@ -790,6 +871,7 @@ function videoItemFromHit(hit) {
   return publicItem('videos', row);
 }
 
+/** Compute pixabay search. Returns data. Performs a network request and writes the HTTP response. */
 async function pixabaySearch(params) {
   const key = pixabayKey();
   if (!key) {
@@ -811,7 +893,7 @@ async function pixabaySearch(params) {
   if (cached && Date.now() - cached.at < PIXABAY_CACHE_MS) return cached.data;
 
   const ctrl = new AbortController();
-  const timer = setTimeout(function () { ctrl.abort(); }, 8000);
+  const timer = setTimeout(/** Defer ctrl.abort until this scheduled callback. */ function () { ctrl.abort(); }, 8000);
   let res;
   try {
     res = await fetch(url.href, {
@@ -844,6 +926,7 @@ async function pixabaySearch(params) {
   return data;
 }
 
+/** Compute video urls. Returns the result of videoById.get. */
 async function videoUrls(id) {
   const cached = videoById.get(id);
   if (cached && Date.now() - cached.at < PIXABAY_CACHE_MS) return cached;
@@ -859,6 +942,7 @@ async function videoUrls(id) {
   return videoById.get(id);
 }
 
+/** Compute video page. Returns an object containing category, page, hasMore, items. */
 async function videoPage(query) {
   const page = Math.max(1, parseInt(query.page, 10) || 1);
   const limit = Math.min(60, Math.max(1, parseInt(query.limit, 10) || 24));
@@ -875,10 +959,11 @@ async function videoPage(query) {
     category: 'videos',
     page: pageNo,
     hasMore: pageNo * per < total,
-    items: rows.map(function (row) { return publicItem('videos', row); }),
+    items: rows.map(/** Compute public item. */ function (row) { return publicItem('videos', row); }),
   };
 }
 
+/** Compute public item. Returns item. */
 function publicItem(category, row) {
   const item = {
     id: row.id,
@@ -899,6 +984,7 @@ function publicItem(category, row) {
   return item;
 }
 
+/** Compute shuffle. Returns copy. */
 function shuffle(list) {
   const copy = list.slice();
   for (let i = copy.length - 1; i > 0; i--) {
@@ -910,6 +996,7 @@ function shuffle(list) {
   return copy;
 }
 
+/** Compute items. Returns an object containing category, page, hasMore, items. */
 async function items(query) {
   const q = query || {};
   const category = String(q.category || 'photos');
@@ -928,12 +1015,22 @@ async function items(query) {
 
   if (category === 'photos') {
     if (term) {
-      const found = await openverseSearch(term, page, limit);
+      let found;
+      const sources=[];
+      if(q.provider==='pixabay' && pixabayKey()) {
+        try {found=await pixabayPhotos(term,page,limit,q.signal);sources.push({provider:'Pixabay',state:found.rows.length?'ok':'empty'});}
+        catch(error){q.signal?.throwIfAborted();sources.push(photoDiagnostics.failure('Pixabay',error));}
+      } else sources.push({provider:'Pixabay',state:pixabayKey()?'not-selected':'not-configured'});
+      if(!found || !found.rows.length) {
+        try {found=await openverseSearch(term,page,limit,q.signal);sources.push({provider:'Openverse',state:found.rows.length?'ok':'empty'});}
+        catch(error){q.signal?.throwIfAborted();sources.push(photoDiagnostics.failure('Openverse',error));throw photoDiagnostics.aggregate(sources);}
+      }
       return {
         category: category,
         page: page,
         hasMore: found.hasMore,
-        items: found.rows.map(function (row) { return publicItem(category, row); }),
+        ...(q.diagnostics?{photoSources:sources}:{}),
+        items: found.rows.map(/** Compute public item. */ function (row) { return publicItem(category, row); }),
       };
     }
     const photoPageNo = q.shuffle ? (1 + Math.floor(Math.random() * PHOTO_SHUFFLE_PAGES)) : page;
@@ -942,7 +1039,7 @@ async function items(query) {
       category: category,
       page: photoPageNo,
       hasMore: photos.length >= limit,
-      items: photos.map(function (row) { return publicItem(category, row); }),
+      items: photos.map(/** Compute public item. */ function (row) { return publicItem(category, row); }),
     };
   }
 
@@ -952,7 +1049,7 @@ async function items(query) {
       category: category,
       page: page,
       hasMore: !term,
-      items: faces.map(function (row) { return publicItem(category, row); }),
+      items: faces.map(/** Compute public item. */ function (row) { return publicItem(category, row); }),
     };
   }
 
@@ -963,7 +1060,7 @@ async function items(query) {
     throw err;
   }
   if (term) {
-    rows = rows.filter(function (row) {
+    rows = rows.filter(/** Check string.to lower case.index of against 0 or check string.index of against 0. */ function (row) {
       return String(row.name || '').toLowerCase().indexOf(term) >= 0 || String(row.id).indexOf(term) >= 0;
     });
   }
@@ -973,13 +1070,15 @@ async function items(query) {
     category: category,
     page: page,
     hasMore: start + limit < rows.length,
-    items: rows.slice(start, start + limit).map(function (row) { return publicItem(category, row); }),
+    items: rows.slice(start, start + limit).map(/** Compute public item. */ function (row) { return publicItem(category, row); }),
   };
 }
 
+/** Compute remote url. */
 function remoteUrl(category, id) {
   const safe = assertId(id);
   if (category === 'photos') {
+    if(/^pxp-\d{1,12}$/.test(safe))return null;
     if (isOpenverseId(safe)) return null;
     return 'https://picsum.photos/id/' + safe + '/1200/800';
   }
@@ -998,14 +1097,16 @@ function remoteUrl(category, id) {
   return null;
 }
 
+/** Compute generated svg. Returns the value selected by the condition. */
 function generatedSvg(category, id) {
   const rows = generatedRows(category);
   if (!rows) return null;
   const safe = assertId(id);
-  const row = rows.find(function (item) { return item.id === safe; });
+  const row = rows.find(/** Match item.id to safe. */ function (item) { return item.id === safe; });
   return row ? row.svg : null;
 }
 
+/** Check whether private address. */
 function isPrivateAddress(address) {
   const host = String(address || '').toLowerCase().replace(/^\[|\]$/g, '');
   if (!host || blockedImageHost(host)) return true;
@@ -1017,6 +1118,7 @@ function isPrivateAddress(address) {
   return false;
 }
 
+/** Check public host. */
 async function assertPublicHost(hostname) {
   const host = String(hostname || '').toLowerCase().replace(/\.+$/, '');
   if (!host || isPrivateAddress(host)) {
@@ -1033,52 +1135,14 @@ async function assertPublicHost(hostname) {
     err.status = 502;
     throw err;
   }
-  if (!records.length || records.some(function (row) { return isPrivateAddress(row.address); })) {
+  if (!records.length || records.some(/** Check whether private address. */ function (row) { return isPrivateAddress(row.address); })) {
     const err = new Error('Library host is not allowed');
     err.status = 502;
     throw err;
   }
 }
 
-async function fetchPublicImage(url) {
-  let current = url;
-  for (let hop = 0; hop < 4; hop++) {
-    const parsed = new URL(current);
-    if (parsed.protocol !== 'https:' || parsed.username || parsed.password) {
-      const err = new Error('Library host is not allowed');
-      err.status = 502;
-      throw err;
-    }
-    await assertPublicHost(parsed.hostname);
-    const ctrl = new AbortController();
-    const timer = setTimeout(function () { ctrl.abort(); }, 8000);
-    let res;
-    try {
-      res = await fetch(current, {
-        redirect: 'manual',
-        signal: ctrl.signal,
-        headers: { 'User-Agent': 'MoreLibrary/1.0', Accept: 'image/*,*/*' },
-      });
-    } finally {
-      clearTimeout(timer);
-    }
-    if (res.status >= 300 && res.status < 400) {
-      const loc = res.headers.get('location');
-      if (!loc) {
-        const err = new Error('Library file could not be fetched');
-        err.status = 502;
-        throw err;
-      }
-      current = new URL(loc, current).href;
-      continue;
-    }
-    return res;
-  }
-  const err = new Error('Library file could not be fetched');
-  err.status = 502;
-  throw err;
-}
-
+/** Fetch allowed. Returns res. Performs a network request. */
 async function fetchAllowed(url, timeoutMs) {
   let current = url;
   for (let hop = 0; hop < 4; hop++) {
@@ -1089,7 +1153,7 @@ async function fetchAllowed(url, timeoutMs) {
       throw err;
     }
     const ctrl = new AbortController();
-    const timer = setTimeout(function () { ctrl.abort(); }, timeoutMs || 8000);
+    const timer = setTimeout(/** Defer ctrl.abort until this scheduled callback. */ function () { ctrl.abort(); }, timeoutMs || 8000);
     let res;
     try {
       res = await fetch(current, {
@@ -1117,6 +1181,7 @@ async function fetchAllowed(url, timeoutMs) {
   throw err;
 }
 
+/** Load video. Returns an object containing mime, body. */
 async function loadVideo(id, opts) {
   if (!/^pb-\d{1,12}$/.test(id)) {
     const err = new Error('Unknown library item');
@@ -1167,6 +1232,7 @@ async function loadVideo(id, opts) {
   return { mime: 'video/mp4', body: buf };
 }
 
+/** Load category and id and opts. Returns an object containing mime, body. */
 async function load(category, id, opts) {
   if (!categoryById(category)) {
     const err = new Error('Unknown library shelf');
@@ -1179,45 +1245,28 @@ async function load(category, id, opts) {
 
   const safeId = assertId(id);
   const searched = category === 'photos' && isOpenverseId(safeId);
-  const url = searched ? await openverseImageUrl(safeId) : remoteUrl(category, id);
+  if(searched) {
+    const cached=openverseImagesById.get(safeId),thumbnail=cached && Date.now()-cached.at<10*60*1000 && cached.thumbnail || 'https://api.openverse.org/v1/images/'+openverseUuid(safeId)+'/thumb/';
+    return imageDownload.download([
+      {source:'Openverse thumbnail',url:thumbnail},
+      {source:'Original photo',url:signal=>openverseImageUrl(safeId,signal)},
+    ],{validateHost:assertPublicHost,signal:opts?.signal});
+  }
+  if(category==='photos' && /^pxp-\d{1,12}$/.test(safeId))return imageDownload.download([{source:'Pixabay image',url:signal=>pixabayPhotoUrl(safeId,signal)}],{signal:opts?.signal,validateHost:async host=>{
+    if(!ALLOWED_HOSTS.has(host))throw Object.assign(Error('Image host is not allowed'),{status:400});await assertPublicHost(host);
+  }});
+  const url = remoteUrl(category,id);
   if (!url) {
     const err = new Error('Unknown library item');
     err.status = 404;
     throw err;
   }
   const start = new URL(url);
-  if (searched) {
-    if (start.protocol !== 'https:' || isPrivateAddress(start.hostname)) {
-      const err = new Error('Library host is not allowed');
-      err.status = 400;
-      throw err;
-    }
-  } else if (!ALLOWED_HOSTS.has(start.hostname)) {
-    const err = new Error('Library host is not allowed');
-    err.status = 400;
-    throw err;
-  }
+  if (!ALLOWED_HOSTS.has(start.hostname))throw Object.assign(Error('Library host is not allowed'),{status:400});
 
   let res;
-  try {
-    res = searched ? await fetchPublicImage(url) : await fetchAllowed(url);
-  } catch (err) {
-    if (searched) {
-      try {
-        res = await fetchAllowed('https://api.openverse.org/v1/images/' + openverseUuid(safeId) + '/thumb/');
-      } catch (thumbErr) {
-        if (thumbErr.status) throw thumbErr;
-        const wrapped = new Error('Library file could not be fetched');
-        wrapped.status = 502;
-        throw wrapped;
-      }
-    } else if (err.status) throw err;
-    else {
-      const wrapped = new Error('Library file could not be fetched');
-      wrapped.status = 502;
-      throw wrapped;
-    }
-  }
+  try {res=await fetchAllowed(url);}
+  catch(error){if(error.status)throw error;throw Object.assign(Error('Library file could not be fetched'),{status:502});}
   if (!res.ok) {
     const err = new Error('Library file was not found');
     err.status = res.status === 404 ? 404 : 502;

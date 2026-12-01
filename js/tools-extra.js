@@ -16,7 +16,7 @@
  * small additions (see comments at bottom).
  */
 
-var ToolsExtra = (() => {
+var ToolsExtra = (/** Initialize the tools extra module in its private scope. */ () => {
 
   // ─────────────────────────────────────────────────────────────────
   // § 1  SVG rendering helpers (used by canvas renderElement patches)
@@ -135,7 +135,7 @@ var ToolsExtra = (() => {
     if (arrowEnd || arrowStart) {
       const defs = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
 
-      const makeMarker = (id, orient) => {
+      const makeMarker = /** Create marker. Returns marker. */ (id, orient) => {
         const marker = document.createElementNS('http://www.w3.org/2000/svg', 'marker');
         marker.setAttribute('id', id);
         marker.setAttribute('markerWidth',  '8');
@@ -216,7 +216,7 @@ var ToolsExtra = (() => {
     const dom = inner.closest('.canvas-element');
     if (dom && !dom._sliceNoeditBound) {
       dom._sliceNoeditBound = true;
-      dom.addEventListener('dblclick', e => {
+      dom.addEventListener('dblclick', /** Handle dblclick for dom; run e.stopImmediatePropagation and e.preventDefault. */ e => {
         e.stopImmediatePropagation();
         e.preventDefault();
       }, true); // capture phase — fires before canvas.js handler
@@ -280,27 +280,27 @@ var ToolsExtra = (() => {
     `;
 
     // Wire events
-    const update = (patch) => {
+    const update = /** Update patch. */ (patch) => {
       if (typeof State !== 'undefined') State.updateElement(el.id, patch);
     };
 
-    container.querySelector('#line-color-hex').addEventListener('change', e => {
+    container.querySelector('#line-color-hex').addEventListener('change', /** Handle change for container.querySelector; run update and container.querySelector. */ e => {
       update({ fill: e.target.value });
       container.querySelector('#line-color-swatch').style.background = e.target.value;
     });
-    container.querySelector('#line-color-swatch').addEventListener('click', () => {
+    container.querySelector('#line-color-swatch').addEventListener('click', /** Handle click for container.querySelector; run container.querySelector.focus and container.querySelector. */ () => {
       container.querySelector('#line-color-hex').focus();
       container.querySelector('#line-color-hex').select();
     });
-    container.querySelector('#line-stroke-width').addEventListener('change', e =>
+    container.querySelector('#line-stroke-width').addEventListener('change', /** Handle change for container.querySelector; run update. */ e =>
       update({ strokeWidth: +e.target.value, borderWidth: +e.target.value }));
-    container.querySelector('#line-cap').addEventListener('change', e =>
+    container.querySelector('#line-cap').addEventListener('change', /** Handle change for container.querySelector; run update. */ e =>
       update({ lineCap: e.target.value }));
-    container.querySelector('#line-dash').addEventListener('change', e =>
+    container.querySelector('#line-dash').addEventListener('change', /** Handle change for container.querySelector; run update. */ e =>
       update({ strokeDash: e.target.value.trim() || null }));
-    container.querySelector('#line-arrow-start').addEventListener('change', e =>
+    container.querySelector('#line-arrow-start').addEventListener('change', /** Handle change for container.querySelector; run update. */ e =>
       update({ arrowStart: e.target.checked }));
-    container.querySelector('#line-arrow-end').addEventListener('change', e =>
+    container.querySelector('#line-arrow-end').addEventListener('change', /** Handle change for container.querySelector; run update. */ e =>
       update({ arrowEnd: e.target.checked }));
   }
 
@@ -361,35 +361,35 @@ var ToolsExtra = (() => {
       </div>
     `;
 
-    const update = (patch) => {
+    const update = /** Update patch. */ (patch) => {
       if (typeof State !== 'undefined') State.updateElement(el.id, patch);
     };
     const sidesRow  = container.querySelector('#poly-sides-row');
     const starPtsRow = container.querySelector('#star-points-row');
     const innerRRow  = container.querySelector('#inner-radius-row');
 
-    container.querySelector('#poly-type').addEventListener('change', e => {
+    container.querySelector('#poly-type').addEventListener('change', /** Handle change for container.querySelector; run update. */ e => {
       const isStar = e.target.value === 'star';
       sidesRow.style.display  = isStar ? 'none' : '';
       starPtsRow.style.display = isStar ? '' : 'none';
       innerRRow.style.display  = isStar ? '' : 'none';
       update({ polygonType: e.target.value });
     });
-    container.querySelector('#poly-sides').addEventListener('change', e =>
+    container.querySelector('#poly-sides').addEventListener('change', /** Handle change for container.querySelector; run update. */ e =>
       update({ sides: +e.target.value }));
-    container.querySelector('#star-points').addEventListener('change', e =>
+    container.querySelector('#star-points').addEventListener('change', /** Handle change for container.querySelector; run update. */ e =>
       update({ starPoints: +e.target.value }));
-    container.querySelector('#inner-radius').addEventListener('change', e =>
+    container.querySelector('#inner-radius').addEventListener('change', /** Handle change for container.querySelector; run update. */ e =>
       update({ innerRadius: +e.target.value }));
-    container.querySelector('#poly-fill-hex').addEventListener('change', e => {
+    container.querySelector('#poly-fill-hex').addEventListener('change', /** Handle change for container.querySelector; run update and container.querySelector. */ e => {
       update({ fill: e.target.value });
       container.querySelector('#poly-fill-swatch').style.background = e.target.value;
     });
-    container.querySelector('#poly-stroke-hex').addEventListener('change', e => {
+    container.querySelector('#poly-stroke-hex').addEventListener('change', /** Handle change for container.querySelector; run update and container.querySelector. */ e => {
       update({ borderColor: e.target.value });
       container.querySelector('#poly-stroke-swatch').style.background = e.target.value;
     });
-    container.querySelector('#poly-stroke-w').addEventListener('change', e =>
+    container.querySelector('#poly-stroke-w').addEventListener('change', /** Handle change for container.querySelector; run update. */ e =>
       update({ borderWidth: +e.target.value }));
   }
 
@@ -440,15 +440,15 @@ var ToolsExtra = (() => {
       </div>
     `;
 
-    const update = (patch) => {
+    const update = /** Update patch. */ (patch) => {
       if (typeof State !== 'undefined') State.updateElement(el.id, patch);
     };
-    container.querySelector('#slice-scale').addEventListener('change', e =>
+    container.querySelector('#slice-scale').addEventListener('change', /** Handle change for container.querySelector; run update. */ e =>
       update({ sliceScale: +e.target.value }));
-    container.querySelector('#slice-format').addEventListener('change', e =>
+    container.querySelector('#slice-format').addEventListener('change', /** Handle change for container.querySelector; run update. */ e =>
       update({ sliceFormat: e.target.value }));
 
-    container.querySelector('#slice-export-btn').addEventListener('click', () =>
+    container.querySelector('#slice-export-btn').addEventListener('click', /** Handle click for container.querySelector; run exportSlice. */ () =>
       exportSlice(el));
   }
 
@@ -456,6 +456,7 @@ var ToolsExtra = (() => {
   // § 3  Slice export (rasterise to canvas, trigger download)
   // ─────────────────────────────────────────────────────────────────
 
+  /** Export slice. */
   function exportSlice(el) {
     const scale  = el.sliceScale  || 1;
     const format = el.sliceFormat || 'png';
@@ -481,6 +482,7 @@ var ToolsExtra = (() => {
     const cropW = Math.round(el.width  * zf);
     const cropH = Math.round(el.height * zf);
 
+    /** Restore the supplied value. */
     function restore() {
       if (sliceDom) {
         sliceDom.style.visibility = '';
@@ -488,6 +490,7 @@ var ToolsExtra = (() => {
       }
     }
 
+    /** Compute finish. */
     function finish(dataUrl) {
       restore();
       const a  = document.createElement('a');
@@ -500,6 +503,7 @@ var ToolsExtra = (() => {
     }
 
     // ── Load html2canvas from CDN (cached after first load) ──────────
+    /** Compute do capture. */
     async function doCapture() {
       const surface = document.getElementById('canvas-surface');
       if (!surface) { restore(); (typeof UI !== 'undefined' && UI.showToast ? UI.showToast('Cannot find canvas surface') : await MoreDialog.alert('Cannot find canvas surface')); return; }
@@ -514,7 +518,7 @@ var ToolsExtra = (() => {
         allowTaint:  false,
         logging:     false,
         // Ignore the slice overlay and selection UI
-        ignoreElements: node => {
+        ignoreElements: /** Compute ignore elements. */ node => {
           // Skip the slice element and all its children
           if (node.dataset && node.dataset.elementId === el.id) return true;
           if (node.closest && node.closest(`[data-element-id="${el.id}"]`)) return true;
@@ -529,9 +533,9 @@ var ToolsExtra = (() => {
           if (node.id === 'marquee-rect') return true;
           return false;
         },
-      }).then(canvas => {
+      }).then(/** Continue the do capture workflow after completion. */ canvas => {
         finish(canvas.toDataURL(mime, 0.92));
-      }).catch(async err => {
+      }).catch(/** Handle a rejected do capture operation; run restore and UI.showToast. */ async err => {
         restore();
         console.error('[Slice] html2canvas failed:', err);
         (typeof UI !== 'undefined' && UI.showToast ? UI.showToast('Slice export failed — see console') : await MoreDialog.alert('Slice export failed'));
@@ -544,7 +548,7 @@ var ToolsExtra = (() => {
       const s   = document.createElement('script');
       s.src     = 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';
       s.onload  = doCapture;
-      s.onerror = async () => { restore(); (typeof UI !== 'undefined' && UI.showToast ? UI.showToast('Could not load html2canvas') : await MoreDialog.alert('Could not load html2canvas')); };
+      s.onerror = /** Compute s.onerror. */ async () => { restore(); (typeof UI !== 'undefined' && UI.showToast ? UI.showToast('Could not load html2canvas') : await MoreDialog.alert('Could not load html2canvas')); };
       document.head.appendChild(s);
     }
   }
@@ -620,9 +624,11 @@ var ToolsExtra = (() => {
   // We patch by observing newly-added .el-inner nodes and rendering into them
   // when their parent .canvas-element has a data-type we own.
 
+  /** Compute patch render. */
   function _patchRender() {
     const OWNED = new Set(['line', 'arrow', 'polygon', 'star', 'slice']);
 
+    /** Render owned. */
     function renderOwned(domEl) {
       const type = domEl.dataset && domEl.dataset.type;
       if (!OWNED.has(type)) return;
@@ -639,7 +645,7 @@ var ToolsExtra = (() => {
     }
 
     // MutationObserver watches for new/mutated canvas elements
-    const observer = new MutationObserver(mutations => {
+    const observer = new MutationObserver(/** Complete MutationObserver; run node.classList.contains and renderOwned. */ mutations => {
       for (const m of mutations) {
         for (const node of m.addedNodes) {
           if (!(node instanceof Element)) continue;
@@ -655,12 +661,13 @@ var ToolsExtra = (() => {
 
     // Also re-render on State element changes
     if (typeof State !== 'undefined') {
-      State.on('elements', () => {
+      State.on('elements', /** Handle elements for State; run document.querySelectorAll. */ () => {
         document.querySelectorAll('.canvas-element').forEach(renderOwned);
       });
     }
 
     // Start observing once the canvas surface exists
+    /** Start observing. */
     function startObserving() {
       const surface = document.getElementById('canvas-surface');
       if (surface) {
@@ -678,6 +685,7 @@ var ToolsExtra = (() => {
   // § 6  Patch canvas.js finishDraw and keyboard shortcuts
   // ─────────────────────────────────────────────────────────────────
 
+  /** Compute patch finish draw. */
   function _patchFinishDraw() {
     // We intercept by listening to State.on('elements') after a draw completes.
     // The cleaner approach: wrap the existing finishDraw via the tool flow.
@@ -693,7 +701,7 @@ var ToolsExtra = (() => {
     if (typeof State === 'undefined') return;
     const origAdd = State.addElement.bind(State);
 
-    State.addElement = function(opts) {
+    State.addElement = /** Compute state.add element. Returns the result of origAdd. */ function(opts) {
       const type = opts.type;
       if (DEFAULTS[type]) {
         opts = Object.assign({}, DEFAULTS[type], opts);
@@ -706,14 +714,15 @@ var ToolsExtra = (() => {
     };
   }
 
+  /** Compute patch keyboard shortcuts. */
   function _patchKeyboardShortcuts() {
-    document.addEventListener('keydown', function(e) {
+    document.addEventListener('keydown', /** Handle keydown for document; run e.preventDefault and setTool. */ function(e) {
       // Don't fire during text edit
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' ||
           e.target.isContentEditable)) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
 
-      const setTool = (t) => {
+      const setTool = /** Set tool. */ (t) => {
         if (typeof Panel !== 'undefined' && Panel.setTool) Panel.setTool(t);
         else if (typeof State !== 'undefined') State.set('tool', t);
       };
@@ -734,11 +743,13 @@ var ToolsExtra = (() => {
   // § 7  Patch panel.js to show our sections
   // ─────────────────────────────────────────────────────────────────
 
+  /** Compute patch panel. */
   function _patchPanel() {
     if (typeof State === 'undefined') return;
 
     const OWNED = new Set(['line', 'arrow', 'polygon', 'star', 'slice']);
 
+    /** Refresh extra panel. */
     function _refreshExtraPanel() {
       const container = document.getElementById('panel-extra-tools');
       if (!container) return;
@@ -757,17 +768,18 @@ var ToolsExtra = (() => {
     }
 
     // Fire on selection change AND element property change (so panel values stay in sync)
-    State.on('selectedElementId', () => setTimeout(_refreshExtraPanel, 0));
-    State.on('elements',          () => setTimeout(_refreshExtraPanel, 0));
+    State.on('selectedElementId', /** Handle selectedElementId for State; run setTimeout. */ () => setTimeout(_refreshExtraPanel, 0));
+    State.on('elements',          /** Handle elements for State; run setTimeout. */ () => setTimeout(_refreshExtraPanel, 0));
   }
 
   // ─────────────────────────────────────────────────────────────────
   // § 8  Register tools in the toolbar dropdown (like pen dropdown)
   // ─────────────────────────────────────────────────────────────────
 
+  /** Compute inject toolbar buttons. */
   function _injectToolbarButtons() {
     // Wait for DOM
-    const tryInject = () => {
+    const tryInject = /** Compute try inject. */ () => {
       // Insert after the pen group separator
       const sep = document.querySelector('.tb-sep[data-sep="after-draw"]');
       if (!sep) { setTimeout(tryInject, 200); return; }
@@ -783,7 +795,7 @@ var ToolsExtra = (() => {
         { id: 'tool-slice',   tool: 'slice',   title: 'Slice (S)',       icon: 'scissors'     },
       ];
 
-      buttons.reverse().forEach(({ id, tool, title, icon }) => {
+      buttons.reverse().forEach(/** Update btn.className, btn.id, btn.dataset.tool from buttons.reverse. */ ({ id, tool, title, icon }) => {
         const btn = document.createElement('button');
         btn.className   = 'tb-btn tb-icon-btn';
         btn.id          = id;
@@ -796,9 +808,9 @@ var ToolsExtra = (() => {
       });
 
       // Wire click → setTool (panel.js listens to [data-tool] clicks in its init)
-      buttons.forEach(({ tool }) => {
+      buttons.forEach(/** Apply document.getElementById and btn.addEventListener to this entry. */ ({ tool }) => {
         const btn = document.getElementById('tool-' + tool);
-        if (btn) btn.addEventListener('click', () => {
+        if (btn) btn.addEventListener('click', /** Handle click for btn; run Panel.setTool. */ () => {
           if (typeof Panel !== 'undefined' && Panel.setTool) Panel.setTool(tool);
           else if (typeof State !== 'undefined') State.set('tool', tool);
         });
@@ -821,6 +833,7 @@ var ToolsExtra = (() => {
   // § 9  Init
   // ─────────────────────────────────────────────────────────────────
 
+  /** Initialize the supplied value. */
   function init() {
     // Inject slice CSS — transparent by default, visible border on selection
     if (!document.getElementById('tools-extra-styles')) {

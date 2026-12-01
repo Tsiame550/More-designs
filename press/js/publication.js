@@ -1,9 +1,10 @@
 /* publication.js — Publication hub (edition archive) */
-(function () {
+(/** Initialize the publication module in its private scope. */ function () {
   'use strict';
 
   const C = window.PressCore;
 
+  /** Resolve slug. Returns the value selected by the condition. */
   function resolveSlug() {
     const fromMeta = C.metaContent('press-slug');
     if (fromMeta) return fromMeta;
@@ -11,6 +12,7 @@
     return m ? decodeURIComponent(m[1]) : '';
   }
 
+  /** Compute boot. */
   async function boot() {
     const slug = resolveSlug();
     const titleEl = document.getElementById('pubTitle');
@@ -26,7 +28,7 @@
     }
 
     const title = C.slugToTitle(slug);
-    document.title = title + ' — more Press';
+    document.title = 'More Press ' + title;
     if (titleEl) titleEl.textContent = title;
     if (subEl) subEl.textContent = slug;
 
@@ -45,7 +47,7 @@
       }
 
       if (listEl) {
-        listEl.innerHTML = editions.map(function (e) {
+        listEl.innerHTML = editions.map(/** Complete editions.map; run C.editionReadUrl and C.slugToTitle. */ function (e) {
           const readUrl = C.editionReadUrl(e.publication_slug, e.edition_slug);
           const label = e.title || C.slugToTitle(e.edition_slug);
           const tier = e.access_tier && e.access_tier !== 'public' ? e.access_tier : 'free';

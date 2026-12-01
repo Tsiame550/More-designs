@@ -1,9 +1,10 @@
 /**
  * writer/versions.js — Cloud version history helpers for Writer envelopes.
  */
-const WriterVersions = (() => {
+const WriterVersions = (/** Initialize the versions module in its private scope. */ () => {
   'use strict';
 
+  /** Resolve the API base URL used by this module’s requests. */
   function apiBase() {
     if (typeof location !== 'undefined' && (location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
       return location.origin;
@@ -11,10 +12,12 @@ const WriterVersions = (() => {
     return (typeof location !== 'undefined' ? location.origin : '') || '';
   }
 
+  /** Compute token. */
   function token() {
     try { return localStorage.getItem('more_api_token') || ''; } catch (_) { return ''; }
   }
 
+  /** Compute req. Returns data. Performs a network request. */
   async function req(method, path, body) {
     const headers = { Authorization: 'Bearer ' + token() };
     const opts = { method: method, headers: headers };
@@ -23,7 +26,7 @@ const WriterVersions = (() => {
       opts.body = JSON.stringify(body);
     }
     const r = await fetch(apiBase() + path, opts);
-    const data = await r.json().catch(function () { return {}; });
+    const data = await r.json().catch(/** Handle a rejected req operation. */ function () { return {}; });
     if (!r.ok) {
       const err = new Error(data.error || data.message || ('HTTP ' + r.status));
       err.status = r.status;
@@ -33,28 +36,34 @@ const WriterVersions = (() => {
     return data;
   }
 
+  /** Compute list. Returns the result of req.then. */
   function list(fileId) {
-    return req('GET', '/files/' + encodeURIComponent(fileId) + '/versions').then(function (d) {
+    return req('GET', '/files/' + encodeURIComponent(fileId) + '/versions').then(/** Select d.versions or reuse d or build a result tuple. */ function (d) {
       return d.versions || d || [];
     });
   }
 
+  /** Save file id and label. Returns the result of req. */
   function save(fileId, label) {
     return req('POST', '/files/' + encodeURIComponent(fileId) + '/versions', { label: label || 'Named version' });
   }
 
+  /** Read file id and version id. Returns the result of req. */
   function get(fileId, versionId) {
     return req('GET', '/files/' + encodeURIComponent(fileId) + '/versions/' + encodeURIComponent(versionId));
   }
 
+  /** Restore file id and version id. Returns the result of req. */
   function restore(fileId, versionId) {
     return req('POST', '/files/' + encodeURIComponent(fileId) + '/versions/' + encodeURIComponent(versionId) + '/restore');
   }
 
+  /** Remove file id and version id. Returns the result of req. */
   function remove(fileId, versionId) {
     return req('DELETE', '/files/' + encodeURIComponent(fileId) + '/versions/' + encodeURIComponent(versionId));
   }
 
+  /** Format when. Returns the result of String. */
   function formatWhen(iso) {
     if (!iso) return '';
     try {
@@ -66,12 +75,11 @@ const WriterVersions = (() => {
     }
   }
 
+  /** Compute plain lines. Returns lines. */
   function plainLines(doc) {
-    if (typeof WriterIntel !== 'undefined' && WriterIntel.plainText) {
-      return String(WriterIntel.plainText(doc) || '').split(/\r?\n/);
-    }
+
     const lines = [];
-    ((doc && doc.content) || []).forEach(function (b) {
+    ((doc && doc.content) || []).forEach(/** Apply String to this entry. */ function (b) {
       if (!b) return;
       if (b.type === 'paragraph' || b.type === 'heading' || b.type === 'listItem') {
         lines.push(String(b.text || ''));
@@ -117,8 +125,9 @@ const WriterVersions = (() => {
     return out;
   }
 
+  /** Compute diff html. Returns the result of map.join. */
   function diffHtml(rows) {
-    return (rows || []).map(function (r) {
+    return (rows || []).map(/** Complete map; run String. */ function (r) {
       const t = String(r.text || '')
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
@@ -141,6 +150,7 @@ const WriterVersions = (() => {
     return named;
   }
 
+  /** Restore onto. Returns next. */
   function restoreOnto(live, named) {
     if (!live || !named) return live;
     const keepSetup = live.pageSetup ? JSON.parse(JSON.stringify(live.pageSetup)) : null;

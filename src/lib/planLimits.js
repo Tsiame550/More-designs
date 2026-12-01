@@ -20,7 +20,7 @@ const PLAN_META = {
     label: 'Pro',
     files: null,
     default_quota_bytes: 5 * 1024 * 1024 * 1024,
-    features: ['Unlimited projects', 'React export', 'AI assistant', 'Version history'],
+    features: ['Unlimited projects', 'React export', 'Version history'],
   },
   team: {
     label: 'Team',
@@ -30,18 +30,21 @@ const PLAN_META = {
   },
 };
 
-/** Tool workspaces (Megstudio, Photolab, etc.) have their own file cap on free tier. */
-const TOOL_KINDS = ['megstudio', 'photolab', 'flowmap', 'codebridge', 'writer', 'formbuilder'];
+/** Tool workspaces (Studio, Photolab, etc.) have their own file cap on free tier. */
+const TOOL_KINDS = ['studio', 'photolab', 'flowmap', 'codebridge', 'writer', 'formbuilder'];
 
+/** Check whether tool kind. Returns whether the condition matches. */
 function isToolKind(kind) {
   return TOOL_KINDS.includes(kind);
 }
 
+/** Compute file limit for plan. Returns files from meta. */
 function fileLimitForPlan(plan) {
   const meta = PLAN_META[normalizePlan(plan)];
   return meta.files;
 }
 
+/** Compute count owned files for limit. Accesses database state. */
 async function countOwnedFilesForLimit(userId, kind) {
   const fileKind = isToolKind(kind) ? kind : 'design';
   if (isToolKind(fileKind)) {
@@ -76,7 +79,7 @@ async function assertCanCreateFile(userId, plan, kind = 'design') {
   if (count < limit) return { ok: true };
 
   const scopeLabel = isToolKind(fileKind)
-    ? (fileKind === 'megstudio' ? 'magazine' : fileKind === 'writer' ? 'Writer document' : fileKind === 'formbuilder' ? 'form' : fileKind) + (limit === 1 ? '' : 's')
+    ? (fileKind === 'studio' ? 'Studio design' : fileKind === 'writer' ? 'Writer document' : fileKind === 'formbuilder' ? 'form' : fileKind) + (limit === 1 ? '' : 's')
     : 'design project' + (limit === 1 ? '' : 's');
 
   return {
@@ -88,6 +91,7 @@ async function assertCanCreateFile(userId, plan, kind = 'design') {
   };
 }
 
+/** Read billing summary. Returns an object containing plan, plan_label, features, feature_flags, usage, stripe_enabled. Accesses database state. */
 async function getBillingSummary(userId, plan) {
   const tier = isBillingDisabled() ? bypassPlan() : normalizePlan(plan);
   const meta = PLAN_META[tier];

@@ -10,21 +10,25 @@ const { encrypt, decrypt } = require('./secretBox');
 const { runProviderDeploy } = require('./deployProviders');
 const { assertDeployAllowed } = require('./deployLimits');
 
+/** Read the current time for deploy engine. Returns the transformed text. */
 function now() {
   return new Date().toISOString().replace('T', ' ').replace('Z', '');
 }
 
+/** Compute mask token. */
 function maskToken(token) {
   if (!token || token.length < 8) return '••••';
   return token.slice(0, 4) + '••••' + token.slice(-4);
 }
 
+/** Compute mask meta. Returns m. */
 function maskMeta(provider, meta) {
   const m = { ...meta };
   if (provider === 'ftp' && m.password) m.password = '••••••••';
   return m;
 }
 
+/** Save history. Accesses database state. */
 async function saveHistory(userId, row) {
   await db.run(
     `INSERT INTO deploy_history (id, user_id, provider, status, url, message, format, error_detail, created_at)
@@ -36,6 +40,7 @@ async function saveHistory(userId, row) {
   );
 }
 
+/** Read credential. Returns an object containing token, meta. Accesses database state. */
 async function getCredential(userId, provider) {
   const row = await db.get(
     `SELECT secret, meta FROM deploy_credentials WHERE user_id = ? AND provider = ?`,
@@ -48,7 +53,9 @@ async function getCredential(userId, provider) {
   };
 }
 
-async function executeDeploy(userId, provider, zipPath, format = 'html', { skipLimit = false } = {}) {
+/** Compute execute deploy. Returns an object containing ok, id. */
+async function executeDeploy(userId, provider, zipPath, format = 'html', { skipLimit = false, fileId } = {}) {
+  await require('./designPublishingPolicy').assertHostedToolFile(userId,fileId);
   if (!skipLimit) {
     const limitCheck = await assertDeployAllowed(userId);
     if (!limitCheck.ok) {

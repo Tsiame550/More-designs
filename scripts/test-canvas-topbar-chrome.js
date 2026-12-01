@@ -21,6 +21,7 @@ const uiPath = path.join(root, 'js', 'ui.js');
 let passed = 0;
 let failed = 0;
 
+/** Compute ok. */
 function ok(label, cond) {
   if (cond) {
     passed++;
@@ -31,12 +32,14 @@ function ok(label, cond) {
   }
 }
 
+/** Compute attr block. Returns the value selected by the condition. */
 function attrBlock(html, id) {
   const re = new RegExp('<[^>]+\\bid="' + id + '"[^>]*>', 'i');
   const m = html.match(re);
   return m ? m[0] : '';
 }
 
+/** Check whether class. Returns the result of test. */
 function hasClass(block, cls) {
   return new RegExp('\\bclass="[^"]*\\b' + cls + '\\b').test(block);
 }
@@ -62,7 +65,7 @@ const ALWAYS_ON = [
   'tool-select', 'tool-frame', 'tool-rect', 'tool-ellipse', 'tool-text',
   'tb-pen-group', 'view-design', 'view-code', 'btn-export', 'btn-preview', 'btn-share',
 ];
-ALWAYS_ON.forEach(id => {
+ALWAYS_ON.forEach(/** Apply attrBlock and ok to this entry. */ id => {
   const block = attrBlock(html, id);
   ok('always-on present: ' + id, block.length > 0);
   ok('always-on not deferred: ' + id, block.length === 0 || !hasClass(block, 'tb-defer'));
@@ -74,7 +77,7 @@ const DEFERRED = [
   'tb-proto-flows', 'tb-import', 'tb-grid', 'tb-breakpoint',
   'btn-dark-mode',
 ];
-DEFERRED.forEach(id => {
+DEFERRED.forEach(/** Apply attrBlock and ok to this entry. */ id => {
   const block = attrBlock(html, id);
   ok('deferred marked: ' + id, hasClass(block, 'tb-defer') && /data-more-label=/.test(block));
 });
@@ -101,9 +104,10 @@ ok('View menu keeps Accessibility + Version history shortcuts', uiJs.indexOf("Ct
 ok('Command palette lists Inspect shortcut', features.indexOf("Ctrl+Shift+I") >= 0);
 ok('File menu keeps Import actions', uiJs.indexOf('Import HTML') >= 0);
 
+/** Create mini dom. */
 function makeMiniDom(headerChunk, stbChunk) {
   // Minimal DOM for Topbar.init / updateContextChrome without jsdom/chromium
-  const { parseHTML } = (() => {
+  const { parseHTML } = (/** Initialize the local makeMiniDom subtask immediately. */ () => {
     try { return require('linkedom'); } catch { return {}; }
   })();
   if (parseHTML) {
@@ -113,6 +117,7 @@ function makeMiniDom(headerChunk, stbChunk) {
   return null;
 }
 
+/** Compute runtime smoke. Accesses filesystem data. */
 async function runtimeSmoke() {
   const tbStart = html.indexOf('<header id="topbar"');
   const tbEnd = html.indexOf('</header>', tbStart);
@@ -159,13 +164,13 @@ async function runtimeSmoke() {
   let selectedIds = [];
   const elements = {};
   g.State = {
-    get(key) { return key === 'selectedElementId' ? selectedId : undefined; },
-    getElement(id) { return elements[id] || null; },
-    getSelectedIds() { return selectedIds.slice(); },
-    on(key, fn) { (listeners[key] || (listeners[key] = [])).push(fn); return () => {}; },
+    /** Read key. Returns the value selected by the condition. */ get(key) { return key === 'selectedElementId' ? selectedId : undefined; },
+    /** Read element. */ getElement(id) { return elements[id] || null; },
+    /** Read selected ids. Returns the result of selectedIds.slice. */ getSelectedIds() { return selectedIds.slice(); },
+    /** Handle key and fn. */ on(key, fn) { (listeners[key] || (listeners[key] = [])).push(fn); return /** Use an empty fallback when this callback has no work. */ () => {}; },
   };
-  g.Icons = { refresh() {} };
-  g.Panel = { setTool() {} };
+  g.Icons = { /** Refresh the supplied value. */ refresh() {} };
+  g.Panel = { /** Set tool. */ setTool() {} };
 
   // eslint-disable-next-line no-eval
   eval(topbarSrc);
@@ -179,7 +184,7 @@ async function runtimeSmoke() {
   ok('More opens on click', moreMenu.classList.contains('open') && moreMenu.hidden === false);
   const moreItems = moreMenu.querySelectorAll('.tb-more-item');
   ok('More lists deferred controls', moreItems.length >= DEFERRED.length);
-  const labels = Array.from(moreItems).map(el => el.textContent);
+  const labels = Array.from(moreItems).map(/** Select el.text content. */ el => el.textContent);
   ok('More includes Image + Inspect + Dark mode', /Image/.test(labels.join('|')) && /Inspect/.test(labels.join('|')) && /Dark mode/.test(labels.join('|')));
   Topbar.closeMoreMenu();
   ok('More closes', !!(moreMenu.hidden || !moreMenu.classList.contains('open')));
@@ -207,9 +212,10 @@ async function runtimeSmoke() {
   ok('context chrome clears on empty selection', !variantEl.classList.contains('is-context-visible') && !groupWrap.classList.contains('is-context-visible'));
   ok('Inspect button remains for shortcut wiring', !!document.getElementById('btn-inspect')?.classList.contains('tb-defer'));
 
-  Object.keys(prev).forEach(k => { g[k] = prev[k]; });
+  Object.keys(prev).forEach(/** Update g.k from Object.keys. */ k => { g[k] = prev[k]; });
 }
 
+/** Compute runtime smoke with playwright. */
 async function runtimeSmokeWithPlaywright(headerChunk, stbChunk) {
   const chromium = require('playwright').chromium;
   const pageHtml = `<!doctype html><html><head>
@@ -227,18 +233,18 @@ async function runtimeSmokeWithPlaywright(headerChunk, stbChunk) {
   const page = await browser.newPage();
   await page.setContent(pageHtml, { waitUntil: 'domcontentloaded' });
 
-  const result = await page.evaluate((deferredCount) => {
+  const result = await page.evaluate(/** Complete page.evaluate; reuse out. */ (deferredCount) => {
     let selectedId = null;
     let selectedIds = [];
     const elements = {};
     window.State = {
-      get(key) { return key === 'selectedElementId' ? selectedId : undefined; },
-      getElement(id) { return elements[id] || null; },
-      getSelectedIds() { return selectedIds.slice(); },
-      on() { return () => {}; },
+      /** Read key. Returns the value selected by the condition. */ get(key) { return key === 'selectedElementId' ? selectedId : undefined; },
+      /** Read element. */ getElement(id) { return elements[id] || null; },
+      /** Read selected ids. Returns the result of selectedIds.slice. */ getSelectedIds() { return selectedIds.slice(); },
+      /** Handle the supplied value. */ on() { return /** Use an empty fallback when this callback has no work. */ () => {}; },
     };
-    window.Icons = { refresh() {} };
-    window.Panel = { setTool() {} };
+    window.Icons = { /** Refresh the supplied value. */ refresh() {} };
+    window.Panel = { /** Set tool. */ setTool() {} };
 
     Topbar.init();
 
@@ -249,7 +255,7 @@ async function runtimeSmokeWithPlaywright(headerChunk, stbChunk) {
     moreBtn.click();
     out.moreOpens = moreMenu.classList.contains('open') && moreMenu.hidden === false;
     out.moreItemCount = moreMenu.querySelectorAll('.tb-more-item').length;
-    out.moreLabels = Array.from(moreMenu.querySelectorAll('.tb-more-item')).map(el => el.textContent);
+    out.moreLabels = Array.from(moreMenu.querySelectorAll('.tb-more-item')).map(/** Select el.text content. */ el => el.textContent);
     Topbar.closeMoreMenu();
     out.moreCloses = !!(moreMenu.hidden || !moreMenu.classList.contains('open'));
 
@@ -296,7 +302,7 @@ async function runtimeSmokeWithPlaywright(headerChunk, stbChunk) {
   ok('runtime Inspect button remains for shortcut wiring', result.inspectBtnExists && result.inspectIsDeferred);
 }
 
-(async () => {
+(/** Initialize the test canvas topbar chrome module in its private scope. */ async () => {
   await runtimeSmoke();
 
   console.log('');
@@ -305,7 +311,7 @@ async function runtimeSmokeWithPlaywright(headerChunk, stbChunk) {
     process.exit(1);
   }
   console.log(passed + ' passed');
-})().catch(err => {
+})().catch(/** Handle a rejected test canvas topbar chrome operation; run process.exit. */ err => {
   console.error(err);
   process.exit(1);
 });

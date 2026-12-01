@@ -5,6 +5,7 @@
 
 const { createBuilder, makeTemplateRecord, makeBundleRecord, STOCK_PHOTOS } = require('../lib/siteTemplateBuilder');
 
+/** Compute northline analytics. Returns the result of makeBundleRecord. */
 function northlineAnalytics() {
   const b = createBuilder({
     brand: 'Northline',
@@ -158,6 +159,7 @@ function northlineAnalytics() {
   ]);
 }
 
+/** Compute relay api. Returns the result of makeBundleRecord. */
 function relayApi() {
   const b = createBuilder({
     brand: 'Relay',
@@ -263,6 +265,7 @@ function relayApi() {
   ]);
 }
 
+/** Compute meridian studio. Returns the result of makeBundleRecord. */
 function meridianStudio() {
   const b = createBuilder({
     brand: 'Meridian',
@@ -354,6 +357,7 @@ function meridianStudio() {
   ]);
 }
 
+/** Compute vantage portfolio. Returns the result of makeBundleRecord. */
 function vantagePortfolio() {
   const b = createBuilder({
     brand: 'Elena Vance',
@@ -421,6 +425,7 @@ function vantagePortfolio() {
   ]);
 }
 
+/** Compute clay supply co. Returns the result of makeBundleRecord. */
 function claySupplyCo() {
   const b = createBuilder({
     brand: 'Clay Supply Co.',
@@ -518,6 +523,7 @@ function claySupplyCo() {
   ]);
 }
 
+/** Compute harbor kitchen. Returns the result of makeBundleRecord. */
 function harborKitchen() {
   const b = createBuilder({
     brand: 'Harbor Kitchen',
@@ -584,6 +590,7 @@ function harborKitchen() {
   ]);
 }
 
+/** Compute field notes blog. Returns the result of makeBundleRecord. */
 function fieldNotesBlog() {
   const b = createBuilder({
     brand: 'Field Notes',
@@ -647,6 +654,7 @@ function fieldNotesBlog() {
   ]);
 }
 
+/** Compute arc learn. Returns the result of makeBundleRecord. */
 function arcLearn() {
   const b = createBuilder({
     brand: 'ArcLearn',
@@ -748,6 +756,7 @@ function arcLearn() {
   ]);
 }
 
+/** Compute summit advisory. Returns the result of makeBundleRecord. */
 function summitAdvisory() {
   const b = createBuilder({
     brand: 'Summit Advisory',
@@ -817,6 +826,7 @@ function summitAdvisory() {
   ]);
 }
 
+/** Compute launchpad landing. Returns the result of makeBundleRecord. */
 function launchpadLanding() {
   const b = createBuilder({
     brand: 'Launchpad',
@@ -914,6 +924,7 @@ function launchpadLanding() {
   ]);
 }
 
+/** Read production templates. Returns an array. */
 function getProductionTemplates() {
   return [
     northlineAnalytics(),

@@ -5,23 +5,26 @@
 // @permissions read, ui
 // @author      more
 
+/** Compute hex to rgb. Returns an object containing r, g, b. */
 function hexToRgb(hex) {
   if (!hex || typeof hex !== 'string') return null;
   hex = hex.replace(/^#/, '');
-  if (hex.length === 3) hex = hex.split('').map(c => c + c).join('');
+  if (hex.length === 3) hex = hex.split('').map(/** Combine c and c. */ c => c + c).join('');
   if (hex.length !== 6) return null;
   const n = parseInt(hex, 16);
   return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
 }
 
+/** Compute luminance. */
 function luminance({ r, g, b }) {
-  const c = [r, g, b].map(v => {
+  const c = [r, g, b].map(/** Choose the value for the matching condition. */ v => {
     v /= 255;
     return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
   });
   return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
 }
 
+/** Compute contrast. */
 function contrast(a, b) {
   const ra = hexToRgb(a), rb = hexToRgb(b);
   if (!ra || !rb) return null;
@@ -30,9 +33,10 @@ function contrast(a, b) {
   return (hi + 0.05) / (lo + 0.05);
 }
 
+/** Compute audit. Returns issues. */
 function audit(elements) {
   const issues = [];
-  (Array.isArray(elements) ? elements : Object.values(elements || {})).forEach(el => {
+  (Array.isArray(elements) ? elements : Object.values(elements || {})).forEach(/** Apply contrast and ratio.toFixed to this entry. */ el => {
     const fg = el.textColor || el.color;
     const bg = el.fill;
     if (!fg || !bg || bg === 'transparent') return;
@@ -74,7 +78,7 @@ list.querySelectorAll('.item').forEach(n=>n.onclick=()=>window.__moreUI.postMess
 window.__moreUI.postMessage({action:'run'});
 <\/script></body></html>`;
 
-more.ui.onmessage = async (msg) => {
+more.ui.onmessage = /** Compute more.ui.onmessage. */ async (msg) => {
   if (msg.action === 'run') {
     const issues = audit(await more.getElements());
     more.ui.postMessage({ type: 'issues', issues });

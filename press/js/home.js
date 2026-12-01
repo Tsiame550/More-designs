@@ -1,9 +1,10 @@
 /* home.js — more Press network landing */
-(function () {
+(/** Initialize the home module in its private scope. */ function () {
   'use strict';
 
   const C = window.PressCore;
 
+  /** Compute boot. */
   async function boot() {
     const grid = document.getElementById('pubGrid');
     const empty = document.getElementById('pubEmpty');
@@ -18,7 +19,7 @@
         if (empty) empty.style.display = 'flex';
         return;
       }
-      grid.innerHTML = pubs.map(function (p) {
+      grid.innerHTML = pubs.map(/** Complete pubs.map; run C.slugToTitle and C.publicationHubUrl. */ function (p) {
         const title = p.title || C.slugToTitle(p.publication_slug);
         const hub = p.hub_url || C.publicationHubUrl(p.publication_slug);
         return '<a class="press-card" href="' + C.esc(hub) + '">' +

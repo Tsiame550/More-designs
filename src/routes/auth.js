@@ -12,6 +12,7 @@
  */
 
 const express = require('express');
+const authFrontendOrigin = require('../lib/authFrontendOrigin');
 const crypto  = require('crypto');
 const { v4: uuidv4 } = require('uuid');
 
@@ -19,7 +20,7 @@ const db              = require('../lib/db');
 const { detectCountry } = require('../lib/analytics');
 const { sign }        = require('../lib/jwt');
 const { sendMagicLink, sendVerificationEmail, sendPasswordResetCode, sendShareLinkEmail } = require('../lib/mailer');
-const { requireAuth } = require('../middleware/auth');
+const { requireAuth, findLiveSession } = require('../middleware/auth');
 const { isAuthDisabled, issueDevSession } = require('../lib/authBypass');
 const { deleteCanvas } = require('../lib/canvas');
 const { adminLoginSecurityChain, getClientIp, resetRateLimits } = require('../middleware/adminSecurity');
@@ -38,14 +39,17 @@ const router = express.Router();
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
+/** Hash token. Returns the result of crypto.createHash.update.digest. */
 function hashToken(raw) {
   return crypto.createHash('sha256').update(raw).digest('hex');
 }
 
+/** Read the current time for auth. Returns the transformed text. */
 function now() {
   return new Date().toISOString().replace('T', ' ').replace('Z', '');
 }
 
+/** Compute upsert user. Returns an object containing user, isNew. Accesses database state. */
 async function upsertUser({ email, name, avatarUrl, country = null }) {
   let user = await db.get(`SELECT * FROM users WHERE email = ?`, [email]);
   let isNew = false;
@@ -83,6 +87,7 @@ async function createSession(userId, store = db) {
   return token;
 }
 
+/** Compute safe user. Returns an object containing id, email, name, avatar_url, username, bio. */
 function safeUser(user) {
   return {
     id:         user.id,
@@ -96,6 +101,7 @@ function safeUser(user) {
     created_at: user.created_at,
     role:       user.role || 'member',
     plan:       user.plan || 'free',
+    google_connected: Boolean(user.google_sub),
   };
 }
 
@@ -142,7 +148,7 @@ async function issueVerificationCode(userId, email, resetPassword = false) {
 
 // POST /auth/register
 // Body: { email, password, invite_code? }
-router.post('/register', async (req, res) => {
+router.post('/register', /** Handle POST /register requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const { email, password, invite_code } = req.body || {};
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return res.status(400).json({ error: 'Valid email required' });
@@ -189,13 +195,13 @@ router.post('/register', async (req, res) => {
 
 // GET /auth/verify-email?token=<raw>&id=<tokenId>
 // Verifies the user's email, marks email_verified=1, issues a session, redirects to verify.html
-router.get('/verify-email', async (req, res) => {
+router.get('/verify-email', /** Handle GET /verify-email requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const { token: raw, id: tokenId } = req.query;
   if (typeof raw !== 'string' || typeof tokenId !== 'string') {
     return res.status(400).json({ error: 'Missing token or id' });
   }
 
-  const base = (process.env.MAGIC_LINK_BASE_URL || 'http://localhost:3001').replace(/\/$/, '');
+  const base = authFrontendOrigin(req);
   let token;
   await db.transaction(async (tx) => {
     const record = await tx.get(
@@ -265,15 +271,35 @@ router.post('/resend-verification', magicRateLimit, async (req, res) => {
 
 // POST /auth/login
 // Body: { email, password }
-router.post('/login', async (req, res) => {
+async function passwordRateLimit(req, res, next) {
+  try {
+    const ip = req.ip || req.socket?.remoteAddress || 'unknown';
+    const result = await rateLimitStore.consume('password:login:' + ip, 15, 15 * 60 * 1000);
+    if (result.unavailable) return res.status(503).json({ error: 'Sign-in is temporarily unavailable' });
+    if (!result.ok) {
+      res.set('Retry-After', String(result.retryAfterSeconds));
+      return res.status(429).json({ error: 'Too many sign-in attempts. Try again later.' });
+    }
+    next();
+  } catch (error) {
+    next(error);
+  }
+}
+
+router.post('/login', passwordRateLimit, /** Handle POST /login requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const { email, password } = req.body || {};
-  if (!email || !password) {
+  if (typeof email !== 'string' || typeof password !== 'string' || !email.trim() || !password || email.length > 254 || password.length > 1024) {
     return res.status(400).json({ error: 'Email and password required' });
   }
 
   const normalised = email.toLowerCase().trim();
   const user = await db.get(`SELECT * FROM users WHERE email = ?`, [normalised]);
   if (!user || !user.password_hash) {
+    return res.status(401).json({ error: 'Invalid email or password' });
+  }
+
+  const match = await bcrypt.compare(password, user.password_hash);
+  if (!match) {
     return res.status(401).json({ error: 'Invalid email or password' });
   }
 
@@ -286,11 +312,6 @@ router.post('/login', async (req, res) => {
 
   if (user.suspended) {
     return res.status(403).json({ error: 'This account has been suspended.', code: 'SUSPENDED' });
-  }
-
-  const match = await bcrypt.compare(password, user.password_hash);
-  if (!match) {
-    return res.status(401).json({ error: 'Invalid email or password' });
   }
 
   const token = await createSession(user.id);
@@ -365,6 +386,7 @@ const rateLimitStore = require('../lib/rateLimitStore');
 const MAGIC_RATE_MAX = parseInt(process.env.MAGIC_RATE_LIMIT_MAX || '5', 10);
 const MAGIC_RATE_WINDOW_MS = parseInt(process.env.MAGIC_RATE_LIMIT_WINDOW_MS || String(15 * 60 * 1000), 10);
 
+/** Compute magic rate limit. Returns the result of res.status.json. Writes the HTTP response. */
 async function magicRateLimit(req, res, next) {
   try {
     const ip = req.ip || req.connection.remoteAddress || 'unknown';
@@ -381,7 +403,7 @@ async function magicRateLimit(req, res, next) {
 }
 
 // POST /auth/magic/request
-router.post('/magic/request', magicRateLimit, async (req, res) => {
+router.post('/magic/request', magicRateLimit, /** Handle POST /magic/request requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const { email } = req.body;
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return res.status(400).json({ error: 'Valid email required' });
@@ -414,7 +436,7 @@ router.post('/magic/request', magicRateLimit, async (req, res) => {
   [tokenId, user.id, hash, expires, now()]
   );
 
-  const base = (process.env.MAGIC_LINK_BASE_URL || 'http://localhost:3001').replace(/\/$/, '');
+  const base = authFrontendOrigin(req);
   const link = `${base}/auth/magic/verify?token=${raw}&id=${tokenId}`;
 
   await sendMagicLink(normalised, link);
@@ -423,7 +445,7 @@ router.post('/magic/request', magicRateLimit, async (req, res) => {
 });
 
 // GET /auth/magic/verify?token=<raw>&id=<tokenId>
-router.get('/magic/verify', async (req, res) => {
+router.get('/magic/verify', /** Handle GET /magic/verify requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const { token: raw, id: tokenId } = req.query;
   if (!raw || !tokenId) return res.status(400).json({ error: 'Missing token or id' });
 
@@ -448,7 +470,7 @@ router.get('/magic/verify', async (req, res) => {
   // Redirect to frontend with token, or return JSON
   const accept = req.headers['accept'] || '';
   if (accept.includes('text/html')) {
-    const base = (process.env.MAGIC_LINK_BASE_URL || 'http://localhost:3001').replace(/\/$/, '');
+    const base = authFrontendOrigin(req);
     return res.redirect(`${base}/?auth_token=${token}${isNewUser ? '&new_user=1' : ''}`);
   }
 
@@ -463,7 +485,7 @@ router.get('/magic/verify', async (req, res) => {
 // the session is live after a magic-link or OAuth redirect.
 const { verify: jwtVerify } = require('../lib/jwt');
 
-router.post('/verify', async (req, res) => {
+router.post('/verify', /** Handle POST /verify requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const { token } = req.body || {};
   if (!token) {
     return res.status(400).json({ error: 'Missing token', code: 'TOKEN_INVALID' });
@@ -480,7 +502,7 @@ router.post('/verify', async (req, res) => {
   }
 
   // Check session is still active (not revoked via logout)
-  const session = await db.get(`SELECT * FROM sessions WHERE jwt_jti = ?`, [decoded.jti]);
+  const session = await findLiveSession(decoded);
   if (!session) {
     return res.status(401).json({ error: 'Session not found or revoked', code: 'TOKEN_EXPIRED' });
   }
@@ -508,7 +530,7 @@ router.post('/verify', async (req, res) => {
 // ── Current user ──────────────────────────────────────────────────────────────
 
 // POST /auth/recovery-request — public account recovery queue
-router.post('/recovery-request', async (req, res) => {
+router.post('/recovery-request', /** Handle POST /recovery-request requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const { email, reason } = req.body || {};
   if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return res.status(400).json({ error: 'Valid email required' });
@@ -534,12 +556,12 @@ router.post('/recovery-request', async (req, res) => {
 });
 
 // GET /auth/config — public; used by the client to detect temporary auth bypass
-router.get('/config', (_req, res) => {
+router.get('/config', /** Handle GET /config requests. Writes the HTTP response. */ (_req, res) => {
   res.json({ authDisabled: isAuthDisabled() });
 });
 
 // POST /auth/dev-session — only when more_AUTH_DISABLED=1; issues a real JWT for local work
-router.post('/dev-session', async (req, res) => {
+router.post('/dev-session', /** Handle POST /dev-session requests. Writes the HTTP response. */ async (req, res) => {
   if (!isAuthDisabled()) {
     return res.status(404).json({ error: 'Not found' });
   }
@@ -553,12 +575,12 @@ router.post('/dev-session', async (req, res) => {
 });
 
 // GET /auth/me
-router.get('/me', requireAuth, async (req, res) => {
+router.get('/me', requireAuth, /** Handle GET /me requests. Writes the HTTP response. */ async (req, res) => {
   res.json({ user: safeUser(req.user), authDisabled: !!req.authBypass || isAuthDisabled() });
 });
 
 // DELETE /auth/me — self-serve permanent account deletion
-router.delete('/me', requireAuth, async (req, res) => {
+router.delete('/me', requireAuth, /** Handle DELETE /me requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     if (req.authBypass || isAuthDisabled()) {
       return res.status(400).json({ error: 'Cannot delete account while local auth bypass is on' });
@@ -601,7 +623,18 @@ router.delete('/me', requireAuth, async (req, res) => {
 // ── Logout ────────────────────────────────────────────────────────────────────
 
 // POST /auth/logout
-router.post('/logout', requireAuth, async (req, res) => {
+// Revoke other sessions while retaining the authenticated browser session.
+router.post('/logout-others', requireAuth, async function revokeOtherSessions(req, res) {
+  try {
+    if (req.authBypass || req.isImpersonating) return res.status(403).json({ error: 'A normal signed-in session is required' });
+    await db.run('DELETE FROM sessions WHERE user_id = ? AND jwt_jti <> ?', [req.user.id, req.jwtJti]);
+    res.json({ ok: true });
+  } catch (error) {
+    res.status(500).json({ error: 'Could not sign out other sessions' });
+  }
+});
+
+router.post('/logout', requireAuth, /** Handle POST /logout requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   if (req.jwtJti && req.jwtJti !== 'auth-bypass') {
     await db.run(`DELETE FROM sessions WHERE jwt_jti = ?`, [req.jwtJti]);
   }
@@ -610,6 +643,7 @@ router.post('/logout', requireAuth, async (req, res) => {
 
 // ── Google OAuth ──────────────────────────────────────────────────────────────
 
+/** Check whether dev o auth host. */
 function isDevOAuthHost(hostname) {
   const h = String(hostname || '').toLowerCase();
   if (h === 'localhost' || h === '127.0.0.1') return true;
@@ -619,9 +653,10 @@ function isDevOAuthHost(hostname) {
   return false;
 }
 
+/** Compute oauth allowed origins. Returns out. */
 function oauthAllowedOrigins() {
   const raw = (process.env.CORS_ORIGINS || 'http://localhost:5173,http://localhost:5174,http://localhost:3000,http://localhost:3001')
-    .split(',').map(s => s.trim()).filter(Boolean);
+    .split(',').map(/** Trim the supplied value. */ s => s.trim()).filter(Boolean);
   if (process.env.READLY_ORIGIN) raw.push(process.env.READLY_ORIGIN.trim());
   const out = new Set();
   for (const item of raw) {
@@ -641,6 +676,7 @@ function oauthAllowedOrigins() {
   return out;
 }
 
+/** Compute allowed o auth return to. */
 function allowedOAuthReturnTo(url) {
   if (!url || typeof url !== 'string') return false;
   try {
@@ -664,12 +700,14 @@ function resolveGoogleRedirectUri(req) {
   return `${proto}://${host}/auth/google/callback`;
 }
 
+/** Build readly o auth return. */
 function buildReadlyOAuthReturn(redirectPath) {
   const base = (process.env.READLY_ORIGIN || 'http://localhost:5174').replace(/\/$/, '');
   const path = redirectPath && String(redirectPath).startsWith('/') ? String(redirectPath) : '/browse';
   return `${base}/verify?redirect=${encodeURIComponent(path)}`;
 }
 
+/** Resolve o auth return to. */
 function resolveOAuthReturnTo(req) {
   if (req.query.app === 'readly' || req.query.from === 'readly') {
     const built = buildReadlyOAuthReturn(req.query.redirect || '/browse');
@@ -680,7 +718,7 @@ function resolveOAuthReturnTo(req) {
 }
 
 // GET /auth/google
-router.get('/google', async (req, res) => {
+router.get('/google', /** Handle GET /google requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const clientId = process.env.GOOGLE_CLIENT_ID;
   if (!clientId) return res.status(501).json({ error: 'Google OAuth not configured' });
 
@@ -709,7 +747,7 @@ router.get('/google', async (req, res) => {
 });
 
 // GET /auth/google/callback
-router.get('/google/callback', async (req, res) => {
+router.get('/google/callback', /** Handle GET /google/callback requests. Performs a network request and accesses database state and writes the HTTP response. */ async (req, res) => {
   const { code, state, error } = req.query;
 
   if (error) return res.status(400).json({ error });
@@ -752,16 +790,21 @@ router.get('/google/callback', async (req, res) => {
     const profile = await userRes.json();
     const email = (profile.email || '').toLowerCase().trim();
 
+    // Only accept verified Google identities; email alone must not link accounts.
+    if (!profile.sub || profile.email_verified !== true || !email) {
+      return res.status(403).json({ error: 'A verified Google account is required' });
+    }
+
     const existingUser = await db.get(`SELECT id FROM users WHERE email = ?`, [email]);
     if (!existingUser) {
       const domainCheck = await validateSignupEmail(email);
       if (!domainCheck.ok) {
-        const base = (process.env.MAGIC_LINK_BASE_URL || 'http://localhost:3001').replace(/\/$/, '');
+        const base = authFrontendOrigin(req);
         return res.redirect(`${base}/error.html?code=403&message=${encodeURIComponent(domainCheck.error)}`);
       }
       const inviteCheck = await validateInviteForSignup(null);
       if (!inviteCheck.ok) {
-        const base = (process.env.MAGIC_LINK_BASE_URL || 'http://localhost:3001').replace(/\/$/, '');
+        const base = authFrontendOrigin(req);
         return res.redirect(`${base}/error.html?code=403&message=${encodeURIComponent(inviteCheck.error)}`);
       }
     }
@@ -773,12 +816,19 @@ router.get('/google/callback', async (req, res) => {
       country: detectCountry(req),
     });
     if (user.suspended) {
-      const base = (process.env.MAGIC_LINK_BASE_URL || 'http://localhost:3001').replace(/\/$/, '');
+      const base = authFrontendOrigin(req);
       return res.redirect(`${base}/error.html?code=403&message=Account+suspended`);
     }
+    // Keep the provider's immutable subject, not access tokens or a browser flag.
+    // Reject a conflicting identity rather than silently moving it to another account.
+    const linkedAccount = await db.get('SELECT id FROM users WHERE google_sub = ?', [profile.sub]);
+    if (linkedAccount && linkedAccount.id !== user.id) {
+      return res.status(409).json({ error: 'Google account already linked to another user' });
+    }
+    await db.run('UPDATE users SET google_sub = ? WHERE id = ?', [profile.sub, user.id]);
     const token = await createSession(user.id);
 
-    const base = (process.env.MAGIC_LINK_BASE_URL || 'http://localhost:3001').replace(/\/$/, '');
+    const base = authFrontendOrigin(req);
     let dest = `${base}/?auth_token=${token}${isNew ? '&new_user=1' : ''}`;
     if (stateRow.return_to && allowedOAuthReturnTo(stateRow.return_to)) {
       const ret = new URL(stateRow.return_to);
@@ -797,16 +847,16 @@ router.get('/google/callback', async (req, res) => {
 
 // POST /auth/admin/login
 // Uses ADMIN_SECRET_TOKEN from .env as the password.
-router.post('/admin/login', ...adminLoginSecurityChain, async (req, res) => {
-  const { email, password } = req.body;
+router.post('/admin/login', ...adminLoginSecurityChain, /** Handle POST /admin/login requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
+  const { email, password } = req.body || {};
   const ip = getClientIp(req);
 
-  if (!email || !password) {
+  if (typeof email !== 'string' || typeof password !== 'string' || !email.trim() || !password || email.length > 254 || password.length > 1024) {
     return res.status(400).json({ error: 'Email and password required' });
   }
 
   const adminToken = process.env.ADMIN_SECRET_TOKEN;
-  if (!adminToken || password !== adminToken) {
+  if (!adminToken || !crypto.timingSafeEqual(Buffer.from(hashToken(password), 'hex'), Buffer.from(hashToken(adminToken), 'hex'))) {
     recordLoginFailure(ip, email, req);
     return res.status(401).json({ error: 'Invalid credentials' });
   }
@@ -837,11 +887,11 @@ router.post('/admin/login', ...adminLoginSecurityChain, async (req, res) => {
 });
 
 // POST /auth/admin/login/verify-2fa
-router.post('/admin/login/verify-2fa', ...adminLoginSecurityChain, async (req, res) => {
+router.post('/admin/login/verify-2fa', ...adminLoginSecurityChain, /** Handle POST /admin/login/verify-2fa requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const { challengeId, code } = req.body || {};
   const ip = getClientIp(req);
 
-  if (!challengeId || !code) {
+  if (typeof challengeId !== 'string' || typeof code !== 'string' || !/^[0-9]{6}$/.test(code)) {
     return res.status(400).json({ error: 'challengeId and code required' });
   }
 
@@ -852,7 +902,7 @@ router.post('/admin/login/verify-2fa', ...adminLoginSecurityChain, async (req, r
   }
 
   const user = await db.get(`SELECT * FROM users WHERE id = ?`, [challenge.userId]);
-  if (!user || user.role !== 'owner') {
+  if (!user || user.suspended || !['owner', 'admin'].includes(user.role)) {
     return res.status(401).json({ error: 'Invalid credentials' });
   }
 
@@ -873,7 +923,7 @@ router.post('/admin/login/verify-2fa', ...adminLoginSecurityChain, async (req, r
 
 // PATCH /auth/me
 // Body: { name?, avatar_url?, username?, bio?, website?, location?, password? }
-router.patch('/me', requireAuth, async (req, res) => {
+router.patch('/me', requireAuth, /** Handle PATCH /me requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const { name, avatar_url, password, username, bio, website, location } = req.body || {};
   if (!name && !avatar_url && !password && username === undefined && bio === undefined && website === undefined && location === undefined) {
     return res.status(400).json({ error: 'Nothing to update' });
@@ -884,14 +934,21 @@ router.patch('/me', requireAuth, async (req, res) => {
   }
 
   if (password) {
-    if (password.length < 8) {
+    if (req.isImpersonating || req.authBypass) return res.status(403).json({ error: 'A normal signed-in session is required' });
+    if (typeof password !== 'string' || password.length < 8 || password.length > 128 || password.trim() !== password) {
       return res.status(400).json({ error: 'Password must be at least 8 characters' });
+    }
+    const currentPassword = req.body.currentPassword;
+    if (!req.user.password_hash || typeof currentPassword !== 'string' || currentPassword.length > 128 ||
+        !await bcrypt.compare(currentPassword, req.user.password_hash)) {
+      return res.status(403).json({ error: 'Current password is incorrect. If you sign in with Google or email links, use password reset to set a password.' });
     }
     const hash = await bcrypt.hash(password, 12);
     await db.run(
       `UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?`,
       [hash, now(), req.user.id]
     );
+    await db.run('DELETE FROM sessions WHERE user_id = ? AND jwt_jti <> ?', [req.user.id, req.jwtJti]);
   }
 
   let nextUsername = username !== undefined ? (username || null) : null;
@@ -913,28 +970,23 @@ router.patch('/me', requireAuth, async (req, res) => {
     nextUsername = slug;
   }
 
-  // Update all profile fields that were provided
-  await db.run(
-    `UPDATE users SET
-      name       = COALESCE(?, name),
-      avatar_url = COALESCE(?, avatar_url),
-      username   = COALESCE(?, username),
-      bio        = COALESCE(?, bio),
-      website    = COALESCE(?, website),
-      location   = COALESCE(?, location),
-      updated_at = ?
-     WHERE id = ?`,
-    [
-      name       || null,
-      avatar_url || null,
-      username   !== undefined ? nextUsername : null,
-      bio        !== undefined ? (bio        || null) : null,
-      website    !== undefined ? (website    || null) : null,
-      location   !== undefined ? (location   || null) : null,
-      now(),
-      req.user.id
-    ]
-  );
+  // Persist explicitly cleared optional fields rather than ignoring NULL values.
+  const updates = [];
+  const values = [];
+  if (name !== undefined) { updates.push('name = ?'); values.push(name); }
+  if (avatar_url !== undefined) { updates.push('avatar_url = ?'); values.push(avatar_url || null); }
+  if (username !== undefined) { updates.push('username = ?'); values.push(nextUsername); }
+  for (const [field, value] of Object.entries({ bio, website, location })) {
+    if (value !== undefined) {
+      updates.push(field + ' = ?');
+      values.push(value || null);
+    }
+  }
+  if (updates.length) {
+    updates.push('updated_at = ?');
+    values.push(now(), req.user.id);
+    await db.run(`UPDATE users SET ${updates.join(', ')} WHERE id = ?`, values);
+  }
 
   const updated = await db.get(`SELECT * FROM users WHERE id = ?`, [req.user.id]);
   res.json({ user: safeUser(updated) });
@@ -942,7 +994,7 @@ router.patch('/me', requireAuth, async (req, res) => {
 
 // ── GET /auth/export — GDPR data export (self-serve) ─────────────────────────
 
-router.get('/export', requireAuth, async (req, res) => {
+router.get('/export', requireAuth, /** Handle GET /export requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const user = await db.get(`SELECT * FROM users WHERE id = ?`, [req.user.id]);
     if (!user) return res.status(404).json({ error: 'User not found' });
@@ -982,7 +1034,7 @@ router.get('/export', requireAuth, async (req, res) => {
 
 // ── GET /auth/test-email?to=you@example.com ──────────────────────────────────
 // Dev helper — sends a test email to verify SMTP is working.
-router.get('/test-email', async (req, res) => {
+router.get('/test-email', /** Handle GET /test-email requests. Writes the HTTP response. */ async (req, res) => {
   const { to } = req.query;
   if (!to || !to.includes('@')) return res.status(400).json({ error: 'Provide ?to=email@example.com' });
   try {

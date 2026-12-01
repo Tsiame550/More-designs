@@ -1,0 +1,155 @@
+{
+  "version": 1,
+  "templates": [
+    {
+      "slug": "kinetic-flow",
+      "contentHash": "43ab24ebbbf9d7f401d0eebd3de750c3b2a469c8a4b0d634590efcd2759b09f3",
+      "preview": "/template-assets/studio-art/kinetic-flow-preview.png",
+      "files": {
+        "/template-assets/studio-art/kinetic-flow-preview.png": "d6fd27abf45ab83224d2a48dcf4aafd2b8d5a48c4c5faf2a608a9ec5e8e97cc4",
+        "/template-assets/studio-art/dancer.png": "d18cb2fd419f3e2be34f54909a89d13d601660532b7b78adf14261d3e02a400f",
+        "/template-assets/studio-art/display.ttf": "21f02ebcea75529d3ed9d26e089cd1b9c59a4b784119ba3a96e9bc83cf755ec7"
+      }
+    },
+    {
+      "slug": "afterlight-portrait",
+      "contentHash": "f475ea80a39b059df628270495401d62c93362234ff2a681df0bd5a210d95be0",
+      "preview": "/template-assets/studio-art/afterlight-portrait-preview.png",
+      "files": {
+        "/template-assets/studio-art/afterlight-portrait-preview.png": "41e2a71f60460f03d45d2ff2d4de8840ad236cdf3ec5f9ba13f4f1218132b0c4",
+        "/template-assets/studio-art/portrait.png": "a8db158c52318b35d7c4f8ee117687fa6b679394f83ddafedf102e02f78e8db9",
+        "/template-assets/studio-art/display.ttf": "21f02ebcea75529d3ed9d26e089cd1b9c59a4b784119ba3a96e9bc83cf755ec7"
+      }
+    },
+    {
+      "slug": "arc-essentials",
+      "contentHash": "4b14b4c3ed57868ee79494d3ae9a879cf8c7e5fd80c2e3d202a0760300e53e9c",
+      "preview": "/template-assets/studio-art/arc-essentials-preview.png",
+      "files": {
+        "/template-assets/studio-art/arc-essentials-preview.png": "cd8504c719c47c20eeeaf7bb034e716d82d40cab77740a952c66691b53d1ff52",
+        "/template-assets/studio-art/handbag.png": "c98e35a01f2cfb9a2cba443c31d4d80509b16adab731b1161043f56dbe36da40",
+        "/template-assets/studio-art/display.ttf": "21f02ebcea75529d3ed9d26e089cd1b9c59a4b784119ba3a96e9bc83cf755ec7"
+      }
+    },
+    {
+      "slug": "sol-golden-hour",
+      "contentHash": "0c34fe210ff298f31b4819acc7011c1efea0e0b9bd89c9bc88e7b9513153a5fe",
+      "preview": "/template-assets/studio-art/sol-golden-hour-preview.png",
+      "files": {
+        "/template-assets/studio-art/sol-golden-hour-preview.png": "116e1874bb78d07d0658840d4b26089f53c72c84e6457441af559b1e7d5ba330",
+        "/template-assets/studio-art/skincare.png": "8c21b145858b907b6cc34796db7355f71386bed02b19805d413e2d482e22c9e3",
+        "/template-assets/studio-art/display.ttf": "21f02ebcea75529d3ed9d26e089cd1b9c59a4b784119ba3a96e9bc83cf755ec7"
+      }
+    },
+    {
+      "slug": "velocity-launch",
+      "contentHash": "13e0edc31e19abd1cf4e13ceb9d9fb83b5522f5fd2b31a3c7a5f38a4b3ecf593",
+      "preview": "/template-assets/studio-art/velocity-launch-preview.png",
+      "files": {
+        "/template-assets/studio-art/velocity-launch-preview.png": "d5c19ab834d7650db8771a1f7f66bd18f8e48d581a6edbee29019ecb7f960c20",
+        "/template-assets/studio-art/sneaker.png": "bdcd562040c252f326d87616066f1f61229e70cb6e0dcaa240fc08c935f1d247",
+        "/template-assets/studio-art/display.ttf": "21f02ebcea75529d3ed9d26e089cd1b9c59a4b784119ba3a96e9bc83cf755ec7"
+      }
+    },
+    {
+      "slug": "ritual-coffee",
+      "contentHash": "9339088ef76007d045f36eae0a49c69321bfc29da48065bb7c89402ecb3f6131",
+      "preview": "/template-assets/studio-art/ritual-coffee-preview.png",
+      "files": {
+        "/template-assets/studio-art/ritual-coffee-preview.png": "64df10fcb2c5f483e448cd31a93d082a44c51b95672c3d88f4f057fd2c417894",
+        "/template-assets/studio-art/coffee.png": "298532e66eaffa2c4af6b244cf749c6788dc00b63fed4faef43cb3185f09cd4e",
+        "/template-assets/studio-art/display.ttf": "21f02ebcea75529d3ed9d26e089cd1b9c59a4b784119ba3a96e9bc83cf755ec7"
+      }
+    },
+    {
+      "slug": "still-retreat",
+      "contentHash": "632f7e6fbbf44993503bb8ed4960d505c5965cae511ab994d0333a92e27b3467",
+      "preview": "/template-assets/studio-art/still-retreat-preview.png",
+      "files": {
+        "/template-assets/studio-art/still-retreat-preview.png": "8582a10594223abd4f3ffbcafb844f18b03f7e4bded9ff6997a1e46803964097",
+        "/template-assets/studio-art/retreat.png": "2c86b09706f687f6c4a3024c202092244139c2635b2e9153e0f09888a4d1b367",
+        "/template-assets/studio-art/display.ttf": "21f02ebcea75529d3ed9d26e089cd1b9c59a4b784119ba3a96e9bc83cf755ec7"
+      }
+    },
+    {
+      "slug": "pulse-woven-motion",
+      "contentHash": "cbd48e430eea79cccc50c4e6d9eb4978083efab54470f3f0f2ac20e3b23c4098",
+      "preview": "/template-assets/studio-art/pulse-woven-motion-preview.png",
+      "files": {
+        "/template-assets/studio-art/pulse-woven-motion-preview.png": "0adf12ff7a41f5f6dc6b75dee38ed2a21e7667dc9f142e597b6c581793c5cf8a",
+        "/template-assets/studio-art/dancer.png": "d18cb2fd419f3e2be34f54909a89d13d601660532b7b78adf14261d3e02a400f",
+        "/template-assets/studio-art/display.ttf": "21f02ebcea75529d3ed9d26e089cd1b9c59a4b784119ba3a96e9bc83cf755ec7"
+      }
+    },
+    {
+      "slug": "noir-framebreaker",
+      "contentHash": "1dbe577ffc5af5a9392d1eb1e6aace8aa27743f17965ee50e0498c0c7ea25d74",
+      "preview": "/template-assets/studio-art/noir-framebreaker-preview.png",
+      "files": {
+        "/template-assets/studio-art/noir-framebreaker-preview.png": "94f9b08dbf98f3cece1f65cb8a3d570c1aad3eb8a0f1dd57b04ef483b3ec1abc",
+        "/template-assets/studio-art/portrait.png": "a8db158c52318b35d7c4f8ee117687fa6b679394f83ddafedf102e02f78e8db9",
+        "/template-assets/studio-art/display.ttf": "21f02ebcea75529d3ed9d26e089cd1b9c59a4b784119ba3a96e9bc83cf755ec7"
+      }
+    },
+    {
+      "slug": "horizon-soft-escape",
+      "contentHash": "be0b1d25f49bdf48d9986637e36a487d2d1498c0ecf872a6464b7e4a51f406a8",
+      "preview": "/template-assets/studio-art/horizon-soft-escape-preview.png",
+      "files": {
+        "/template-assets/studio-art/horizon-soft-escape-preview.png": "9356e4cd2db7ce31b7368be588fc622ba610b000545a95e6c6c4787ca326966b",
+        "/template-assets/studio-art/retreat.png": "2c86b09706f687f6c4a3024c202092244139c2635b2e9153e0f09888a4d1b367",
+        "/template-assets/studio-art/display.ttf": "21f02ebcea75529d3ed9d26e089cd1b9c59a4b784119ba3a96e9bc83cf755ec7"
+      }
+    },
+    {
+      "slug": "aero-reflected-future",
+      "contentHash": "ffbfb3adaf12e89fa0be05d4e6b9f590d1c3c89499b5ebe1f96ff563b21a5401",
+      "preview": "/template-assets/studio-art/aero-reflected-future-preview.png",
+      "files": {
+        "/template-assets/studio-art/aero-reflected-future-preview.png": "7621642a1fe6bae98b0c48706d3566144d811114235e915563eb0b619c5c2227",
+        "/template-assets/studio-art/sneaker.png": "bdcd562040c252f326d87616066f1f61229e70cb6e0dcaa240fc08c935f1d247",
+        "/template-assets/studio-art/display.ttf": "21f02ebcea75529d3ed9d26e089cd1b9c59a4b784119ba3a96e9bc83cf755ec7"
+      }
+    },
+    {
+      "slug": "rouge-silk-after-dark",
+      "contentHash": "285bd793691049aa1b19afc4ba89bdee793773ece68d58f79d473d82854832cc",
+      "preview": "/template-assets/studio-art/rouge-silk-after-dark-preview.png",
+      "files": {
+        "/template-assets/studio-art/rouge-silk-after-dark-preview.png": "a3d2c8f952dfcec7e7ada308b6833ffc9bfd4a53a339dc2440aaeead55b5f965",
+        "/template-assets/studio-art/perfume.png": "fdb269daf4e3e4589b1e0d5ce7ae1117026e3031361f45fb638427bc450a9fdf",
+        "/template-assets/studio-art/display.ttf": "21f02ebcea75529d3ed9d26e089cd1b9c59a4b784119ba3a96e9bc83cf755ec7"
+      }
+    },
+    {
+      "slug": "muse-cobalt-couture",
+      "contentHash": "0f086843a8db935563a4ef9ca48837f2b7aa8a1e6419f2e1147bbc89d16632db",
+      "preview": "/template-assets/studio-art/muse-cobalt-couture-preview.png",
+      "files": {
+        "/template-assets/studio-art/muse-cobalt-couture-preview.png": "7d93d755bd2d621abdfbd2d5834438ea7c9d0b5c85ef69931dd80bebfe8a35be",
+        "/template-assets/studio-art/fashion.png": "e05106b5560bd500d28538198f69cfbc3e0c2610bf4cb3471d79b63db9c8d6d0",
+        "/template-assets/studio-art/display.ttf": "21f02ebcea75529d3ed9d26e089cd1b9c59a4b784119ba3a96e9bc83cf755ec7"
+      }
+    },
+    {
+      "slug": "stack-double-trouble",
+      "contentHash": "7e96da52b0bf8000fe83896714cf47744a3d706e6f275a9271059e48e1e7a5fc",
+      "preview": "/template-assets/studio-art/stack-double-trouble-preview.png",
+      "files": {
+        "/template-assets/studio-art/stack-double-trouble-preview.png": "b14b87e21a6fb9f3a9c9624d7484cda78e0d59eb238859bb1b8c99af2d32949f",
+        "/template-assets/studio-art/burger.png": "1e663105731bce848740463a9eed47d412bd54547ba9e53829c8a55ab3940382",
+        "/template-assets/studio-art/display.ttf": "21f02ebcea75529d3ed9d26e089cd1b9c59a4b784119ba3a96e9bc83cf755ec7"
+      }
+    },
+    {
+      "slug": "frequency-silver-silence",
+      "contentHash": "152aecbd2cab2da9cca9ebec7cbdd903eacf0c81425823431218f2209e219e9c",
+      "preview": "/template-assets/studio-art/frequency-silver-silence-preview.png",
+      "files": {
+        "/template-assets/studio-art/frequency-silver-silence-preview.png": "af3289e770f36b5f2dc5df1d52e902619a16d99abfab3150ed385cc4fb9a69f0",
+        "/template-assets/studio-art/headphones.png": "f8acca5fecd5275fc4fddb13934a9c87d31d8d90dee0d437a8b8f658cc3fabab",
+        "/template-assets/studio-art/display.ttf": "21f02ebcea75529d3ed9d26e089cd1b9c59a4b784119ba3a96e9bc83cf755ec7"
+      }
+    }
+  ]
+}

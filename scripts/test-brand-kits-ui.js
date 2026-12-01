@@ -10,6 +10,7 @@ const vm = require('vm');
 
 const root = path.join(__dirname, '..');
 
+/** Load brand kits ui. Returns an object containing BrandKitsUI, state. Accesses filesystem data. */
 function loadBrandKitsUI() {
   const code = fs.readFileSync(path.join(root, 'js/brand-kits-ui.js'), 'utf8');
   const state = {
@@ -33,26 +34,26 @@ function loadBrandKitsUI() {
   const sandbox = {
     window: {},
     document: {
-      createElement: function () {
-        return { style: {}, appendChild: function () {}, addEventListener: function () {}, querySelectorAll: function () { return []; }, querySelector: function () { return null; }, remove: function () {} };
+      createElement: /** Create element. Returns an object containing style, appendChild, addEventListener, querySelectorAll, querySelector, remove. */ function () {
+        return { style: {}, appendChild: /** Append child. */ function () {}, addEventListener: /** Add event listener. */ function () {}, querySelectorAll: /** Compute query selector all. Returns an array. */ function () { return []; }, querySelector: /** Compute query selector. */ function () { return null; }, remove: /** Remove the supplied value. */ function () {} };
       },
-      head: { appendChild: function () {} },
-      body: { appendChild: function () {} },
+      head: { appendChild: /** Append child. */ function () {} },
+      body: { appendChild: /** Append child. */ function () {} },
     },
     console,
     State: {
-      get: function (k) { return state[k]; },
-      set: function (k, v) { state[k] = v; },
-      getElement: function () { return null; },
+      get: /** Read k. Returns k from state. */ function (k) { return state[k]; },
+      set: /** Set k and v. */ function (k, v) { state[k] = v; },
+      getElement: /** Read element. */ function () { return null; },
     },
     moreSpine: {
-      init: function () {},
-      listBrandKits: async function () { return []; },
-      saveBrandKit: async function (kit) { return Object.assign({ id: 'kit-1' }, kit); },
-      updateBrandKit: async function (id, patch) { return Object.assign({ id: id }, patch); },
-      deleteBrandKit: async function () {},
-      recordColor: function () {},
-      recordFont: function () {},
+      init: /** Initialize the supplied value. */ function () {},
+      listBrandKits: /** Compute list brand kits. Returns an array. */ async function () { return []; },
+      saveBrandKit: /** Save brand kit. Returns a merged object. */ async function (kit) { return Object.assign({ id: 'kit-1' }, kit); },
+      updateBrandKit: /** Update brand kit. Returns a merged object. */ async function (id, patch) { return Object.assign({ id: id }, patch); },
+      deleteBrandKit: /** Delete brand kit. */ async function () {},
+      recordColor: /** Record color. */ function () {},
+      recordFont: /** Record font. */ function () {},
     },
   };
   sandbox.window.document = sandbox.document;
@@ -130,7 +131,7 @@ console.log('5) wired into editor scripts…');
 }
 
 console.log('6) hydrateOnOpen applies live kit…');
-(async function () {
+(/** Initialize the test brand kits ui module in its private scope. Accesses filesystem data. */ async function () {
   const code = fs.readFileSync(path.join(root, 'js/brand-kits-ui.js'), 'utf8');
   const state2 = {
     tokens: { colors: {}, typography: {} },
@@ -141,21 +142,21 @@ console.log('6) hydrateOnOpen applies live kit…');
   const sandbox = {
     window: {},
     document: {
-      createElement: function () {
-        return { style: {}, appendChild: function () {}, addEventListener: function () {}, querySelectorAll: function () { return []; }, querySelector: function () { return null; }, remove: function () {} };
+      createElement: /** Create element. Returns an object containing style, appendChild, addEventListener, querySelectorAll, querySelector, remove. */ function () {
+        return { style: {}, appendChild: /** Append child. */ function () {}, addEventListener: /** Add event listener. */ function () {}, querySelectorAll: /** Compute query selector all. Returns an array. */ function () { return []; }, querySelector: /** Compute query selector. */ function () { return null; }, remove: /** Remove the supplied value. */ function () {} };
       },
-      head: { appendChild: function () {} },
-      body: { appendChild: function () {} },
+      head: { appendChild: /** Append child. */ function () {} },
+      body: { appendChild: /** Append child. */ function () {} },
     },
     console,
     State: {
-      get: function (k) { return state2[k]; },
-      set: function (k, v) { state2[k] = v; },
-      getElement: function () { return null; },
+      get: /** Read k. Returns k from state2. */ function (k) { return state2[k]; },
+      set: /** Set k and v. */ function (k, v) { state2[k] = v; },
+      getElement: /** Read element. */ function () { return null; },
     },
     moreSpine: {
-      init: function () {},
-      getBrandKit: async function (id) {
+      init: /** Initialize the supplied value. */ function () {},
+      getBrandKit: /** Read brand kit. Returns an object containing id, label, colors, fonts. */ async function (id) {
         assert.strictEqual(id, 'kit-live');
         return {
           id: 'kit-live',
@@ -164,9 +165,9 @@ console.log('6) hydrateOnOpen applies live kit…');
           fonts: { heading: 'Geist', body: 'Inter' },
         };
       },
-      listBrandKits: async function () { return []; },
-      recordColor: function () {},
-      recordFont: function () {},
+      listBrandKits: /** Compute list brand kits. Returns an array. */ async function () { return []; },
+      recordColor: /** Record color. */ function () {},
+      recordFont: /** Record font. */ function () {},
     },
   };
   sandbox.window.document = sandbox.document;
@@ -180,7 +181,7 @@ console.log('6) hydrateOnOpen applies live kit…');
   assert.strictEqual(state2.tokens.typography['--font-heading'], 'Geist');
   console.log('   OK');
   console.log('test-brand-kits-ui: ok');
-})().catch(function (err) {
+})().catch(/** Handle a rejected test brand kits ui operation; run process.exit. */ function (err) {
   console.error(err);
   process.exit(1);
 });

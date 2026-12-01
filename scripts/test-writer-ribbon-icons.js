@@ -21,11 +21,10 @@ assert.ok(ribbonStart >= 0 && ribbonEnd > ribbonStart);
 const ribbon = html.slice(ribbonStart, ribbonEnd);
 
 const cmds = new Set();
-ribbon.replace(/data-cmd="([^"]+)"/g, function (_, c) { cmds.add(c); return _; });
-ribbon.replace(/data-intel="([^"]+)"/g, function (_, c) { cmds.add(c); return _; });
+ribbon.replace(/data-cmd="([^"]+)"/g, /** Complete ribbon.replace; reuse. */ function (_, c) { cmds.add(c); return _; });
 
 const missing = [];
-cmds.forEach(function (c) {
+cmds.forEach(/** Collect this entry in missing. */ function (c) {
   if (c === 'undo' || c === 'redo') return; // screen-reader only
   if (!Ribbon.ICONS[c]) missing.push(c);
 });
@@ -35,4 +34,4 @@ const css = fs.readFileSync(path.join(root, 'css/writer.css'), 'utf8');
 assert.ok(css.indexOf('.wr-tico') >= 0);
 assert.ok(css.indexOf('color:var(--wr-pink)') >= 0 || css.indexOf('color: var(--wr-pink)') >= 0);
 
-console.log('Writer ribbon icons OK —', cmds.size, 'cmds/intel covered');
+console.log('Writer ribbon icons OK —', cmds.size, 'commands covered');

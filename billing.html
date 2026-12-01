@@ -3,16 +3,17 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Billing — More</title>
+  <title>More Billing</title>
+<link rel="icon" type="image/svg+xml" href="/img/more-favicon.svg?v=cube-2">
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Fraunces:opsz,wght@9..144,300&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/account-pages.css" />
+  <link rel="stylesheet" href="/css/brand-logo.css" />
 </head>
 <body>
 <header class="topbar">
   <a class="topbar-brand" href="dashboard.html">
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M3 21L12 3L21 12L12 21L10 16L5 14L3 21Z" fill="#18180F"/></svg>
-    <span class="topbar-brand-name">More</span>
+    <span class="more-logo sv-logo" aria-label="More"><img class="more-logo-mark" src="/img/more-logo.svg?v=cube-1" alt="MORE" draggable="false"></span>
   </a>
   <div class="topbar-center">Account / <strong>Billing</strong></div>
   <div class="topbar-right">
@@ -62,7 +63,7 @@
       <div class="card" id="upgrade-card">
         <div class="card-head">
           <div class="card-title">Upgrade</div>
-          <div class="card-desc">Unlock unlimited projects, AI, and team features</div>
+          <div class="card-desc">Unlock unlimited projects and team features</div>
         </div>
         <div class="card-body">
           <div id="payments-notice" class="notice notice-warn" style="display:none">
@@ -84,7 +85,6 @@
               <div class="plan-price">$12<span style="font-size:14px;font-family:var(--font);font-weight:400;color:var(--text-tertiary)">/mo</span></div>
               <ul class="plan-features">
                 <li>Unlimited projects</li>
-                <li>AI assistant</li>
                 <li>Version history</li>
               </ul>
               <button class="btn btn-primary btn-sm" onclick="startCheckout('pro')">Upgrade to Pro</button>
@@ -131,6 +131,7 @@ document.getElementById('plan-email').innerHTML = L.spinner('sm') + ' Loading pl
 
 let SUMMARY = null;
 
+/** Load billing. */
 async function loadBilling() {
   try {
     SUMMARY = await AP.api('/billing/summary');
@@ -167,7 +168,7 @@ async function loadBilling() {
       document.getElementById('btn-manage-portal').style.display = 'inline-flex';
     }
 
-    document.querySelectorAll('.plan-card').forEach(card => {
+    document.querySelectorAll('.plan-card').forEach(/** Update btn.textContent, btn.disabled from document.querySelectorAll. */ card => {
       const p = card.dataset.plan;
       const btn = card.querySelector('button');
       if (p === plan) {
@@ -186,6 +187,7 @@ async function loadBilling() {
   }
 }
 
+/** Start checkout. May navigate the current page. */
 async function startCheckout(plan) {
   if (plan === 'team') {
     window.location.href = 'checkout.html?plan=team';
@@ -199,6 +201,7 @@ async function startCheckout(plan) {
   }
 }
 
+/** Open portal. May navigate the current page. */
 async function openPortal() {
   try {
     const r = await AP.api('/billing/portal', 'POST', {});
@@ -210,13 +213,14 @@ async function openPortal() {
 
 loadBilling();
 
+/** Load invoices. */
 async function loadInvoices() {
   try {
     const r = await AP.api('/billing/invoices');
     const list = r.invoices || [];
     const empty = document.getElementById('invoices-empty');
     if (!list.length) return;
-    empty.outerHTML = '<div id="invoice-list">' + list.map(inv => {
+    empty.outerHTML = '<div id="invoice-list">' + list.map(/** Complete list.map; run toFixed and toLocaleDateString. */ inv => {
       const amt = (inv.amount_due / 100).toFixed(2);
       const date = new Date(inv.created * 1000).toLocaleDateString();
       const link = inv.hosted_invoice_url ? '<a href="' + inv.hosted_invoice_url + '" target="_blank" class="btn btn-sm">View</a>' : '';

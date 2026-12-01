@@ -18,18 +18,19 @@ const EDITOR_JS_FILES = require('./scripts/editor-scripts.js');
 // NOTE: The production design editor is served as static app.html via Express
 // (npm run server). Vite builds the marketing site (index.html). EDITOR_JS_FILES
 // is the single source of truth. Express injects it into app.html at request time.
+/** Compute legacy concat plugin. Returns an object containing name, resolveId, load. */
 function legacyConcatPlugin(jsFiles) {
   const virtualId = 'virtual:more-scripts';
   const resolvedId = '\0' + virtualId;
 
   return {
     name: 'more-legacy-concat',
-    resolveId(id) {
+    /** Resolve id. Returns resolved id. */ resolveId(id) {
       if (id === virtualId) return resolvedId;
     },
-    load(id) {
+    /** Load id. Returns combined. */ load(id) {
       if (id !== resolvedId) return;
-      const combined = jsFiles.map(f => {
+      const combined = jsFiles.map(/** Build the formatted text. */ f => {
         try {
           return `\n/* === ${f} === */\n` + readFileSync(resolve(__dirname, f), 'utf8');
         } catch (e) {
@@ -42,7 +43,7 @@ function legacyConcatPlugin(jsFiles) {
   };
 }
 
-export default defineConfig(({ mode }) => ({
+export default defineConfig(/** Complete defineConfig; build a result with root, publicDir, define, plugins, build, server. */ ({ mode }) => ({
   root: '.',
   publicDir: 'public',
 
@@ -78,6 +79,7 @@ export default defineConfig(({ mode }) => ({
     port: 3000,
     open: false,
     hmr: true,
+    proxy: { '/vendor/studio-onnx': 'http://localhost:3001' },
   },
 
   resolve: {

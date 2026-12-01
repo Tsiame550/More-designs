@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>More — Shared File</title>
-<link rel="icon" type="image/svg+xml" href="/img/more-favicon.svg" />
+<title>More Shared File</title>
+<link rel="icon" type="image/svg+xml" href="/img/more-favicon.svg?v=cube-2">
 <link rel="stylesheet" href="/css/loading.css" />
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Fraunces:ital,opsz,wght@0,9..144,300;1,9..144,300&display=swap" rel="stylesheet">
@@ -270,21 +270,28 @@ html,body{height:100%;background:var(--bg);font-family:var(--font);color:var(--t
 const API_BASE = (window._ENV_API_BASE || 'http://localhost:3001').replace(/\/$/, '');
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
+/** Show id. */
 function show(id)  { document.getElementById(id).style.display = ''; }
+/** Hide id. */
 function hide(id)  { document.getElementById(id).style.display = 'none'; }
+/** Compute flex. */
 function flex(id)  { document.getElementById(id).style.display = 'flex'; }
+/** Set id and v. */
 function set(id, v){ document.getElementById(id).textContent = v; }
+/** Escape text before inserting it into generated markup. Returns the transformed text. */
 function escHtml(s) {
   return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
 
+/** Show toast. */
 function showToast(msg) {
   const t = document.getElementById('toast');
   t.textContent = msg;
   t.classList.add('show');
-  setTimeout(() => t.classList.remove('show'), 2200);
+  setTimeout(/** Defer t.classList.remove until this scheduled callback. */ () => t.classList.remove('show'), 2200);
 }
 
+/** Compute relative time. */
 function relativeTime(isoStr) {
   const diff = Date.now() - new Date(isoStr);
   const m = Math.floor(diff / 60000);
@@ -300,6 +307,7 @@ function relativeTime(isoStr) {
 
 // ── Auth check ───────────────────────────────────────────────────────────────
 let _isAuthed = false;
+/** Check auth. Performs a network request. */
 async function checkAuth() {
   try {
     const r = await fetch(`${API_BASE}/auth/me`, { credentials: 'include' });
@@ -308,6 +316,7 @@ async function checkAuth() {
 }
 
 // ── Load shared file ──────────────────────────────────────────────────────────
+/** Read token. */
 function getToken() {
   // Token comes from path: /shared/<token>  OR  ?token=<token>
   const pathMatch = location.pathname.match(/\/shared\/([^/]+)/);
@@ -317,6 +326,7 @@ function getToken() {
 
 let _shareData = null;
 
+/** Load shared. Performs a network request and writes the HTTP response. */
 async function loadShared() {
   const token = getToken();
   if (!token) {
@@ -353,19 +363,21 @@ async function loadShared() {
   }
 }
 
+/** Show error. */
 function showError(msg) {
   hide('stateLoading');
   flex('stateError');
   set('errorMsg', msg);
 }
 
+/** Render viewer. */
 function renderViewer(data) {
   const file  = data.file  || data;
   const owner = file.owner || data.owner || {};
   const share = data.share || {};
   const access = data.can_edit ? 'edit' : (share.role || 'view');
   const canvas = file.data || null;
-  const isMeg = canvas && canvas.product === 'megstudio';
+  const isMeg = canvas && canvas.product === 'studio';
   const isWriter = canvas && canvas.product === 'writer';
 
   document.getElementById('topbarFileName').textContent = file.name || 'Untitled';
@@ -374,11 +386,11 @@ function renderViewer(data) {
   badge.className = 'topbar-badge ' + (access === 'edit' ? 'edit' : 'view');
   flex('topbarCenter');
   show('btnCopyLink');
-  document.title = `${file.name || 'Shared file'} — More`;
+  document.title = `More ${file.name || 'Shared file'}`;
 
   document.getElementById('panelFileName').textContent = file.name || 'Untitled';
   const ownerName = owner.name || 'Unknown';
-  const initials = ownerName.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase();
+  const initials = ownerName.split(' ').map(/** Select w. */ w => w[0]).slice(0, 2).join('').toUpperCase();
   document.getElementById('ownerAvatar').textContent = initials;
   document.getElementById('ownerName').textContent = ownerName;
   document.getElementById('updatedAt').textContent = file.updated_at ? relativeTime(file.updated_at) : '';
@@ -386,7 +398,7 @@ function renderViewer(data) {
   const pageCount = isMeg && canvas.pages ? canvas.pages.length : (Array.isArray(file.pages) ? file.pages.length : null);
   if (pageCount) {
     set('statPages', pageCount);
-    set('statComps', isMeg ? (canvas.pages.reduce((n,p)=>n+(p.blocks||[]).length,0)) : '—');
+    set('statComps', isMeg ? (canvas.pages.reduce(/** Combine n and length. */ (n,p)=>n+(p.blocks||[]).length,0)) : '—');
     flex('statsRow');
   }
 
@@ -422,7 +434,7 @@ function renderViewer(data) {
     previewCanvas.style.maxWidth = '720px';
     previewCanvas.style.margin = '0 auto';
     const title = (canvas.meta && canvas.meta.title) || file.name || 'Document';
-    const blocks = (canvas.content || []).slice(0, 40).map(function (b) {
+    const blocks = (canvas.content || []).slice(0, 40).map(/** Complete slice.map; run escHtml. */ function (b) {
       if (!b) return '';
       if (b.type === 'heading') return '<h' + Math.min(3, b.level || 1) + ' style="margin:12px 0 6px;font-family:Georgia,serif">' + escHtml(b.text || '') + '</h' + Math.min(3, b.level || 1) + '>';
       if (b.type === 'listItem') return '<p style="margin:4px 0 4px 1em">• ' + escHtml(b.text || '') + '</p>';
@@ -441,7 +453,7 @@ function renderViewer(data) {
       actions.insertAdjacentHTML('beforeend',
         `<button class="btn btn-secondary btn-full" id="btnWriterOpen" type="button">Open in Writer</button>`
       );
-      document.getElementById('btnWriterOpen').onclick = function () { duplicateFile(); };
+      document.getElementById('btnWriterOpen').onclick = /** Compute document.get element by id.onclick. */ function () { duplicateFile(); };
     }
   } else if (file.thumbnail || data.thumbnail) {
     const img = document.getElementById('previewImg');
@@ -453,7 +465,7 @@ function renderViewer(data) {
   if (isMeg && canvas.pages && canvas.pages.length > 1) {
     const container = document.getElementById('pagesListInner');
     container.innerHTML = '';
-    canvas.pages.forEach((pg, i) => {
+    canvas.pages.forEach(/** Update item.className, item.innerHTML from canvas.pages. */ (pg, i) => {
       const item = document.createElement('div');
       item.className = 'page-item' + (i === 0 ? ' active' : '');
       item.innerHTML = `<div class="page-thumb"><div class="page-thumb-inner"></div></div><span class="page-name">${pg.name || `Page ${i + 1}`}</span><span class="page-num">${i + 1}</span>`;
@@ -468,6 +480,7 @@ function renderViewer(data) {
 }
 
 // ── Actions ───────────────────────────────────────────────────────────────────
+/** Duplicate file. Performs a network request and writes the HTTP response and may navigate the current page. */
 async function duplicateFile() {
   if (!_isAuthed) {
     // Redirect to sign-in, then return here after auth
@@ -488,12 +501,12 @@ async function duplicateFile() {
     if (!res.ok) throw new Error('Failed to duplicate');
     const { file } = await res.json();
     showToast('File duplicated to your workspace!');
-    setTimeout(() => {
+    setTimeout(/** Defer duplicate file work until this scheduled callback. May navigate the current page. */ () => {
       const kind = file.kind || '';
       if (kind === 'writer') window.location.href = `writer.html#file=${file.id}`;
-      else if (kind === 'megstudio') window.location.href = `megstudio.html#file=${file.id}`;
+      else if (kind === 'studio') window.location.href = `studio.html#file=${file.id}`;
       else if (kind === 'photolab') window.location.href = `photolab.html#file=${file.id}`;
-      else if (kind === 'flowmap') window.location.href = `megstudio.html#file=${file.id}`;
+      else if (kind === 'flowmap') window.location.href = `studio.html#file=${file.id}`;
       else if (kind === 'codebridge') window.location.href = `codebridge.html#file=${file.id}`;
       else window.location.href = `app.html?file=${file.id}`;
     }, 1000);
@@ -502,10 +515,11 @@ async function duplicateFile() {
   }
 }
 
+/** Copy link. */
 function copyLink() {
-  navigator.clipboard.writeText(location.href).then(() => {
+  navigator.clipboard.writeText(location.href).then(/** Continue the copy link workflow after completion. */ () => {
     showToast('Link copied!');
-  }).catch(() => {
+  }).catch(/** Handle a rejected copy link operation; run document.createElement and document.body.appendChild. */ () => {
     // Fallback
     const ta = document.createElement('textarea');
     ta.value = location.href;

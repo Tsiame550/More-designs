@@ -28,9 +28,10 @@ let _pool = null;
 // ── Parameter placeholder translation ────────────────────────────────────────
 // sql.js uses ?-style placeholders; pg requires $1, $2, …
 // This converts on the fly so route files need zero edits.
+/** Translate placeholders. Returns the transformed text. Accesses database state. */
 function translatePlaceholders(sql) {
   let i = 0;
-  return sql.replace(/\?/g, () => `$${++i}`);
+  return sql.replace(/\?/g, /** Complete sql.replace; build the formatted text. */ () => `$${++i}`);
 }
 
 // ── Core helpers ──────────────────────────────────────────────────────────────
@@ -93,19 +94,22 @@ async function transaction(fn) {
 
     // Wrap the raw pg client to expose the same API as the module-level helpers.
     const tx = {
-      run: async (sql, params = []) => client.query(translatePlaceholders(sql), params),
-      get: async (sql, params = []) => {
+      run: /** Compute run. Returns the result of client.query. Accesses database state. */ async (sql, params = []) => client.query(translatePlaceholders(sql), params),
+      get: /** Read sql and input. Accesses database state. */ async (sql, params = []) => {
         const r = await client.query(translatePlaceholders(sql), params);
         return r.rows[0] ?? null;
       },
-      all: async (sql, params = []) => {
+      all: /** Compute all. Returns rows from r. Accesses database state. */ async (sql, params = []) => {
         const r = await client.query(translatePlaceholders(sql), params);
         return r.rows;
       },
     };
 
-    await fn(tx);
+    // Return the committed callback result, including newly created job IDs.
+    // Never return a value if COMMIT fails; the surrounding catch rolls back.
+    const result = await fn(tx);
     await client.query('COMMIT');
+    return result;
   } catch (err) {
     try { await client.query('ROLLBACK'); } catch (_) {}
     throw err;
@@ -118,7 +122,9 @@ async function transaction(fn) {
 // Runs only on first start (IF NOT EXISTS guards).  All datetime columns use
 // TIMESTAMPTZ; TEXT PRIMARY KEYs (UUID strings) are preserved as-is.
 
+/** Compute bootstrap. */
 async function bootstrap() {
+  await require('./legacyStudioMigration').migrateTables(exec);
   await exec(`
     CREATE TABLE IF NOT EXISTS users (
       id             TEXT PRIMARY KEY,
@@ -315,15 +321,15 @@ async function bootstrap() {
       updated_at  TEXT NOT NULL
     );
 
-    CREATE TABLE IF NOT EXISTS megstudio_templates (
+    CREATE TABLE IF NOT EXISTS studio_templates (
       id               TEXT PRIMARY KEY,
       slug             TEXT NOT NULL UNIQUE,
       name             TEXT NOT NULL,
       description      TEXT DEFAULT '',
-      category         TEXT NOT NULL DEFAULT 'Magazine',
-      format           TEXT NOT NULL DEFAULT 'letter',
+      category         TEXT NOT NULL DEFAULT 'Social',
+      format           TEXT NOT NULL DEFAULT 'square',
       theme            TEXT NOT NULL DEFAULT 'classic',
-      publication_mode TEXT NOT NULL DEFAULT 'magazine',
+      publication_mode TEXT NOT NULL DEFAULT 'design',
       preview_url      TEXT DEFAULT '',
       pages_json       TEXT NOT NULL DEFAULT '[]',
       content_json     TEXT NOT NULL DEFAULT '{}',
@@ -334,8 +340,8 @@ async function bootstrap() {
       updated_at       TEXT NOT NULL
     );
 
-    CREATE INDEX IF NOT EXISTS idx_megstudio_templates_published
-      ON megstudio_templates(published, sort_order);
+    CREATE INDEX IF NOT EXISTS idx_studio_templates_published
+      ON studio_templates(published, sort_order);
 
     -- Indexes
     CREATE UNIQUE INDEX IF NOT EXISTS idx_teams_slug    ON teams(slug) WHERE slug IS NOT NULL;
@@ -730,7 +736,7 @@ async function bootstrap() {
     EXCEPTION WHEN duplicate_column THEN NULL;
     END $$;
 
-    CREATE TABLE IF NOT EXISTS megstudio_editions (
+    CREATE TABLE IF NOT EXISTS publication_editions (
       id                 TEXT PRIMARY KEY,
       file_id            TEXT NOT NULL REFERENCES files(id) ON DELETE CASCADE,
       owner_id           TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -753,11 +759,11 @@ async function bootstrap() {
       updated_at         TEXT NOT NULL,
       UNIQUE(publication_slug, edition_slug)
     );
-    CREATE INDEX IF NOT EXISTS idx_meg_editions_file ON megstudio_editions(file_id);
-    CREATE INDEX IF NOT EXISTS idx_meg_editions_owner ON megstudio_editions(owner_id);
-    CREATE INDEX IF NOT EXISTS idx_meg_editions_pub ON megstudio_editions(publication_slug);
+    CREATE INDEX IF NOT EXISTS idx_meg_editions_file ON publication_editions(file_id);
+    CREATE INDEX IF NOT EXISTS idx_meg_editions_owner ON publication_editions(owner_id);
+    CREATE INDEX IF NOT EXISTS idx_meg_editions_pub ON publication_editions(publication_slug);
 
-    CREATE TABLE IF NOT EXISTS megstudio_subscriber_codes (
+    CREATE TABLE IF NOT EXISTS publication_subscriber_codes (
       id               TEXT PRIMARY KEY,
       owner_id         TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       publication_slug TEXT NOT NULL,
@@ -766,9 +772,9 @@ async function bootstrap() {
       revoked          INTEGER NOT NULL DEFAULT 0,
       created_at       TEXT NOT NULL
     );
-    CREATE INDEX IF NOT EXISTS idx_meg_sub_codes_pub ON megstudio_subscriber_codes(publication_slug, owner_id);
+    CREATE INDEX IF NOT EXISTS idx_meg_sub_codes_pub ON publication_subscriber_codes(publication_slug, owner_id);
 
-    CREATE TABLE IF NOT EXISTS megstudio_edition_schedules (
+    CREATE TABLE IF NOT EXISTS publication_edition_schedules (
       id              TEXT PRIMARY KEY,
       file_id         TEXT NOT NULL REFERENCES files(id) ON DELETE CASCADE,
       owner_id        TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -781,7 +787,7 @@ async function bootstrap() {
       created_at      TEXT NOT NULL,
       updated_at      TEXT NOT NULL
     );
-    CREATE INDEX IF NOT EXISTS idx_meg_schedules_file ON megstudio_edition_schedules(file_id);
+    CREATE INDEX IF NOT EXISTS idx_meg_schedules_file ON publication_edition_schedules(file_id);
 
     CREATE TABLE IF NOT EXISTS file_canvas (
       file_id    TEXT PRIMARY KEY REFERENCES files(id) ON DELETE CASCADE,
@@ -825,19 +831,19 @@ async function bootstrap() {
     CREATE INDEX IF NOT EXISTS idx_jobs_claim ON jobs(status, available_at_ms);
     CREATE INDEX IF NOT EXISTS idx_jobs_user ON jobs(user_id, created_at DESC);
 
-    CREATE TABLE IF NOT EXISTS megstudio_reader_grants (
+    CREATE TABLE IF NOT EXISTS publication_reader_grants (
       id                 TEXT PRIMARY KEY,
-      edition_id         TEXT NOT NULL REFERENCES megstudio_editions(id) ON DELETE CASCADE,
+      edition_id         TEXT NOT NULL REFERENCES publication_editions(id) ON DELETE CASCADE,
       grant_token        TEXT NOT NULL,
       grant_token_hash   TEXT NOT NULL UNIQUE,
       stripe_session_id  TEXT UNIQUE,
       purchaser_email    TEXT,
       created_at         TEXT NOT NULL
     );
-    CREATE INDEX IF NOT EXISTS idx_meg_reader_grants_edition ON megstudio_reader_grants(edition_id);
+    CREATE INDEX IF NOT EXISTS idx_meg_reader_grants_edition ON publication_reader_grants(edition_id);
 
     DO $$ BEGIN
-      ALTER TABLE megstudio_editions ADD COLUMN snapshot_data TEXT;
+      ALTER TABLE publication_editions ADD COLUMN snapshot_data TEXT;
     EXCEPTION WHEN duplicate_column THEN NULL;
     END $$;
     DO $$ BEGIN
@@ -852,7 +858,7 @@ async function bootstrap() {
     CREATE TABLE IF NOT EXISTS readly_reading_progress (
       id               TEXT PRIMARY KEY,
       user_id          TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      edition_id       TEXT NOT NULL REFERENCES megstudio_editions(id) ON DELETE CASCADE,
+      edition_id       TEXT NOT NULL REFERENCES publication_editions(id) ON DELETE CASCADE,
       publication_slug TEXT NOT NULL,
       edition_slug     TEXT NOT NULL,
       progress_pct     REAL NOT NULL DEFAULT 0,
@@ -868,7 +874,7 @@ async function bootstrap() {
     CREATE TABLE IF NOT EXISTS readly_saves (
       id               TEXT PRIMARY KEY,
       user_id          TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      edition_id       TEXT NOT NULL REFERENCES megstudio_editions(id) ON DELETE CASCADE,
+      edition_id       TEXT NOT NULL REFERENCES publication_editions(id) ON DELETE CASCADE,
       publication_slug TEXT NOT NULL,
       edition_slug     TEXT NOT NULL,
       edition_title    TEXT NOT NULL DEFAULT '',
@@ -898,7 +904,7 @@ async function bootstrap() {
     CREATE TABLE IF NOT EXISTS readly_read_history (
       id               TEXT PRIMARY KEY,
       user_id          TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      edition_id       TEXT NOT NULL REFERENCES megstudio_editions(id) ON DELETE CASCADE,
+      edition_id       TEXT NOT NULL REFERENCES publication_editions(id) ON DELETE CASCADE,
       publication_slug TEXT NOT NULL,
       edition_slug     TEXT NOT NULL,
       edition_title    TEXT NOT NULL DEFAULT '',
@@ -1057,13 +1063,16 @@ async function bootstrap() {
       ON form_submissions(file_id, created_at DESC);
   `);
 
+  await require('./legacyStudioMigration').migrateFileKinds(run);
+
   // Back-fill: users created before email_verified existed are implicitly verified.
   await run(`UPDATE users SET email_verified = 1 WHERE email_verified = 0 AND password_hash IS NULL`);
 }
 
 // ── Init ──────────────────────────────────────────────────────────────────────
 
-async function init() {
+/** Initialize the pool and schema. Workers disable default signal handling to own their drain lifecycle. */
+async function init({ handleSignals = true } = {}) {
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) {
     throw new Error('[DB] DATABASE_URL is not set. Add it to your .env file.');
@@ -1085,16 +1094,36 @@ async function init() {
   client.release();
 
   await bootstrap();
+  await exec(require('./siteReleases').SCHEMA_SQL);
+
+  // Identity provider state is database-owned, never inferred from an avatar or browser setting.
+  // Existing databases receive this column without dropping accounts or sessions.
+  await exec(`
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS google_sub TEXT;
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_sub
+      ON users (google_sub) WHERE google_sub IS NOT NULL;
+  `);
 
   // Graceful shutdown — release all pool connections cleanly.
-  const shutdown = async () => { await _pool.end(); process.exit(0); };
-  process.on('SIGINT',  shutdown);
-  process.on('SIGTERM', shutdown);
+  // Workers own their drain/heartbeat lifecycle and opt out of these defaults.
+  if (handleSignals) {
+    const shutdown = async () => { await close(); process.exit(0); };
+    process.on('SIGINT', shutdown);
+    process.on('SIGTERM', shutdown);
+  }
 
   console.log('[DB] Ready (PostgreSQL pool) →', connectionString.replace(/:\/\/.*@/, '://***@'));
 }
 
+/** Release the pool after the caller has drained work and persisted shutdown metadata. */
+async function close() {
+  if (!_pool) return;
+  await _pool.end();
+  _pool = null;
+}
+
 // flushNow is a no-op kept for API compatibility (nothing to flush with Postgres).
+/** Flush now. */
 function flushNow() {}
 
-module.exports = { init, run, get, all, exec, transaction, flushNow };
+module.exports = { init, run, get, all, exec, transaction, flushNow, close };

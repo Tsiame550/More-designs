@@ -23,9 +23,9 @@ const state = {
 const sandbox = {
   console,
   State: {
-    get(k) { return state[k]; },
-    set(k, v) { state[k] = v; },
-    getActivePage() { return { id: 'p1', htmlResponsive: state.htmlResponsive }; },
+    /** Read k. Returns k from state. */ get(k) { return state[k]; },
+    /** Set k and v. */ set(k, v) { state[k] = v; },
+    /** Read active page. Returns an object containing id, htmlResponsive. */ getActivePage() { return { id: 'p1', htmlResponsive: state.htmlResponsive }; },
   },
   window: {},
 };

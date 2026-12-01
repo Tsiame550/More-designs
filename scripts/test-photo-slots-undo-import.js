@@ -11,15 +11,16 @@ const vm = require('vm');
 const root = path.join(__dirname, '..');
 
 // ── Minimal State with history (mirrors the bits we care about) ──────────
+/** Load state lite. Returns state from sandbox. Accesses filesystem data. */
 function loadStateLite() {
   const code = fs.readFileSync(path.join(root, 'js/state.js'), 'utf8');
   const sandbox = {
     console,
-    performance: { now: () => Date.now() },
+    performance: { now: /** Read the current time for test photo slots undo import. Returns the result of Date.now. */ () => Date.now() },
     setTimeout,
     clearTimeout,
     window: {},
-    document: { readyState: 'complete', addEventListener() {} },
+    document: { readyState: 'complete', /** Add event listener. */ addEventListener() {} },
   };
   sandbox.window = sandbox;
   // state.js may reference DOM — stub lightly
@@ -66,23 +67,23 @@ console.log('2) TemplateImages lists layer slots + replace updates src…');
     window: {},
     document: {
       readyState: 'complete',
-      addEventListener() {},
-      getElementById() { return null; },
-      createElement() {
-        return { style: {}, addEventListener() {}, click() {} };
+      /** Add event listener. */ addEventListener() {},
+      /** Read element by id. */ getElementById() { return null; },
+      /** Create element. Returns an object containing style, addEventListener, click. */ createElement() {
+        return { style: {}, /** Add event listener. */ addEventListener() {}, /** Compute click. */ click() {} };
       },
-      body: { appendChild() {}, removeChild() {} },
+      body: { /** Append child. */ appendChild() {}, /** Remove child. */ removeChild() {} },
     },
-    Canvas: { renderAll() {} },
-    CanvasPreview: { syncNow() {} },
-    UI: { showToast() {} },
+    Canvas: { /** Render all. */ renderAll() {} },
+    CanvasPreview: { /** Synchronize now. */ syncNow() {} },
+    UI: { /** Show toast. */ showToast() {} },
   };
   sandbox.window = sandbox;
   vm.runInNewContext(tiCode + '\nthis.TemplateImages = TemplateImages;', sandbox);
   const TI = sandbox.TemplateImages;
 
   const slots = TI.listAllSlots();
-  assert.ok(slots.some(s => s.slot === 'hero'));
+  assert.ok(slots.some(/** Check s.slot against hero. */ s => s.slot === 'hero'));
   assert.ok(TI.replaceSlot('hero', 'new.jpg'));
   assert.strictEqual(State.getElement('img1').src, 'new.jpg');
   assert.ok(State.get('rawPageHtml').includes('new.jpg'));
@@ -97,7 +98,7 @@ console.log('3) Undo restores rawPageHtml after import-style mutation…');
   State.addElement({ id: 'a', type: 'rect', x: 0, y: 0, width: 10, height: 10 });
 
   State.pushHistory();
-  State.runWithoutHistory(() => {
+  State.runWithoutHistory(/** Complete State.runWithoutHistory; run State.clearCanvasSilent and State.addElements. */ () => {
     State.clearCanvasSilent();
     State.set('rawPageHtml', '<html>after import</html>');
     State.set('rawPageHtmlDirty', false);

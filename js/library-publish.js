@@ -1,17 +1,19 @@
 /**
  * library-publish.js — Add to Library (Design → community creations)
  */
-(function () {
+(/** Initialize the library publish module in its private scope. */ function () {
   const FALLBACK_CATS = [
     'Magazine', 'Poster', 'Presentation', 'Logo', 'Social', 'Photo',
     'Illustration', 'UI', 'Website', 'Template', 'Brand', 'Other',
   ];
 
+  /** Compute toast. */
   function toast(msg, isErr) {
     if (typeof UI !== 'undefined' && UI.showToast) UI.showToast(msg, !!isErr);
     else console.log('[Library]', msg);
   }
 
+  /** Compute file name. */
   function fileName() {
     const el = document.getElementById('file-name');
     const fromUi = el && el.textContent ? el.textContent.trim() : '';
@@ -20,6 +22,7 @@
     return 'Untitled';
   }
 
+  /** Compute current file id. */
   function currentFileId() {
     try {
       if (typeof ApiBridge !== 'undefined' && ApiBridge.fileId) return ApiBridge.fileId;
@@ -29,6 +32,7 @@
     return localStorage.getItem('more_current_file') || null;
   }
 
+  /** Capture the supplied value. Returns an object containing version, pages, elements, layerOrder, fileName. */
   function snapshot() {
     if (typeof API !== 'undefined' && typeof API.serializeDocument === 'function') {
       return API.serializeDocument();
@@ -36,6 +40,7 @@
     return { version: 3, pages: [], elements: {}, layerOrder: [], fileName: fileName() };
   }
 
+  /** Compute suggest username. Returns the value selected by the condition. */
   function suggestUsername() {
     const u = (typeof ApiBridge !== 'undefined' && ApiBridge.user) ? ApiBridge.user : null;
     const base = String((u && (u.username || u.name || u.email)) || 'creator')
@@ -45,6 +50,7 @@
     return base.length >= 3 ? base : 'creator';
   }
 
+  /** Ensure cloud file. Returns id from file. */
   async function ensureCloudFile() {
     let id = currentFileId();
     if (id) return id;
@@ -63,14 +69,16 @@
     return file.id;
   }
 
+  /** Capture cover. */
   async function captureCover() {
     if (window.Thumbnail && typeof Thumbnail.capture === 'function') {
-      const url = await Thumbnail.capture().catch(() => null);
+      const url = await Thumbnail.capture().catch(/** Handle a rejected capture cover operation. */ () => null);
       if (url) return url;
     }
     return null;
   }
 
+  /** Compute placeholder cover. Returns the result of c.toDataURL. */
   function placeholderCover() {
     const c = document.createElement('canvas');
     c.width = 400;
@@ -85,10 +93,12 @@
     return c.toDataURL('image/png');
   }
 
+  /** Compute qs. Returns the result of document.getElementById. */
   function qs(id) {
     return document.getElementById(id);
   }
 
+  /** Set cover preview. */
   function setCoverPreview(dataUrl) {
     const img = qs('lib-pub-cover-img');
     const ph = qs('lib-pub-cover-ph');
@@ -105,6 +115,7 @@
     img.dataset.cover = dataUrl || '';
   }
 
+  /** Load meta. Returns an object containing categories. */
   async function loadMeta() {
     try {
       if (typeof API !== 'undefined' && API.community) {
@@ -114,12 +125,13 @@
     return { categories: FALLBACK_CATS };
   }
 
+  /** Compute fill categories. */
   async function fillCategories() {
     const sel = qs('lib-pub-category');
     if (!sel || sel.dataset.ready === '1') return;
     const meta = await loadMeta();
     const cats = meta.categories || FALLBACK_CATS;
-    sel.innerHTML = cats.map(function (c) {
+    sel.innerHTML = cats.map(/** Complete cats.map. */ function (c) {
       return '<option value="' + c.replace(/"/g, '') + '">' + c + '</option>';
     }).join('');
     if (cats.includes('Website')) sel.value = 'Website';
@@ -127,6 +139,7 @@
     sel.dataset.ready = '1';
   }
 
+  /** Open the supplied value. */
   async function open() {
     const overlay = qs('library-publish-modal');
     if (!overlay) {
@@ -165,6 +178,7 @@
     if (title) title.focus();
   }
 
+  /** Close the supplied value. */
   function close() {
     const overlay = qs('library-publish-modal');
     if (overlay) {
@@ -173,6 +187,7 @@
     }
   }
 
+  /** Ensure username. */
   async function ensureUsername() {
     const user = (typeof ApiBridge !== 'undefined' && ApiBridge.user) ? ApiBridge.user : null;
     if (user && user.username) return user.username;
@@ -185,6 +200,7 @@
     return (res && res.user && res.user.username) || slug;
   }
 
+  /** Compute publish. May navigate the current page. */
   async function publish() {
     const errEl = qs('lib-pub-error');
     const btn = qs('lib-pub-submit');
@@ -204,7 +220,7 @@
       const sourceId = await ensureCloudFile();
       const tags = String(qs('lib-pub-tags').value || '')
         .split(',')
-        .map(function (t) { return t.trim(); })
+        .map(/** Trim the supplied value. */ function (t) { return t.trim(); })
         .filter(Boolean);
       const img = qs('lib-pub-cover-img');
       const cover = (img && img.dataset.cover) || '';
@@ -252,21 +268,22 @@
     }
   }
 
+  /** Bind the supplied value. */
   function bind() {
     const overlay = qs('library-publish-modal');
     if (!overlay) return;
     qs('btn-close-library-publish') && qs('btn-close-library-publish').addEventListener('click', close);
     qs('btn-cancel-library-publish') && qs('btn-cancel-library-publish').addEventListener('click', close);
     qs('lib-pub-submit') && qs('lib-pub-submit').addEventListener('click', publish);
-    overlay.addEventListener('click', function (e) {
+    overlay.addEventListener('click', /** Handle click for overlay; run close. */ function (e) {
       if (e.target === overlay) close();
     });
-    document.addEventListener('keydown', function (e) {
+    document.addEventListener('keydown', /** Handle keydown for document; run overlay.classList.contains and close. */ function (e) {
       if (e.key === 'Escape' && overlay && !overlay.classList.contains('hidden')) close();
     });
     const shareBtn = qs('btn-share-add-library');
     if (shareBtn) {
-      shareBtn.addEventListener('click', function () {
+      shareBtn.addEventListener('click', /** Handle click for shareBtn; run qs and share.classList.add. */ function () {
         const share = qs('share-modal');
         if (share) share.classList.add('hidden');
         open();

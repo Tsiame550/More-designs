@@ -13,6 +13,7 @@
 require('dotenv').config();
 const db = require('../lib/db');
 
+/** Migrate the supplied value. Accesses database state. */
 async function migrate() {
   await db.init();
 
@@ -47,7 +48,7 @@ async function migrate() {
   process.exit(0);
 }
 
-migrate().catch(err => {
+migrate().catch(/** Handle a rejected migrate add templates operation; run process.exit. */ err => {
   console.error('[migrate] Failed:', err);
   process.exit(1);
 });

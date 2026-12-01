@@ -7,12 +7,13 @@
  *
  * Does not invent citations.
  */
-const WriterShip = (() => {
+const WriterShip = (/** Initialize the ship module in its private scope. */ () => {
   'use strict';
 
   const MERGE_RE = /\{\{[A-Za-z0-9_]+\}\}/;
   const MERGE_RE_G = /\{\{[A-Za-z0-9_]+\}\}/g;
 
+  /** Compute textish. */
   function textish(b) {
     return b && ((b.text && String(b.text).trim()) ||
       b.type === 'figure' || b.type === 'table' || b.type === 'field' ||
@@ -20,25 +21,27 @@ const WriterShip = (() => {
       b.type === 'stamp' || b.type === 'signature');
   }
 
+  /** Compute leftover merge. Returns a derived array. */
   function leftoverMerge(doc) {
     const hits = [];
-    (doc.content || []).forEach(function (b) {
+    (doc.content || []).forEach(/** Apply String and some to this entry. */ function (b) {
       const t = String(b && b.text || '');
       if (MERGE_RE.test(t)) hits.push(b.id);
       if (b && b.type === 'table') {
-        (b.rows || []).some(function (row) {
-          return (row || []).some(function (cell) {
+        (b.rows || []).some(/** Compute some. */ function (row) {
+          return (row || []).some(/** Report a negative match. */ function (cell) {
             if (MERGE_RE.test(String(cell && cell.text || ''))) { hits.push(b.id); return true; }
             return false;
           });
         });
       }
     });
-    return hits.filter(function (id, i, arr) { return arr.indexOf(id) === i; });
+    return hits.filter(/** Match arr.index of to i. */ function (id, i, arr) { return arr.indexOf(id) === i; });
   }
 
+  /** Compute empty fields. Returns the result of filter. */
   function emptyFields(doc) {
-    return (doc.content || []).filter(function (b) {
+    return (doc.content || []).filter(/** Exclude string.trim. */ function (b) {
       if (!b || b.type !== 'field') return false;
       if (b.kind === 'checkbox') return false;
       if (b.required === false) return false;
@@ -46,20 +49,22 @@ const WriterShip = (() => {
     });
   }
 
+  /** Compute unsigned signs. Returns the result of filter. */
   function unsignedSigns(doc) {
-    return (doc.content || []).filter(function (b) {
+    return (doc.content || []).filter(/** Exclude b.src and exclude string.trim. */ function (b) {
       if (!b || b.type !== 'signature') return false;
       if (b.required === false) return false;
       return !b.src && !String(b.name || '').trim();
     });
   }
 
+  /** Compute broken xrefs. Returns bad. */
   function brokenXrefs(doc) {
     const ids = {};
-    (doc.content || []).forEach(function (b) { if (b && b.id) ids[b.id] = true; });
+    (doc.content || []).forEach(/** Update ids from the current entry. */ function (b) { if (b && b.id) ids[b.id] = true; });
     const bad = [];
-    (doc.content || []).forEach(function (b) {
-      (b.marks || []).forEach(function (m) {
+    (doc.content || []).forEach(/** Apply forEach to this entry. */ function (b) {
+      (b.marks || []).forEach(/** Apply bad.indexOf to this entry. */ function (m) {
         if (m.type === 'xref' && (!m.targetId || !ids[m.targetId]) && bad.indexOf(b.id) < 0) bad.push(b.id);
       });
     });
@@ -70,11 +75,11 @@ const WriterShip = (() => {
   function unverifiedCitations(doc) {
     const sources = (doc && doc.citations && doc.citations.sources) || [];
     const byId = {};
-    sources.forEach(function (s) { if (s && s.id) byId[s.id] = s; });
+    sources.forEach(/** Update byId from sources. */ function (s) { if (s && s.id) byId[s.id] = s; });
     const blocks = [];
     const sourceIds = [];
-    (doc.content || []).forEach(function (b) {
-      (b && b.marks || []).forEach(function (m) {
+    (doc.content || []).forEach(/** Apply forEach to this entry. */ function (b) {
+      (b && b.marks || []).forEach(/** Apply blocks.indexOf and sourceIds.indexOf to this entry. */ function (m) {
         if (!m || m.type !== 'citation') return;
         const s = byId[m.sourceId];
         if (!s || !s.verified) {
@@ -84,12 +89,13 @@ const WriterShip = (() => {
       });
     });
     // Sources listed in the bibliography but never verified also count.
-    sources.forEach(function (s) {
+    sources.forEach(/** Apply sourceIds.indexOf to this entry. */ function (s) {
       if (s && !s.verified && sourceIds.indexOf(s.id) < 0) sourceIds.push(s.id);
     });
     return { blocks: blocks, sourceIds: sourceIds };
   }
 
+  /** Compute preview. Returns the value selected by the condition. */
   function preview(block) {
     if (!block) return '';
     if (typeof block.text === 'string') {
@@ -102,6 +108,7 @@ const WriterShip = (() => {
     return block.type ? block.type.charAt(0).toUpperCase() + block.type.slice(1) : '';
   }
 
+  /** Compute page map. Returns an object. */
   function pageMap(doc) {
     if (typeof WriterLayout === 'undefined' || !WriterLayout.paginate) return {};
     try {
@@ -112,10 +119,11 @@ const WriterShip = (() => {
     }
   }
 
+  /** Compute locate. Returns an object containing blockId, page, label. */
   function locate(doc, map, blockId) {
     const idx = map[blockId];
     const page = idx == null ? 0 : idx + 1;
-    const block = (doc.content || []).find(function (b) { return b && b.id === blockId; });
+    const block = (doc.content || []).find(/** Reuse b and match b.id to block id. */ function (b) { return b && b.id === blockId; });
     return { blockId: blockId, page: page, label: preview(block) };
   }
 
@@ -123,7 +131,7 @@ const WriterShip = (() => {
   function place(doc, map, issue, blockIds) {
     const ids = (blockIds || []).filter(Boolean);
     if (!ids.length) return issue;
-    issue.targets = ids.map(function (id) { return locate(doc, map, id); });
+    issue.targets = ids.map(/** Compute locate. */ function (id) { return locate(doc, map, id); });
     const first = issue.targets[0];
     issue.blockId = first.blockId;
     issue.page = first.page || 1;
@@ -134,6 +142,7 @@ const WriterShip = (() => {
     return issue;
   }
 
+  /** Compute inspect. Returns an object containing score, ready, issues, blocks, warns, infos. */
   function inspect(doc, ctx) {
     ctx = ctx || {};
     doc = doc || {};
@@ -155,21 +164,21 @@ const WriterShip = (() => {
 
     const openSug = (typeof WriterTrack !== 'undefined' && WriterTrack.pending)
       ? WriterTrack.pending(doc)
-      : ((doc.trackChanges && doc.trackChanges.suggestions) || []).filter(function (s) { return s && s.status === 'pending'; });
+      : ((doc.trackChanges && doc.trackChanges.suggestions) || []).filter(/** Reuse s and check s.status against pending. */ function (s) { return s && s.status === 'pending'; });
     if (openSug.length) {
       issues.push(place(doc, map, {
         id: 'track', level: 'block', action: 'review', count: openSug.length,
         message: openSug.length + ' open suggestion' + (openSug.length === 1 ? '' : 's'),
-      }, openSug.map(function (s) { return s.blockId; })));
+      }, openSug.map(/** Select s.block id. */ function (s) { return s.blockId; })));
     }
 
     const comments = ctx.comments || [];
-    const openC = comments.filter(function (c) { return c && !c.resolved; });
+    const openC = comments.filter(/** Reuse c and exclude c.resolved. */ function (c) { return c && !c.resolved; });
     if (openC.length) {
       issues.push(place(doc, map, {
         id: 'comments', level: 'warn', action: 'comments', count: openC.length,
         message: openC.length + ' open comment' + (openC.length === 1 ? '' : 's'),
-      }, openC.map(function (c) { return c.node_id || c.blockId; })));
+      }, openC.map(/** Select c.node id or select c.block id. */ function (c) { return c.node_id || c.blockId; })));
     }
 
     const empty = emptyFields(doc);
@@ -177,7 +186,7 @@ const WriterShip = (() => {
       issues.push(place(doc, map, {
         id: 'fields', level: 'warn', action: 'forms', count: empty.length,
         message: empty.length + ' empty form field' + (empty.length === 1 ? '' : 's'),
-      }, empty.map(function (b) { return b.id; })));
+      }, empty.map(/** Select b.id. */ function (b) { return b.id; })));
     }
 
     const signs = unsignedSigns(doc);
@@ -185,7 +194,7 @@ const WriterShip = (() => {
       issues.push(place(doc, map, {
         id: 'sign', level: 'block', action: 'sign', count: signs.length,
         message: signs.length === 1 ? 'Required signature is blank' : signs.length + ' required signatures are blank',
-      }, signs.map(function (b) { return b.id; })));
+      }, signs.map(/** Select b.id. */ function (b) { return b.id; })));
     }
 
     const xrefs = brokenXrefs(doc);
@@ -197,12 +206,12 @@ const WriterShip = (() => {
     }
 
     if (typeof WriterResearch !== 'undefined' && WriterResearch.detectClaims) {
-      const openClaims = WriterResearch.detectClaims(doc).filter(function (c) { return c && !c.hasCitation; });
+      const openClaims = WriterResearch.detectClaims(doc).filter(/** Reuse c and exclude c.has citation. */ function (c) { return c && !c.hasCitation; });
       if (openClaims.length) {
         issues.push(place(doc, map, {
           id: 'claims', level: 'block', action: 'research', count: openClaims.length,
           message: openClaims.length + ' claim' + (openClaims.length === 1 ? '' : 's') + ' without a verified citation',
-        }, openClaims.map(function (c) { return c.blockId; })));
+        }, openClaims.map(/** Select c.block id. */ function (c) { return c.blockId; })));
       }
     }
 
@@ -222,7 +231,7 @@ const WriterShip = (() => {
       const drift = WriterBrand.drift(doc);
       if (drift.length) {
         const kitLabel = (doc.brandPalette && doc.brandPalette.label) || (doc.brandKit && doc.brandKit.label) || 'kit';
-        const colors = drift.filter(function (d) { return d.kind === 'color'; }).length;
+        const colors = drift.filter(/** Check d.kind against color. */ function (d) { return d.kind === 'color'; }).length;
         const fonts = drift.length - colors;
         const parts = [];
         if (colors) parts.push(colors + ' color' + (colors === 1 ? '' : 's'));
@@ -230,7 +239,7 @@ const WriterShip = (() => {
         issues.push(place(doc, map, {
           id: 'brand-drift', level: 'block', action: 'brand-apply', count: drift.length, drift: drift,
           message: parts.join(' and ') + ' outside the ' + kitLabel + ' kit — apply kit to fix',
-        }, drift.map(function (d) { return d.blockId; }).filter(Boolean)));
+        }, drift.map(/** Select d.block id. */ function (d) { return d.blockId; }).filter(Boolean)));
       }
     }
 
@@ -246,9 +255,9 @@ const WriterShip = (() => {
       }
     }
 
-    const blocks = issues.filter(function (i) { return i.level === 'block'; });
-    const warns = issues.filter(function (i) { return i.level === 'warn'; });
-    const infos = issues.filter(function (i) { return i.level === 'info'; });
+    const blocks = issues.filter(/** Check i.level against block. */ function (i) { return i.level === 'block'; });
+    const warns = issues.filter(/** Check i.level against warn. */ function (i) { return i.level === 'warn'; });
+    const infos = issues.filter(/** Check i.level against info. */ function (i) { return i.level === 'info'; });
     let score = 100;
     score -= blocks.length * 22;
     score -= warns.length * 8;
@@ -285,6 +294,7 @@ const WriterShip = (() => {
     return place(doc, pageMap(doc), issue, [issue.blockId]);
   }
 
+  /** Compute ready label. */
   function readyLabel(score, blocks) {
     if (blocks) return 'Not ready';
     if (score >= 90) return 'Ship it';
@@ -292,6 +302,7 @@ const WriterShip = (() => {
     return 'Review first';
   }
 
+  /** Compute strip merge tokens. Returns the transformed text. */
   function stripMergeTokens(text) {
     return String(text || '')
       .replace(MERGE_RE_G, '')
@@ -300,18 +311,19 @@ const WriterShip = (() => {
       .replace(/^ +| +$/g, '');
   }
 
+  /** Compute auto fix. Returns next. */
   function autoFix(doc, ctx) {
     ctx = ctx || {};
     const m = typeof WriterModel !== 'undefined' ? WriterModel : null;
     const next = m ? m.clone(doc) : JSON.parse(JSON.stringify(doc));
     if (m) m.ensureDoc(next);
 
-    (next.content || []).forEach(function (b) {
+    (next.content || []).forEach(/** Update b.text from the current entry. */ function (b) {
       if (!b) return;
       if (b.text != null && MERGE_RE.test(b.text)) b.text = stripMergeTokens(b.text);
       if (b.type === 'table') {
-        (b.rows || []).forEach(function (row) {
-          (row || []).forEach(function (cell) {
+        (b.rows || []).forEach(/** Apply forEach to this entry. */ function (row) {
+          (row || []).forEach(/** Update cell.text from the current entry. */ function (cell) {
             if (cell && cell.text != null && MERGE_RE.test(cell.text)) cell.text = stripMergeTokens(cell.text);
           });
         });
@@ -321,18 +333,13 @@ const WriterShip = (() => {
     if (typeof WriterTrack !== 'undefined' && WriterTrack.acceptAll) {
       WriterTrack.acceptAll(next);
     } else if (next.trackChanges && Array.isArray(next.trackChanges.suggestions)) {
-      next.trackChanges.suggestions.forEach(function (s) {
+      next.trackChanges.suggestions.forEach(/** Update s.status from next.trackChanges.suggestions. */ function (s) {
         if (s && s.status === 'pending') s.status = 'accepted';
       });
     }
 
-    if (typeof WriterIntel !== 'undefined' && WriterIntel.consistencyPlan) {
-      const plan = WriterIntel.consistencyPlan(next);
-      const cleaned = WriterIntel.applyPlan(next, plan);
-      next.content = cleaned.content;
-    }
     if (typeof WriterToc !== 'undefined' && WriterToc.refresh) {
-      next.content.forEach(function (b) {
+      next.content.forEach(/** Apply WriterToc.refresh to this entry. */ function (b) {
         if (b && b.type === 'toc') WriterToc.refresh(b, next);
       });
     }
@@ -345,7 +352,7 @@ const WriterShip = (() => {
 
     ctx.resolvedCommentIds = [];
     if (Array.isArray(ctx.comments)) {
-      ctx.comments.forEach(function (c) {
+      ctx.comments.forEach(/** Update c.resolved from ctx.comments. */ function (c) {
         if (c && !c.resolved) {
           c.resolved = true;
           if (c.id) ctx.resolvedCommentIds.push(c.id);
@@ -356,8 +363,9 @@ const WriterShip = (() => {
     return next;
   }
 
+  /** Compute checklist lines. Returns the result of map. */
   function checklistLines(report) {
-    return (report.issues || []).map(function (i) {
+    return (report.issues || []).map(/** Complete map. */ function (i) {
       return (i.level === 'block' ? '✗ ' : i.level === 'warn' ? '! ' : '· ') + i.message;
     });
   }

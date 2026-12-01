@@ -9,11 +9,12 @@ const { optionalAuth } = require('../middleware/auth');
 
 const router = express.Router();
 
+/** Read the current time for support. Returns the transformed text. */
 function now() {
   return new Date().toISOString().replace('T', ' ').replace('Z', '');
 }
 
-router.post('/', optionalAuth, async (req, res) => {
+router.post('/', optionalAuth, /** Handle POST / requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const { email, subject, body } = req.body || {};
   const fromEmail = (email || req.user?.email || '').trim();
   if (!fromEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(fromEmail)) {

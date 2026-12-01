@@ -10,13 +10,14 @@ const FORM_TYPES = new Set([
   'form-checkbox', 'form-radio', 'form-button', 'form-validation', 'form-db',
 ]);
 
+/** Compute audit. Returns an object containing issues, errors, warnings, ready. */
 function audit(elements) {
   const els = Array.isArray(elements) ? elements : Object.values(elements || {});
   const issues = [];
-  const forms = els.filter(e => e.type === 'form-container');
-  const formNames = new Set(forms.map(f => f.formName).filter(Boolean));
+  const forms = els.filter(/** Check e.type against form-container. */ e => e.type === 'form-container');
+  const formNames = new Set(forms.map(/** Select f.form name. */ f => f.formName).filter(Boolean));
 
-  els.forEach(el => {
+  els.forEach(/** Apply test to this entry. */ el => {
     const lbl = el.label || el.id || '(unnamed)';
 
     if (FORM_TYPES.has(el.type) && el.type !== 'form-container' && el.type !== 'form-validation') {
@@ -43,12 +44,12 @@ function audit(elements) {
     }
   });
 
-  if (forms.length && !els.some(e => e.type === 'form-button' && e.buttonType === 'submit')) {
+  if (forms.length && !els.some(/** Check e.type against form-button and check e.button type against submit. */ e => e.type === 'form-button' && e.buttonType === 'submit')) {
     issues.push({ sev: 'info', msg: 'Page has a form but no submit button.' });
   }
 
-  const errors = issues.filter(i => i.sev === 'error').length;
-  const warnings = issues.filter(i => i.sev === 'warning').length;
+  const errors = issues.filter(/** Check i.sev against error. */ i => i.sev === 'error').length;
+  const warnings = issues.filter(/** Check i.sev against warning. */ i => i.sev === 'warning').length;
   return { issues, errors, warnings, ready: errors === 0 };
 }
 
@@ -74,7 +75,7 @@ document.getElementById('ft').textContent=(m.issues||[]).length+' check(s) · '+
 window.__moreUI.postMessage({action:'ready'});
 <\/script></body></html>`;
 
-more.ui.onmessage = async (msg) => {
+more.ui.onmessage = /** Compute more.ui.onmessage. */ async (msg) => {
   if (msg.action === 'ready') {
     const report = audit(await more.getElements());
     more.ui.postMessage({ type: 'report', ...report });

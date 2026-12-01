@@ -3,33 +3,57 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Codebridge — More</title>
+<title>More Codebridge</title>
+<link rel="icon" type="image/svg+xml" href="/img/more-favicon.svg?v=cube-2">
 <link rel="stylesheet" href="/css/codebridge.css">
 <link rel="stylesheet" href="/css/loading.css">
 <link rel="stylesheet" href="/css/mobile-shell.css">
 <script src="/js/more-api-base.js"></script>
 <script src="/js/mobile-shell.js"></script>
+<link rel="stylesheet" href="/css/quick-open.css">
+<script src="/js/quick-open.js"></script>
 </head>
 <body class="codebridge-page">
 
 <header class="topbar">
-  <button type="button" id="btn-back" class="back" title="Back to dashboard">← Dashboard</button>
-  <input id="doc-title" class="doc-title" value="Untitled snippet" maxlength="120" />
-  <span id="save-status" class="status">Saved</span>
+  <button type="button" id="btn-back" class="back brand-back" title="Back to dashboard" aria-label="Dashboard"><img src="/img/more-logo.svg?v=cube-1" alt="More"><span>Codebridge</span></button>
+  <input aria-label="Project name" id="doc-title" class="doc-title" value="Untitled snippet" maxlength="120" />
+  <span id="save-status" class="status" role="status" aria-live="polite">Saved</span>
+  <span id="draft-local-status" class="status" role="status"></span>
+  <button type="button" id="btn-retry-save" class="btn tiny" hidden>Retry save</button>
 
   <div class="top-actions">
-    <button type="button" class="btn" id="btn-template" title="Start from a working template">Templates</button>
-    <button type="button" class="btn" id="btn-library" title="Insert from More Library">Library</button>
-    <button type="button" class="btn" id="btn-tidy" title="Re-indent the current file">Tidy</button>
-    <button type="button" class="btn" id="btn-find" title="Find and replace (Ctrl+F)">Find</button>
-    <label class="toggle" title="Re-run the preview as you type">
-      <input type="checkbox" id="opt-autorun" checked><span>Auto-run</span>
-    </label>
+    <button type="button" class="btn" id="btn-files" aria-expanded="false" aria-controls="project-explorer">Files</button>
+    <div class="menu-wrap template-picker" id="template-picker">
+      <button type="button" class="btn" id="btn-template" aria-expanded="false" aria-controls="template-modal" title="Start from a working template">Templates ▾</button>
+      <section class="menu template-menu" id="template-modal" aria-label="Starter templates" hidden>
+        <div class="template-heading"><span>Choose a starter</span><button type="button" class="icon-btn" id="template-close" aria-label="Close templates">Close</button></div>
+        <p class="template-help">Applies to the entry page. Additional files stay intact.</p>
+        <div id="template-grid" class="template-list"></div>
+      </section>
+    </div>
+    <button type="button" class="btn" id="btn-return-split" hidden>Back to split</button>
+    <details class="menu-wrap tools-menu" id="tools-menu">
+      <summary class="btn">Tools ▾</summary>
+      <div class="menu">
+        <button type="button" id="btn-find" title="Find and replace (Ctrl+F)">Find & replace <small>Ctrl+F</small></button>
+        <button type="button" id="btn-tidy" title="Re-indent the current file">Format current file</button>
+        <button type="button" id="btn-library">Insert from library</button>
+        <button type="button" id="btn-brand-tools" aria-expanded="false" aria-controls="spine-cb-bar">Colors & fonts</button>
+        <button type="button" id="btn-check-project">Check local links</button>
+        <button type="button" id="btn-project-terminal">Project terminal</button>
+        <button type="button" id="btn-runtime-settings">Libraries & settings</button>
+        <hr>
+        <button type="button" data-workspace-view="code">Focus code</button>
+        <button type="button" data-workspace-view="preview">Focus preview</button>
+        <label class="toggle"><input type="checkbox" id="opt-autorun" checked><span>Live preview as you type</span></label>
+      </div>
+    </details>
     <button type="button" class="btn" id="btn-run" title="Run now (Ctrl+Enter)">Run</button>
     <div class="menu-wrap">
       <button type="button" class="btn primary" id="btn-export">Export ▾</button>
       <div class="menu" id="export-menu" hidden>
-        <button type="button" data-export="html">Single HTML file</button>
+        <button type="button" data-export="html" title="Export the current preview page. Use ZIP for all pages.">Current page (.html)</button>
         <button type="button" data-export="zip">Project folder (.zip)</button>
         <button type="button" data-export="copy">Copy HTML to clipboard</button>
         <button type="button" data-export="tab">Open preview in new tab</button>
@@ -43,8 +67,52 @@
   <button type="button" class="btn" data-jump="preview-col">Preview</button>
 </nav>
 
+<section id="draft-recovery" class="draft-recovery" aria-label="Local draft recovery" hidden>
+  <span id="draft-recovery-text"></span>
+  <button type="button" id="btn-restore-draft" class="btn">Restore draft</button>
+  <button type="button" id="btn-discard-draft" class="btn">Keep cloud version</button>
+</section>
+
 <main class="main" id="main" data-load-root>
   <section class="editor-col" id="editor-col">
+    <aside id="project-explorer" class="project-explorer" aria-label="Project files" hidden>
+      <strong>Project files</strong>
+      <button type="button" id="project-quick-file">Go to file…</button>
+      <input type="search" id="project-filter" class="project-path" aria-label="Filter project files" placeholder="Filter files…" spellcheck="false">
+      <div id="project-tree" class="project-tree"></div>
+      <details id="project-file-actions" class="project-file-actions">
+        <summary>File actions</summary>
+        <label for="project-path">Destination path</label>
+        <input id="project-path" class="project-path" aria-label="File or folder path" placeholder="pages/about.html" spellcheck="false">
+        <div class="project-actions" aria-label="Create">
+          <button type="button" id="project-new-page">New page</button>
+          <button type="button" id="project-new-file">New file</button>
+          <button type="button" id="project-new-folder">New folder</button>
+        </div>
+        <div class="project-actions" aria-label="Organize">
+          <button type="button" id="project-rename">Rename or move</button>
+          <button type="button" id="project-duplicate">Duplicate</button>
+          <button type="button" id="project-delete">Delete</button>
+        </div>
+        <div class="project-actions" aria-label="Import">
+          <button type="button" id="project-import" title="Import text files into a new destination folder">Import files</button>
+          <button type="button" id="project-import-folder" title="Keep nested paths when importing a text-only website folder">Import folder</button>
+          <input type="file" id="project-import-folder-input" webkitdirectory multiple hidden>
+          <input type="file" id="project-import-input" multiple hidden accept=".html,.htm,.css,.js,.mjs,.json,.svg,.txt,.md,.xml,.csv,.yaml,.yml">
+        </div>
+        <div class="project-actions" aria-label="History">
+          <button type="button" id="project-undo" disabled>Undo file action</button>
+          <button type="button" id="project-redo" disabled>Redo file action</button>
+        </div>
+      </details>
+      <p id="project-file-status" role="status"></p>
+      <details id="project-links" class="project-search" hidden><summary>Local link checks</summary><p id="project-links-status" role="status"></p><div id="project-links-results"></div></details>
+      <details class="project-search"><summary>Search code</summary>
+        <form id="project-search-form"><input type="search" id="project-search-query" class="project-path" aria-label="Search code in project" placeholder="Text to find…" required><button type="submit" >Search</button></form>
+        <p id="project-search-status" role="status"></p><div id="project-search-results"></div>
+      </details>
+    </aside>
+    <div class="code-area">
     <div class="filetabs" role="tablist">
       <button type="button" class="filetab is-active" data-lang="html" role="tab"><span>index.html</span><i class="tab-badge" hidden></i></button>
       <button type="button" class="filetab" data-lang="css" role="tab"><span>style.css</span><i class="tab-badge" hidden></i></button>
@@ -64,7 +132,8 @@
       <button type="button" class="icon-btn" id="find-close" title="Close">✕</button>
     </div>
 
-    <div id="spine-cb-bar" class="spine-bar"></div>
+    <div id="extra-file-tab" class="extra-file-tab" hidden></div>
+    <div id="spine-cb-bar" class="spine-bar" hidden></div>
 
     <div class="editor-stack" id="editor-stack"></div>
 
@@ -110,18 +179,20 @@
       <span class="pill pill-warn" id="status-warnings">0 warnings</span>
     </div>
 
-    <div class="dock" id="dock">
+    <div class="dock is-collapsed" id="dock">
       <div class="dock-tabs">
         <button type="button" class="dock-tab is-active" id="tab-problems">Problems <i class="dock-count" id="problems-count">0</i></button>
         <button type="button" class="dock-tab" id="tab-console">Console <i class="dock-count" id="console-count">0</i></button>
         <span class="spacer"></span>
         <button type="button" class="icon-btn" id="btn-clear-console" title="Clear console">Clear</button>
-        <button type="button" class="icon-btn" id="btn-dock-toggle" title="Collapse panel">▾</button>
+        <button type="button" class="icon-btn" id="btn-dock-toggle" title="Show diagnostics" aria-label="Show diagnostics" aria-expanded="false" aria-controls="diagnostics-body">▴</button>
       </div>
-      <div class="dock-body">
+      <div class="dock-body" id="diagnostics-body">
         <ul class="problems" id="problems-list"></ul>
         <ul class="console" id="console-list" hidden></ul>
       </div>
+    </div>
+    <section id="project-terminal" class="project-terminal" aria-label="Project terminal" hidden><div class="terminal-heading"><strong>Project terminal</strong><button id="terminal-close" class="btn tiny">Close</button></div><p>File commands only — no OS shell, Node or npm. Type help.</p><pre id="terminal-output" role="log" aria-live="polite"></pre><form id="terminal-form"><span aria-hidden="true">❯</span><input id="terminal-input" aria-label="Project terminal command" placeholder="help" autocomplete="off" spellcheck="false"></form></section>
     </div>
   </section>
 
@@ -130,11 +201,13 @@
   <section class="preview-col" id="preview-col">
     <div class="preview-bar">
       <span class="preview-label">Preview</span>
+      <button type="button" class="icon-btn" id="preview-page-back" title="Previous preview page" disabled>←</button>
+      <select id="preview-page" aria-label="Preview page"><option value="index.html">index.html</option></select>
       <div class="device-row">
         <button type="button" class="device is-active" data-width="0" title="Fill the panel">Full</button>
-        <button type="button" class="device" data-width="390" title="Phone">390</button>
-        <button type="button" class="device" data-width="768" title="Tablet">768</button>
-        <button type="button" class="device" data-width="1280" title="Desktop">1280</button>
+        <button type="button" class="device" data-width="390" title="Phone · 390px">Phone</button>
+        <button type="button" class="device" data-width="768" title="Tablet · 768px">Tablet</button>
+        <button type="button" class="device" data-width="1280" title="Desktop · 1280px">Desktop</button>
       </div>
       <span class="spacer"></span>
       <span class="preview-size" id="preview-size"></span>
@@ -150,17 +223,14 @@
   </div>
 </main>
 
-<div class="modal" id="template-modal" hidden>
-  <div class="modal-card">
-    <div class="modal-head">
-      <h2>Start from a template</h2>
-      <button type="button" class="icon-btn" id="template-close" title="Close">✕</button>
-    </div>
-    <p class="modal-sub">Every template is complete, working code — edit it, ship it, own it.</p>
-    <div class="template-grid" id="template-grid"></div>
-  </div>
-</div>
 
+<dialog id="project-file-picker" aria-labelledby="project-picker-title">
+  <form method="dialog"><button aria-label="Close file picker">Close</button></form>
+  <h2 id="project-picker-title">Go to file</h2>
+  <input id="project-picker-query" type="search" aria-label="File name or line number" placeholder="File name, file:line, or :line" autocomplete="off" spellcheck="false">
+  <p id="project-picker-status" role="status"></p>
+  <div id="project-picker-results"></div>
+</dialog>
 <script src="/js/dialogs.js"></script>
 <script src="/js/loading-ui.js"></script>
 <script src="/js/more-library.js"></script>
@@ -168,6 +238,7 @@
 <script src="/js/code-lint.js"></script>
 <script src="/js/code-editor.js"></script>
 <script src="/js/codebridge-templates.js"></script>
+<script src="/js/codebridge-project.js"></script>
 <script src="/js/codebridge.js"></script>
 </body>
 </html>

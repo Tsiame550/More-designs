@@ -2,13 +2,14 @@
  * Variables.js — Typed design variables: color/number/string/boolean
  * Collections, modes (themes), and property binding.
  */
-const VariablesPanel = (() => {
+const VariablesPanel = (/** Initialize the variables module in its private scope. */ () => {
 
   let _currentCollection = 'Default Collection';
   let _currentMode       = 'Default';
 
   // ── Render the Variables panel ────────────────
 
+  /** Render the supplied value. */
   function render() {
     const panel = document.getElementById('panel-variables');
     if (!panel) return;
@@ -21,7 +22,7 @@ const VariablesPanel = (() => {
         <!-- Collection selector + add -->
         <div style="display:flex;align-items:center;gap:6px;margin-bottom:10px;">
           <select id="var-collection-sel" style="flex:1;padding:5px 8px;border-radius:6px;border:1px solid var(--color-border);background:var(--color-surface);font-size:12px;color:var(--color-text-primary);">
-            ${collections.map(c=>`<option value="${_esc(c)}" ${c===_currentCollection?'selected':''}>${_esc(c)}</option>`).join('')}
+            ${collections.map(/** Build the formatted text. */ c=>`<option value="${_esc(c)}" ${c===_currentCollection?'selected':''}>${_esc(c)}</option>`).join('')}
           </select>
           <button id="var-add-collection" title="New collection"
             style="width:28px;height:28px;border-radius:6px;border:1px solid var(--color-border);background:var(--color-surface);cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;">+</button>
@@ -48,17 +49,18 @@ const VariablesPanel = (() => {
     _bindEvents();
   }
 
+  /** Render modes. */
   function _renderModes() {
     const vars = State.getVariables();
-    const colVars = vars.filter(v => v.collection === _currentCollection);
+    const colVars = vars.filter(/** Match v.collection to current collection. */ v => v.collection === _currentCollection);
     // Collect all mode names from this collection
     const modeSet = new Set(['Default']);
-    colVars.forEach(v => Object.keys(v.modes || {}).forEach(m => modeSet.add(m)));
+    colVars.forEach(/** Visit each entry while preparing render modes. */ v => Object.keys(v.modes || {}).forEach(/** Apply modeSet.add to this entry. */ m => modeSet.add(m)));
     const modes = [...modeSet];
 
     const el = document.getElementById('var-modes');
     if (!el) return;
-    el.innerHTML = modes.map(m => `
+    el.innerHTML = modes.map(/** Build the formatted text. */ m => `
       <button class="var-mode-btn" data-mode="${_esc(m)}"
         style="padding:4px 10px;border-radius:4px;font-size:11px;cursor:pointer;border:1px solid ${m===_currentMode?'#6366f1':'var(--color-border)'};background:${m===_currentMode?'#EEF2FF':'var(--color-surface)'};color:${m===_currentMode?'#4f46e5':'var(--color-text-primary)'};">
         ${_esc(m)}
@@ -66,17 +68,18 @@ const VariablesPanel = (() => {
       `<button id="var-add-mode" style="padding:4px 8px;border-radius:4px;font-size:11px;cursor:pointer;border:1px dashed var(--color-border);background:none;color:var(--color-text-secondary);">+ mode</button>`;
   }
 
+  /** Render var list. */
   function _renderVarList() {
     const el = document.getElementById('var-list');
     if (!el) return;
-    const vars = State.getVariables().filter(v => v.collection === _currentCollection);
+    const vars = State.getVariables().filter(/** Match v.collection to current collection. */ v => v.collection === _currentCollection);
 
     if (!vars.length) {
       el.innerHTML = '<div style="text-align:center;color:var(--color-text-secondary);font-size:12px;padding:20px 0;">No variables yet.<br>Click a type above to add one.</div>';
       return;
     }
 
-    el.innerHTML = vars.map(v => {
+    el.innerHTML = vars.map(/** Build the formatted text. */ v => {
       const val = (v.modes || {})[_currentMode] ?? (v.modes || {})['Default'] ?? '';
       const isColor = v.type === 'color';
       const swatch  = isColor ? `<div onclick="event.stopPropagation();_varPickColor('${v.id}')" style="width:20px;height:20px;border-radius:4px;background:${_esc(val)};border:1px solid rgba(0,0,0,0.1);cursor:pointer;flex-shrink:0;"></div>` : '';
@@ -99,16 +102,19 @@ const VariablesPanel = (() => {
     }).join('');
   }
 
+  /** Compute type icon. */
   function _typeIcon(type) {
     return { color:'🎨', number:'#', string:'T', boolean:'◎' }[type] || '?';
   }
 
+  /** Escape text before inserting it into generated markup. Returns the transformed text. */
   function _esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 
   // ── Binding: apply variable value to element property ──
 
+  /** Bind to selection. */
   function _bindToSelection(varId) {
-    const v    = State.getVariables().find(v => v.id === varId);
+    const v    = State.getVariables().find(/** Match v.id to var id. */ v => v.id === varId);
     const selId = State.get('selectedElementId');
     const el   = selId && State.getElement(selId);
     if (!v || !el) {
@@ -146,16 +152,17 @@ const VariablesPanel = (() => {
   }
 
   // Switch mode and re-apply all variable bindings to elements
+  /** Apply mode. */
   function applyMode(modeName) {
     _currentMode = modeName;
     const vars = State.getVariables();
     const elements = State.peekElements();
 
-    Object.entries(elements).forEach(([elId, el]) => {
+    Object.entries(elements).forEach(/** Apply State.updateElementSilent to this entry. */ ([elId, el]) => {
       if (!el._varBindings) return;
       const patch = {};
-      Object.entries(el._varBindings).forEach(async ([prop, varId]) => {
-        const v = vars.find(v => v.id === varId);
+      Object.entries(el._varBindings).forEach(/** Update patch.prop from Object.entries. */ async ([prop, varId]) => {
+        const v = vars.find(/** Match v.id to var id. */ v => v.id === varId);
         if (!v) return;
         const val = (v.modes || {})[modeName] ?? (v.modes || {})['Default'] ?? '';
         patch[prop] = v.type === 'number' ? Number(val)
@@ -170,16 +177,17 @@ const VariablesPanel = (() => {
 
   // ── Events ────────────────────────────────────
 
+  /** Bind events. */
   function _bindEvents() {
     // Collection selector
     const colSel = document.getElementById('var-collection-sel');
-    if (colSel) colSel.addEventListener('change', e => {
+    if (colSel) colSel.addEventListener('change', /** Handle change for colSel; run render. */ e => {
       _currentCollection = e.target.value;
       render();
     });
 
     // Add collection
-    document.getElementById('var-add-collection')?.addEventListener('click', async () => {
+    document.getElementById('var-add-collection')?.addEventListener('click', /** Handle click for document.getElementById; run MoreDialog.prompt and State.addVariableCollection. */ async () => {
       const name = await MoreDialog.prompt('Collection name:');
       if (name && name.trim()) {
         State.addVariableCollection(name.trim());
@@ -189,8 +197,8 @@ const VariablesPanel = (() => {
     });
 
     // Add variable by type
-    document.querySelectorAll('.var-type-btn').forEach(btn => {
-      btn.addEventListener('click', async () => {
+    document.querySelectorAll('.var-type-btn').forEach(/** Apply btn.addEventListener to this entry. */ btn => {
+      btn.addEventListener('click', /** Handle click for btn; run State.addVariable and type.charAt.toUpperCase. */ async () => {
         const type = btn.dataset.type;
         const defaults = { color: '#6366f1', number: '16', string: 'value', boolean: 'true' };
         State.addVariable({
@@ -203,18 +211,18 @@ const VariablesPanel = (() => {
     });
 
     // Mode buttons
-    document.querySelectorAll('.var-mode-btn').forEach(btn => {
-      btn.addEventListener('click', () => applyMode(btn.dataset.mode));
+    document.querySelectorAll('.var-mode-btn').forEach(/** Apply btn.addEventListener to this entry. */ btn => {
+      btn.addEventListener('click', /** Handle click for btn; run applyMode. */ () => applyMode(btn.dataset.mode));
     });
 
     // Add mode
-    document.getElementById('var-add-mode')?.addEventListener('click', async () => {
+    document.getElementById('var-add-mode')?.addEventListener('click', /** Handle click for document.getElementById; run MoreDialog.prompt and State.getVariables. */ async () => {
       const name = await MoreDialog.prompt('Mode name (e.g. Dark, Mobile):');
       if (!name?.trim()) return;
       // Add mode key to all vars in this collection
       State.getVariables()
-        .filter(v => v.collection === _currentCollection)
-        .forEach(v => {
+        .filter(/** Match v.collection to current collection. */ v => v.collection === _currentCollection)
+        .forEach(/** Apply State.updateVariable to this entry. */ v => {
           const modes = { ...v.modes, [name.trim()]: (v.modes||{}).Default ?? '' };
           State.updateVariable(v.id, { modes });
         });
@@ -223,14 +231,14 @@ const VariablesPanel = (() => {
     });
 
     // Name edits
-    document.querySelectorAll('.var-name-input').forEach(inp => {
-      inp.addEventListener('change', () => State.updateVariable(inp.dataset.id, { name: inp.value }));
+    document.querySelectorAll('.var-name-input').forEach(/** Apply inp.addEventListener to this entry. */ inp => {
+      inp.addEventListener('change', /** Handle change for inp; run State.updateVariable. */ () => State.updateVariable(inp.dataset.id, { name: inp.value }));
     });
 
     // Value edits
-    document.querySelectorAll('.var-val-input').forEach(inp => {
-      inp.addEventListener('change', () => {
-        const v = State.getVariables().find(v => v.id === inp.dataset.id);
+    document.querySelectorAll('.var-val-input').forEach(/** Apply inp.addEventListener to this entry. */ inp => {
+      inp.addEventListener('change', /** Handle change for inp; run State.getVariables.find and State.getVariables. */ () => {
+        const v = State.getVariables().find(/** Match v.id to inp.dataset.id. */ v => v.id === inp.dataset.id);
         if (!v) return;
         const modes = { ...v.modes, [_currentMode]: inp.value };
         State.updateVariable(inp.dataset.id, { modes });
@@ -239,13 +247,13 @@ const VariablesPanel = (() => {
     });
 
     // Bind to selection
-    document.querySelectorAll('.var-bind-btn').forEach(btn => {
-      btn.addEventListener('click', () => _bindToSelection(btn.dataset.id));
+    document.querySelectorAll('.var-bind-btn').forEach(/** Apply btn.addEventListener to this entry. */ btn => {
+      btn.addEventListener('click', /** Handle click for btn; run _bindToSelection. */ () => _bindToSelection(btn.dataset.id));
     });
 
     // Delete
-    document.querySelectorAll('.var-del-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
+    document.querySelectorAll('.var-del-btn').forEach(/** Apply btn.addEventListener to this entry. */ btn => {
+      btn.addEventListener('click', /** Handle click for btn; run State.deleteVariable and render. */ () => {
         State.deleteVariable(btn.dataset.id);
         render();
       });
@@ -253,8 +261,8 @@ const VariablesPanel = (() => {
   }
 
   // Expose _varPickColor for inline swatch click
-  window._varPickColor = function(id) {
-    const v = State.getVariables().find(v => v.id === id);
+  window._varPickColor = /** Compute window. var pick color. */ function(id) {
+    const v = State.getVariables().find(/** Match v.id to id. */ v => v.id === id);
     if (!v) return;
     const cur = (v.modes || {})[_currentMode] ?? '#000000';
     const inp = document.createElement('input');
@@ -263,20 +271,21 @@ const VariablesPanel = (() => {
     inp.style.position = 'fixed'; inp.style.opacity = '0';
     document.body.appendChild(inp);
     inp.click();
-    inp.addEventListener('input', e => {
+    inp.addEventListener('input', /** Handle input for inp; run State.updateVariable and _renderVarList. */ e => {
       const modes = { ...(v.modes||{}), [_currentMode]: e.target.value };
       State.updateVariable(id, { modes });
       _renderVarList();
     });
-    inp.addEventListener('change', () => inp.remove());
+    inp.addEventListener('change', /** Handle change for inp; run inp.remove. */ () => inp.remove());
   };
 
   // ── Init ─────────────────────────────────────
 
+  /** Initialize the supplied value. */
   function init() {
     State.on('variables', render);
     // Render when panel tab is switched to variables
-    State.on('panelTab', tab => { if (tab === 'variables') render(); });
+    State.on('panelTab', /** Handle panelTab for State; run render. */ tab => { if (tab === 'variables') render(); });
   }
 
   return { init, render, applyMode };

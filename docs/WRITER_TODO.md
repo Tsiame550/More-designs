@@ -11,7 +11,7 @@ Do not rebuild these. Finish the gaps in the phases below.
 - Mail merge, comments, track-changes lite, versions
 - Verified citations (DOI before insert; AI does not supply sources)
 - DOCX in, Markdown in and out, PDF / HTML / DOCX out
-- Handoff to Design, MegStudio, and Forms
+- Handoff to Design, Studio, and Forms
 - Live URL, ship score, Spine brand kits, form fields on the page
 
 ## Phase 1 — The sheet is the truth
@@ -68,12 +68,12 @@ Comments and suggestions still make sense after the file leaves Writer.
 - [ ] Applying a Spine kit updates Writer styles and the exported CSS together
 - [ ] The live URL shows the kit, not a default Inter page
 
-## Phase 7 — An edition, shared with MegStudio
+## Phase 7 — An edition, shared with Studio
 
 Cover, article, and back matter as linked pages. This is the editorial wedge.
 
 - [ ] A Writer document can be a set of pages with one shared master (header, footer, page numbers)
-- [ ] The same article updates the MegStudio spread it was sent to
+- [ ] The same article updates the Studio spread it was sent to
 - [ ] Charts stay bound to their table; a table edit updates the chart in Writer and in the spread
 - [ ] Scope stays honest: about 500 blocks, not a CMS
 
@@ -95,4 +95,4 @@ Typing must not rebuild every page.
 
 ## Success check
 
-Open a document → see real page edges → edit → export HTML a developer can commit → export a PDF that matches the sheet → publish a live URL → the ship gate blocks a leftover merge field, a blank signature, and an unverified citation → the same story can update a MegStudio spread.
+Open a document → see real page edges → edit → export HTML a developer can commit → export a PDF that matches the sheet → publish a live URL → the ship gate blocks a leftover merge field, a blank signature, and an unverified citation → the same story can update a Studio spread.

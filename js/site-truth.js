@@ -10,8 +10,9 @@
  */
 'use strict';
 
-const SiteTruth = (function () {
+const SiteTruth = (/** Initialize the site truth module in its private scope. */ function () {
 
+  /** Compute page html. */
   function pageHtml(page) {
     if (!page) return '';
     return page.rawPageHtml || '';
@@ -72,7 +73,7 @@ const SiteTruth = (function () {
     State.set('htmlResponsive', {});
 
     const pages = State.get('pages') || [];
-    pages.forEach(function (p) {
+    pages.forEach(/** Update p.rawPageHtml, p.rawPageHtmlDirty, p.htmlResponsive from pages. */ function (p) {
       if (!p) return;
       p.rawPageHtml = null;
       p.rawPageHtmlDirty = false;
@@ -109,7 +110,7 @@ const SiteTruth = (function () {
       changed = true;
     }
     const pages = State.get('pages') || [];
-    pages.forEach(function (p) {
+    pages.forEach(/** Update p.rawPageHtmlDirty, changed from pages. */ function (p) {
       if (p && p.rawPageHtml && p.rawPageHtmlDirty) {
         p.rawPageHtmlDirty = false;
         changed = true;
@@ -120,6 +121,7 @@ const SiteTruth = (function () {
     return changed;
   }
 
+  /** Compute toast. */
   function _toast(msg, isErr) {
     if (typeof UI !== 'undefined' && UI.showToast) UI.showToast(msg, isErr);
   }
@@ -138,10 +140,12 @@ const SiteTruth = (function () {
     'btn-group', 'btn-ungroup',
   ];
 
+  /** Check whether freeform tool. */
   function isFreeformTool(tool) {
     return !!(tool && FREEFORM_TOOLS[tool]);
   }
 
+  /** Set tool btn enabled. */
   function _setToolBtnEnabled(el, enabled, titleWhenDisabled) {
     if (!el) return;
     if (enabled) {
@@ -179,12 +183,12 @@ const SiteTruth = (function () {
       ? 'Not available on live HTML pages — use Web inspector, or Duplicate as freeform'
       : '';
 
-    FREEFORM_TOOL_BTN_IDS.forEach(function (id) {
+    FREEFORM_TOOL_BTN_IDS.forEach(/** Apply _setToolBtnEnabled and document.getElementById to this entry. */ function (id) {
       _setToolBtnEnabled(document.getElementById(id), !live, tip);
     });
 
     // Pen dropdown options
-    document.querySelectorAll('#tb-pen-dropdown [data-tool]').forEach(function (btn) {
+    document.querySelectorAll('#tb-pen-dropdown [data-tool]').forEach(/** Apply _setToolBtnEnabled to this entry. */ function (btn) {
       _setToolBtnEnabled(btn, !live, tip);
     });
 
@@ -219,6 +223,7 @@ const SiteTruth = (function () {
     }
   }
 
+  /** Block freeform tools. */
   function blockFreeformTools(reason) {
     if (!hasLiveHtml()) return false;
     _toast(
@@ -262,7 +267,7 @@ const SiteTruth = (function () {
     if (State.pushHistory) State.pushHistory();
 
     const srcName = (State.getActivePage && State.getActivePage() && State.getActivePage().name) || 'Page';
-    const run = async function () {
+    const run = /** Compute run. */ async function () {
       const added = State.addPage(srcName + ' (freeform)');
       if (!added || !added.id) throw new Error('Could not create page');
       added.slug = (added.slug || 'freeform') + '-layers';
@@ -314,19 +319,20 @@ const SiteTruth = (function () {
     }
   }
 
+  /** Initialize the supplied value. */
   function init() {
     if (typeof State === 'undefined' || !State.on) return;
     healDirtyFlags();
     syncToolbar();
-    State.on('rawPageHtml', function () {
+    State.on('rawPageHtml', /** Handle rawPageHtml for State; run healDirtyFlags and syncToolbar. */ function () {
       healDirtyFlags();
       syncToolbar();
     });
-    State.on('activePageId', function () {
+    State.on('activePageId', /** Handle activePageId for State; run healDirtyFlags and syncToolbar. */ function () {
       healDirtyFlags();
       syncToolbar();
     });
-    State.on('pages', function () {
+    State.on('pages', /** Handle pages for State; run healDirtyFlags and syncToolbar. */ function () {
       healDirtyFlags();
       syncToolbar();
     });

@@ -13,6 +13,7 @@ const BLOCKED_HOSTS = new Set([
   'metadata',
 ]);
 
+/** Check whether private ip. */
 function isPrivateIp(ip) {
   if (!ip) return true;
   if (net.isIPv4(ip)) {
@@ -32,6 +33,7 @@ function isPrivateIp(ip) {
   return false;
 }
 
+/** Check safe url. Returns a string representation. */
 async function assertSafeUrl(rawUrl) {
   let u;
   try {
@@ -58,14 +60,15 @@ async function assertSafeUrl(rawUrl) {
   return u.toString();
 }
 
+/** Compute safe fetch. Returns res. Performs a network request. */
 async function safeFetch(rawUrl, opts) {
   const url = await assertSafeUrl(rawUrl);
   const controller = new AbortController();
-  const timeout = setTimeout(function () { controller.abort(); }, opts?.timeoutMs || 12000);
+  const timeout = setTimeout(/** Defer controller.abort until this scheduled callback. */ function () { controller.abort(); }, opts?.timeoutMs || 12000);
   try {
     const res = await fetch(url, {
       method: opts?.method || 'GET',
-      headers: opts?.headers || { 'User-Agent': 'MegstudioWireBot/1.0' },
+      headers: opts?.headers || { 'User-Agent': 'StudioWireBot/1.0' },
       signal: controller.signal,
       redirect: 'follow',
     });

@@ -11,6 +11,7 @@ const {
 let passed = 0;
 let failed = 0;
 
+/** Test name and fn. */
 function test(name, fn) {
   try {
     fn();
@@ -24,11 +25,11 @@ function test(name, fn) {
 
 console.log('\nDocument schema tests:\n');
 
-test('page with rawPageHtml is valid content', () => {
+test('page with rawPageHtml is valid content', /** Verify page with rawPageHtml is valid content. */ () => {
   assert.strictEqual(pageHasContent({ id: 'p1', rawPageHtml: '<h1>Hi</h1>' }), true);
 });
 
-test('template bundle validates', () => {
+test('template bundle validates', /** Verify template bundle validates. */ () => {
   const data = {
     moreTemplate: 2,
     pages: [{ id: 'a', html: '<section>Home</section>' }],
@@ -37,7 +38,7 @@ test('template bundle validates', () => {
   assert.strictEqual(validateDesignDocument(data), true);
 });
 
-test('pending html import validates', () => {
+test('pending html import validates', /** Verify pending html import validates. */ () => {
   const data = {
     morePendingTemplateHtml: '<html><body>Hi</body></html>',
     pages: [{ id: 'p1', elements: {}, layerOrder: [] }],
@@ -45,7 +46,7 @@ test('pending html import validates', () => {
   assert.strictEqual(validateDesignDocument(data), true);
 });
 
-test('blank canvas page saves', () => {
+test('blank canvas page saves', /** Verify blank canvas page saves. */ () => {
   const data = {
     pages: [
       { id: 'p1', elements: { a: { id: 'a', type: 'rect' } }, layerOrder: ['a'] },
@@ -56,8 +57,8 @@ test('blank canvas page saves', () => {
   assert.strictEqual(validateDesignDocument(data), true);
 });
 
-test('empty page rejected', () => {
-  const res = { statusCode: 0, body: null, status(c) { this.statusCode = c; return this; }, json(b) { this.body = b; } };
+test('empty page rejected', /** Verify empty page rejected. */ () => {
+  const res = { statusCode: 0, body: null, /** Compute status. */ status(c) { this.statusCode = c; return this; }, /** Compute json. */ json(b) { this.body = b; } };
   assert.strictEqual(validateDesignDocument({ pages: [{ id: 'x' }] }, res), false);
   assert.strictEqual(res.statusCode, 400);
 });

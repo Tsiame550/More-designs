@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Reader Edition — More</title>
-<link rel="icon" type="image/svg+xml" href="/img/more-favicon.svg" />
+<title>More Reader Edition</title>
+<link rel="icon" type="image/svg+xml" href="/img/more-favicon.svg?v=cube-2">
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 body{font-family:system-ui,sans-serif;background:#f3f2ee;color:#111}
@@ -34,9 +34,11 @@ iframe{border:0;width:100%;min-height:100vh;display:block}
 const API_BASE = (window._ENV_API_BASE || 'http://localhost:3001').replace(/\/$/, '');
 const FETCH_OPTS = { credentials: 'include' };
 
+/** Read token. */
 function getToken() {
   return new URLSearchParams(location.search).get('token') || '';
 }
+/** Read edition path. */
 function getEditionPath() {
   const q = new URLSearchParams(location.search).get('edition');
   if (q) {
@@ -48,26 +50,32 @@ function getEditionPath() {
   if (pub && slug) return { pub: pub, slug: slug };
   return null;
 }
+/** Read access code. */
 function getAccessCode() {
   return new URLSearchParams(location.search).get('code') || '';
 }
+/** Compute grant storage key. Returns the value selected by the condition. */
 function grantStorageKey(edition) {
   return edition ? (edition.pub + '/' + edition.slug) : '';
 }
+/** Read stored grant. */
 function getStoredGrant(edition) {
   const key = grantStorageKey(edition);
   if (!key) return '';
   try { return localStorage.getItem('meg_grant_' + key) || ''; } catch (_) { return ''; }
 }
+/** Compute store grant. Updates browser storage. */
 function storeGrant(edition, token) {
   const key = grantStorageKey(edition);
   if (!key || !token) return;
   try { localStorage.setItem('meg_grant_' + key, token); } catch (_) {}
 }
+/** Compute grant headers. Returns the value selected by the condition. */
 function grantHeaders(edition) {
   const g = getStoredGrant(edition);
   return g ? { 'X-Reader-Grant': g } : {};
 }
+/** Confirm payment session. Returns the result of res.json. Performs a network request and writes the HTTP response. */
 async function confirmPaymentSession(sessionId) {
   const res = await fetch(API_BASE + '/editions/access/confirm', {
     method: 'POST',
@@ -78,6 +86,7 @@ async function confirmPaymentSession(sessionId) {
   if (!res.ok) throw new Error('Payment confirmation failed');
   return res.json();
 }
+/** Load by token. Returns an object containing html, pub. Performs a network request. */
 async function loadByToken(token, code) {
   const url = API_BASE + '/shared/' + encodeURIComponent(token) + '/read' +
     (code ? '?code=' + encodeURIComponent(code) : '');
@@ -85,8 +94,9 @@ async function loadByToken(token, code) {
   if (res.status === 402) return { needCode: true };
   if (!res.ok) throw new Error('HTTP ' + res.status);
   const html = await res.text();
-  return { html: html, pub: res.headers.get('X-Megstudio-Publication') };
+  return { html: html, pub: res.headers.get('X-Studio-Publication') };
 }
+/** Load by edition. Returns an object containing html, pub. Performs a network request. */
 async function loadByEdition(edition, code) {
   let url = API_BASE + '/e/' + encodeURIComponent(edition.pub) + '/' + encodeURIComponent(edition.slug) + '/read';
   const params = [];
@@ -98,15 +108,17 @@ async function loadByEdition(edition, code) {
   if (res.status === 402) return { needCode: true };
   if (!res.ok) throw new Error('HTTP ' + res.status);
   const html = await res.text();
-  return { html: html, pub: res.headers.get('X-Megstudio-Publication') };
+  return { html: html, pub: res.headers.get('X-Studio-Publication') };
 }
+/** Show reader. */
 function showReader(result) {
   const frame = document.getElementById('readerFrame');
   frame.srcdoc = result.html;
   frame.style.display = 'block';
   document.getElementById('stateLoading').style.display = 'none';
-  if (result.pub) document.title = result.pub + ' — Reader Edition';
+  if (result.pub) document.title = 'More Reader Edition ' + result.pub;
 }
+/** Compute boot. */
 async function boot() {
   const token = getToken();
   const edition = getEditionPath();
@@ -128,15 +140,15 @@ async function boot() {
   }
 
   const loadFn = edition
-    ? function (c) { return loadByEdition(edition, c); }
-    : function (c) { return loadByToken(token, c); };
+    ? /** Load by edition. */ function (c) { return loadByEdition(edition, c); }
+    : /** Load by token. */ function (c) { return loadByToken(token, c); };
 
   try {
     const result = await loadFn(code);
     if (result.needCode) {
       document.getElementById('stateLoading').style.display = 'none';
       document.getElementById('stateAccess').style.display = 'flex';
-      document.getElementById('accessCodeBtn').onclick = async function () {
+      document.getElementById('accessCodeBtn').onclick = /** Compute document.get element by id.onclick. */ async function () {
         const newCode = document.getElementById('accessCodeInput').value.trim();
         if (!newCode) return;
         const params = new URLSearchParams(location.search);

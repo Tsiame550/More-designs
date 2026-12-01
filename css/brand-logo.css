@@ -16,6 +16,13 @@
   object-fit: contain;
 }
 
+/* Keep the supplied dark wordmark readable on dark brand panels. */
+.more-logo--on-dark {
+  background: #fff;
+  border-radius: 8px;
+  padding: 6px 10px;
+}
+
 .more-logo--sm .more-logo-mark,
 .sv-logo--sm .more-logo-mark { height: 22px; }
 .more-logo--lg .more-logo-mark,
@@ -28,7 +35,7 @@
 }
 
 @keyframes more-logo-pulse {
-  0%, 100% { transform: scaleY(0.88); opacity: 0.75; }
+  0%, 100% { transform: scale(0.96); opacity: 0.75; }
   50% { transform: scaleY(1); opacity: 1; }
 }
 
@@ -61,4 +68,37 @@ html.sv-skip-boot #sv-boot-splash,
   overflow: hidden;
   clip: rect(0, 0, 0, 0);
   border: 0;
+}
+
+/* A continuous pendulum follows real post-sign-in readiness, not a countdown. */
+.more-boot-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 30px;
+  padding: 40px;
+}
+.more-boot-pendulum {
+  display: block;
+  width: 56px;
+  height: 56px;
+  transform-origin: 50% -28px;
+  animation: more-boot-swing 1.4s ease-in-out infinite;
+  will-change: transform;
+}
+.more-boot-pendulum img { display: block; width: 56px; height: 56px; }
+.more-boot-caption {
+  color: #8a8293;
+  font: 12px/1.5 Arial, Helvetica, sans-serif;
+  text-align: center;
+}
+@keyframes more-boot-swing {
+  0%, 100% { transform: rotate(-18deg); }
+  50% { transform: rotate(18deg); }
+}
+.sv-boot-splash[hidden] .more-boot-pendulum,
+.sv-boot-splash.is-done .more-boot-pendulum { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .more-boot-pendulum { animation: none; transform: none; will-change: auto; }
+  .sv-boot-splash { transition: none; }
 }

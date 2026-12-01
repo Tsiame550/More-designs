@@ -1,0 +1,11 @@
+'use strict';
+const assert=require('node:assert/strict'),resolve=require('../src/lib/authFrontendOrigin');
+const env={CORS_ORIGINS:'http://localhost:3001,https://example.ngrok-free.dev',MAGIC_LINK_BASE_URL:'http://localhost:3001'};
+const request=(headers={},protocol='http')=>({get:name=>headers[name],protocol});
+assert.equal(resolve(request({origin:'https://example.ngrok-free.dev',host:'localhost:3001'}),env),'https://example.ngrok-free.dev');
+assert.equal(resolve(request({'x-forwarded-host':'example.ngrok-free.dev','x-forwarded-proto':'https',host:'localhost:3001'}),env),'https://example.ngrok-free.dev');
+assert.equal(resolve(request({host:'example.ngrok-free.dev'},'https'),env),'https://example.ngrok-free.dev');
+for(const headers of [{origin:'https://attacker.test',host:'attacker.test'},{'x-forwarded-host':'attacker.test','x-forwarded-proto':'https'},{origin:'https://example.ngrok-free.dev@attacker.test'},{origin:'javascript:alert(1)'},{origin:'https://example.ngrok-free.dev/path'}])assert.equal(resolve(request(headers),env),'http://localhost:3001');
+assert.equal(resolve(request({host:'localhost:3001'}),env),'http://localhost:3001');
+assert.equal(resolve(request({host:'attacker.test'}),{MAGIC_LINK_BASE_URL:'https://more.example'}),'https://more.example');
+console.log('Auth frontend origin: allowlisted HTTPS browser/proxy origins preserved; unapproved hosts rejected.');

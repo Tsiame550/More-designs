@@ -3,7 +3,7 @@ const path = require('path');
 
 const root = path.join(__dirname, '..');
 const MARK =
-  '<img class="more-logo-mark" src="/img/more-logo.png" alt="" draggable="false">';
+  '<img class="more-logo-mark" src="/img/more-logo.svg?v=cube-1" alt="" draggable="false">';
 const LOGO =
   '<span class="more-logo sv-logo" aria-label="More">' + MARK + '</span>';
 const LOGO_SM =
@@ -16,14 +16,14 @@ const LOGO_XL =
 const moreSpan = /<span class="more-logo sv-logo[^"]*" aria-label="More"><svg class="more-logo-mark"[\s\S]*?<\/svg><\/span>/g;
 const oldWord = /<span class="sv-logo sv-logo--xl sv-logo--draw"[^>]*>[\s\S]*?<\/span>/g;
 
-const files = fs.readdirSync(root).filter((n) => n.endsWith('.html'));
+const files = fs.readdirSync(root).filter(/** Compute ends with. */ (n) => n.endsWith('.html'));
 
 for (const rel of files) {
   const fp = path.join(root, rel);
   let s = fs.readFileSync(fp, 'utf8');
   const before = s;
   s = s.replace(oldWord, LOGO_XL);
-  s = s.replace(moreSpan, (m) => {
+  s = s.replace(moreSpan, /** Complete s.replace; reuse logo. */ (m) => {
     if (m.includes('more-logo--sm') || m.includes('sv-logo--sm')) return LOGO_SM;
     if (m.includes('on-dark')) return LOGO_DARK;
     return LOGO;

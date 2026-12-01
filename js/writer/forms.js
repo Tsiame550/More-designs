@@ -1,7 +1,7 @@
 /**
  * writer/forms.js — Field blocks + FormBuilder field kinds.
  */
-const WriterForms = (() => {
+const WriterForms = (/** Initialize the forms module in its private scope. */ () => {
   'use strict';
 
   const KINDS = {
@@ -16,16 +16,19 @@ const WriterForms = (() => {
     signature: { label: 'Signature field' },
   };
 
+  /** Compute kinds. Returns a derived array. */
   function kinds() {
-    return Object.keys(KINDS).map(function (id) {
+    return Object.keys(KINDS).map(/** Build a result with id, label. */ function (id) {
       return { id: id, label: KINDS[id].label };
     });
   }
 
+  /** Compute slug. */
   function slug(s) {
     return String(s || 'field').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'field';
   }
 
+  /** Normalize field. Returns an object containing id, type, kind, name, label, value. */
   function normalize(field) {
     field = field || {};
     const kind = KINDS[field.kind] ? field.kind : 'text';
@@ -45,7 +48,7 @@ const WriterForms = (() => {
       value: field.value == null
         ? (kind === 'checkbox' ? false : (kind === 'multiselect' ? [] : (kind === 'rating' ? 0 : '')))
         : field.value,
-      options: Array.isArray(field.options) ? field.options.map(function (o) { return String(o); }).filter(Boolean) : [],
+      options: Array.isArray(field.options) ? field.options.map(/** Compute string. */ function (o) { return String(o); }).filter(Boolean) : [],
       required: !!field.required,
       placeholder: String(field.placeholder || ''),
       max: kind === 'rating' ? Math.max(3, Math.min(10, Number(field.max) || 5)) : (field.max || null),
@@ -53,6 +56,7 @@ const WriterForms = (() => {
     };
   }
 
+  /** Compute upsert field. Returns fields from doc. */
   function upsertField(doc, field) {
     if (!doc.fields) doc.fields = [];
     const rec = {
@@ -61,17 +65,19 @@ const WriterForms = (() => {
       kind: field.kind,
       label: field.label,
     };
-    const i = doc.fields.findIndex(function (f) { return f && f.id === field.id; });
+    const i = doc.fields.findIndex(/** Reuse f and match f.id to field.id. */ function (f) { return f && f.id === field.id; });
     if (i >= 0) doc.fields[i] = Object.assign({}, doc.fields[i], rec);
     else doc.fields.push(rec);
     return doc.fields;
   }
 
+  /** Remove field. */
   function removeField(doc, id) {
     if (!doc.fields) return;
-    doc.fields = doc.fields.filter(function (f) { return f && f.id !== id; });
+    doc.fields = doc.fields.filter(/** Reuse f and exclude matching f.id and id. */ function (f) { return f && f.id !== id; });
   }
 
+  /** Set value. */
   function setValue(field, value) {
     if (field.kind === 'checkbox') field.value = !!value;
     else if (field.kind === 'multiselect') {
@@ -80,6 +86,7 @@ const WriterForms = (() => {
     else field.value = value;
   }
 
+  /** Compute plain. */
   function plain(field) {
     if (field.kind === 'checkbox') return (field.value ? '[x] ' : '[ ] ') + field.label;
     if (field.kind === 'signature') return field.label + ': ' + (field.value ? '[signed]' : '[unsigned]');
@@ -89,17 +96,18 @@ const WriterForms = (() => {
     return field.label + ': ' + (field.value || '');
   }
 
+  /** Export envelope. Returns an object containing product, version, title, source, fields, index. */
   function exportEnvelope(doc, opts) {
     opts = opts || {};
     const fields = [];
-    (doc.content || []).forEach(function (b) {
+    (doc.content || []).forEach(/** Update f.id from the current entry. */ function (b) {
       if (!b || b.type !== 'field') return;
       const f = normalize(b);
       f.id = b.id;
       fields.push(f);
     });
     if (!fields.length && Array.isArray(doc.fields)) {
-      doc.fields.forEach(function (f) {
+      doc.fields.forEach(/** Apply normalize to this entry. */ function (f) {
         fields.push(normalize(Object.assign({}, f, { id: f.id })));
       });
     }
@@ -109,7 +117,7 @@ const WriterForms = (() => {
       title: opts.title || (doc.meta && doc.meta.title) || 'Untitled form',
       source: { product: 'writer', title: (doc.meta && doc.meta.title) || '', fileId: opts.fileId || null },
       fields: fields,
-      index: fields.map(function (f) {
+      index: fields.map(/** Build a result with id, name, kind, label, required, options. */ function (f) {
         return {
           id: f.id,
           name: f.name,

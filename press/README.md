@@ -1,8 +1,8 @@
 # more Press
 
-Reader-facing publishing network for Megstudio editions. **No more login required** to read.
+Reader-facing publishing network for Studio editions. **No more login required** to read.
 
-Publishers design in Megstudio (`/megstudio.html`) and publish editions; readers use Press.
+Publishers design in Studio (`/studio.html`) and publish editions; readers use Press.
 
 ## URLs
 
@@ -38,4 +38,4 @@ press/
 
 With the more server running (`npm start`), open [http://localhost:3001/press](http://localhost:3001/press).
 
-After publishing from Megstudio, the hosted URL defaults to `/press/read/...` and the publication hub to `/press/p/...`.
+After publishing from Studio, the hosted URL defaults to `/press/read/...` and the publication hub to `/press/p/...`.

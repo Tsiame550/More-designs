@@ -25,17 +25,6 @@
     "url": "/plugins/export-qa.js"
   },
   {
-    "id": "screenshot-to-design",
-    "name": "Screenshot → Editable Design",
-    "version": "1.0.0",
-    "description": "Upload any screenshot and convert it into native, editable more elements using AI vision. Detects layout sections, text, shapes, buttons, and colours — then recreates them as live canvas layers.",
-    "category": "ai",
-    "author": "more",
-    "permissions": ["read", "write", "ui", "network"],
-    "allowedDomains": ["api.anthropic.com"],
-    "url": "/plugins/screenshot-to-design.js"
-  },
-  {
     "id": "design-linter",
     "name": "Design Linter",
     "version": "1.0.0",

@@ -7,22 +7,37 @@
 const path = require('path');
 const fs = require('fs');
 const db = require('./db');
+const { normalizeStoredDesign } = require('./legacyStudioMigration');
 
+/**
+ * Return the current UTC timestamp in the database date/time string format.
+ */
 function now() {
   return new Date().toISOString().replace('T', ' ').replace('Z', '');
 }
 
+/**
+ * Resolve the configured legacy JSON storage location for a file identifier.
+ */
 function legacyPath(fileId) {
   return path.resolve(process.env.FILES_DIR || './file-data', `${fileId}.json`);
 }
 
+/**
+ * Read and normalize an older canvas JSON file when present; return null for missing, malformed or
+ * unreadable legacy data.
+ */
 function readLegacyDisk(fileId) {
   const fp = legacyPath(fileId);
   if (!fs.existsSync(fp)) return null;
-  try { return JSON.parse(fs.readFileSync(fp, 'utf8')); }
+  try { return normalizeStoredDesign(JSON.parse(fs.readFileSync(fp, 'utf8'))); }
   catch { return null; }
 }
 
+/**
+ * Read saved canvas data and revision metadata from the database, normalizing legacy designs and rejecting
+ * undecodable records.
+ */
 async function getCanvasMeta(fileId) {
   const row = await db.get(
     `SELECT data, revision, updated_at FROM file_canvas WHERE file_id = ?`,
@@ -30,11 +45,15 @@ async function getCanvasMeta(fileId) {
   );
   if (!row) return null;
   let data = null;
-  try { data = JSON.parse(row.data); } catch (_) { data = null; }
+  try { data = normalizeStoredDesign(JSON.parse(row.data)); } catch (_) { data = null; }
   if (!data) return null;
   return { data, revision: row.revision || 1, updated_at: row.updated_at };
 }
 
+/**
+ * Return current database canvas data, or migrate a readable legacy disk document into database storage
+ * before returning it.
+ */
 async function readCanvas(fileId) {
   const meta = await getCanvasMeta(fileId);
   if (meta) return meta.data;
@@ -46,6 +65,10 @@ async function readCanvas(fileId) {
   return legacy;
 }
 
+/**
+ * Persist serialized canvas data using the expected revision policy and report its resulting revision or
+ * conflict. Migration mode controls legacy storage handling.
+ */
 async function writeCanvas(fileId, data, opts = {}) {
   opts = opts || {};
   const json = JSON.stringify(data);
@@ -95,6 +118,9 @@ async function writeCanvas(fileId, data, opts = {}) {
   return { ok: true, revision: updated.revision };
 }
 
+/**
+ * Remove persisted canvas content and its legacy representation for the requested file.
+ */
 async function deleteCanvas(fileId) {
   await db.run(`DELETE FROM file_canvas WHERE file_id = ?`, [fileId]);
   try {

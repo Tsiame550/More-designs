@@ -2,6 +2,7 @@ require('dotenv').config();
 const { v4: uuidv4 } = require('uuid');
 const db = require('../src/lib/db');
 
+/** Run this module’s main workflow. Accesses database state. */
 async function main() {
   await db.init();
   const existing = await db.get(
@@ -38,7 +39,7 @@ async function main() {
   process.exit(0);
 }
 
-main().catch((err) => {
+main().catch(/** Handle a rejected seed hero tour ad operation; run process.exit. */ (err) => {
   console.error(err);
   process.exit(1);
 });

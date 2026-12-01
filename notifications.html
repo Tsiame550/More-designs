@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>More — Notifications</title>
-<link rel="icon" type="image/svg+xml" href="/img/more-favicon.svg" />
+<title>More Notifications</title>
+<link rel="icon" type="image/svg+xml" href="/img/more-favicon.svg?v=cube-2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Fraunces:ital,opsz,wght@0,9..144,300;1,9..144,300&display=swap" rel="stylesheet">
 <style>
@@ -156,7 +156,7 @@ button{cursor:pointer;font-family:var(--font)}
 <!-- TOPBAR -->
 <header class="topbar">
   <a class="topbar-brand" href="dashboard.html">
-    <span class="more-logo sv-logo" aria-label="More"><img class="more-logo-mark" src="/img/more-logo.png" alt="" draggable="false"></span>
+    <span class="more-logo sv-logo" aria-label="More"><img class="more-logo-mark" src="/img/more-logo.svg?v=cube-1" alt="" draggable="false"></span>
   </a>
 
   <div class="topbar-center">
@@ -287,7 +287,7 @@ button{cursor:pointer;font-family:var(--font)}
 <script src="/js/account-pages.js"></script>
 <script>
 // ── CONFIG ──────────────────────────────────────────────────────────────────
-const API = (() => {
+const API = (/** Initialize the notifications.html module in its private scope. */ () => {
   const h = window.location.hostname;
   if (h === 'localhost' || h === '127.0.0.1') return 'http://localhost:3001';
   const m = document.querySelector('meta[name="more-api"]');
@@ -296,7 +296,9 @@ const API = (() => {
 
 let TOKEN = localStorage.getItem('more_api_token') || '';
 
+/** Compute redirect error. May navigate the current page. */
 function redirectError(code) { window.location.href = 'error.html?code=' + code; }
+/** Handle fetch error. */
 function handleFetchError(e, fallback) {
   if (e && (e.name === 'TypeError' || e.name === 'NetworkError' || e.name === 'AbortError')) {
     redirectError('503'); return;
@@ -316,6 +318,7 @@ let HAS_MORE = false;
 let LOADING = false;
 
 // ── BOOT ─────────────────────────────────────────────────────────────────────
+/** Initialize the supplied value. Performs a network request. */
 async function init() {
   try {
     const r = await fetch(`${API}/auth/me`, { headers: { Authorization: `Bearer ${TOKEN}` } });
@@ -325,12 +328,13 @@ async function init() {
     renderUserUI();
     await loadNotifications();
   } catch (e) {
-    handleFetchError(e, () => {
+    handleFetchError(e, /** Complete handleFetchError; run showEmpty. */ () => {
       showEmpty('Connection error', 'Could not reach server. Make sure the server is running.');
     });
   }
 }
 
+/** Render user ui. */
 function renderUserUI() {
   const ini = ((USER.name || USER.email) || '?')[0].toUpperCase();
   renderAvatar('topbar-avatar', ini, USER.avatar_url);
@@ -346,6 +350,7 @@ function renderUserUI() {
   if (planBadge && USER.plan) planBadge.textContent = USER.plan.charAt(0).toUpperCase() + USER.plan.slice(1);
 }
 
+/** Render avatar. */
 function renderAvatar(id, ini, avatarUrl) {
   const el = document.getElementById(id);
   if (!el) return;
@@ -356,7 +361,7 @@ function renderAvatar(id, ini, avatarUrl) {
     const img = document.createElement('img');
     img.src = avatarUrl;
     img.style.cssText = 'width:100%;height:100%;border-radius:50%;object-fit:cover;display:block;';
-    img.onerror = () => { el.removeChild(img); el.textContent = ini; el.style.background = ''; };
+    img.onerror = /** Compute img.onerror. */ () => { el.removeChild(img); el.textContent = ini; el.style.background = ''; };
     el.appendChild(img);
   } else {
     el.textContent = ini;
@@ -364,6 +369,7 @@ function renderAvatar(id, ini, avatarUrl) {
 }
 
 // ── LOAD NOTIFICATIONS ───────────────────────────────────────────────────────
+/** Load notifications. Performs a network request. */
 async function loadNotifications(cursor = null, append = false) {
   if (LOADING) return;
   LOADING = true;
@@ -397,7 +403,7 @@ async function loadNotifications(cursor = null, append = false) {
     if (markAllBtn) markAllBtn.disabled = data.unread_count === 0;
 
   } catch (e) {
-    handleFetchError(e, () => {
+    handleFetchError(e, /** Complete handleFetchError; run showEmpty. */ () => {
       showEmpty('Could not load notifications', e.message || 'An unexpected error occurred.');
     });
   } finally {
@@ -407,6 +413,7 @@ async function loadNotifications(cursor = null, append = false) {
 }
 
 // ── RENDER ───────────────────────────────────────────────────────────────────
+/** Render notifications. */
 function renderNotifications() {
   const skeleton = document.getElementById('notif-skeleton');
   const list = document.getElementById('notif-list');
@@ -442,20 +449,22 @@ function renderNotifications() {
 
   empty.style.display = 'none';
   list.style.display = 'flex';
-  list.innerHTML = filtered.map(n => notifHTML(n)).join('');
+  list.innerHTML = filtered.map(/** Compute notif html. */ n => notifHTML(n)).join('');
 
   // Load more
   loadMoreWrap.style.display = HAS_MORE ? 'flex' : 'none';
 }
 
+/** Filter notifs. Returns notifs. */
 function filterNotifs(notifs) {
   if (FILTER === 'all' || FILTER === 'unread') return notifs;
-  if (FILTER === 'comments') return notifs.filter(n => ['comment', 'mention', 'comment_reply'].includes(n.type));
-  if (FILTER === 'team') return notifs.filter(n => ['team_invite', 'team_join', 'team_role_changed', 'invite_accepted'].includes(n.type));
-  if (FILTER === 'shares') return notifs.filter(n => ['file_shared', 'share_revoked'].includes(n.type));
+  if (FILTER === 'comments') return notifs.filter(/** Check membership in. */ n => ['comment', 'mention', 'comment_reply'].includes(n.type));
+  if (FILTER === 'team') return notifs.filter(/** Check membership in. */ n => ['team_invite', 'team_join', 'team_role_changed', 'invite_accepted'].includes(n.type));
+  if (FILTER === 'shares') return notifs.filter(/** Check membership in. */ n => ['file_shared', 'share_revoked'].includes(n.type));
   return notifs;
 }
 
+/** Compute notif html. */
 function notifHTML(n) {
   const { iconClass, iconSVG } = getIconMeta(n.type);
   const { title, desc, link } = getNotifContent(n);
@@ -482,6 +491,7 @@ function notifHTML(n) {
   `;
 }
 
+/** Read icon meta. Returns an object containing iconClass, iconSVG. */
 function getIconMeta(type) {
   const icons = {
     comment: {
@@ -532,6 +542,7 @@ function getIconMeta(type) {
   return { iconClass: meta.cls, iconSVG: meta.svg };
 }
 
+/** Read notif content. Returns an object containing title, desc, link. */
 function getNotifContent(n) {
   const p = n.payload || {};
   const actor = p.actor_name || p.actor_email || 'Someone';
@@ -609,12 +620,14 @@ function getNotifContent(n) {
 }
 
 // ── ACTIONS ──────────────────────────────────────────────────────────────────
+/** Handle notif click. May navigate the current page. */
 async function handleNotifClick(id, link) {
-  const n = ALL_NOTIFS.find(x => x.id === id);
+  const n = ALL_NOTIFS.find(/** Match x.id to id. */ x => x.id === id);
   if (n && !n.read) await markOneRead(id);
   if (link) window.location.href = link;
 }
 
+/** Mark one read. Performs a network request. */
 async function markOneRead(id) {
   try {
     const r = await fetch(`${API}/notifications/${id}/read`, {
@@ -623,7 +636,7 @@ async function markOneRead(id) {
     });
     if (!r.ok) throw new Error();
 
-    const n = ALL_NOTIFS.find(x => x.id === id);
+    const n = ALL_NOTIFS.find(/** Match x.id to id. */ x => x.id === id);
     if (n) n.read = true;
 
     // Update item UI without full re-render
@@ -635,7 +648,7 @@ async function markOneRead(id) {
     }
 
     // Recount
-    const unreadCount = ALL_NOTIFS.filter(x => !x.read).length;
+    const unreadCount = ALL_NOTIFS.filter(/** Exclude x.read. */ x => !x.read).length;
     updateUnreadBadge(unreadCount);
     updatePageSub(unreadCount);
     const markAllBtn = document.getElementById('btn-mark-all');
@@ -646,6 +659,7 @@ async function markOneRead(id) {
   }
 }
 
+/** Mark all read. Performs a network request. */
 async function markAllRead() {
   const btn = document.getElementById('btn-mark-all');
   if (btn) btn.disabled = true;
@@ -655,7 +669,7 @@ async function markAllRead() {
       headers: { Authorization: `Bearer ${TOKEN}` }
     });
     if (!r.ok) throw new Error();
-    ALL_NOTIFS.forEach(n => n.read = true);
+    ALL_NOTIFS.forEach(/** Update n.read from ALL_NOTIFS. */ n => n.read = true);
     updateUnreadBadge(0);
     updatePageSub(0);
     renderNotifications();
@@ -666,6 +680,7 @@ async function markAllRead() {
   }
 }
 
+/** Delete notif. Performs a network request. */
 async function deleteNotif(id) {
   try {
     const r = await fetch(`${API}/notifications/${id}`, {
@@ -674,8 +689,8 @@ async function deleteNotif(id) {
     });
     if (!r.ok) throw new Error();
 
-    ALL_NOTIFS = ALL_NOTIFS.filter(x => x.id !== id);
-    const unreadCount = ALL_NOTIFS.filter(x => !x.read).length;
+    ALL_NOTIFS = ALL_NOTIFS.filter(/** Exclude matching x.id and id. */ x => x.id !== id);
+    const unreadCount = ALL_NOTIFS.filter(/** Exclude x.read. */ x => !x.read).length;
     updateUnreadBadge(unreadCount);
     updatePageSub(unreadCount);
     renderNotifications();
@@ -685,15 +700,17 @@ async function deleteNotif(id) {
   }
 }
 
+/** Load more. */
 async function loadMore() {
   if (!HAS_MORE || LOADING) return;
   await loadNotifications(CURSOR, true);
 }
 
 // ── FILTER ───────────────────────────────────────────────────────────────────
+/** Set filter. */
 function setFilter(f, btn) {
   FILTER = f;
-  document.querySelectorAll('.filter-tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.filter-tab').forEach(/** Apply t.classList.remove to this entry. */ t => t.classList.remove('active'));
   btn.classList.add('active');
 
   if (f === 'unread') {
@@ -719,6 +736,7 @@ function setFilter(f, btn) {
 }
 
 // ── UI HELPERS ───────────────────────────────────────────────────────────────
+/** Update unread badge. */
 function updateUnreadBadge(count) {
   const badge = document.getElementById('sidebar-unread-count');
   if (!badge) return;
@@ -730,6 +748,7 @@ function updateUnreadBadge(count) {
   }
 }
 
+/** Update page sub. */
 function updatePageSub(unreadCount) {
   const sub = document.getElementById('page-sub-text');
   if (!sub) return;
@@ -743,6 +762,7 @@ function updatePageSub(unreadCount) {
   }
 }
 
+/** Show empty. */
 function showEmpty(title, sub) {
   document.getElementById('notif-skeleton').style.display = 'none';
   document.getElementById('notif-list').style.display = 'none';
@@ -751,6 +771,7 @@ function showEmpty(title, sub) {
   document.getElementById('empty-sub').textContent = sub;
 }
 
+/** Compute relative time. Returns the result of d.toLocaleDateString. */
 function relativeTime(ts) {
   if (!ts) return '';
   const d = new Date(ts.replace(' ', 'T') + 'Z');
@@ -762,6 +783,7 @@ function relativeTime(ts) {
   return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
+/** Escape text before inserting it into generated markup. Returns the transformed text. */
 function escHtml(str) {
   if (!str) return '';
   return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -769,26 +791,29 @@ function escHtml(str) {
 
 // ── TOAST ────────────────────────────────────────────────────────────────────
 let _toastTimer;
+/** Compute toast. */
 function toast(msg) {
   const el = document.getElementById('toast');
   el.textContent = msg;
   el.classList.add('show');
   clearTimeout(_toastTimer);
-  _toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+  _toastTimer = setTimeout(/** Defer el.classList.remove until this scheduled callback. */ () => el.classList.remove('show'), 2600);
 }
 
 // ── AVATAR MENU ──────────────────────────────────────────────────────────────
+/** Toggle avatar menu. */
 function toggleAvatarMenu(e) {
   e.stopPropagation();
   const m = document.getElementById('avatar-menu');
   m.style.display = m.style.display === 'none' ? 'block' : 'none';
 }
-document.addEventListener('click', () => {
+document.addEventListener('click', /** Handle click for document; run document.getElementById. */ () => {
   const m = document.getElementById('avatar-menu');
   if (m) m.style.display = 'none';
 });
 
 // ── LOGOUT ───────────────────────────────────────────────────────────────────
+/** Handle logout. May navigate the current page. */
 async function handleLogout() {
   if (window.AccountPages && typeof AccountPages.signOut === 'function') {
     AccountPages.signOut();

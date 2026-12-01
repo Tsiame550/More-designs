@@ -50,9 +50,10 @@ const state = {
   frameHeight: 900,
 };
 
+/** Compute fake blob. */
 function FakeBlob(parts) {
   this.parts = parts;
-  this.size = parts.reduce(function (n, p) {
+  this.size = parts.reduce(/** Accumulate the next fake blob result. */ function (n, p) {
     return n + (p && p.byteLength != null ? p.byteLength : (p && p.length) || 0);
   }, 0);
   this.type = 'application/zip';
@@ -61,35 +62,37 @@ function FakeBlob(parts) {
 const sandbox = {
   console,
   TextEncoder,
+  TextDecoder,
   Uint8Array,
   Uint32Array,
   Blob: FakeBlob,
-  atob: function (s) { return Buffer.from(s, 'base64').toString('binary'); },
+  atob: /** Compute atob. Returns a string representation. */ function (s) { return Buffer.from(s, 'base64').toString('binary'); },
   State: {
-    get(k) { return state[k]; },
-    set(k, v) { state[k] = v; },
-    getActivePageId() { return 'p1'; },
-    getActivePage() { return pages[0]; },
-    _flushActivePage() {},
-    getAllElements() { return pages[0].elements; },
-    getLayerOrder() { return pages[0].layerOrder; },
-    getProtoLinks() { return []; },
+    /** Read k. Returns k from state. */ get(k) { return state[k]; },
+    /** Set k and v. */ set(k, v) { state[k] = v; },
+    /** Read active page id. */ getActivePageId() { return 'p1'; },
+    /** Read active page. Returns from pages. */ getActivePage() { return pages[0]; },
+    /** Flush active page. */ _flushActivePage() {},
+    /** Read all elements. Returns elements from pages. */ getAllElements() { return pages[0].elements; },
+    /** Read layer order. Returns layer order from pages. */ getLayerOrder() { return pages[0].layerOrder; },
+    /** Read proto links. Returns an array. */ getProtoLinks() { return []; },
   },
   TemplateNav: {
-    sanitizeTemplateHtml(html) { return html; },
+    /** Sanitize template html. Returns html. */ sanitizeTemplateHtml(html) { return html; },
   },
-  UI: { showToast() {} },
+  UI: { /** Show toast. */ showToast() {} },
   document: {
-    getElementById() { return null; },
-    querySelector() { return null; },
-    createElement() { return { click() {}, style: {} }; },
-    body: { appendChild() {}, removeChild() {} },
+    /** Read element by id. */ getElementById() { return null; },
+    /** Compute query selector. */ querySelector() { return null; },
+    /** Create element. Returns an object containing click, style. */ createElement() { return { /** Compute click. */ click() {}, style: {} }; },
+    body: { /** Append child. */ appendChild() {}, /** Remove child. */ removeChild() {} },
   },
-  URL: { createObjectURL() { return 'blob:test'; }, revokeObjectURL() {} },
-  localStorage: { getItem() { return null; } },
+  URL: { /** Create object url. */ createObjectURL() { return 'blob:test'; }, /** Revoke object url. */ revokeObjectURL() {} },
+  localStorage: { /** Read item. */ getItem() { return null; } },
   location: { hostname: 'localhost', origin: 'http://localhost:3001' },
   window: {},
 };
+sandbox.CleanExport = require('../js/clean-export');
 sandbox.window = sandbox;
 
 vm.runInNewContext(code + '\nthis.ExportZip = ExportZip;', sandbox);
@@ -104,7 +107,7 @@ assert.strictEqual(live[1].slug, 'pricing');
 console.log('   OK');
 
 console.log('2) buildZipBlob live HTML site…');
-EZ.buildZipBlob('html', { scope: 'full', flatRoot: true }).then(function (blob) {
+EZ.buildZipBlob('html', { scope: 'full', flatRoot: true }).then(/** Continue the test export live html workflow after completion. */ function (blob) {
   assert.ok(blob, 'blob created');
   assert.ok(blob.size > 100, 'zip has content');
   const zip = Buffer.from(blob.parts[0]).toString('latin1');
@@ -115,7 +118,7 @@ EZ.buildZipBlob('html', { scope: 'full', flatRoot: true }).then(function (blob) 
   assert.ok(!zip.includes('submit",function(e){e.preventDefault();},true'), 'publish does not cancel every form');
   console.log('   OK (' + blob.size + ' bytes)');
   console.log('test-export-live-html: ok');
-}).catch(function (err) {
+}).catch(/** Handle a rejected test export live html operation; run process.exit. */ function (err) {
   console.error(err);
   process.exit(1);
 });

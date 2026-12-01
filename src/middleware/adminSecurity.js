@@ -7,7 +7,7 @@
  *
  * Layer 1 — IP Allowlist              : Only pre-approved IPs may reach /admin
  * Layer 2 — Rate Limiting             : Max 5 attempts / 15 min per IP
- * Layer 3 — Secret Admin Token Header : X-Admin-Token header (env secret)
+ * Layer 3 — Admin API key authentication
  * Layer 4 — Time-Window Restriction   : Admin access only during allowed hours (UTC)
  * Layer 5 — JWT + Session Validation  : requireAuth (existing)
  * Layer 6 — Role Enforcement          : requireOwner (existing)
@@ -20,7 +20,6 @@
 
 'use strict';
 
-const crypto = require('crypto');
 const { requireAuth } = require('./auth');
 const { requireAdmin } = require('./admin');
 const {
@@ -42,7 +41,7 @@ const rateLimitStore = require('../lib/rateLimitStore');
 const IP_ALLOWLIST_RAW = process.env.ADMIN_IP_ALLOWLIST || '*';
 const IP_ALLOWLIST = IP_ALLOWLIST_RAW === '*'
   ? null  // null means "allow all" — only for dev
-  : new Set(IP_ALLOWLIST_RAW.split(',').map(s => s.trim()).filter(Boolean));
+  : new Set(IP_ALLOWLIST_RAW.split(',').map(/** Trim the supplied value. */ s => s.trim()).filter(Boolean));
 
 // Warn loudly if admin is wide-open in production
 if (process.env.NODE_ENV === 'production' && !IP_ALLOWLIST) {
@@ -53,11 +52,7 @@ if (process.env.NODE_ENV === 'production' && !IP_ALLOWLIST) {
   );
 }
 
-/**
- * ADMIN_SECRET_TOKEN — must be sent as X-Admin-Token header.
- * Generate: node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
- */
-const ADMIN_SECRET_TOKEN = process.env.ADMIN_SECRET_TOKEN || null;
+
 
 /**
  * ADMIN_HOURS_UTC — JSON array [startHour, endHour] in UTC (24h).
@@ -111,6 +106,7 @@ const AUDIT_LOG_MAX = 1000;
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
+/** Read client ip. Returns the result of authGetClientIp. */
 function getClientIp(req) {
   return authGetClientIp(req);
 }
@@ -123,6 +119,7 @@ function normalizeIp(ip) {
   return ip;
 }
 
+/** Check whether ip allowlisted. */
 function isIpAllowlisted(ip) {
   if (!IP_ALLOWLIST) return true;
   const raw = ip || '';
@@ -134,6 +131,7 @@ function isIpAllowlisted(ip) {
   return false;
 }
 
+/** Compute audit. */
 function audit(level, ip, userId, layer, message, req) {
   const entry = {
     ts:      new Date().toISOString(),
@@ -154,6 +152,7 @@ function audit(level, ip, userId, layer, message, req) {
   console.log(`[AdminSec][L${layer}] ${prefix} ${entry.ts} ip=${ip} ${message}`);
 }
 
+/** Compute increment honeypot. */
 function incrementHoneypot(ip) {
   let state = honeypotMap.get(ip) || { totalFailures: 0, blockedUntil: null };
   state.totalFailures += 1;
@@ -163,6 +162,7 @@ function incrementHoneypot(ip) {
   honeypotMap.set(ip, state);
 }
 
+/** Check whether honeypot blocked. */
 function isHoneypotBlocked(ip) {
   const state = honeypotMap.get(ip);
   if (!state || !state.blockedUntil) return false;
@@ -175,22 +175,25 @@ function isHoneypotBlocked(ip) {
   return true;
 }
 
+/** Check whether localhost. */
 function isLocalhost(ip) {
   const norm = normalizeIp(ip);
   return norm === '127.0.0.1' || ip === '::1';
 }
 
+/** Reset rate limits. */
 function resetRateLimits(ip) {
   if (ip) {
     honeypotMap.delete(ip);
-    rateLimitStore.clearKey(`admin:login:${ip}`).catch(() => {});
-    rateLimitStore.clearKey(`admin:auth:${ip}`).catch(() => {});
+    rateLimitStore.clearKey(`admin:login:${ip}`).catch(/** Ignore this rejected optional operation. */ () => {});
+    rateLimitStore.clearKey(`admin:auth:${ip}`).catch(/** Ignore this rejected optional operation. */ () => {});
   } else {
     honeypotMap.clear();
-    rateLimitStore.clearPrefix('admin:').catch(() => {});
+    rateLimitStore.clearPrefix('admin:').catch(/** Ignore this rejected optional operation. */ () => {});
   }
 }
 
+/** Block res and ip and layer and message and req. Returns the result of res.status.json. Writes the HTTP response. */
 function block(res, ip, layer, message, req) {
   audit('BLOCK', ip, null, layer, message, req);
   incrementHoneypot(ip);
@@ -200,6 +203,7 @@ function block(res, ip, layer, message, req) {
 
 // ─── Layer 7 Audit Middleware (runs first AND last via wrapping) ───────────────
 
+/** Compute layer audit entry. */
 function layerAuditEntry(req, res, next) {
   const ip = getClientIp(req);
   audit('INFO', ip, null, 7, `Admin access attempt: ${req.method} ${req.originalUrl}`, req);
@@ -208,6 +212,7 @@ function layerAuditEntry(req, res, next) {
 
 // ─── Layer 1: IP Allowlist ────────────────────────────────────────────────────
 
+/** Compute layer ip allowlist. Returns the result of block. */
 function layerIpAllowlist(req, res, next) {
   if (!IP_ALLOWLIST) return next();
 
@@ -221,8 +226,9 @@ function layerIpAllowlist(req, res, next) {
 
 // ─── Layer 2: Rate Limiting (shared DB store — Phase C) ───────────────────────
 
+/** Create rate limiter. */
 function makeRateLimiter({ bucketPrefix, max, windowMs, errorMessage, honeypotOnLimit = true }) {
-  return async function rateLimiter(req, res, next) {
+  return /** Compute rate limiter. Returns the result of res.status.json. Writes the HTTP response. */ async function rateLimiter(req, res, next) {
     const ip  = getClientIp(req);
 
     if (isHoneypotBlocked(ip) && !(IS_DEV && isLocalhost(ip))) {
@@ -274,9 +280,10 @@ function layerLoginRateLimit(req, res, next) {
   })(req, res, next);
 }
 
-// ─── Layer 3: Secret Admin Token or API Key ───────────────────────────────────
+// ─── Layer 3: Admin API key ───────────────────────────────────
 
-async function layerSecretToken(req, res, next) {
+/** Compute layer secret token. Returns the result of block. */
+async function layerApiKey(req, res, next) {
   const ip = getClientIp(req);
 
   const apiKeyRaw = req.headers['x-admin-api-key'] || '';
@@ -311,32 +318,12 @@ async function layerSecretToken(req, res, next) {
     return block(res, ip, 3, 'Invalid X-Admin-Api-Key', req);
   }
 
-  if (!ADMIN_SECRET_TOKEN) {
-    audit('WARN', ip, null, 3, 'ADMIN_SECRET_TOKEN not set — skipping (set it in .env!)', req);
-    return next();
-  }
-
-  const provided = req.headers['x-admin-token'] || '';
-
-  let valid = false;
-  try {
-    const a = Buffer.from(provided.padEnd(64));
-    const b = Buffer.from(ADMIN_SECRET_TOKEN.padEnd(64));
-    if (a.length === b.length) {
-      valid = crypto.timingSafeEqual(a, b) && provided === ADMIN_SECRET_TOKEN;
-    }
-  } catch (_) { valid = false; }
-
-  if (!valid) {
-    return block(res, ip, 3, 'Invalid or missing X-Admin-Token header', req);
-  }
-
-  audit('INFO', ip, null, 3, 'Admin token valid ✓', req);
   next();
 }
 
 // ─── Layer 4: Time-Window Restriction ────────────────────────────────────────
 
+/** Compute layer time window. Returns the result of block. */
 function layerTimeWindow(req, res, next) {
   const ip = getClientIp(req);
 
@@ -360,6 +347,7 @@ function layerTimeWindow(req, res, next) {
 
 // ─── Layer 5: JWT + Session (delegates to existing requireAuth) ───────────────
 
+/** Compute layer jwt. Returns the result of next. */
 async function layerJwt(req, res, next) {
   const ip = getClientIp(req);
 
@@ -371,7 +359,7 @@ async function layerJwt(req, res, next) {
   const originalJson = res.json.bind(res);
   let called = false;
 
-  res.json = function (body) {
+  res.json = /** Compute res.json. Returns the result of originalJson. */ function (body) {
     if (!called && res.statusCode === 401) {
       called = true;
       audit('WARN', ip, null, 5, `JWT/session invalid: ${body?.error || 'unknown'}`, req);
@@ -380,8 +368,11 @@ async function layerJwt(req, res, next) {
     return originalJson(body);
   };
 
-  requireAuth(req, res, async () => {
+  requireAuth(req, res, /** Complete requireAuth; decode the response JSON. Writes the HTTP response. */ async () => {
     res.json = originalJson;
+    if (req.sessionKind !== 'admin') {
+      return res.status(401).json({ error: 'Admin sign-in required' });
+    }
     if (await isAdminSessionIdle(req.jwtJti)) {
       audit('WARN', ip, req.user?.id, 5, 'Admin session idle timeout', req);
       return res.status(401).json({ error: 'Admin session expired due to inactivity' });
@@ -394,12 +385,13 @@ async function layerJwt(req, res, next) {
 
 // ─── Layer 6: Role Enforcement (owner or admin) ──────────────────────────────
 
+/** Compute layer role check. */
 function layerRoleCheck(req, res, next) {
   const ip = getClientIp(req);
   const originalJson = res.json.bind(res);
   let called = false;
 
-  res.json = function (body) {
+  res.json = /** Compute res.json. Returns the result of originalJson. */ function (body) {
     if (!called && res.statusCode === 403) {
       called = true;
       audit('WARN', ip, req.user?.id, 6,
@@ -409,7 +401,7 @@ function layerRoleCheck(req, res, next) {
     return originalJson(body);
   };
 
-  requireAdmin(req, res, () => {
+  requireAdmin(req, res, /** Complete requireAdmin; run audit and next. */ () => {
     res.json = originalJson;
     audit('INFO', ip, req.user?.id, 6,
       `Role verified: ${req.user?.role}=${req.user?.email} ✓`, req);
@@ -419,6 +411,7 @@ function layerRoleCheck(req, res, next) {
 
 // ─── Layer 7: Anomaly Detection (post-auth, final gate) ──────────────────────
 
+/** Compute layer anomaly detection. Returns the result of block. */
 function layerAnomalyDetection(req, res, next) {
   const ip     = getClientIp(req);
   const user   = req.user;
@@ -426,7 +419,7 @@ function layerAnomalyDetection(req, res, next) {
   // Detect: user-agent looks like automated tool / scanner
   const ua = (req.headers['user-agent'] || '').toLowerCase();
   const suspiciousUaPatterns = ['sqlmap', 'nikto', 'masscan', 'nmap', 'curl/7.', 'python-requests'];
-  const isSuspiciousUa = suspiciousUaPatterns.some(p => ua.includes(p));
+  const isSuspiciousUa = suspiciousUaPatterns.some(/** Check membership in ua. */ p => ua.includes(p));
 
   if (isSuspiciousUa) {
     return block(res, ip, 7,
@@ -452,6 +445,7 @@ function layerAnomalyDetection(req, res, next) {
 
 // ─── Exported Audit Log (for admin diagnostics endpoint) ─────────────────────
 
+/** Read audit log. Returns an array. */
 function getAuditLog() {
   return [...auditLog];
 }
@@ -461,7 +455,7 @@ function getAuditLog() {
 const adminSecurityChain = [
   layerAuditEntry,
   layerIpAllowlist,
-  layerSecretToken,
+  layerApiKey,
   layerTimeWindow,
   layerJwt,
   layerAuthenticatedRateLimit,
@@ -488,7 +482,7 @@ module.exports = {
   layerIpAllowlist,
   layerLoginRateLimit,
   layerAuthenticatedRateLimit,
-  layerSecretToken,
+  layerApiKey,
   layerTimeWindow,
   layerJwt,
   layerRoleCheck,

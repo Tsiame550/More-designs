@@ -19,6 +19,7 @@ if (!email) {
   process.exit(1);
 }
 
+/** Compute promote. Accesses database state. */
 async function promote() {
   await db.init(DB_PATH);
 
@@ -36,7 +37,7 @@ async function promote() {
   console.log('  You can now access /admin and /admin/announcements.\n');
 }
 
-promote().catch(err => {
+promote().catch(/** Handle a rejected promote owner operation; run process.exit. */ err => {
   console.error('[Promote] FAILED:', err.message);
   process.exit(1);
 });

@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>More — Profile & Settings</title>
-<link rel="icon" type="image/svg+xml" href="/img/more-favicon.svg" />
+<title>More Profile & Settings</title>
+<link rel="icon" type="image/svg+xml" href="/img/more-favicon.svg?v=cube-2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Fraunces:ital,opsz,wght@0,9..144,300;1,9..144,300&display=swap" rel="stylesheet">
 <style>
@@ -547,7 +547,7 @@ button{cursor:pointer;font-family:var(--font)}
 
 <script>
 // ── CONFIG ────────────────────────────────────────────────────────────────────
-const API = (() => {
+const API = (/** Initialize the profile.html module in its private scope. */ () => {
   const s = localStorage.getItem('more_api_base');
   if (s) return s;
   const h = window.location.hostname;
@@ -565,7 +565,7 @@ let avatarRemoved = false;
 let saving = false;
 
 // ── INIT ──────────────────────────────────────────────────────────────────────
-(async function init() {
+(/** Initialize the supplied value. */ async function init() {
   try {
     const r = await api('/auth/me');
     USER = r.user;
@@ -577,6 +577,7 @@ let saving = false;
   }
 })();
 
+/** Compute populate ui. */
 function populateUI() {
   // Topbar avatar
   renderAvatar('topbar-avatar', USER);
@@ -602,6 +603,7 @@ function populateUI() {
   document.getElementById('notif-marketing').checked = prefs.marketing;
 }
 
+/** Render avatar large. */
 function renderAvatarLarge() {
   const el  = document.getElementById('avatar-large-preview');
   const img = document.getElementById('avatar-large-img');
@@ -617,6 +619,7 @@ function renderAvatarLarge() {
   }
 }
 
+/** Render avatar. */
 function renderAvatar(id, user) {
   const el = document.getElementById(id);
   if (!el) return;
@@ -627,17 +630,19 @@ function renderAvatar(id, user) {
   }
 }
 
+/** Compute initials. Returns the result of str.split.map.join.slice.toUpperCase. */
 function initials(str) {
-  return str.split(' ').map(w => w[0]).join('').slice(0,2).toUpperCase();
+  return str.split(' ').map(/** Select w. */ w => w[0]).join('').slice(0,2).toUpperCase();
 }
 
+/** Set el. */
 function setEl(id, val) {
   const el = document.getElementById(id);
   if (el) el.textContent = val;
 }
 
 // ── AVATAR UPLOAD ─────────────────────────────────────────────────────────────
-document.getElementById('avatar-file-input').addEventListener('change', function(e) {
+document.getElementById('avatar-file-input').addEventListener('change', /** Handle change for document.getElementById; run showToast and FileReader. */ function(e) {
   const file = e.target.files[0];
   if (!file) return;
   if (file.size > 1 * 1024 * 1024) {
@@ -646,7 +651,7 @@ document.getElementById('avatar-file-input').addEventListener('change', function
     return;
   }
   const reader = new FileReader();
-  reader.onload = ev => {
+  reader.onload = /** Compute reader.onload. */ ev => {
     pendingAvatarDataUrl = ev.target.result;
     avatarRemoved = false;
     renderAvatarLarge();
@@ -655,6 +660,7 @@ document.getElementById('avatar-file-input').addEventListener('change', function
   reader.readAsDataURL(file);
 });
 
+/** Remove avatar. */
 function removeAvatar() {
   pendingAvatarDataUrl = null;
   avatarRemoved = true;
@@ -664,6 +670,7 @@ function removeAvatar() {
 }
 
 // ── USAGE ─────────────────────────────────────────────────────────────────────
+/** Load usage. */
 async function loadUsage() {
   try {
     const r = await api('/files');
@@ -679,6 +686,7 @@ async function loadUsage() {
 }
 
 // ── NOTIFICATION PREFS (localStorage) ────────────────────────────────────────
+/** Read notif prefs. Returns an object containing comments, shares, team, product, marketing. */
 function getNotifPrefs() {
   try {
     const p = JSON.parse(localStorage.getItem('more_notif_prefs') || '{}');
@@ -692,6 +700,7 @@ function getNotifPrefs() {
   } catch(e) { return { comments:true, shares:true, team:true, product:false, marketing:false }; }
 }
 
+/** Save notif prefs. Updates browser storage. */
 function saveNotifPrefs() {
   localStorage.setItem('more_notif_prefs', JSON.stringify({
     comments:  document.getElementById('notif-comments').checked,
@@ -703,11 +712,13 @@ function saveNotifPrefs() {
 }
 
 // ── DIRTY / SAVE BAR ──────────────────────────────────────────────────────────
+/** Mark dirty. */
 function markDirty() {
   dirty = true;
   document.getElementById('save-bar').classList.add('visible');
 }
 
+/** Compute discard changes. */
 function discardChanges() {
   pendingAvatarDataUrl = null;
   avatarRemoved = false;
@@ -716,6 +727,7 @@ function discardChanges() {
   document.getElementById('save-bar').classList.remove('visible');
 }
 
+/** Save changes. Updates browser storage. */
 async function saveChanges() {
   if (saving) return;
   const btn = document.getElementById('save-btn');
@@ -772,6 +784,7 @@ async function saveChanges() {
 }
 
 // ── BROWSER DETECTION ─────────────────────────────────────────────────────────
+/** Compute detect browser. */
 function detectBrowser() {
   const ua = navigator.userAgent;
   let browser = 'Unknown browser';
@@ -785,10 +798,12 @@ function detectBrowser() {
 }
 
 // ── SESSIONS ──────────────────────────────────────────────────────────────────
+/** Open revoke all modal. */
 function openRevokeAllModal() {
   document.getElementById('revoke-modal').classList.add('open');
 }
 
+/** Revoke all sessions. */
 async function revokeAllSessions() {
   try {
     await api('/auth/logout', 'POST'); // logs out current session
@@ -798,31 +813,34 @@ async function revokeAllSessions() {
 }
 
 // ── EXPORT ────────────────────────────────────────────────────────────────────
+/** Export data. Performs a network request. */
 function exportData() {
   const apiBase = window._more_API_BASE || (window.location.hostname === 'localhost' ? 'http://localhost:3001' : window.location.origin);
   const token = localStorage.getItem('more_api_token');
   if (!token) { showToast('Sign in required'); return; }
   fetch(apiBase + '/auth/export', { headers: { Authorization: 'Bearer ' + token } })
-    .then(r => { if (!r.ok) throw new Error(); return r.blob(); })
-    .then(blob => {
+    .then(/** Compute blob. */ r => { if (!r.ok) throw new Error(); return r.blob(); })
+    .then(/** Continue the export data workflow after completion. */ blob => {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = 'more-export-' + (USER.email || 'account') + '.json';
       a.click();
       showToast('Full data export downloaded.');
     })
-    .catch(() => showToast('Export failed.'));
+    .catch(/** Handle a rejected export data operation; run showToast. */ () => showToast('Export failed.'));
 }
 
 // ── DELETE ACCOUNT ────────────────────────────────────────────────────────────
+/** Open delete modal. */
 function openDeleteModal() {
   document.getElementById('delete-confirm-input').value = '';
   document.getElementById('delete-confirm-btn').disabled = true;
   document.getElementById('delete-confirm-btn').setAttribute('disabled', 'disabled');
   document.getElementById('delete-modal').classList.add('open');
-  setTimeout(() => document.getElementById('delete-confirm-input').focus(), 50);
+  setTimeout(/** Defer document.getElementById.focus and document.getElementById until this scheduled callback. */ () => document.getElementById('delete-confirm-input').focus(), 50);
 }
 
+/** Check delete confirm. */
 function checkDeleteConfirm() {
   const raw = document.getElementById('delete-confirm-input').value || '';
   const ok = raw.trim().toLowerCase() === 'delete my account';
@@ -832,7 +850,7 @@ function checkDeleteConfirm() {
   else btn.setAttribute('disabled', 'disabled');
 }
 
-document.getElementById('delete-confirm-input')?.addEventListener('keydown', function (e) {
+document.getElementById('delete-confirm-input')?.addEventListener('keydown', /** Handle keydown for document.getElementById; run e.preventDefault and checkDeleteConfirm. */ function (e) {
   if (e.key === 'Enter') {
     e.preventDefault();
     checkDeleteConfirm();
@@ -841,6 +859,7 @@ document.getElementById('delete-confirm-input')?.addEventListener('keydown', fun
   }
 });
 
+/** Delete account. Performs a network request and updates browser storage and writes the HTTP response. */
 async function deleteAccount() {
   const btn = document.getElementById('delete-confirm-btn');
   const input = document.getElementById('delete-confirm-input');
@@ -860,7 +879,7 @@ async function deleteAccount() {
       method: 'DELETE',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + TOKEN },
     });
-    const data = await res.json().catch(() => ({}));
+    const data = await res.json().catch(/** Handle a rejected delete account operation. */ () => ({}));
     if (!res.ok) {
       throw new Error((data && data.error) || ('Delete failed (' + res.status + ')'));
     }
@@ -878,29 +897,32 @@ async function deleteAccount() {
 }
 
 // ── MODAL HELPERS ─────────────────────────────────────────────────────────────
+/** Close modal. */
 function closeModal(id) {
   document.getElementById(id).classList.remove('open');
 }
-document.querySelectorAll('.modal-backdrop').forEach(m => {
-  m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); });
+document.querySelectorAll('.modal-backdrop').forEach(/** Apply m.addEventListener to this entry. */ m => {
+  m.addEventListener('click', /** Handle click for m; run m.classList.remove. */ e => { if (e.target === m) m.classList.remove('open'); });
 });
 
 // ── SCROLL SPY ────────────────────────────────────────────────────────────────
+/** Compute scroll to. */
 function scrollTo(id, clickedEl) {
   const el = document.getElementById(id);
   if (!el) return;
   const main = document.getElementById('main-scroll');
   main.scrollTo({ top: el.offsetTop - 80, behavior: 'smooth' });
-  document.querySelectorAll('.sb-item').forEach(i => i.classList.remove('active'));
+  document.querySelectorAll('.sb-item').forEach(/** Apply i.classList.remove to this entry. */ i => i.classList.remove('active'));
   if (clickedEl) clickedEl.classList.add('active');
 }
 
 // ── API HELPER ────────────────────────────────────────────────────────────────
+/** Compute api. Returns data. Performs a network request and updates browser storage and writes the HTTP response. */
 async function api(path, method = 'GET', body) {
   const opts = { method, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + TOKEN } };
   if (body !== undefined) opts.body = JSON.stringify(body);
   const res = await fetch(API + path, opts);
-  const data = await res.json().catch(() => null);
+  const data = await res.json().catch(/** Handle a rejected api operation. */ () => null);
   if (!res.ok) {
     const status = res.status;
     if (status === 401 || status === 403) {
@@ -918,16 +940,17 @@ async function api(path, method = 'GET', body) {
 
 // ── TOAST ─────────────────────────────────────────────────────────────────────
 let _toastTimer;
+/** Show toast. */
 function showToast(msg) {
   const t = document.getElementById('toast');
   t.textContent = msg;
   t.classList.add('show');
   clearTimeout(_toastTimer);
-  _toastTimer = setTimeout(() => t.classList.remove('show'), 3000);
+  _toastTimer = setTimeout(/** Defer t.classList.remove until this scheduled callback. */ () => t.classList.remove('show'), 3000);
 }
 
 // ── UNSAVED CHANGES GUARD ─────────────────────────────────────────────────────
-window.addEventListener('beforeunload', e => {
+window.addEventListener('beforeunload', /** Handle beforeunload for window; run e.preventDefault. */ e => {
   if (dirty) { e.preventDefault(); e.returnValue = ''; }
 });
 </script>

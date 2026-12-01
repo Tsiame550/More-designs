@@ -4,7 +4,7 @@
  * document color extraction, palette libraries, and icon picker.
  */
 
-const Assets = (function () {
+const Assets = (/** Initialize the assets module in its private scope. */ function () {
   'use strict';
 
   // ── Storage key ──────────────────────────────────────────────────────────
@@ -37,12 +37,14 @@ const Assets = (function () {
   ];
 
   // ── Persist / load ───────────────────────────────────────────────────────
+  /** Save the supplied value. Updates browser storage. */
   function _save() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({ images: _images, palettes: _palettes }));
     } catch (e) { /* quota */ }
   }
 
+  /** Load the supplied value. */
   function _load() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
@@ -53,17 +55,19 @@ const Assets = (function () {
     } catch (_) {}
   }
 
+  /** Compute uid. Returns the result of Math.random.toString.slice. */
   function _uid() {
     return Math.random().toString(36).slice(2, 9);
   }
 
   // ── Tab switching ────────────────────────────────────────────────────────
+  /** Compute switch tab. */
   function _switchTab(tab) {
     _currentTab = tab;
-    document.querySelectorAll('.assets-tab').forEach(btn => {
+    document.querySelectorAll('.assets-tab').forEach(/** Apply btn.classList.toggle to this entry. */ btn => {
       btn.classList.toggle('active', btn.dataset.assetsTab === tab);
     });
-    document.querySelectorAll('.assets-tab-content').forEach(el => {
+    document.querySelectorAll('.assets-tab-content').forEach(/** Apply el.classList.toggle to this entry. */ el => {
       el.classList.toggle('active', el.id === 'assets-tab-' + tab);
     });
     if (tab === 'colors')  { _renderColors(); }
@@ -73,21 +77,22 @@ const Assets = (function () {
 
   // ── IMAGE MANAGEMENT ─────────────────────────────────────────────────────
 
+  /** Read file. Returns a new Promise value. */
   function _readFile(file) {
     if (typeof ImageOptimize !== 'undefined' && ImageOptimize.optimizeImageFile) {
-      return ImageOptimize.optimizeImageFile(file).then(opt => ({
+      return ImageOptimize.optimizeImageFile(file).then(/** Build a result with src, width, height. */ opt => ({
         src: opt.dataUrl,
         width: opt.width || 0,
         height: opt.height || 0,
       }));
     }
-    return new Promise((resolve, reject) => {
+    return new Promise(/** Connect completion and rejection for the read file promise. */ (resolve, reject) => {
       if (!file.type.startsWith('image/')) { reject(new Error('Not an image')); return; }
       const reader = new FileReader();
-      reader.onload = e => {
+      reader.onload = /** Compute reader.onload. */ e => {
         const src = e.target.result;
         const img = new Image();
-        img.onload = () => resolve({ src, width: img.naturalWidth, height: img.naturalHeight });
+        img.onload = /** Compute img.onload. Returns the result of resolve. */ () => resolve({ src, width: img.naturalWidth, height: img.naturalHeight });
         img.onerror = reject;
         img.src = src;
       };
@@ -96,6 +101,7 @@ const Assets = (function () {
     });
   }
 
+  /** Add files. */
   async function _addFiles(files) {
     let added = 0;
     for (const file of files) {
@@ -103,7 +109,7 @@ const Assets = (function () {
       try {
         const { src, width, height } = await _readFile(file);
         // Dedupe by name
-        if (_images.some(i => i.name === file.name)) continue;
+        if (_images.some(/** Match i.name to file.name. */ i => i.name === file.name)) continue;
         const asset = { id: _uid(), name: file.name, src, width, height, addedAt: Date.now(), cloudId: null };
         _images.unshift(asset);
         added++;
@@ -125,20 +131,22 @@ const Assets = (function () {
     if (added) { _save(); _renderImages(); _mountRecentAssets(); }
   }
 
+  /** Read assets. Returns a derived array. */
   function getAssets() {
-    return _images.map(({ id, name, src, width, height, addedAt }) =>
-      ({ id, name, src, width, height, addedAt }));
+    return _images.map(/** Build a result with id, name, src, width, height, addedAt. */ ({ id, name, src, width, height, addedAt, cloudId }) =>
+      ({ id, name, src, width, height, addedAt, cloudId }));
   }
 
+  /** Upload asset. Returns a new Promise value. */
   function uploadAsset({ name, src, dataUrl } = {}) {
     const imgSrc = src || dataUrl;
     if (!imgSrc || typeof imgSrc !== 'string') {
       return Promise.reject(new Error('uploadAsset requires src or dataUrl'));
     }
     const fileName = (name && String(name).trim()) || 'image.png';
-    return new Promise((resolve, reject) => {
+    return new Promise(/** Connect completion and rejection for the upload asset promise. */ (resolve, reject) => {
       const img = new Image();
-      img.onload = () => {
+      img.onload = /** Compute img.onload. */ () => {
         const asset = {
           id: _uid(),
           name: fileName,
@@ -152,18 +160,19 @@ const Assets = (function () {
         _renderImages();
         resolve({ id: asset.id, name: asset.name, src: asset.src, width: asset.width, height: asset.height, addedAt: asset.addedAt });
       };
-      img.onerror = () => reject(new Error('Invalid image data'));
+      img.onerror = /** Compute img.onerror. Returns the result of reject. */ () => reject(new Error('Invalid image data'));
       img.src = imgSrc;
     });
   }
 
+  /** Render images. */
   function _renderImages() {
     const grid  = document.getElementById('assets-image-list');
     const empty = document.getElementById('assets-images-empty');
     if (!grid) return;
 
     const q = (document.getElementById('assets-search')?.value || '').toLowerCase();
-    const filtered = _images.filter(i => !q || i.name.toLowerCase().includes(q));
+    const filtered = _images.filter(/** Exclude q or check membership in i.name.to lower case. */ i => !q || i.name.toLowerCase().includes(q));
 
     if (filtered.length === 0) {
       grid.innerHTML  = '';
@@ -172,7 +181,7 @@ const Assets = (function () {
     }
     if (empty) empty.style.display = 'none';
 
-    grid.innerHTML = filtered.map(img => `
+    grid.innerHTML = filtered.map(/** Build the formatted text. */ img => `
       <div class="asset-img-thumb" data-id="${img.id}" title="${_esc(img.name)} (${img.width}×${img.height})">
         <img src="${img.src}" alt="${_esc(img.name)}" loading="lazy">
         <div class="asset-img-overlay">
@@ -188,23 +197,23 @@ const Assets = (function () {
     `).join('');
 
     // Events
-    grid.querySelectorAll('[data-action="insert"]').forEach(btn => {
-      btn.addEventListener('click', e => { e.stopPropagation(); _insertImage(btn.dataset.id); });
+    grid.querySelectorAll('[data-action="insert"]').forEach(/** Apply btn.addEventListener to this entry. */ btn => {
+      btn.addEventListener('click', /** Handle click for btn; run e.stopPropagation and _insertImage. */ e => { e.stopPropagation(); _insertImage(btn.dataset.id); });
     });
-    grid.querySelectorAll('[data-action="delete"]').forEach(btn => {
-      btn.addEventListener('click', e => { e.stopPropagation(); _deleteImage(btn.dataset.id); });
+    grid.querySelectorAll('[data-action="delete"]').forEach(/** Apply btn.addEventListener to this entry. */ btn => {
+      btn.addEventListener('click', /** Handle click for btn; run e.stopPropagation and _deleteImage. */ e => { e.stopPropagation(); _deleteImage(btn.dataset.id); });
     });
 
     // Double-click to insert
-    grid.querySelectorAll('.asset-img-thumb').forEach(thumb => {
-      thumb.addEventListener('dblclick', () => _insertImage(thumb.dataset.id));
+    grid.querySelectorAll('.asset-img-thumb').forEach(/** Apply thumb.addEventListener to this entry. */ thumb => {
+      thumb.addEventListener('dblclick', /** Handle dblclick for thumb; run _insertImage. */ () => _insertImage(thumb.dataset.id));
     });
 
     // Drag to canvas
-    grid.querySelectorAll('.asset-img-thumb').forEach(thumb => {
+    grid.querySelectorAll('.asset-img-thumb').forEach(/** Apply thumb.setAttribute and thumb.addEventListener to this entry. */ thumb => {
       thumb.setAttribute('draggable', 'true');
-      thumb.addEventListener('dragstart', e => {
-        const img = _images.find(i => i.id === thumb.dataset.id);
+      thumb.addEventListener('dragstart', /** Handle dragstart for thumb; run _images.find and e.dataTransfer.setData. */ e => {
+        const img = _images.find(/** Match i.id to thumb.dataset.id. */ i => i.id === thumb.dataset.id);
         if (!img) return;
         e.dataTransfer.setData('application/more-asset', JSON.stringify({ type: 'image', id: img.id, name: img.name, src: img.src, width: img.width, height: img.height }));
         e.dataTransfer.effectAllowed = 'copy';
@@ -212,8 +221,9 @@ const Assets = (function () {
     });
   }
 
+  /** Insert image. */
   function _insertImage(id) {
-    const img = _images.find(i => i.id === id);
+    const img = _images.find(/** Match i.id to id. */ i => i.id === id);
     if (!img || typeof State === 'undefined') return;
     if (img.cloudId && typeof moreSpine !== 'undefined' && moreSpine.recordAsset) {
       moreSpine.recordAsset(img.cloudId);
@@ -246,18 +256,19 @@ const Assets = (function () {
     if (typeof UI !== 'undefined') UI.showToast(`"${_truncate(img.name, 20)}" added to canvas`);
   }
 
+  /** Insert from cloud asset. */
   function _insertFromCloudAsset(item) {
     if (!item || !item.url || typeof State === 'undefined') return;
     if (item.id && typeof moreSpine !== 'undefined' && moreSpine.recordAsset) {
       moreSpine.recordAsset(item.id);
     }
-    const existing = _images.find(i => i.cloudId === item.id || i.src === item.url);
+    const existing = _images.find(/** Match i.cloud id to item.id or match i.src to item.url. */ i => i.cloudId === item.id || i.src === item.url);
     if (existing) {
       _insertImage(existing.id);
       return;
     }
     const img = new Image();
-    img.onload = function () {
+    img.onload = /** Compute img.onload. */ function () {
       const asset = {
         id: _uid(),
         name: item.name || 'Cloud asset',
@@ -272,7 +283,7 @@ const Assets = (function () {
       _renderImages();
       _insertImage(asset.id);
     };
-    img.onerror = function () {
+    img.onerror = /** Compute img.onerror. */ function () {
       const fw = State.get('frameWidth') || 1440;
       const fh = State.get('frameHeight') || 900;
       State.addElement({
@@ -285,6 +296,7 @@ const Assets = (function () {
     img.src = item.url;
   }
 
+  /** Mount recent assets. */
   function _mountRecentAssets() {
     const tab = document.getElementById('assets-tab-images');
     if (!tab || typeof moreSpine === 'undefined' || !moreSpine.mountFrequentAssets) return;
@@ -297,39 +309,42 @@ const Assets = (function () {
       if (list && list.parentNode) list.parentNode.insertBefore(host, list);
       else tab.appendChild(host);
     }
-    moreSpine.mountFrequentAssets(host, function (item) {
+    moreSpine.mountFrequentAssets(host, /** Complete moreSpine.mountFrequentAssets; run _insertFromCloudAsset. */ function (item) {
       _insertFromCloudAsset(item);
     }, { label: 'Recent across tools', limit: 8, thumbSize: 44, margin: '0 0 8px' });
   }
 
+  /** Delete image. */
   function _deleteImage(id) {
-    _images = _images.filter(i => i.id !== id);
+    _images = _images.filter(/** Exclude matching i.id and id. */ i => i.id !== id);
     _save();
     _renderImages();
   }
 
   // ── COLOR MANAGEMENT ─────────────────────────────────────────────────────
 
+  /** Render colors. */
   function _renderColors() {
     _renderTokenColors();
     _renderDocColors();
     _renderPalettes();
   }
 
+  /** Render token colors. */
   function _renderTokenColors() {
     const grid = document.getElementById('assets-token-colors');
     if (!grid) return;
     const tokens = (State?.get('tokens')?.colors) || {};
     const q = (document.getElementById('assets-search')?.value || '').toLowerCase();
 
-    const entries = Object.entries(tokens).filter(([k, v]) => !q || k.includes(q) || v.toLowerCase().includes(q));
+    const entries = Object.entries(tokens).filter(/** Exclude q or check membership in k or check membership in v.to lower case. */ ([k, v]) => !q || k.includes(q) || v.toLowerCase().includes(q));
 
     if (entries.length === 0) {
       grid.innerHTML = '<p class="assets-empty-inline-text">No color tokens defined.</p>';
       return;
     }
 
-    grid.innerHTML = entries.map(([varName, hex]) => `
+    grid.innerHTML = entries.map(/** Build the formatted text. */ ([varName, hex]) => `
       <div class="asset-color-chip" title="${varName}: ${hex}" data-var="${_esc(varName)}" data-hex="${_esc(hex)}">
         <span class="asset-color-swatch" style="background:${hex}"></span>
         <span class="asset-color-label">${_esc(varName.replace('--color-', ''))}</span>
@@ -337,23 +352,24 @@ const Assets = (function () {
       </div>
     `).join('');
 
-    grid.querySelectorAll('.asset-color-chip').forEach(chip => {
-      chip.addEventListener('click', () => _applyColor(chip.dataset.hex));
+    grid.querySelectorAll('.asset-color-chip').forEach(/** Apply chip.addEventListener and chip.setAttribute to this entry. */ chip => {
+      chip.addEventListener('click', /** Handle click for chip; run _applyColor. */ () => _applyColor(chip.dataset.hex));
       chip.setAttribute('draggable', 'true');
-      chip.addEventListener('dragstart', e => {
+      chip.addEventListener('dragstart', /** Handle dragstart for chip; run e.dataTransfer.setData. */ e => {
         e.dataTransfer.setData('application/more-color', chip.dataset.hex);
         e.dataTransfer.effectAllowed = 'copy';
       });
     });
   }
 
+  /** Render doc colors. */
   function _renderDocColors() {
     const grid  = document.getElementById('assets-doc-colors');
     const empty = document.getElementById('assets-doc-colors-empty');
     if (!grid) return;
 
     const q = (document.getElementById('assets-search')?.value || '').toLowerCase();
-    const colors = _extractDocColors().filter(c => !q || c.toLowerCase().includes(q));
+    const colors = _extractDocColors().filter(/** Exclude q or check membership in c.to lower case. */ c => !q || c.toLowerCase().includes(q));
 
     if (colors.length === 0) {
       grid.innerHTML = '';
@@ -362,27 +378,28 @@ const Assets = (function () {
     }
     if (empty) empty.style.display = 'none';
 
-    grid.innerHTML = colors.map(hex => `
+    grid.innerHTML = colors.map(/** Build the formatted text. */ hex => `
       <div class="asset-color-dot" title="${hex}" data-hex="${_esc(hex)}" draggable="true">
         <span class="asset-color-swatch asset-color-swatch-round" style="background:${hex}"></span>
       </div>
     `).join('');
 
-    grid.querySelectorAll('.asset-color-dot').forEach(dot => {
-      dot.addEventListener('click', () => _applyColor(dot.dataset.hex));
-      dot.addEventListener('dragstart', e => {
+    grid.querySelectorAll('.asset-color-dot').forEach(/** Apply dot.addEventListener to this entry. */ dot => {
+      dot.addEventListener('click', /** Handle click for dot; run _applyColor. */ () => _applyColor(dot.dataset.hex));
+      dot.addEventListener('dragstart', /** Handle dragstart for dot; run e.dataTransfer.setData. */ e => {
         e.dataTransfer.setData('application/more-color', dot.dataset.hex);
         e.dataTransfer.effectAllowed = 'copy';
       });
     });
   }
 
+  /** Compute extract doc colors. Returns the result of colors.slice. */
   function _extractDocColors() {
     if (typeof State === 'undefined') return [];
     const seen = new Set();
     const colors = [];
-    Object.values(State.peekElements()).forEach(el => {
-      [el.fill, el.borderColor, el.textColor, el.shadow?.color].forEach(c => {
+    Object.values(State.peekElements()).forEach(/** Apply forEach to this entry. */ el => {
+      [el.fill, el.borderColor, el.textColor, el.shadow?.color].forEach(/** Apply c.startsWith and c.trim.toLowerCase to this entry. */ c => {
         if (c && typeof c === 'string' && !c.startsWith('--') && c !== 'transparent' && c !== 'none') {
           const norm = c.trim().toLowerCase();
           if (!seen.has(norm)) { seen.add(norm); colors.push(c.trim()); }
@@ -392,6 +409,7 @@ const Assets = (function () {
     return colors.slice(0, 48); // cap at 48
   }
 
+  /** Render palettes. */
   function _renderPalettes() {
     const container = document.getElementById('assets-palettes');
     if (!container) return;
@@ -402,7 +420,7 @@ const Assets = (function () {
       return;
     }
 
-    container.innerHTML = _palettes.map(pal => `
+    container.innerHTML = _palettes.map(/** Build the formatted text. */ pal => `
       <div class="assets-palette" data-pal-id="${pal.id}">
         <div class="assets-palette-header">
           <span class="assets-palette-name">${_esc(pal.name)}</span>
@@ -413,7 +431,7 @@ const Assets = (function () {
           </div>
         </div>
         <div class="assets-palette-swatches">
-          ${pal.colors.filter(c => !q || c.toLowerCase().includes(q)).map(hex => `
+          ${pal.colors.filter(/** Exclude q or check membership in c.to lower case. */ c => !q || c.toLowerCase().includes(q)).map(/** Build the formatted text. */ hex => `
             <div class="asset-color-swatch-pill" title="${hex}" data-hex="${_esc(hex)}" draggable="true" style="background:${hex}"></div>
           `).join('')}
           <button class="asset-add-swatch" data-pal-id="${pal.id}" title="Add color">+</button>
@@ -422,30 +440,31 @@ const Assets = (function () {
     `).join('');
 
     // Palette delete
-    container.querySelectorAll('[data-pal-action="delete"]').forEach(btn => {
-      btn.addEventListener('click', () => {
-        _palettes = _palettes.filter(p => p.id !== btn.dataset.id);
+    container.querySelectorAll('[data-pal-action="delete"]').forEach(/** Apply btn.addEventListener to this entry. */ btn => {
+      btn.addEventListener('click', /** Handle click for btn; run _save and _renderPalettes. */ () => {
+        _palettes = _palettes.filter(/** Exclude matching p.id and btn.dataset.id. */ p => p.id !== btn.dataset.id);
         _save(); _renderPalettes();
       });
     });
 
     // Swatch click applies color
-    container.querySelectorAll('.asset-color-swatch-pill').forEach(s => {
-      s.addEventListener('click', () => _applyColor(s.dataset.hex));
-      s.addEventListener('dragstart', e => {
+    container.querySelectorAll('.asset-color-swatch-pill').forEach(/** Apply s.addEventListener to this entry. */ s => {
+      s.addEventListener('click', /** Handle click for s; run _applyColor. */ () => _applyColor(s.dataset.hex));
+      s.addEventListener('dragstart', /** Handle dragstart for s; run e.dataTransfer.setData. */ e => {
         e.dataTransfer.setData('application/more-color', s.dataset.hex);
         e.dataTransfer.effectAllowed = 'copy';
       });
     });
 
     // Add swatch to palette
-    container.querySelectorAll('.asset-add-swatch').forEach(async btn => {
-      btn.addEventListener('click', () => _promptAddSwatch(btn.dataset.palId));
+    container.querySelectorAll('.asset-add-swatch').forEach(/** Apply btn.addEventListener to this entry. */ async btn => {
+      btn.addEventListener('click', /** Handle click for btn; run _promptAddSwatch. */ () => _promptAddSwatch(btn.dataset.palId));
     });
 
     if (window.Icons) Icons.refresh();
   }
 
+  /** Apply color. */
   function _applyColor(hex) {
     if (typeof State === 'undefined' || typeof Panel === 'undefined') return;
     const el = State.getSelectedElement();
@@ -454,15 +473,17 @@ const Assets = (function () {
     Panel.populateProperties(State.getSelectedElement());
   }
 
+  /** Prompt for add swatch. */
   async function _promptAddSwatch(palId) {
     const color = await MoreDialog.prompt('Enter a hex color (e.g. #FF5733):');
     if (!color) return;
-    const pal = _palettes.find(p => p.id === palId);
+    const pal = _palettes.find(/** Match p.id to pal id. */ p => p.id === palId);
     if (!pal) return;
     pal.colors.push(color.trim());
     _save(); _renderPalettes();
   }
 
+  /** Add palette. */
   async function _addPalette() {
     const name = await MoreDialog.prompt('Palette name:');
     if (!name) return;
@@ -470,6 +491,7 @@ const Assets = (function () {
     _save(); _renderPalettes();
   }
 
+  /** Add token color. */
   async function _addTokenColor() {
     const name  = await MoreDialog.prompt('Token name (e.g. --color-brand):');
     if (!name) return;
@@ -484,13 +506,14 @@ const Assets = (function () {
 
   // ── ICON PICKER ──────────────────────────────────────────────────────────
 
+  /** Render icons. */
   function _renderIcons(filter = '') {
     const grid  = document.getElementById('assets-icon-grid');
     const empty = document.getElementById('assets-icons-empty');
     if (!grid) return;
 
     const q = filter.toLowerCase().trim();
-    const visible = q ? BUILTIN_ICONS.filter(name => name.includes(q)) : BUILTIN_ICONS;
+    const visible = q ? BUILTIN_ICONS.filter(/** Check membership in name. */ name => name.includes(q)) : BUILTIN_ICONS;
 
     if (visible.length === 0) {
       grid.innerHTML = '';
@@ -499,19 +522,20 @@ const Assets = (function () {
     }
     if (empty) empty.style.display = 'none';
 
-    grid.innerHTML = visible.map(name => `
+    grid.innerHTML = visible.map(/** Build the formatted text. */ name => `
       <div class="asset-icon-tile" title="${name}" data-icon="${name}">
         <i data-lucide="${name}"></i>
       </div>
     `).join('');
 
-    grid.querySelectorAll('.asset-icon-tile').forEach(tile => {
-      tile.addEventListener('click', () => _insertIcon(tile.dataset.icon));
+    grid.querySelectorAll('.asset-icon-tile').forEach(/** Apply tile.addEventListener to this entry. */ tile => {
+      tile.addEventListener('click', /** Handle click for tile; run _insertIcon. */ () => _insertIcon(tile.dataset.icon));
     });
 
     if (window.Icons) Icons.refresh();
   }
 
+  /** Insert icon. */
   function _insertIcon(iconName) {
     if (typeof State === 'undefined') return;
     const fw = State.get('frameWidth')  || 1440;
@@ -530,6 +554,7 @@ const Assets = (function () {
     if (typeof UI !== 'undefined') UI.showToast(`Icon "${iconName}" added`);
   }
 
+  /** Compute lucide svg content. */
   function _lucideSvgContent(iconName) {
     // Try to clone the already-rendered SVG from the icon grid
     const tile = document.querySelector(`.asset-icon-tile[data-icon="${iconName}"] svg`);
@@ -549,6 +574,7 @@ const Assets = (function () {
 
   // ── Search / filter ──────────────────────────────────────────────────────
 
+  /** Handle search. */
   function _onSearch(q) {
     if (_currentTab === 'images')  _renderImages();
     if (_currentTab === 'colors')  _renderColors();
@@ -557,32 +583,35 @@ const Assets = (function () {
 
   // ── Helpers ──────────────────────────────────────────────────────────────
 
+  /** Escape text before inserting it into generated markup. Returns the transformed text. */
   function _esc(str) {
     return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   }
 
+  /** Compute truncate. Returns the value selected by the condition. */
   function _truncate(str, len) {
     return str.length > len ? str.slice(0, len - 1) + '…' : str;
   }
 
   // ── Init ─────────────────────────────────────────────────────────────────
 
+  /** Initialize the supplied value. */
   function init() {
     _load();
 
     // Tab buttons
-    document.querySelectorAll('.assets-tab').forEach(btn => {
-      btn.addEventListener('click', () => _switchTab(btn.dataset.assetsTab));
+    document.querySelectorAll('.assets-tab').forEach(/** Apply btn.addEventListener to this entry. */ btn => {
+      btn.addEventListener('click', /** Handle click for btn; run _switchTab. */ () => _switchTab(btn.dataset.assetsTab));
     });
 
     // Search
     const searchInput = document.getElementById('assets-search');
-    if (searchInput) searchInput.addEventListener('input', () => _onSearch(searchInput.value));
+    if (searchInput) searchInput.addEventListener('input', /** Handle input for searchInput; run _onSearch. */ () => _onSearch(searchInput.value));
 
     // File input
     const fileInput = document.getElementById('assets-file-input');
     if (fileInput) {
-      fileInput.addEventListener('change', () => {
+      fileInput.addEventListener('change', /** Handle change for fileInput; run _addFiles. */ () => {
         _addFiles(Array.from(fileInput.files));
         fileInput.value = '';
       });
@@ -591,9 +620,9 @@ const Assets = (function () {
     // Drop zone
     const dropZone = document.getElementById('assets-drop-zone');
     if (dropZone) {
-      dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
-      dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
-      dropZone.addEventListener('drop', e => {
+      dropZone.addEventListener('dragover', /** Handle dragover for dropZone; run e.preventDefault and dropZone.classList.add. */ e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+      dropZone.addEventListener('dragleave', /** Handle dragleave for dropZone; run dropZone.classList.remove. */ () => dropZone.classList.remove('drag-over'));
+      dropZone.addEventListener('drop', /** Handle drop for dropZone; run e.preventDefault and dropZone.classList.remove. */ e => {
         e.preventDefault();
         dropZone.classList.remove('drag-over');
         _addFiles(Array.from(e.dataTransfer.files));
@@ -606,7 +635,7 @@ const Assets = (function () {
 
     // Refresh doc colors
     const btnRefresh = document.getElementById('btn-refresh-doc-colors');
-    if (btnRefresh) btnRefresh.addEventListener('click', () => _renderDocColors());
+    if (btnRefresh) btnRefresh.addEventListener('click', /** Handle click for btnRefresh; run _renderDocColors. */ () => _renderDocColors());
 
     // Add palette
     const btnPalette = document.getElementById('btn-add-palette');
@@ -614,16 +643,16 @@ const Assets = (function () {
 
     // Icon filter
     const iconFilter = document.getElementById('assets-icon-filter');
-    if (iconFilter) iconFilter.addEventListener('input', () => _renderIcons(iconFilter.value));
+    if (iconFilter) iconFilter.addEventListener('input', /** Handle input for iconFilter; run _renderIcons. */ () => _renderIcons(iconFilter.value));
 
     const libraryBtn = document.getElementById('btn-more-library');
     if (libraryBtn) {
-      libraryBtn.addEventListener('click', function (e) {
+      libraryBtn.addEventListener('click', /** Handle click for libraryBtn; run e.preventDefault and e.stopPropagation. */ function (e) {
         e.preventDefault();
         e.stopPropagation();
         if (!window.MoreLibrary) return;
         MoreLibrary.open({
-          onPick: async function (item) {
+          onPick: /** Handle pick. */ async function (item) {
             if (item.kind === 'video') {
               if (typeof Canvas !== 'undefined' && Canvas.placeImage && item.poster) {
                 Canvas.placeImage({
@@ -651,7 +680,7 @@ const Assets = (function () {
             const file = await MoreLibrary.toFile(item);
             await _addFiles([file]);
             if (typeof Canvas === 'undefined' || !Canvas.placeImage) {
-              const match = _images.find(function (img) { return img.name === file.name; });
+              const match = _images.find(/** Match img.name to file.name. */ function (img) { return img.name === file.name; });
               if (match) _insertImage(match.id);
             }
           },
@@ -665,16 +694,16 @@ const Assets = (function () {
 
     // Re-render colors when canvas changes (so doc colors stay fresh)
     if (typeof State !== 'undefined') {
-      State.on('elements', () => {
+      State.on('elements', /** Handle elements for State; run _renderDocColors. */ () => {
         if (_currentTab === 'colors') _renderDocColors();
       });
     }
 
     // Re-render colors when assets tab becomes active (via Panel.setSidebarTab)
-    document.querySelectorAll('.sidebar-tab[data-sidebar-tab="assets"]').forEach(btn => {
-      btn.addEventListener('click', () => {
+    document.querySelectorAll('.sidebar-tab[data-sidebar-tab="assets"]').forEach(/** Apply btn.addEventListener to this entry. */ btn => {
+      btn.addEventListener('click', /** Handle click for btn; run setTimeout. */ () => {
         // Small delay so panel switches first
-        setTimeout(() => {
+        setTimeout(/** Defer _renderColors and _renderImages until this scheduled callback. */ () => {
           if (_currentTab === 'colors')  _renderColors();
           if (_currentTab === 'images')  { _renderImages(); _mountRecentAssets(); }
           if (_currentTab === 'icons')   _renderIcons();

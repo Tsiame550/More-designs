@@ -1,7 +1,8 @@
 /* press-config.js — runtime config for more Press (reader SaaS) */
-(function (global) {
+(/** Initialize the press config module in its private scope. */ function (global) {
   'use strict';
 
+  /** Compute detect api base. */
   function detectApiBase() {
     if (global._PRESS_API_BASE) return String(global._PRESS_API_BASE).replace(/\/$/, '');
     if (global._more_API_BASE) return String(global._more_API_BASE).replace(/\/$/, '');
@@ -13,14 +14,14 @@
 
   global.PressConfig = {
     apiBase: detectApiBase(),
-    pressBase: function () {
+    pressBase: /** Compute press base. Returns base. */ function () {
       const base = (global._PRESS_BASE || '/press').replace(/\/$/, '');
       return base;
     },
-    publicationUrl: function (pubSlug) {
+    publicationUrl: /** Compute publication url. */ function (pubSlug) {
       return this.pressBase() + '/p/' + encodeURIComponent(pubSlug);
     },
-    editionUrl: function (pubSlug, editionSlug) {
+    editionUrl: /** Compute edition url. */ function (pubSlug, editionSlug) {
       return this.pressBase() + '/p/' + encodeURIComponent(pubSlug) + '/' + encodeURIComponent(editionSlug) + '/read';
     },
   };

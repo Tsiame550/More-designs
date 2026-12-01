@@ -274,86 +274,6 @@
 }
 
 /* ══════════════════════════════════════════
-   AI ENHANCE — sparkles button + status bar
-══════════════════════════════════════════ */
-
-.code-ai-btn {
-  position: relative;
-  color: var(--accent) !important;
-}
-
-.code-ai-btn:hover {
-  background: var(--accent-dim) !important;
-  color: var(--accent) !important;
-}
-
-.code-ai-btn.loading {
-  pointer-events: none;
-  opacity: 0.6;
-}
-
-.code-ai-btn.loading svg {
-  animation: spin 0.9s linear infinite;
-}
-
-.code-ai-btn.enhanced {
-  color: #7c3aed !important;
-}
-
-/* AI status bar */
-.code-ai-bar {
-  display: none;
-  align-items: center;
-  gap: 6px;
-  padding: 4px var(--space-3);
-  background: linear-gradient(90deg, #f5f3ff, #ede9fe);
-  border-bottom: 1px solid #c4b5fd;
-  font-size: 11px;
-  color: #5b21b6;
-  font-family: var(--font-ui);
-  flex-shrink: 0;
-}
-
-.code-ai-bar.visible { display: flex; }
-
-.code-ai-bar.done {
-  background: linear-gradient(90deg, #f0fdf4, #dcfce7);
-  border-bottom-color: #86efac;
-  color: #166534;
-}
-
-.code-ai-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #7c3aed;
-  flex-shrink: 0;
-  animation: code-dot-pulse 1s ease-in-out infinite;
-}
-
-.code-ai-bar.done .code-ai-dot {
-  background: #16a34a;
-  animation: none;
-}
-
-#code-ai-label { flex: 1; font-weight: 500; }
-
-.code-ai-badge {
-  padding: 1px 6px;
-  border-radius: 3px;
-  background: #7c3aed;
-  color: #fff;
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
-  font-family: var(--font-ui);
-}
-
-.code-ai-bar.done .code-ai-badge {
-  background: #16a34a;
-}
-
-/* ══════════════════════════════════════════
    LIVE DIFF — changed lines flash on update
 ══════════════════════════════════════════ */
 
@@ -374,17 +294,6 @@
   0%   { opacity: 1; }
   60%  { opacity: 1; }
   100% { background: transparent; border-left-color: transparent; }
-}
-
-/* AI-enhanced glow on code block */
-.code-block.ai-enhanced {
-  box-shadow: inset 0 0 0 1px rgba(124, 58, 237, 0.2);
-  animation: ai-glow-fade 3s ease forwards;
-}
-
-@keyframes ai-glow-fade {
-  0%   { box-shadow: inset 0 0 0 1px rgba(124, 58, 237, 0.35); }
-  100% { box-shadow: inset 0 0 0 1px rgba(124, 58, 237, 0); }
 }
 
 /* ══════════════════════════════════════════

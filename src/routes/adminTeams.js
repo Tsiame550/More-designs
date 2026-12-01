@@ -22,21 +22,25 @@ const DEFAULT_FEATURE_FLAGS = {
   templates: true,
 };
 
+/** Read the current time for admin teams. Returns the transformed text. */
 function now() {
   return new Date().toISOString().replace('T', ' ').replace('Z', '');
 }
 
+/** Parse feature flags. Returns an object. */
 function parseFeatureFlags(raw) {
   let flags = {};
   try { flags = JSON.parse(raw || '{}'); } catch { flags = {}; }
   return { ...DEFAULT_FEATURE_FLAGS, ...flags };
 }
 
+/** Compute invite url. */
 function inviteUrl(token) {
   const base = (process.env.MAGIC_LINK_BASE_URL || 'http://localhost:3001').replace(/\/$/, '');
   return `${base}/invites/${token}/accept`;
 }
 
+/** Format team row. Returns an object containing id, name, slug, owner_id, owner_email, owner_name. */
 function formatTeamRow(row, extras = {}) {
   return {
     id: row.id,
@@ -61,7 +65,7 @@ function formatTeamRow(row, extras = {}) {
 }
 
 // GET /admin/teams?q=
-router.get('/', async (req, res) => {
+router.get('/', /** Handle GET / requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const q = (req.query.q || '').trim().toLowerCase();
     let sql = `
@@ -82,14 +86,14 @@ router.get('/', async (req, res) => {
     }
     sql += ` ORDER BY t.created_at DESC LIMIT 300`;
     const rows = await db.all(sql, params);
-    res.json({ teams: rows.map(r => formatTeamRow(r)) });
+    res.json({ teams: rows.map(/** Format team row. */ r => formatTeamRow(r)) });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
 // GET /admin/teams/cross-team-files
-router.get('/cross-team-files', async (_req, res) => {
+router.get('/cross-team-files', /** Handle GET /cross-team-files requests. Accesses database state and writes the HTTP response. */ async (_req, res) => {
   try {
     const rows = await db.all(`
       SELECT f.id AS file_id, f.name AS file_name, f.owner_id,
@@ -112,7 +116,7 @@ router.get('/cross-team-files', async (_req, res) => {
 });
 
 // POST /admin/teams/merge
-router.post('/merge', requireOwnerOnly, async (req, res) => {
+router.post('/merge', requireOwnerOnly, /** Handle POST /merge requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const { keep_id, merge_id } = req.body || {};
   if (!keep_id || !merge_id || keep_id === merge_id) {
     return res.status(400).json({ error: 'keep_id and merge_id required and must differ' });
@@ -123,7 +127,7 @@ router.post('/merge', requireOwnerOnly, async (req, res) => {
     const merge = await db.get(`SELECT * FROM teams WHERE id = ?`, [merge_id]);
     if (!keep || !merge) return res.status(404).json({ error: 'Team not found' });
 
-    await db.transaction(async (tx) => {
+    await db.transaction(/** Complete db.transaction; run tx.all and tx.run. */ async (tx) => {
       const memberships = await tx.all(`SELECT * FROM team_members WHERE team_id = ?`, [merge_id]);
       for (const m of memberships) {
         const dup = await tx.get(
@@ -155,7 +159,7 @@ router.post('/merge', requireOwnerOnly, async (req, res) => {
 });
 
 // GET /admin/teams/:id
-router.get('/:id', async (req, res) => {
+router.get('/:id', /** Handle GET /:id requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   if (['cross-team-files', 'merge'].includes(req.params.id)) {
     return res.status(404).json({ error: 'Not found' });
   }
@@ -204,11 +208,11 @@ router.get('/:id', async (req, res) => {
       team: formatTeamRow(team, {
         member_count: members.length,
         file_count: files.length,
-        pending_invites: invites.filter(i => !i.accepted_at && !i.declined_at).length,
+        pending_invites: invites.filter(/** Exclude i.accepted at and exclude i.declined at. */ i => !i.accepted_at && !i.declined_at).length,
       }),
       members,
       files,
-      invites: invites.map(i => ({
+      invites: invites.map(/** Build a result with url, status. */ i => ({
         ...i,
         url: inviteUrl(i.token),
         status: i.accepted_at ? 'accepted' : i.declined_at ? 'declined'
@@ -222,7 +226,7 @@ router.get('/:id', async (req, res) => {
 });
 
 // PATCH /admin/teams/:id
-router.patch('/:id', async (req, res) => {
+router.patch('/:id', /** Handle PATCH /:id requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const team = await db.get(`SELECT id FROM teams WHERE id = ?`, [req.params.id]);
     if (!team) return res.status(404).json({ error: 'Team not found' });
@@ -270,7 +274,7 @@ router.patch('/:id', async (req, res) => {
 });
 
 // DELETE /admin/teams/:id/members/:userId
-router.delete('/:id/members/:userId', async (req, res) => {
+router.delete('/:id/members/:userId', /** Handle DELETE /:id/members/:userId requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const team = await db.get(`SELECT * FROM teams WHERE id = ?`, [req.params.id]);
     if (!team) return res.status(404).json({ error: 'Team not found' });
@@ -292,7 +296,7 @@ router.delete('/:id/members/:userId', async (req, res) => {
 });
 
 // POST /admin/teams/:id/transfer-ownership
-router.post('/:id/transfer-ownership', async (req, res) => {
+router.post('/:id/transfer-ownership', /** Handle POST /:id/transfer-ownership requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const { new_owner_id } = req.body || {};
   if (!new_owner_id) return res.status(400).json({ error: 'new_owner_id required' });
 
@@ -306,7 +310,7 @@ router.post('/:id/transfer-ownership', async (req, res) => {
     );
     if (!member) return res.status(400).json({ error: 'New owner must be an existing team member' });
 
-    await db.transaction(async (tx) => {
+    await db.transaction(/** Complete db.transaction; run tx.run and now. */ async (tx) => {
       await tx.run(`UPDATE teams SET owner_id = ?, updated_at = ? WHERE id = ?`, [new_owner_id, now(), team.id]);
       await tx.run(`UPDATE team_members SET role = 'admin' WHERE team_id = ? AND user_id = ?`, [team.id, team.owner_id]);
       await tx.run(`UPDATE team_members SET role = 'owner' WHERE team_id = ? AND user_id = ?`, [team.id, new_owner_id]);
@@ -319,7 +323,7 @@ router.post('/:id/transfer-ownership', async (req, res) => {
 });
 
 // GET /admin/teams/:id/invites
-router.get('/:id/invites', async (req, res) => {
+router.get('/:id/invites', /** Handle GET /:id/invites requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const team = await db.get(`SELECT id FROM teams WHERE id = ?`, [req.params.id]);
     if (!team) return res.status(404).json({ error: 'Team not found' });
@@ -332,7 +336,7 @@ router.get('/:id/invites', async (req, res) => {
       ORDER BY ti.created_at DESC`, [req.params.id]);
 
     res.json({
-      invites: invites.map(i => ({
+      invites: invites.map(/** Build a result with id, email, role, token, created_at, expires_at. */ i => ({
         id: i.id,
         email: i.email,
         role: i.role,
@@ -352,7 +356,7 @@ router.get('/:id/invites', async (req, res) => {
 });
 
 // DELETE /admin/teams/:id/invites/:inviteId
-router.delete('/:id/invites/:inviteId', async (req, res) => {
+router.delete('/:id/invites/:inviteId', /** Handle DELETE /:id/invites/:inviteId requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const invite = await db.get(
       `SELECT id FROM team_invites WHERE id = ? AND team_id = ?`,
@@ -367,7 +371,7 @@ router.delete('/:id/invites/:inviteId', async (req, res) => {
 });
 
 // POST /admin/teams/:id/invites/:inviteId/resend
-router.post('/:id/invites/:inviteId/resend', async (req, res) => {
+router.post('/:id/invites/:inviteId/resend', /** Handle POST /:id/invites/:inviteId/resend requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const invite = await db.get(`
       SELECT ti.*, t.name AS team_name

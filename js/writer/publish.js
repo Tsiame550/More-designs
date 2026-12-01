@@ -1,9 +1,10 @@
 /**
  * writer/publish.js — Live URL record + preflight for Writer / Forms publish.
  */
-const WriterPublish = (() => {
+const WriterPublish = (/** Initialize the publish module in its private scope. */ () => {
   'use strict';
 
+  /** Ensure doc. Returns publish from doc. */
   function ensure(doc) {
     if (!doc || typeof doc !== 'object') return null;
     if (!doc.publish || typeof doc.publish !== 'object') {
@@ -16,11 +17,13 @@ const WriterPublish = (() => {
     return doc.publish;
   }
 
+  /** Compute last url. Returns the value selected by the condition. */
   function lastUrl(doc) {
     const p = ensure(doc);
     return (p && p.url) ? String(p.url) : '';
   }
 
+  /** Compute checklist. Returns issues. */
   function checklist(doc) {
     const issues = [];
     if (!doc || doc.product !== 'writer' && doc.product !== 'formbuilder') {
@@ -28,10 +31,10 @@ const WriterPublish = (() => {
     }
     const content = (doc && doc.content) || [];
     const fields = (doc && doc.fields) || [];
-    const hasText = content.some(function (b) {
+    const hasText = content.some(/** Reuse b and select b.text and trim the supplied value or check b.type against figure or check b.type against table or check b.type against field or check b.type against chart. */ function (b) {
       return b && ((b.text && String(b.text).trim()) || b.type === 'figure' || b.type === 'table' || b.type === 'field' || b.type === 'chart');
     });
-    const hasFields = fields.length > 0 || content.some(function (b) { return b && b.type === 'field'; });
+    const hasFields = fields.length > 0 || content.some(/** Reuse b and check b.type against field. */ function (b) { return b && b.type === 'field'; });
     if (doc && doc.product === 'formbuilder') {
       if (!hasFields) issues.push({ id: 'fields', message: 'Add at least one field before publishing' });
     } else if (!hasText && !hasFields) {
@@ -40,10 +43,12 @@ const WriterPublish = (() => {
     return issues;
   }
 
+  /** Check whether publish. */
   function canPublish(doc) {
     return checklist(doc).length === 0;
   }
 
+  /** Record doc and data and opts. Returns p. */
   function record(doc, data, opts) {
     opts = opts || {};
     const p = ensure(doc);
@@ -58,6 +63,7 @@ const WriterPublish = (() => {
     return p;
   }
 
+  /** Compute status line. Returns the value selected by the condition. */
   function statusLine(doc) {
     const url = lastUrl(doc);
     if (!url) return 'Not published yet';
@@ -71,6 +77,7 @@ const WriterPublish = (() => {
   const OUTPUTS = ['pdf', 'html', 'markdown', 'live'];
   const OUTPUT_LABELS = { pdf: 'PDF', html: 'HTML', markdown: 'MD', live: 'Live' };
 
+  /** Compute fnv. Returns the result of slice. */
   function fnv(str) {
     let h = 0x811c9dc5;
     for (let i = 0; i < str.length; i++) {
@@ -122,7 +129,7 @@ const WriterPublish = (() => {
     const outputs = p.outputs || {};
     const sig = signature(doc);
     const out = {};
-    OUTPUTS.forEach(function (k) {
+    OUTPUTS.forEach(/** Update out.k from OUTPUTS. */ function (k) {
       const e = outputs[k];
       if (k === 'live' && !p.url) { out[k] = { state: 'never', at: '', label: OUTPUT_LABELS[k] }; return; }
       if (!e) { out[k] = { state: 'never', at: '', label: OUTPUT_LABELS[k] }; return; }
@@ -135,7 +142,7 @@ const WriterPublish = (() => {
   /** Compact status-bar text: "PDF ✓ · HTML · Live ↻". */
   function statusText(doc) {
     const s = outputStatus(doc);
-    return OUTPUTS.map(function (k) {
+    return OUTPUTS.map(/** Combine e.label and glyph. */ function (k) {
       const e = s[k];
       const glyph = e.state === 'current' ? ' ✓' : (e.state === 'stale' ? ' ↻' : '');
       return e.label + glyph;
@@ -144,24 +151,27 @@ const WriterPublish = (() => {
 
   // ── Publish ───────────────────────────────────────────────────────────────
 
+  /** Resolve the API base URL used by this module’s requests. */
   function apiBase(explicit) {
     if (explicit) return String(explicit).replace(/\/$/, '');
     if (typeof window !== 'undefined' && window._more_API_BASE) return String(window._more_API_BASE).replace(/\/$/, '');
     return 'http://localhost:3001';
   }
 
+  /** Read token. */
   function readToken(explicit) {
     if (explicit) return explicit;
     try { return localStorage.getItem('more_api_token') || ''; } catch (_) { return ''; }
   }
 
+  /** Compute wait job. Returns a merged object. Performs a network request and writes the HTTP response. */
   async function waitJob(api, token, jobId) {
     for (let i = 0; i < 90; i++) {
-      await new Promise(function (r) { setTimeout(r, 1000); });
+      await new Promise(/** Connect completion and rejection for the wait job promise. */ function (r) { setTimeout(r, 1000); });
       const res = await fetch(api + '/deploy/jobs/' + encodeURIComponent(jobId), {
         headers: { Authorization: 'Bearer ' + token },
       });
-      const data = await res.json().catch(function () { return {}; });
+      const data = await res.json().catch(/** Handle a rejected wait job operation. */ function () { return {}; });
       const job = data.job || data;
       if (job.status === 'done' || job.url) return Object.assign({}, data, job.result || {}, job.url ? { url: job.url } : {});
       if (job.status === 'failed' || job.status === 'error') throw new Error(job.error || 'Deploy failed');
@@ -212,7 +222,7 @@ const WriterPublish = (() => {
       fd.append('file_id', opts.fileId);
       if (opts.fileName) fd.append('title', opts.fileName);
       const res = await fetch(api + '/deploy/more', { method: 'POST', headers: { Authorization: 'Bearer ' + token }, body: fd });
-      data = await res.json().catch(function () { return {}; });
+      data = await res.json().catch(/** Handle a rejected publish operation. */ function () { return {}; });
       if (!res.ok) throw new Error(data.error || res.statusText || 'Publish failed');
       if (data.job_id && !data.url) data = await waitJob(api, token, data.job_id);
     }
@@ -223,6 +233,7 @@ const WriterPublish = (() => {
     return data;
   }
 
+  /** Format when. */
   function formatWhen(iso) {
     try {
       const d = new Date(iso);
@@ -233,6 +244,7 @@ const WriterPublish = (() => {
     }
   }
 
+  /** Compute short url. Returns the result of String.slice. */
   function shortUrl(url) {
     try {
       const u = new URL(url);
@@ -242,6 +254,7 @@ const WriterPublish = (() => {
     }
   }
 
+  /** Copy url. */
   async function copyUrl(url) {
     const text = String(url || '');
     if (!text) return false;

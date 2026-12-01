@@ -1,0 +1,10 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const box={console};box.globalThis=box;vm.createContext(box);vm.runInContext(fs.readFileSync('js/canvas-overlay.js','utf8'),box);
+const place=/** Compute place. Returns the parsed JSON value. */ (...args)=>JSON.parse(JSON.stringify(box.CanvasOverlay.imagePlacement(...args)));
+assert.deepEqual(place(200,100,100,100,'cover',50,100),{x:0,y:-100,width:200,height:200});
+assert.deepEqual(place(200,100,100,100,'contain',100,0),{x:100,y:0,width:100,height:100});
+assert.deepEqual(place(200,100,50,30,'none',0,0),{x:0,y:0,width:50,height:30});
+assert.deepEqual(place(200,100,50,30,'fill',100,100),{x:0,y:0,width:200,height:100});
+assert.deepEqual(place(200,100,50,30,'scale-down',100,100),{x:150,y:70,width:50,height:30});
+console.log('Image placement: cover crop, contain position, actual size, stretch and scale-down passed');

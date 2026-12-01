@@ -8,7 +8,7 @@ const path = require('path');
 const spine = require(path.join(__dirname, '../src/lib/spine.js'));
 
 console.log('1) seven ecosystem tools registered…');
-['design', 'megstudio', 'photolab', 'branding', 'motion', 'backend', 'text', 'writer'].forEach(function (id) {
+['design', 'studio', 'photolab', 'branding', 'motion', 'backend', 'text', 'writer'].forEach(/** Apply assert.ok to this entry. */ function (id) {
   assert.ok(spine.TOOLS[id], 'missing tool ' + id);
 });
 assert.strictEqual(spine.TOOLS.flowmap.live, false);
@@ -78,7 +78,7 @@ console.log('5) client spine exports asset helpers…');
 }
 
 console.log('6) offline localStorage fallback…');
-(async function () {
+(/** Initialize the test spine module in its private scope. Accesses filesystem data. */ async function () {
   const fs = require('fs');
   const vm = require('vm');
   const code = fs.readFileSync(path.join(__dirname, '../js/more-spine.js'), 'utf8');
@@ -86,11 +86,11 @@ console.log('6) offline localStorage fallback…');
   const sandbox = {
     window: {},
     localStorage: {
-      getItem: function (k) { return Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null; },
-      setItem: function (k, v) { store[k] = String(v); },
-      removeItem: function (k) { delete store[k]; },
+      getItem: /** Read item. Returns the value selected by the condition. */ function (k) { return Object.prototype.hasOwnProperty.call(store, k) ? store[k] : null; },
+      setItem: /** Set item. */ function (k, v) { store[k] = String(v); },
+      removeItem: /** Remove item. */ function (k) { delete store[k]; },
     },
-    fetch: async function () { throw new Error('offline'); },
+    fetch: /** Fetch the supplied value. */ async function () { throw new Error('offline'); },
     setTimeout: setTimeout,
     clearTimeout: clearTimeout,
     console,
@@ -103,12 +103,12 @@ console.log('6) offline localStorage fallback…');
   Spine.init({ tool: 'design' });
   Spine.recordColor('#ff00aa');
   const colors = await Spine.frequentColors(5);
-  assert.ok(colors.some(function (s) { return s.value === '#ff00aa'; }), 'offline record visible in frequent');
+  assert.ok(colors.some(/** Check s.value against #ff00aa. */ function (s) { return s.value === '#ff00aa'; }), 'offline record visible in frequent');
   Spine.setActiveTeamId('team-1');
   assert.strictEqual(Spine.getActiveTeamId(), 'team-1');
   console.log('   OK');
   console.log('test-spine: ok');
-})().catch(function (err) {
+})().catch(/** Handle a rejected test spine operation; run process.exit. */ function (err) {
   console.error(err);
   process.exit(1);
 });

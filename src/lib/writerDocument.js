@@ -16,10 +16,12 @@ const DEFAULT_STYLES = [
   { id: 'h3', name: 'Heading 3', kind: 'heading', level: 3, fontFamily: 'Calibri, sans-serif', fontSize: 13, fontWeight: 600, lineHeight: 1.35, spaceAfter: 8 },
 ];
 
+/** Compute new id. */
 function newId(prefix) {
   return prefix + '-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8);
 }
 
+/** Compute empty writer document. Returns doc. */
 function emptyWriterDocument(opts) {
   opts = opts || {};
   const paraId = opts.paragraphId || newId('blk');
@@ -55,6 +57,7 @@ function emptyWriterDocument(opts) {
   return doc;
 }
 
+/** Validate writer document. Writes the HTTP response. */
 function validateWriterDocument(data, res) {
   if (!data || typeof data !== 'object' || Array.isArray(data)) {
     if (res) res.status(400).json({ error: 'data must be a JSON object' });

@@ -3,14 +3,14 @@
  *
  * Not a user-facing product. Tools call these helpers so brand kits,
  * assets refs, and usage signals (frequent colors, fonts) follow the
- * account across Design, MegStudio, PhotoLab, and future surfaces.
+ * account across Design, Studio, PhotoLab, and future surfaces.
  */
 'use strict';
 
 /** Seven ecosystem tools (+ current live extras). live = has an HTML entry today. */
 const TOOLS = {
   design:   { id: 'design',   label: 'Canvas',   live: true,  fileKind: 'design' },
-  megstudio:{ id: 'megstudio',label: 'MegStudio',live: true,  fileKind: 'megstudio' },
+  studio:{ id: 'studio',label: 'Studio',live: true,  fileKind: 'studio' },
   photolab: { id: 'photolab', label: 'PhotoLab', live: true,  fileKind: 'photolab' },
   branding: { id: 'branding', label: 'Branding', live: false, fileKind: 'branding' },
   motion:   { id: 'motion',   label: 'Motion',   live: false, fileKind: 'motion' },
@@ -26,12 +26,14 @@ const SIGNAL_TYPES = new Set(['color', 'font', 'asset']);
 
 const HEX_RE = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
 
+/** Check whether tool id. */
 function isToolId(id) {
   return !!(id && TOOLS[id]);
 }
 
+/** Compute live tool ids. Returns a derived array. */
 function liveToolIds() {
-  return Object.keys(TOOLS).filter(function (k) { return TOOLS[k].live; });
+  return Object.keys(TOOLS).filter(/** Select tools.k.live. */ function (k) { return TOOLS[k].live; });
 }
 
 /** Normalize a color to lowercase #rrggbb when possible. */
@@ -42,7 +44,7 @@ function normalizeColor(value) {
   if (v.startsWith('rgb')) {
     const m = v.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
     if (!m) return null;
-    const hex = [m[1], m[2], m[3]].map(function (n) {
+    const hex = [m[1], m[2], m[3]].map(/** Compute pad start. */ function (n) {
       return Math.max(0, Math.min(255, parseInt(n, 10))).toString(16).padStart(2, '0');
     }).join('');
     return '#' + hex;
@@ -56,6 +58,7 @@ function normalizeColor(value) {
   return v.toLowerCase();
 }
 
+/** Normalize font. Returns t. */
 function normalizeFont(value) {
   if (value == null || typeof value !== 'string') return null;
   const t = value.trim().replace(/\s+/g, ' ');
@@ -63,6 +66,7 @@ function normalizeFont(value) {
   return t;
 }
 
+/** Normalize signal value. */
 function normalizeSignalValue(type, value) {
   if (type === 'color') return normalizeColor(value);
   if (type === 'font') return normalizeFont(value);
@@ -81,7 +85,7 @@ function normalizeSignalValue(type, value) {
 function rankSignals(rows, limit) {
   const lim = Math.max(1, Math.min(48, limit || 12));
   const now = Date.now();
-  const scored = (rows || []).map(function (r) {
+  const scored = (rows || []).map(/** Compute assign. */ function (r) {
     const count = Math.max(1, Number(r.count) || 1);
     const last = Date.parse(r.last_used || r.lastUsed || 0) || 0;
     const days = Math.max(0, (now - last) / 86400000);
@@ -89,8 +93,8 @@ function rankSignals(rows, limit) {
     const score = count * 2 + recency * 10;
     return Object.assign({}, r, { _score: score });
   });
-  scored.sort(function (a, b) { return b._score - a._score; });
-  return scored.slice(0, lim).map(function (r) {
+  scored.sort(/** Compare b. score with a. score. */ function (a, b) { return b._score - a._score; });
+  return scored.slice(0, lim).map(/** Reuse out. */ function (r) {
     const out = Object.assign({}, r);
     delete out._score;
     return out;
@@ -116,6 +120,7 @@ function normalizeEnvelope(data, productHint) {
   return data;
 }
 
+/** Format brand kit row. Returns an object containing id, ownerId, teamId, label, colors, fonts. */
 function formatBrandKitRow(row) {
   if (!row) return null;
   let colors = {};

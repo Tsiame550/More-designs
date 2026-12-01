@@ -13,30 +13,37 @@ const db = require('./db');
 const { readCanvas, deleteCanvas } = require('./canvas');
 const { formatBytes } = require('./userStorage');
 
+/** Compute files dir. Returns the result of path.resolve. */
 function filesDir() {
   return path.resolve(process.env.FILES_DIR || './file-data');
 }
 
+/** Compute uploads dir. Returns the result of path.resolve. */
 function uploadsDir() {
   return path.resolve(process.env.UPLOADS_DIR || './uploads');
 }
 
+/** Compute versions dir. Returns the result of path.resolve. */
 function versionsDir() {
   return path.resolve(process.env.VERSIONS_DIR || './version-data');
 }
 
+/** Compute canvas path. Returns the result of path.join. */
 function canvasPath(fileId) {
   return path.join(filesDir(), `${fileId}.json`);
 }
 
+/** Compute version path. Returns the result of path.join. */
 function versionPath(versionId) {
   return path.join(versionsDir(), `${versionId}.json`);
 }
 
+/** Compute asset path. Returns the result of path.join. */
 function assetPath(filename) {
   return path.join(uploadsDir(), filename);
 }
 
+/** Read legacy canvas size bytes. Accesses filesystem data. */
 function getLegacyCanvasSizeBytes(fileId) {
   try {
     const stat = fs.statSync(canvasPath(fileId));
@@ -46,14 +53,16 @@ function getLegacyCanvasSizeBytes(fileId) {
   }
 }
 
+/** Compute legacy canvas exists. Returns the result of fs.existsSync. Accesses filesystem data. */
 function legacyCanvasExists(fileId) {
   return fs.existsSync(canvasPath(fileId));
 }
 
+/** Load canvas meta map. Returns map. Accesses database state. */
 async function loadCanvasMetaMap(fileIds) {
   const map = new Map();
   if (!fileIds || !fileIds.length) return map;
-  const placeholders = fileIds.map(() => '?').join(',');
+  const placeholders = fileIds.map(/** Build the formatted text. */ () => '?').join(',');
   const rows = await db.all(
     `SELECT file_id, length(data) AS nbytes FROM file_canvas WHERE file_id IN (${placeholders})`,
     fileIds
@@ -64,6 +73,7 @@ async function loadCanvasMetaMap(fileIds) {
   return map;
 }
 
+/** Read canvas size bytes. Returns the result of getLegacyCanvasSizeBytes. Accesses database state. */
 async function getCanvasSizeBytes(fileId, metaMap) {
   if (metaMap && metaMap.has(fileId)) return metaMap.get(fileId);
   const row = await db.get(`SELECT length(data) AS nbytes FROM file_canvas WHERE file_id = ?`, [fileId]);
@@ -71,6 +81,7 @@ async function getCanvasSizeBytes(fileId, metaMap) {
   return getLegacyCanvasSizeBytes(fileId);
 }
 
+/** Compute canvas exists. Returns the result of legacyCanvasExists. Accesses database state. */
 async function canvasExists(fileId, metaMap) {
   if (metaMap && metaMap.has(fileId)) return true;
   const row = await db.get(`SELECT 1 AS ok FROM file_canvas WHERE file_id = ?`, [fileId]);
@@ -78,20 +89,24 @@ async function canvasExists(fileId, metaMap) {
   return legacyCanvasExists(fileId);
 }
 
+/** Compute asset file exists. Returns the result of fs.existsSync. Accesses filesystem data. */
 function assetFileExists(filename) {
   return fs.existsSync(assetPath(filename));
 }
 
+/** Delete version file. Accesses filesystem data. */
 function deleteVersionFile(versionId) {
   const fp = versionPath(versionId);
   if (fs.existsSync(fp)) fs.unlinkSync(fp);
 }
 
+/** Delete asset file. Accesses filesystem data. */
 function deleteAssetFile(filename) {
   const fp = assetPath(filename);
   if (fs.existsSync(fp)) fs.unlinkSync(fp);
 }
 
+/** Format file row. Returns an object containing id, name, owner_id, owner_email, owner_name, thumbnail. */
 function formatFileRow(row, extras = {}) {
   return {
     id: row.id,
@@ -114,6 +129,7 @@ function formatFileRow(row, extras = {}) {
   };
 }
 
+/** Delete file completely. Accesses database state. */
 async function deleteFileCompletely(fileId) {
   const versions = await db.all(`SELECT id FROM versions WHERE file_id = ?`, [fileId]);
   for (const v of versions) {
@@ -123,6 +139,7 @@ async function deleteFileCompletely(fileId) {
   await db.run(`DELETE FROM files WHERE id = ?`, [fileId]);
 }
 
+/** Compute scan orphans. Returns an object containing missing_canvas, disk_only, broken_team_links, missing_asset_files, counts. Accesses database state and accesses filesystem data. */
 async function scanOrphans() {
   const missingCanvas = [];
   const diskOnly = [];
@@ -152,7 +169,7 @@ async function scanOrphans() {
 
   const dir = filesDir();
   if (fs.existsSync(dir)) {
-    const dbIds = new Set(dbFiles.map(f => f.id));
+    const dbIds = new Set(dbFiles.map(/** Select f.id. */ f => f.id));
     for (const entry of fs.readdirSync(dir)) {
       if (!entry.endsWith('.json')) continue;
       const fileId = entry.replace(/\.json$/, '');
@@ -217,6 +234,7 @@ async function scanOrphans() {
   };
 }
 
+/** Find duplicate assets. Returns rows. Accesses database state. */
 async function findDuplicateAssets() {
   const rows = await db.all(`
     SELECT a.size, a.mime_type, a.name,
@@ -233,6 +251,7 @@ async function findDuplicateAssets() {
   return rows;
 }
 
+/** Collect referenced asset filenames. Returns referenced. Accesses filesystem data. */
 async function collectReferencedAssetFilenames() {
   const referenced = new Set();
   const dir = filesDir();
@@ -251,6 +270,7 @@ async function collectReferencedAssetFilenames() {
   return referenced;
 }
 
+/** Find unused assets. Returns a derived array. Accesses database state. */
 async function findUnusedAssets() {
   const referenced = await collectReferencedAssetFilenames();
   const assets = await db.all(`
@@ -260,7 +280,7 @@ async function findUnusedAssets() {
     ORDER BY a.created_at DESC
     LIMIT 5000
   `);
-  return assets.filter(a => !referenced.has(a.filename)).map(a => ({
+  return assets.filter(/** Exclude referenced.has. */ a => !referenced.has(a.filename)).map(/** Build a result with id, name, filename, mime_type, size, owner_id. */ a => ({
     id: a.id,
     name: a.name,
     filename: a.filename,
@@ -273,8 +293,9 @@ async function findUnusedAssets() {
   }));
 }
 
+/** Compute stream user export zip. Returns a new Promise value. */
 function streamUserExportZip(userId, res) {
-  return new Promise(async (resolve, reject) => {
+  return new Promise(/** Connect completion and rejection for the stream user export zip promise. Accesses database state and accesses filesystem data. */ async (resolve, reject) => {
     try {
       const user = await db.get(`SELECT id, email, name FROM users WHERE id = ?`, [userId]);
       if (!user) {

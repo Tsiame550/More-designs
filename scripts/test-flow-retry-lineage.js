@@ -1,0 +1,31 @@
+'use strict';
+/** Run history retry lineage regression checks (no DB or browser needed). */
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
+const route=read('src/routes/flow.js');
+const jobs=read('src/lib/jobs.js');
+const automation=read('src/lib/flowAutomations.js');
+const cloud=read('js/flow-cloud.js');
+const original='f28ee363-008f-4b38-a6c5-3daff6a1eaa8';
+const source={automationId:'flow-id',input:{private:'SECRET_SENTINEL'},retryOf:original};
+// Mirrors the two intentionally retained metadata fields in complete().
+const minimized={automationId:source.automationId,...('retryOf'in source?{retryOf:source.retryOf}:{})};
+assert.deepEqual(minimized,{automationId:'flow-id',retryOf:original});
+assert.ok(!JSON.stringify(minimized).includes('SECRET_SENTINEL'));
+assert.match(jobs,/jsonb_exists\(payload::jsonb, 'retryOf'\)/);
+assert.match(jobs,/jsonb_build_object\('retryOf', payload::jsonb->>'retryOf'\)/);
+assert.match(automation,/idx_flow_single_retry/);
+assert.match(automation,/payload::jsonb->>'retryOf'/);
+assert.match(automation,/\{retryOf:runId\}/);
+assert.match(route,/payload::jsonb->>'retryOf' AS retry_of/);
+assert.match(route,/retry_of:typeof r\.retry_of==='string'/);
+assert.match(route,/result:flowSafeErrors\.safeRunResult\(raw\)/);
+assert.doesNotMatch(route,/return \{id:r\.id,status:r\.status,payload:/);
+assert.match(cloud,/Retried from/);
+assert.match(cloud,/Retry of /);
+assert.match(cloud,/Retried as /);
+assert.match(cloud,/cachedRuns\.find\(item=>item\.retry_of===run\.id\)/);
+new Function(cloud);
+console.log('MORE Flow retry lineage and privacy checks passed.');

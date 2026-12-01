@@ -1,7 +1,7 @@
 /**
  * codegen.js — more Design Tool
- * Generates clean, production-quality code from canvas elements.
- * Every output should look hand-written by a senior developer.
+ * Shared canvas resolution, style rules and export dispatch.
+ * React component rendering is delegated to CodeGenReact.
  *
  * Supported outputs:
  *   html     — Semantic HTML5 + companion CSS
@@ -12,51 +12,51 @@
  *   js       — Vanilla JS interaction layer
  */
 
-const CodeGen = (function () {
+const CodeGen = (/** Initialize the codegen module in its private scope. */ function () {
 
   // ── Syntax highlighter ────────────────────────
   const Highlight = {
-    html(raw) {
+    /** Compute html. Returns the transformed text. */ html(raw) {
       return raw
         .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-        .replace(/(&lt;\/?)([\w-]+)/g, (_, p, t) => `${p}<span class="tok-tag">${t}</span>`)
+        .replace(/(&lt;\/?)([\w-]+)/g, /** Complete raw.replace.replace.replace.replace; build the formatted text. */ (_, p, t) => `${p}<span class="tok-tag">${t}</span>`)
         .replace(/ ([\w-:@.#]+)=/g, ' <span class="tok-attr">$1</span>=')
         .replace(/"([^"]*)"/g, '"<span class="tok-val">$1</span>"')
         .replace(/(&lt;!--[\s\S]*?--&gt;)/g, '<span class="tok-cmt">$1</span>');
     },
-    css(raw) {
+    /** Compute css. Returns the transformed text. */ css(raw) {
       return raw
-        .replace(/\/\*[\s\S]*?\*\//g, m => `<span class="tok-cmt">${m}</span>`)
+        .replace(/\/\*[\s\S]*?\*\//g, /** Complete raw.replace; build the formatted text. */ m => `<span class="tok-cmt">${m}</span>`)
         .replace(/([\w-]+)(?=\s*:(?!:))/g, '<span class="tok-prop">$1</span>')
-        .replace(/:\s*([^;{\n]+)/g, (_, v) => {
+        .replace(/:\s*([^;{\n]+)/g, /** Complete raw.replace.replace.replace; build the formatted text. */ (_, v) => {
           const val = v
-            .replace(/#[0-9a-fA-F]{3,8}/g, c => `<span class="tok-str">${c}</span>`)
-            .replace(/rgba?\([^)]+\)/g,      c => `<span class="tok-str">${c}</span>`)
+            .replace(/#[0-9a-fA-F]{3,8}/g, /** Complete v.replace; build the formatted text. */ c => `<span class="tok-str">${c}</span>`)
+            .replace(/rgba?\([^)]+\)/g,      /** Complete v.replace.replace; build the formatted text. */ c => `<span class="tok-str">${c}</span>`)
             .replace(/\b(\d+(?:\.\d+)?(?:px|em|rem|%|vh|vw|deg|s|ms)?)\b/g,
-                     n => `<span class="tok-num">${n}</span>`);
+                     /** Complete v.replace.replace.replace; build the formatted text. */ n => `<span class="tok-num">${n}</span>`);
           return `: ${val}`;
         });
     },
-    js(raw) {
+    /** Compute js. Returns out. */ js(raw) {
       const kws = ['const','let','var','function','return','if','else','for','while',
                    'class','import','export','default','from','new','this','true',
                    'false','null','undefined','async','await','typeof','instanceof',
                    'interface','type','extends','implements'];
       let out = raw
-        .replace(/\/\/.*/g,            m => `<span class="tok-cmt">${m}</span>`)
-        .replace(/\/\*[\s\S]*?\*\//g,  m => `<span class="tok-cmt">${m}</span>`)
-        .replace(/`([^`]*)`/g,         (_, s) => `<span class="tok-str">\`${s}\`</span>`)
-        .replace(/'([^']*)'/g,         (_, s) => `<span class="tok-str">'${s}'</span>`)
-        .replace(/"([^"]*)"/g,         (_, s) => `<span class="tok-str">"${s}"</span>`)
+        .replace(/\/\/.*/g,            /** Complete raw.replace; build the formatted text. */ m => `<span class="tok-cmt">${m}</span>`)
+        .replace(/\/\*[\s\S]*?\*\//g,  /** Complete raw.replace.replace; build the formatted text. */ m => `<span class="tok-cmt">${m}</span>`)
+        .replace(/`([^`]*)`/g,         /** Complete raw.replace.replace.replace; build the formatted text. */ (_, s) => `<span class="tok-str">\`${s}\`</span>`)
+        .replace(/'([^']*)'/g,         /** Complete raw.replace.replace.replace.replace; build the formatted text. */ (_, s) => `<span class="tok-str">'${s}'</span>`)
+        .replace(/"([^"]*)"/g,         /** Complete raw.replace.replace.replace.replace.replace; build the formatted text. */ (_, s) => `<span class="tok-str">"${s}"</span>`)
         .replace(/\b(\d+(?:\.\d+)?)\b/g, '<span class="tok-num">$1</span>');
-      kws.forEach(k => {
+      kws.forEach(/** Update out from kws. */ k => {
         out = out.replace(new RegExp(`\\b(${k})\\b`, 'g'), '<span class="tok-kw">$1</span>');
       });
       return out;
     },
-    react(raw) {
+    /** Compute react. Returns the transformed text. */ react(raw) {
       return this.js(raw)
-        .replace(/(&lt;\/?)([\w.]+)/g, (m, s, t) => {
+        .replace(/(&lt;\/?)([\w.]+)/g, /** Complete this.js.replace; build the formatted text. */ (m, s, t) => {
           const cls = /^[A-Z]/.test(t) ? 'tok-fn' : 'tok-tag';
           return `${s}<span class="${cls}">${t}</span>`;
         });
@@ -75,11 +75,12 @@ const CodeGen = (function () {
   /** Primary tablet breakpoint width from State.breakpoints (fallback 768). */
   function _tabletMaxWidth() {
     const bps = (typeof State !== 'undefined' && State.get('breakpoints')) || [];
-    const tablet = bps.find(b => b.id === 'tablet')
-      || bps.filter(b => b.id && b.id !== 'desktop').sort((a, b) => (b.width || 0) - (a.width || 0))[0];
+    const tablet = bps.find(/** Check b.id against tablet. */ b => b.id === 'tablet')
+      || bps.filter(/** Select b.id and exclude b.id against desktop. */ b => b.id && b.id !== 'desktop').sort(/** Complete bps.filter.sort. */ (a, b) => (b.width || 0) - (a.width || 0))[0];
     return tablet?.width || 768;
   }
 
+  /** Compute responsive width block. */
   function _responsiveWidthBlock(className, el) {
     return `\n\n@media (max-width: ${_tabletMaxWidth()}px) {\n  .${className} {\n    width: 100%;\n    max-width: ${px(el.width)};\n  }\n}`;
   }
@@ -105,11 +106,36 @@ const CodeGen = (function () {
     return 'sv-' + cls(el);
   }
 
+  /** Compute safe link href. */
+  function safeLinkHref(value) {
+    if(typeof value!=='string')return null;
+    const href=value.trim();if(!href||/[\x00-\x1f\x7f]/.test(href))return null;
+    try{const url=new URL(href,'https://more.invalid/');return ['http:','https:','mailto:','tel:'].includes(url.protocol)?href:null;}catch(_){return null;}
+  }
+  /** Compute native link. */
+  function _nativeLink(el) {
+    if(el.pageTargetId){const route=globalThis.SitePages?.routes().find(p=>p.id===el.pageTargetId);return route?{href:route.href,pageId:route.id}:null;}
+    const links=typeof State!=='undefined'&&State.getProtoLinksFrom?State.getProtoLinksFrom(el.id):[];
+    const link=links.find(/** Complete links.find; run includes. */ link=>(link.trigger||'click')==='click'&&['url','scroll'].includes(link.action));
+    if(link?.action==='url'){const href=safeLinkHref(link.url);return href?{href,blank:link.externalTarget!=='_self'}:null;}
+    if(link?.action==='scroll'){
+      const target=link.scrollTargetId&&State.getElement(link.scrollTargetId);
+      const href=target?'#'+encodeURIComponent(target.type==='form-container'?(target.formName||'form-'+target.id):'more-'+target.id):link.anchor?(link.anchor.startsWith('#')?link.anchor:'#'+link.anchor):null;
+      return href?{href,scroll:true,smooth:link.scrollBehavior!=='instant'&&link.scrollBehavior!=='auto'}:null;
+    }
+    if(!links.length&&el.link){const href=safeLinkHref(el.link);return href?(href.startsWith('#')?{href,scroll:true,smooth:false}:{href,blank:false}):null;}
+    return null;
+  }
+  /** Compute link attrs. Returns the value selected by the condition. */
+  function _linkAttrs(link) {return link?' href="'+_escHtml(link.href)+'"'+(link.blank?' target="_blank" rel="noopener noreferrer"':'')+(link.pageId?' data-more-page="'+_escHtml(link.pageId)+'"':'')+(link.scroll?' data-more-scroll="'+(link.smooth?'smooth':'auto')+'"':''):'';}
+
+  /** Compute data id attr. */
   function dataIdAttr(el) {
     if (!el || !el.id) return '';
-    return ` data-more-id="${String(el.id).replace(/"/g, '')}"`;
+    return (globalThis.InteractiveComponents?.attributes(el)||'')+` data-more-id="${String(el.id).replace(/"/g, '')}"` + (typeof State!=='undefined'&&State.getElement?.(el.id)&&!el._groupChild&&el.type!=='form-container'?' id="'+_escHtml('more-'+el.id)+'"':'');
   }
 
+  /** Compute motion attr. */
   function motionAttr(el) {
     if (typeof MotionCompile !== 'undefined' && MotionCompile.motionDataAttr) {
       return MotionCompile.motionDataAttr(el) || '';
@@ -121,15 +147,61 @@ const CodeGen = (function () {
    *  Used by BOTH the HTML markup (_htmlInner's 'group' case) and the CSS
    *  rule generator for group children in generatePage('html') — the two
    *  must stay in sync, or a child element silently loses its styling. */
+  function _resolveExport(el,depth=0,deviceViews={}) {
+    if(!el||depth>20)return el;
+    const resolved=typeof Components!=='undefined'&&el.mainId?Components.resolve(el):el;
+    const responsive={...resolved.responsive};
+    // Parent snapshots own the device's child list. Lift their content/visibility
+    // into disposable child overrides so markup and media rules use one model.
+    for(const [bp,view] of Object.entries(deviceViews)){
+      if(!view){responsive[bp]={...responsive[bp],visible:false};continue;}
+      const patch={};
+      for(const [key,value] of Object.entries(view)){
+        if(['id','responsive'].includes(key)||key.startsWith('_'))continue;
+        if(value!==resolved[key]&&JSON.stringify(value)!==JSON.stringify(resolved[key]))patch[key]=value;
+      }
+      if(resolved.visible===false&&view.visible!==false)patch.visible=true;
+      responsive[bp]={...patch,...responsive[bp],...view.responsive?.[bp]};
+    }
+    const children=[...(resolved.children||[])],known=new Set(children.map(child=>child.id));
+    for(const variant of Object.values(responsive))for(const child of variant.children||[]){
+      if(child&&typeof child==='object'&&!known.has(child.id)){known.add(child.id);children.push({...child,visible:false});}
+    }
+    const output={...resolved,...(Object.keys(responsive).length?{responsive}:{})};
+    if(children.length)output.children=children.map(child=>{
+      const views={};for(const [bp,variant] of Object.entries(responsive))if(Array.isArray(variant.children))views[bp]=variant.children.find(node=>node.id===child.id)||null;
+      return _resolveExport(child,depth+1,views);
+    });
+    return output;
+  }
+
+  function _shownOnAnyDevice(el){return !!el.componentPart||el.visible!==false||Object.values(el.responsive||{}).some(override=>override.visible===true);}
+
+  /** Compute group child class. */
   function groupChildClass(parentName, child, idx) {
     return `${parentName}-${cls(child)}-${idx + 1}`;
   }
 
+  /** Check whether nesting container. */
   function _isNestingContainer(el) {
     return !!(el && el.children && el.children.length &&
       (el.type === 'group' || el.type === 'frame' || el.type === 'component'));
   }
 
+  /** Compute grid css. Returns an array. */
+  function _gridCSS(al) {
+    const tracks=al.columnMode==='auto'?'auto-fit, minmax(min(100%, '+px(Math.max(40,+al.minColumnWidth||240))+'), 1fr)':Math.max(1,Math.min(12,Math.round(+al.columns||3)))+', minmax(0, 1fr)';
+    return ['display: grid;','grid-template-columns: repeat('+tracks+');','grid-auto-rows: max-content;','align-content: start;'];
+  }
+  function _layoutGapCSS(al) {
+    const common=Math.max(0,+al.gap||0);
+    return ['row-gap: '+px(al.rowGap==null?common:Math.max(0,+al.rowGap||0))+';','column-gap: '+px(al.columnGap==null?common:Math.max(0,+al.columnGap||0))+';'];
+  }
+  /** Compute grid child css. Returns an array. */
+  function _gridChildCSS(child,al) {
+    return ['grid-column: span '+(al.columnMode==='auto'?1:Math.max(1,Math.min(12,Math.round(+al.columns||3),Math.round(+child.gridColumnSpan||1))))+';','position: relative;','left: 0;','top: 0;','min-width: 0;','width: '+(child.alSizing==='fill'?'100%':child.alSizing==='hug'?'fit-content':px(child.width))+';','height: '+(child.type==='image'&&+child.layoutAspectRatio>0?'auto':child.alCounterSizing==='stretch'?'100%':px(child.height))+';','aspect-ratio: '+(child.type==='image'&&+child.layoutAspectRatio>0?Number(child.layoutAspectRatio):'auto')+';','justify-self: '+(al.justify==='center'?'center':al.justify==='flex-end'?'end':'start')+';','align-self: '+(al.align==='center'?'center':al.align==='flex-end'?'end':'start')+';'];
+  }
+  /** Compute child auto layout. Returns the value selected by the condition. */
   function _childAutoLayout(el) {
     return el && el.autoLayout && el.autoLayout.enabled ? el.autoLayout : null;
   }
@@ -146,15 +218,16 @@ const CodeGen = (function () {
    *  _buildGroupChildCSS, which must stay in lockstep with this function. */
   function _renderGroupChildrenHTML(children, parentName, parentAL, opts) {
     opts = opts || {};
-    return children.map((child, ci) => {
-      if (child.visible === false) return '';
+    return children.map(/** Build the formatted text. */ (child, ci) => {
+      if (!_shownOnAnyDevice(child)) return '';
       const cn = groupChildClass(parentName, child, ci);
-      const style = parentAL
-        ? ''
-        : ` style="position: absolute; left: ${px(child.x)}; top: ${px(child.y)}; width: ${px(child.width)}; height: ${px(child.height)};"`;
+      // Geometry belongs in CSS so breakpoint rules can override desktop values.
+      const style = '';
       const inner = _htmlInner(child, cn, opts);
-      const tag = child.type === 'text' ? 'span' : 'div';
-      return `<${tag} class="${cn}"${dataIdAttr(child)}${style}>${_bodyOf(child, inner)}</${tag}>`;
+      const nativeLink=_nativeLink(child);
+      const tag = nativeLink?'a':child.type === 'text' ? 'span' : semanticTag(child.type,false,child);
+      const buttonAttr = tag==='button' ? ' type="'+(child.buttonType||'button')+'"' : '';
+      return `<${tag} class="${cn}"${dataIdAttr(child)}${_linkAttrs(nativeLink)}${buttonAttr}${style}>${_bodyOf(child, inner)}</${tag}>`;
     }).filter(Boolean).join('\n');
   }
 
@@ -165,12 +238,14 @@ const CodeGen = (function () {
     const isRow = parentAL ? (parentAL.direction || 'row') !== 'column' : true;
     let out = [];
 
-    children.forEach((child, ci) => {
-      if (child.visible === false) return;
+    children.forEach(/** Update out from children. */ (child, ci) => {
+      if (!_shownOnAnyDevice(child)) return;
       const cn            = groupChildClass(parentName, child, ci);
       const isNestedGroup  = _isNestingContainer(child);
       const childAL        = _childAutoLayout(child);
       const lines = [];
+      if(_nativeLink(child))lines.push('text-decoration: none;','color: inherit;','cursor: pointer;');
+      if(semanticTag(child.type,false,child)==='button')lines.push('appearance: none;', 'padding: 0;', 'border: none;', 'font: inherit;', 'text-align: left;', 'cursor: pointer;');
       const vectorChild = child.type === 'svg' || child.type === 'pen' || child.type === 'polygon'
         || child.type === 'star' || child.type === 'line' || child.type === 'arrow' || child.type === 'ellipse';
 
@@ -201,10 +276,10 @@ const CodeGen = (function () {
           lines.push(`width: ${px(child.width)};`);
         }
         lines.push(`flex-shrink: 0;`);
+        if(parentAL.direction==='grid')lines.push(..._gridChildCSS(child,parentAL));
       } else {
         // Freehand child — absolute, relative to its own group's box
-        // (matches the inline style _renderGroupChildrenHTML still emits
-        // for non-auto-layout groups).
+        // Breakpoint rules override these desktop declarations.
         lines.push(`position: absolute;`);
         lines.push(`left: ${px(child.x)};`);
         lines.push(`top: ${px(child.y)};`);
@@ -216,11 +291,11 @@ const CodeGen = (function () {
         // The nested group is itself a container — give it its own flex
         // rules (mirrors the top-level group container CSS in cssBlocks).
         if (childAL) {
-          lines.push(`display: flex;`);
+          lines.push(...(childAL.direction==='grid'?_gridCSS(childAL):['display: flex;']));
           const dir = childAL.direction || 'row';
           if (dir === 'column')   lines.push(`flex-direction: column;`);
-          if (dir === 'row-wrap') lines.push(`flex-wrap: wrap;`);
-          if (childAL.gap)        lines.push(`gap: ${px(childAL.gap)};`);
+          if (dir === 'row-wrap') lines.push(`flex-wrap: wrap;`, `align-content: flex-start;`);
+          lines.push(..._layoutGapCSS(childAL));
           if (childAL.align && childAL.align !== 'flex-start') lines.push(`align-items: ${childAL.align};`);
           const spacingMode = childAL.spacingMode || 'packed';
           const justify = spacingMode === 'space-between' ? 'space-between' : (childAL.justify || 'flex-start');
@@ -239,13 +314,12 @@ const CodeGen = (function () {
         lines.push(`box-sizing: border-box;`);
         lines.push(`overflow: ${child.clipContent === true ? 'hidden' : 'visible'};`);
 
-        out.push(`/* ${child.label || cn} */\n.${cn} {\n${lines.map(l => '  ' + l).join('\n')}\n}`);
+        if(child.visible===false)lines.push('display: none;');
+        out.push(`/* ${child.label || cn} */\n.${cn} {\n${lines.map(/** Complete lines.map. */ l => '  ' + l).join('\n')}\n}`);
         out = out.concat(_buildGroupChildCSS(child.children, cn, childAL));
       } else {
         if (child.type === 'text') {
-          lines.push(`color: ${child.textColor || '#111827'};`);
-          if (child.fontSize)   lines.push(`font-size: ${px(child.fontSize)};`);
-          if (child.fontWeight) lines.push(`font-weight: ${child.fontWeight};`);
+          lines.push(..._buildCSSProps(child));
         } else if (vectorChild) {
           lines.push(`background: transparent;`);
           if (child.type === 'svg') {
@@ -265,7 +339,8 @@ const CodeGen = (function () {
         lines.push(`box-sizing: border-box;`);
         lines.push(`overflow: ${child.clipContent === true && !vectorChild ? 'hidden' : 'visible'};`);
 
-        out.push(`/* ${child.label || cn} */\n.${cn} {\n${lines.map(l => '  ' + l).join('\n')}\n}`);
+        if(child.visible===false)lines.push('display: none;');
+        out.push(`/* ${child.label || cn} */\n.${cn} {\n${lines.map(/** Complete lines.map. */ l => '  ' + l).join('\n')}\n}`);
         if (child.type === 'image') out.push(_imageFillRule(cn, child));
         if (child.type === 'video') out.push(_videoFillRule(cn, child));
         if (child.type === 'svg') {
@@ -283,25 +358,26 @@ const CodeGen = (function () {
   /** Element label → valid JS/React identifier. */
   function camel(el) {
     return el.label
-      .replace(/\s+(.)/g, (_, c) => c.toUpperCase())
-      .replace(/^(.)/, c => c.toLowerCase())
+      .replace(/\s+(.)/g, /** Complete el.label.replace; convert to upper case. */ (_, c) => c.toUpperCase())
+      .replace(/^(.)/, /** Complete el.label.replace.replace; convert to lower case. */ c => c.toLowerCase())
       .replace(/[^a-zA-Z0-9]/g, '') || 'element';
   }
 
   /** Element label → PascalCase React component name. */
   function pascal(el) {
     const c = camel(el);
-    return c.charAt(0).toUpperCase() + c.slice(1) || 'Component';
+    const name = c.charAt(0).toUpperCase() + c.slice(1) || 'Component';
+    return /^[a-zA-Z_$]/.test(name) ? name : 'Component' + name;
   }
 
   /** CSS background value from element fill/gradient. */
   function fillCSS(el) {
     if (el.fillType === 'linear' && el.gradient && el.gradient.stops) {
-      const stops = el.gradient.stops.map(s => `${s.color} ${s.position}%`).join(', ');
+      const stops = el.gradient.stops.map(/** Build the formatted text. */ s => `${s.color} ${s.position}%`).join(', ');
       return `linear-gradient(${el.gradient.angle ?? 90}deg, ${stops})`;
     }
     if (el.fillType === 'radial' && el.gradient && el.gradient.stops) {
-      const stops = el.gradient.stops.map(s => `${s.color} ${s.position}%`).join(', ');
+      const stops = el.gradient.stops.map(/** Build the formatted text. */ s => `${s.color} ${s.position}%`).join(', ');
       return `radial-gradient(circle at center, ${stops})`;
     }
     // Token-bound fill: emit var(--token-name) so generated code uses the token
@@ -315,6 +391,7 @@ const CodeGen = (function () {
     return `${sh.x}px ${sh.y}px ${sh.blur}px ${sh.spread}px ${sh.color}`;
   }
 
+  /** Compute abs asset url. Returns s. */
   function _absAssetUrl(src) {
     const s = String(src || '');
     if (!s || /^(?:data:|blob:|https?:)/i.test(s)) return s;
@@ -329,11 +406,12 @@ const CodeGen = (function () {
     const fit = el && el.imageFit;
     const objectFit = (fit === 'contain' || fit === 'fill' || fit === 'none' || fit === 'scale-down')
       ? fit : 'cover';
-    const ox = el && el.imageOffsetX != null ? Number(el.imageOffsetX) : 50;
-    const oy = el && el.imageOffsetY != null ? Number(el.imageOffsetY) : 50;
+    const ox = el && el.imageOffsetX != null ? Math.max(0,Math.min(100,Number.isFinite(Number(el.imageOffsetX))?Number(el.imageOffsetX):50)) : 50;
+    const oy = el && el.imageOffsetY != null ? Math.max(0,Math.min(100,Number.isFinite(Number(el.imageOffsetY))?Number(el.imageOffsetY):50)) : 50;
     return `.${className} {\n  overflow: hidden;\n}\n.${className} img {\n  width: 100%;\n  height: 100%;\n  object-fit: ${objectFit};\n  object-position: ${ox}% ${oy}%;\n  display: block;\n}`;
   }
 
+  /** Compute video fill rule. */
   function _videoFillRule(className, el) {
     const fit = el && el.imageFit;
     const objectFit = (fit === 'contain' || fit === 'fill' || fit === 'none' || fit === 'scale-down')
@@ -357,18 +435,20 @@ const CodeGen = (function () {
   /** Indent every line by `n` spaces. */
   function indent(str, n = 2) {
     const pad = ' '.repeat(n);
-    return str.split('\n').map(l => (l.trim() ? pad + l : '')).join('\n');
+    return str.split('\n').map(/** Combine pad and l or build the formatted text. */ l => (l.trim() ? pad + l : '')).join('\n');
   }
 
   /** Semantic HTML tag for element type. Optional el.htmlTag / el.exportTag override. */
   function semanticTag(type, semantic, el) {
     const override = el && (el.htmlTag || el.exportTag);
     if (override && /^[a-z][a-z0-9]*$/i.test(String(override))) return String(override).toLowerCase();
+    if(['frame','component'].includes(type)&&el&&['button','submit','reset'].includes(el.buttonType))return 'button';
     if (type === 'form-container') return 'form';
     if (!semantic) return 'div';
     return { frame: 'section', text: 'p', component: 'article' }[type] || 'div';
   }
 
+  /** Compute element text align. */
   function elementTextAlign(el) {
     if (el.type === 'text') return el.textAlign || 'left';
     return el.textAlign || 'left';
@@ -377,17 +457,20 @@ const CodeGen = (function () {
   // ── CSS property builder ──────────────────────
   // Returns only the CSS lines that are non-default / meaningful.
 
+  /** Build css props. Returns lines. */
   function _buildCSSProps(el, opts = {}) {
     const lines = [];
+    if(_nativeLink(el))lines.push('text-decoration: none;','color: inherit;','cursor: pointer;');
+    if(semanticTag(el.type,false,el)==='button')lines.push('appearance: none;', 'padding: 0;', 'border: none;', 'font: inherit;', 'text-align: left;', 'cursor: pointer;');
     const al    = el.autoLayout && el.autoLayout.enabled ? el.autoLayout : null;
 
     // Display
     if (al) {
-      lines.push(`display: flex;`);
+      lines.push(...(al.direction==='grid'?_gridCSS(al):['display: flex;']));
       const dir = al.direction || 'row';
       if (dir === 'column')   lines.push(`flex-direction: column;`);
-      if (dir === 'row-wrap') lines.push(`flex-wrap: wrap;`);
-      if (al.gap)             lines.push(`gap: ${px(al.gap)};`);
+      if (dir === 'row-wrap') lines.push(`flex-wrap: wrap;`, `align-content: flex-start;`);
+      lines.push(..._layoutGapCSS(al));
       if (al.align   && al.align   !== 'flex-start') lines.push(`align-items: ${al.align};`);
       if (al.justify && al.justify !== 'flex-start') lines.push(`justify-content: ${al.justify};`);
     } else if (el.type === 'text') {
@@ -400,7 +483,7 @@ const CodeGen = (function () {
       } else {
         lines.push(`display: inline-block;`);
       }
-    } else if (el.text && el.text.trim()) {
+    } else if ((el.text && el.text.trim()) || _hasDeviceCopy(el)) {
       // Non-autoLayout elements with text (e.g. buttons, rect/frame with label):
       // use flex to replicate the canvas's visual alignment.
       lines.push(`display: flex;`);
@@ -480,12 +563,12 @@ const CodeGen = (function () {
     // goes on the inner <span> child (built in _htmlInner), NOT the container.
     if (el.type === 'text') {
       if (window.TextEngine) {
-        TextEngine.toCSS(el).forEach(decl => lines.push(decl + ';'));
+        TextEngine.toCSS(el).forEach(/** Collect this entry in lines. */ decl => lines.push(decl + ';'));
       } else {
         if (el.fontFamily && el.fontFamily !== 'Inter, system-ui') lines.push(`font-family: ${el.fontFamily};`);
         if (el.fontSize   && el.fontSize   !== 14)  lines.push(`font-size: ${px(el.fontSize)};`);
         if (el.fontWeight && el.fontWeight !== 400)  lines.push(`font-weight: ${el.fontWeight};`);
-        if (el.lineHeight && el.lineHeight !== 1.5)  lines.push(`line-height: ${el.lineHeight};`);
+        lines.push(`line-height: ${el.lineHeight || 1.5};`);
         if (el.letterSpacing)                        lines.push(`letter-spacing: ${el.letterSpacing}px;`);
         lines.push(`color: ${el.textColor || '#111827'};`);
         if (elementTextAlign(el) !== 'left') lines.push(`text-align: ${elementTextAlign(el)};`);
@@ -510,7 +593,7 @@ const CodeGen = (function () {
     if (_getLink(el)) lines.push(`cursor: pointer;`);
 
     if (typeof MotionCompile !== 'undefined' && MotionCompile.cssPropLines) {
-      MotionCompile.cssPropLines(el, opts.motionClass).forEach(function (line) { lines.push(line); });
+      MotionCompile.cssPropLines(el, opts.motionClass).forEach(/** Collect this entry in lines. */ function (line) { lines.push(line); });
     } else if (el.motionPreset && typeof MotionPresets !== 'undefined') {
       const preset = MotionPresets.get(el.motionPreset);
       if (preset) {
@@ -525,14 +608,18 @@ const CodeGen = (function () {
       }
     }
 
+    if(el.visible===false)lines.push('display: none;');
     return lines;
   }
 
   // ── HTML generator ────────────────────────────
 
+  /** Generate html. */
   function generateHTML(el, opts) {
+    el=_resolveExport(el);
     const name    = cls(el);
-    const tag     = semanticTag(el.type, opts.semantic, el);
+    const nativeLink=_nativeLink(el);
+    const tag     = nativeLink?'a':semanticTag(el.type, opts.semantic, el);
     const cssLines = _buildCSSProps(el, Object.assign({}, opts, { motionClass: name }));
 
     // Build CSS
@@ -545,15 +632,16 @@ const CodeGen = (function () {
       if (tok.length) css += `:root {\n${tok.join('\n')}\n}\n\n`;
     }
 
-    css += `.${name} {\n${cssLines.map(l => '  ' + l).join('\n')}\n}`;
+    css += `.${name} {\n${cssLines.map(/** Complete cssLines.map. */ l => '  ' + l).join('\n')}\n}`;
 
+    if (typeof Forms !== 'undefined' && Forms.isFormType(el.type)) css += '\n' + Forms.exportFieldCSS(name, el);
     if (el.type === 'image') css += '\n\n' + _imageFillRule(name, el);
     if (el.type === 'video') css += '\n\n' + _videoFillRule(name, el);
     if (el.type === 'lottie') {
       css += `\n\n.${name} .sv-lottie-host,\n.${name} [data-sv-lottie] {\n  width: 100%;\n  height: 100%;\n  display: block;\n}`;
     }
     if (typeof MotionCompile !== 'undefined' && MotionCompile.collectPageCSS) {
-      const motionCss = MotionCompile.collectPageCSS({ [el.id]: el }, function () { return name; });
+      const motionCss = MotionCompile.collectPageCSS({ [el.id]: el }, /** Complete MotionCompile.collectPageCSS; reuse name. */ function () { return name; });
       if (motionCss) css += '\n\n' + motionCss;
     } else if (el.motionPreset && typeof MotionPresets !== 'undefined') {
       const preset = MotionPresets.get(el.motionPreset);
@@ -568,23 +656,26 @@ const CodeGen = (function () {
 
     if (opts.responsive) {
       css += _responsiveWidthBlock(name, el);
+      css += _generateBreakpointResponsiveCSS({[el.id]:el},/** Scope standalone element overrides to its exported class. */ ()=>name);
     }
     if (opts.darkMode) {
       css += `\n\n@media (prefers-color-scheme: dark) {\n  .${name} {\n    background: #1e293b;\n    color: #f1f5f9;\n  }\n}`;
     }
 
     // Build HTML
-    const ariaAttr = opts.a11y ? ` aria-label="${el.label}"` : '';
-    const content  = _htmlInner(el, name, opts);
+    const ariaAttr = opts.a11y && !['button','a'].includes(tag) ? ` aria-label="${_escHtml(el.label || '')}"` : '';
+    const buttonAttr = tag==='button' ? ` type="${el.buttonType || 'button'}"` : '';
+    const content  = _htmlInner(el, name, {...opts,_deviceCopy:!!opts.responsive});
     const linkComment = _linkCommentHTML(_getLink(el));
 
     let html = `<!-- ${el.label} -->\n`;
     if (linkComment) html += `${linkComment}\n`;
-    html += `<${tag} class="${name}"${dataIdAttr(el)}${motionAttr(el)}${ariaAttr}>${_bodyOf(el, content)}</${tag}>`;
+    const formAttr = el.type === 'form-container' && typeof Forms !== 'undefined' ? Forms.formAttributes(el) : '';
+    html += `<${tag} class="${name}"${formAttr}${dataIdAttr(el)}${_linkAttrs(nativeLink)}${motionAttr(el)}${ariaAttr}${buttonAttr}>${_bodyOf(el, content)}</${tag}>`;
 
     // Wrap in <a> for URL / scroll / back actions that make sense as native links
     const link = _getLink(el);
-    if (link && (link.action === 'url' || link.action === 'scroll' || link.action === 'back')) {
+    if (link && link.action === 'back') {
       html = _wrapHTMLWithLink(el, html);
     }
 
@@ -592,11 +683,12 @@ const CodeGen = (function () {
   }
 
   // Build HTML for rich inline text spans
+  /** Compute rich text html. Returns the result of segments.map.join. */
   function _richTextHTML(el) {
-    const text = el.text || 'Text content';
+    const text = el.text ?? 'Text content';
     if (!window.TextStyles || !el.textSpans || !el.textSpans.length) return _escHtml(text);
     const segments = TextStyles.buildSegments(el);
-    return segments.map(({ text: t, props: p }) => {
+    return segments.map(/** Build the formatted text. */ ({ text: t, props: p }) => {
       if (!Object.keys(p).length) return _escHtml(t);
       const styles = [];
       if (p.bold)        styles.push('font-weight:700');
@@ -610,7 +702,7 @@ const CodeGen = (function () {
       if (p.code)        styles.push('font-family:monospace;background:rgba(0,0,0,0.06);padding:0 3px;border-radius:3px');
       if (p.sup)         styles.push('vertical-align:super;font-size:0.75em');
       if (p.sub)         styles.push('vertical-align:sub;font-size:0.75em');
-      const styleAttr = styles.length ? ` style="${styles.join(';')}"` : '';
+      const styleAttr = styles.length ? ` style="${_escHtml(styles.join(';'))}"` : '';
       if (p.link)  return `<a href="${_escHtml(p.link)}"${styleAttr}>${_escHtml(t)}</a>`;
       if (p.code)  return `<code${styleAttr}>${_escHtml(t)}</code>`;
       if (p.sup)   return `<sup${styleAttr}>${_escHtml(t)}</sup>`;
@@ -619,6 +711,7 @@ const CodeGen = (function () {
     }).join('');
   }
 
+  /** Compute esc html. Returns the transformed text. */
   function _escHtml(s) {
     return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   }
@@ -629,18 +722,21 @@ const CodeGen = (function () {
     return Geometry.elementToExportSvg(el);
   }
 
+  /** Compute pen fill rule. */
   function _penFillRule(el) {
     if (typeof Geometry !== 'undefined' && Geometry.penNeedsEvenOdd) {
       return Geometry.penNeedsEvenOdd(el) ? 'evenodd' : 'nonzero';
     }
-    if (el.penEvenOdd || (el.points && el.points.some(p => p.moveTo))) return 'evenodd';
+    if (el.penEvenOdd || (el.points && el.points.some(/** Select p.move to. */ p => p.moveTo))) return 'evenodd';
     return 'nonzero';
   }
 
+  /** Compute pen is filled shape. */
   function _penIsFilledShape(el) {
     return !!(el.penClosed && (el.penFill || el.fill) && (el.borderWidth == null || el.borderWidth === 0));
   }
 
+  /** Compute pen css path block. */
   function _penCssPathBlock(el, name) {
     const fillRule = _penFillRule(el);
     const fill = el.penFill || el.fill || '#374151';
@@ -669,6 +765,29 @@ const CodeGen = (function () {
     return `<svg viewBox="0 0 ${w} ${h}" fill="none" style={{ width: '100%', height: '100%' }}>\n      <path d="${d}" fill="${fill}" fillRule="${fillRule}" />\n    </svg>`;
   }
 
+  /** Match Canvas2D's top baseline within a CSS line box without moving the layer. */
+  function _labelBaselineOffset(el) {
+    if (typeof document === 'undefined') return 0;
+    const context = document.createElement('canvas').getContext('2d');
+    if (!context) return 0;
+    const size = el.fontSize || 14;
+    context.font = `${el.italic ? 'italic ' : ''}${el.fontWeight || 400} ${size}px ${el.fontFamily || 'Inter, system-ui, sans-serif'}`;
+    context.textBaseline = 'alphabetic';
+    const font = context.measureText('Mg');
+    context.textBaseline = 'top';
+    const top = context.measureText('Mg');
+    const offset = -top.fontBoundingBoxAscent - ((el.lineHeight || 1.5) * size - font.fontBoundingBoxAscent - font.fontBoundingBoxDescent) / 2;
+    return Number.isFinite(offset) ? Math.round(offset * 1000) / 1000 : 0;
+  }
+
+  /** Keep plain copy inherited so responsive typography also moves its baseline. */
+  function _plainTextHTML(el) {
+    const offset = Math.round(_labelBaselineOffset(el) / (el.fontSize || 14) * 1000000) / 1000000;
+    const style = 'display:block;width:100%' + (offset ? ';position:relative;top:' + offset + 'em' : '');
+    return '<span style="' + style + '">' + _richTextHTML(el) + '</span>';
+  }
+
+  /** Compute text span html. */
   function _textSpanHTML(el) {
     const styles = [];
     styles.push(`display:block`);
@@ -676,21 +795,24 @@ const CodeGen = (function () {
     if (el.fontFamily && el.fontFamily !== 'Inter, system-ui') styles.push(`font-family:${el.fontFamily}`);
     if (el.fontSize)   styles.push(`font-size:${el.fontSize}px`);
     if (el.fontWeight && el.fontWeight !== 400) styles.push(`font-weight:${el.fontWeight}`);
-    if (el.lineHeight && el.lineHeight !== 1.5) styles.push(`line-height:${el.lineHeight}`);
+    styles.push(`line-height:${el.lineHeight || 1.5}`);
+    const baselineOffset = _labelBaselineOffset(el);
+    if (baselineOffset) styles.push(`position:relative`, `top:${baselineOffset}px`);
     if (el.letterSpacing) styles.push(`letter-spacing:${el.letterSpacing}px`);
     styles.push(`color:${el.textColor || '#111827'}`);
     styles.push(`text-align:${elementTextAlign(el)}`);
     styles.push(`font-feature-settings:"kern" 0,"liga" 0,"calt" 0`);
-    styles.push(`white-space:pre`);
+    styles.push(el.textWrap===true?'white-space:pre-wrap':'white-space:pre');
     if (el.italic)        styles.push(`font-style:italic`);
     if (el.underline && !el.strikethrough) styles.push(`text-decoration:underline`);
     if (el.strikethrough && !el.underline) styles.push(`text-decoration:line-through`);
     if (el.underline && el.strikethrough)  styles.push(`text-decoration:underline line-through`);
     if (el.textTransform && el.textTransform !== 'none') styles.push(`text-transform:${el.textTransform}`);
-    const styleAttr = ` style="${styles.join(';')}"`;
+    const styleAttr = ` style="${_escHtml(styles.join(';'))}"`;
     return `<span${styleAttr}>${_escHtml(el.text)}</span>`;
   }
 
+  /** Check whether stroke icon svg. */
   function _isStrokeIconSvg(el) {
     if (typeof Geometry !== 'undefined' && Geometry.svgLooksStrokeIcon) {
       return Geometry.svgLooksStrokeIcon(el);
@@ -700,8 +822,9 @@ const CodeGen = (function () {
     return /fill=["']none["']/i.test(raw) && /stroke=/i.test(raw) && !/stroke=["']none["']/i.test(raw);
   }
 
+  /** Normalize export svg. Returns the transformed text. */
   function _normalizeExportSvg(raw) {
-    return String(raw || '').replace(/<svg\b([^>]*)>/i, function (_, attrs) {
+    return String(raw || '').replace(/<svg\b([^>]*)>/i, /** Complete String.replace; run String and test. */ function (_, attrs) {
       var a = String(attrs)
         .replace(/\s(width|height)\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
         .replace(/\sstyle\s*=\s*("[^"]*"|'[^']*')/gi, '');
@@ -712,6 +835,7 @@ const CodeGen = (function () {
     });
   }
 
+  /** Export svg markup. Returns the result of _normalizeExportSvg. */
   function _exportSvgMarkup(el) {
     if (el.svgContent && _isStrokeIconSvg(el)) return _normalizeExportSvg(el.svgContent);
     const geo = _geometryExportSvg(el);
@@ -722,17 +846,36 @@ const CodeGen = (function () {
   }
 
   // Text renders with white-space: pre / pre-wrap, so its body must not be pretty-printed.
+  /** Compute body of. Returns the value selected by the condition. */
   function _bodyOf(el, content) {
-    return el.type === 'text' ? content : `\n${indent(content)}\n`;
+    return el.type==='text'||el.text||_hasDeviceCopy(el)?content:`\n${indent(content)}\n`;
   }
 
+  /** Identify plain text or leaf labels whose device-specific copy/typography needs distinct markup. */
+  function _hasDeviceCopy(el){
+    if(!['text','rect','ellipse','frame','group','component'].includes(el.type)||el.children?.length)return false;
+    const keys=el.type==='text'?['text']:['text','fontSize','fontWeight','textColor','textWrap'];
+    return ['tablet','mobile'].some(/** Only the supported export devices contribute variants. */ bp=>keys.some(/** Explicit empty copy is a real override. */ key=>Object.hasOwn(el.responsive?.[bp]||{},key)));
+  }
+
+  /** Generate CSS-switched text variants; inactive copy stays hidden without requiring JavaScript. */
+  function _deviceCopyHTML(el,name,opts){
+    return ['base','tablet','mobile'].map(/** Render each device with inherited base values and its explicit changes. */ bp=>{
+      const auto=bp==='base'?null:typeof CanvasFeatures!=='undefined'?CanvasFeatures.getAutoLayoutMap(bp)?.[el.id]:null;
+      const resolved=bp==='base'?el:{...el,...auto,...el.responsive?.[bp]};
+      return '<span data-more-device-copy="'+bp+'">'+_htmlInner(resolved,name,{...opts,_skipDeviceCopy:true})+'</span>';
+    }).join('');
+  }
+
+  /** Compute html inner. Returns the value selected by the condition. */
   function _htmlInner(el, name, opts) {
+    if(opts?._deviceCopy&&!opts._skipDeviceCopy&&_hasDeviceCopy(el))return _deviceCopyHTML(el,name,opts);
     switch (el.type) {
       case 'text':
-        return _richTextHTML(el);
+        return el.textSpans?.length ? _richTextHTML(el) : _plainTextHTML(el);
       case 'image': {
         const lazy = opts.a11y ? ' loading="lazy"' : '';
-        return `<img src="${_escHtml(_absAssetUrl(el.src))}" alt="${_escHtml(el.label || '')}"${lazy}>`;
+        return `<img src="${_escHtml(_absAssetUrl(el.src))}" alt="${_escHtml(el.alt ?? el.label ?? '')}"${lazy}>`;
       }
       case 'video': {
         const src = _escHtml(_absAssetUrl(el.src));
@@ -755,7 +898,7 @@ const CodeGen = (function () {
         if (geo) return geo;
         if (!el.points || el.points.length < 2) return `<!-- SVG path -->`;
         let d = '';
-        el.points.forEach((p, i) => {
+        el.points.forEach(/** Update d from el.points. */ (p, i) => {
           if (i === 0) { d += `M${p.x} ${p.y}`; return; }
           const prev = el.points[i - 1];
           const cp1x = (prev.cpOut && prev.cpOut.x != null) ? prev.cpOut.x : prev.x;
@@ -805,7 +948,7 @@ const CodeGen = (function () {
           }
           d += 'Z';
         }
-        return `<svg viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg" style="overflow:visible">\n  <path d="${d}" fill="${el.fill || 'transparent'}" stroke="${el.borderWidth ? (el.borderColor || 'none') : 'none'}" stroke-width="${el.borderWidth || 0}" />\n</svg>`;
+        return `<svg viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%;overflow:visible;display:block">\n  <path d="${d}" fill="${el.fill || 'transparent'}" stroke="${el.borderWidth ? (el.borderColor || 'none') : 'none'}" stroke-width="${el.borderWidth || 0}" />\n</svg>`;
       }
 
       case 'line':
@@ -824,8 +967,8 @@ const CodeGen = (function () {
           if (arrowStart) defs += `<marker id=\"arrow-start-${el.id}\" markerWidth=\"8\" markerHeight=\"8\" refX=\"2\" refY=\"4\" orient=\"auto\"><polygon points=\"8,1 8,7 2,4\" fill=\"${stroke}\"/></marker>`;
           defs += `</defs>`;
         }
-        const markerAttrs = `${arrowStart ? `marker-start=\\"url(#arrow-start-${el.id})\\"` : ''} ${arrowEnd ? `marker-end=\\"url(#arrow-end-${el.id})\\"` : ''}`.trim();
-        return `<svg viewBox="${-pad} ${-pad} ${w + pad * 2} ${h + pad * 2}" xmlns="http://www.w3.org/2000/svg" style="overflow:visible">\n  ${defs}\n  <line x1=\"0\" y1=\"${h / 2}\" x2=\"${w}\" y2=\"${h / 2}\" stroke=\"${stroke}\" stroke-width=\"${strokeW}\" stroke-linecap=\"${el.lineCap || 'round'}\" ${markerAttrs} />\n</svg>`;
+        const markerAttrs = `${arrowStart ? `marker-start="url(#arrow-start-${el.id})"` : ''} ${arrowEnd ? `marker-end="url(#arrow-end-${el.id})"` : ''}`.trim();
+        return `<svg viewBox="${-pad} ${-pad} ${w + pad * 2} ${h + pad * 2}" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%;overflow:visible;display:block">\n  ${defs}\n  <line x1=\"0\" y1=\"${h / 2}\" x2=\"${w}\" y2=\"${h / 2}\" stroke=\"${stroke}\" stroke-width=\"${strokeW}\" stroke-linecap=\"${el.lineCap || 'round'}\" ${markerAttrs} />\n</svg>`;
       }
       case 'group':
       case 'frame':
@@ -833,7 +976,7 @@ const CodeGen = (function () {
         if (_isNestingContainer(el)) {
           return _renderGroupChildrenHTML(el.children, name, _childAutoLayout(el), opts);
         }
-        if (el.text) return _textSpanHTML(el);
+        if (el.text || _hasDeviceCopy(el)) return _textSpanHTML(el);
         return el.type === 'group' ? '<!-- no children -->' : '<!-- content -->';
       }
       case 'svg':
@@ -843,7 +986,7 @@ const CodeGen = (function () {
         // CSS already paints plain boxes; a fixed-viewBox path would distort at other breakpoints.
         const geoShape = el.clipMask ? _geometryExportSvg(el) : null;
         if (geoShape && !el.text) return geoShape;
-        return el.text ? _textSpanHTML(el) : '<!-- content -->';
+        return el.text || _hasDeviceCopy(el) ? _textSpanHTML(el) : '<!-- content -->';
       }
       case 'form-container':
       case 'form-input':
@@ -855,16 +998,18 @@ const CodeGen = (function () {
       case 'form-validation':
       case 'form-db':
         return (typeof Forms !== 'undefined' && Forms.exportInnerHTML)
-          ? Forms.exportInnerHTML(el)
+          ? Forms.exportInnerHTML(el, name)
           : '<!-- form -->';
       default:
-        return el.text ? _textSpanHTML(el) : '<!-- content -->';
+        return el.text || _hasDeviceCopy(el) ? _textSpanHTML(el) : '<!-- content -->';
     }
   }
 
   // ── CSS generator ─────────────────────────────
 
+  /** Generate css. Returns css. */
   function generateCSS(el, opts) {
+    el=_resolveExport(el);
     const name = cls(el);
 
     if (el.type === 'pen' || el.type === 'polygon' || el.type === 'star') {
@@ -895,10 +1040,10 @@ const CodeGen = (function () {
       // Container CSS
       const containerLines = [];
       if (al) {
-        containerLines.push(`  display: flex;`);
+        containerLines.push(...(al.direction==='grid'?_gridCSS(al):['display: flex;']).map(/** Complete map. */ line=>'  '+line));
         if (alDir === 'column')   containerLines.push(`  flex-direction: column;`);
         if (alDir === 'row-wrap') containerLines.push(`  flex-wrap: wrap;`);
-        if (al.gap)               containerLines.push(`  gap: ${px(al.gap)};`);
+        containerLines.push(..._layoutGapCSS(al).map(line=>'  '+line));
         const spacingMode = al.spacingMode || 'packed';
         const justify = spacingMode === 'space-between' ? 'space-between' : (al.justify || 'flex-start');
         if (al.align   && al.align   !== 'flex-start') containerLines.push(`  align-items: ${al.align};`);
@@ -923,7 +1068,7 @@ const CodeGen = (function () {
       const containerRule = `/* ${el.label} */\n.${name} {\n${containerLines.join('\n')}\n}`;
 
       // Child CSS
-      const childRules = (el.children || []).map((child, ci) => {
+      const childRules = (el.children || []).map(/** Build the formatted text. */ (child, ci) => {
         // Append index to avoid class name collisions when siblings share a label
         const cn     = cls(child) + (ci > 0 ? '-' + (ci + 1) : '');
         const sizing = child.alSizing        || 'fixed';
@@ -964,6 +1109,7 @@ const CodeGen = (function () {
           lines.push(`  height: ${px(child.height)};`);
         }
 
+        if(al?.direction==='grid')lines.push(..._gridChildCSS(child,al).map(/** Complete _gridChildCSS.map. */ line=>'  '+line));
         const cf = fillCSS(child);
         if (cf && cf !== 'transparent') lines.push(`  background: ${cf};`);
         if (child.type === 'ellipse') lines.push(`  border-radius: 50%;`);
@@ -973,7 +1119,7 @@ const CodeGen = (function () {
         if (cs) lines.push(`  box-shadow: ${cs};`);
         if (child.text) {
           if (window.TextEngine) {
-            TextEngine.toCSS(child).forEach(decl => lines.push('  ' + decl + ';'));
+            TextEngine.toCSS(child).forEach(/** Collect this entry in lines. */ decl => lines.push('  ' + decl + ';'));
           } else {
             lines.push(`  color: ${child.textColor || '#111827'};`);
             if (child.fontSize   && child.fontSize   !== 14)  lines.push(`  font-size: ${px(child.fontSize)};`);
@@ -1005,8 +1151,9 @@ const CodeGen = (function () {
     }
 
     const lines = _buildCSSProps(el, Object.assign({}, opts, { motionClass: name }));
-    css += `/* ${el.label} */\n.${name} {\n${lines.map(l => '  ' + l).join('\n')}\n}`;
+    css += `/* ${el.label} */\n.${name} {\n${lines.map(/** Complete lines.map. */ l => '  ' + l).join('\n')}\n}`;
 
+    if (typeof Forms !== 'undefined' && Forms.isFormType(el.type)) css += '\n' + Forms.exportFieldCSS(name, el);
     if (el.type === 'image') css += '\n\n' + _imageFillRule(name, el);
     if (el.type === 'video') css += '\n\n' + _videoFillRule(name, el);
 
@@ -1022,10 +1169,12 @@ const CodeGen = (function () {
 
   // ── CSS Modules generator ─────────────────────
 
+  /** Generate css modules. Returns css. */
   function generateCSSModules(el, opts) {
+    el=_resolveExport(el);
     const name  = pascal(el);
     const lines = _buildCSSProps(el, opts);
-    let css = `/* ${el.label}.module.css */\n\n.root {\n${lines.map(l => '  ' + l).join('\n')}\n}`;
+    let css = `/* ${el.label}.module.css */\n\n.root {\n${lines.map(/** Complete lines.map. */ l => '  ' + l).join('\n')}\n}`;
 
     if (el.type === 'image') {
       css += `\n\n.img {\n  width: 100%;\n  height: 100%;\n  object-fit: cover;\n  display: block;\n}`;
@@ -1050,179 +1199,33 @@ const CodeGen = (function () {
 
   // ── React generator ───────────────────────────
 
+  let _reactGenerator = null;
+  let _reactPageCSS = '';
+
+  /** Adapt shared canvas/style helpers to the isolated React renderer. */
   function generateReact(el, opts, forMultiExport = false) {
-    const name    = pascal(el);
-    const cssName = cls(el);
-    const exportKw = forMultiExport ? 'export function' : 'export default function';
-
-    // Build inline style object lines
-    const cssLines = _buildCSSProps(el, opts);
-    // Convert CSS syntax to JS object syntax
-    const styleLines = cssLines.map(line => {
-      const m = line.match(/^\s*([\w-]+):\s*(.+?);\s*$/);
-      if (!m) return null;
-      const jsKey = m[1].replace(/-([a-z])/g, (_, c) => c.toUpperCase());
-      const jsVal = m[2].replace(/'/g, '"');
-      // Numbers that don't need units stay as numbers
-      const numericOnly = /^\d+$/.test(jsVal);
-      return `    ${jsKey}: ${numericOnly ? jsVal : `'${jsVal}'`},`;
-    }).filter(Boolean);
-
-    // Props interface
-    const propLines = [];
-    const argLines  = [];
-    if (el.type === 'image') {
-      propLines.push(`  src?: string;`);
-      propLines.push(`  alt?: string;`);
-      argLines.push(`src = '${el.src || ''}'`, `alt = '${el.label}'`);
-    } else if (el.text || el.type === 'text') {
-      propLines.push(`  children?: React.ReactNode;`);
-      argLines.push(`children = '${(el.text || '').replace(/'/g, "\\'")}'`);
-    } else {
-      propLines.push(`  children?: React.ReactNode;`);
-      argLines.push(`children`);
+    if (!_reactGenerator) {
+      _reactGenerator = CodeGenReact.create({
+        resolveElement: _resolveExport,
+        componentName: pascal,
+        cssProperties: _buildCSSProps,
+        geometryJsx: _geometryExportJsx,
+        svgMarkup: _exportSvgMarkup,
+        linkProps: _generateReactLinkProps,
+        fillCss: fillCSS,
+        childClass: groupChildClass,
+        labelMarkup: el => el.type === 'text' ? _plainTextHTML(el) : _textSpanHTML(el),
+        imageCSS: _imageFillRule,
+      });
     }
-    propLines.push(`  className?: string;`);
-    argLines.push(`className = ''`);
-
-    const argsStr = argLines.join(',\n  ');
-
-    // JSX inner content
-    let jsxContent = '';
-    if (el.type === 'image') {
-      jsxContent = `<img\n      src={src}\n      alt={alt}\n      style={styles.img}\n    />`;
-    } else if (el.type === 'group' && el.children && el.children.length) {
-      const groupAL = el.autoLayout && el.autoLayout.enabled ? el.autoLayout : null;
-      const childLines = el.children.map(child => {
-        const ctag  = child.type === 'text' ? 'span' : child.type === 'image' ? 'img' : 'div';
-        let cStyle;
-        if (groupAL) {
-          const sizing = child.alSizing || 'fixed';
-          const flexProp = sizing === 'fill' ? `flex: '1', minWidth: 0` : '';
-          cStyle = `{{ width: ${sizing === 'fill' ? "'100%'" : child.width}, height: ${child.height}, background: '${fillCSS(child)}', boxSizing: 'border-box'${child.borderRadius ? `, borderRadius: ${child.borderRadius}` : ''}${child.type === 'ellipse' ? ", borderRadius: '50%'" : ''}${flexProp ? `, ${flexProp}` : ''} }}`;
-        } else {
-          cStyle = `{{ position: 'absolute', left: ${child.x}, top: ${child.y}, width: ${child.width}, height: ${child.height}, background: '${fillCSS(child)}', boxSizing: 'border-box'${child.borderRadius ? `, borderRadius: ${child.borderRadius}` : ''}${child.type === 'ellipse' ? ", borderRadius: '50%'" : ''} }}`;
-        }
-        if (ctag === 'img') return `      <img style={${cStyle}} src="${child.src || ''}" alt="${child.label || ''}" />`;
-        return `      <${ctag} style={${cStyle}}>${child.text || ''}</${ctag}>`;
-      }).join('\n');
-      jsxContent = childLines;
-    } else {
-      const geoJsx = _geometryExportJsx(el);
-      if (geoJsx) {
-        jsxContent = geoJsx;
-      } else if (el.type === 'pen' && el.points && el.points.length >= 2) {
-        let d = '';
-        el.points.forEach((p, i) => {
-          if (i === 0) { d += `M${p.x} ${p.y}`; return; }
-          const prev = el.points[i - 1];
-          const cp1x = (prev.cpOut && prev.cpOut.x != null) ? prev.cpOut.x : prev.x;
-          const cp1y = (prev.cpOut && prev.cpOut.y != null) ? prev.cpOut.y : prev.y;
-          const cp2x = (p.cpIn  && p.cpIn.x  != null) ? p.cpIn.x  : p.x;
-          const cp2y = (p.cpIn  && p.cpIn.y  != null) ? p.cpIn.y  : p.y;
-          if (cp1x === prev.x && cp1y === prev.y && cp2x === p.x && cp2y === p.y) {
-            d += ` L${p.x} ${p.y}`;
-          } else {
-            d += ` C${cp1x} ${cp1y} ${cp2x} ${cp2y} ${p.x} ${p.y}`;
-          }
-        });
-        if (el.penClosed) d += ' Z';
-        jsxContent = `<svg\n      viewBox="0 0 ${el.width} ${el.height}"\n      fill="none"\n      style={{ width: '100%', height: '100%' }}\n    >\n      <path\n        d="${d}"\n        stroke="${el.fill || '#111827'}"\n        strokeWidth={${el.borderWidth || 2}}\n        fill="${el.penClosed ? (el.penFill || 'none') : 'none'}"\n        strokeLinecap="round"\n        strokeLinejoin="round"\n      />\n    </svg>`;
-      } else if (el.type === 'polygon' || el.type === 'star') {
-        const w = el.width || 100;
-        const h = el.height || 100;
-        const cx = w / 2;
-        const cy = h / 2;
-        const r = Math.min(cx, cy) * 0.95;
-        let d2 = '';
-        if (el.polygonType === 'star' || el.type === 'star') {
-          const pts = el.starPoints || 5;
-          const inner_r = el.innerRadius != null ? (r * el.innerRadius / 100) : r * 0.4;
-          const startAngle = -Math.PI / 2;
-          for (let i = 0; i < pts * 2; i++) {
-            const rr = i % 2 === 0 ? r : inner_r;
-            const a = startAngle + (Math.PI * i) / pts;
-            const x = cx + rr * Math.cos(a);
-            const y = cy + rr * Math.sin(a);
-            d2 += (i === 0 ? 'M' : 'L') + x.toFixed(2) + ' ' + y.toFixed(2);
-          }
-          d2 += 'Z';
-        } else {
-          const sides = el.sides || 3;
-          const startAngle = ((-90) * Math.PI) / 180;
-          for (let i = 0; i < sides; i++) {
-            const a = startAngle + (2 * Math.PI * i) / sides;
-            const x = cx + r * Math.cos(a);
-            const y = cy + r * Math.sin(a);
-            d2 += (i === 0 ? 'M' : 'L') + x.toFixed(2) + ' ' + y.toFixed(2);
-          }
-          d2 += 'Z';
-        }
-        jsxContent = `<svg viewBox="0 0 ${w} ${h}" style={{ width: '100%', height: '100%' }}>\n      <path d="${d2}" fill="${el.fill || 'transparent'}" stroke={${el.borderWidth || 0} ? '${el.borderColor || el.fill || 'none'}' : 'none'} strokeWidth={${el.borderWidth || 0}} />\n    </svg>`;
-      } else if (el.type === 'line' || el.type === 'arrow') {
-        const w = el.width || 100;
-        const h = el.height || 2;
-        const stroke = el.fill || el.strokeColor || '#111827';
-        const strokeW = el.strokeWidth || el.borderWidth || 2;
-        const arrowStart = el.arrowStart || false;
-        const arrowEnd = el.arrowEnd === true || (el.arrowEnd === undefined && el.type === 'arrow');
-        const pad = 12;
-        let defs = '';
-        if (arrowEnd || arrowStart) {
-          defs = `<defs>`;
-          if (arrowEnd) defs += `<marker id=\"arrow-end-${el.id}\" markerWidth=\"8\" markerHeight=\"8\" refX=\"6\" refY=\"4\" orient=\"auto\"><polygon points=\"2,1 2,7 8,4\" fill=\"${stroke}\"/></marker>`;
-          if (arrowStart) defs += `<marker id=\"arrow-start-${el.id}\" markerWidth=\"8\" markerHeight=\"8\" refX=\"2\" refY=\"4\" orient=\"auto\"><polygon points=\"8,1 8,7 2,4\" fill=\"${stroke}\"/></marker>`;
-          defs += `</defs>`;
-        }
-        const markerAttrs = `${arrowStart ? `markerStart=\\"url(#arrow-start-${el.id})\\"` : ''} ${arrowEnd ? `markerEnd=\\"url(#arrow-end-${el.id})\\"` : ''}`.trim();
-        jsxContent = `<svg viewBox=\\"${-pad} ${-pad} ${w + pad * 2} ${h + pad * 2}\\" style={{ width: '100%', height: '100%' }}>\n      ${defs}\n      <line x1=\\"0\\" y1=\\"${h / 2}\\" x2=\\"${w}\\" y2=\\"${h / 2}\\" stroke=\\"${stroke}\\" strokeWidth={${strokeW}} strokeLinecap=\\"${el.lineCap || 'round'}\\" ${markerAttrs} />\n    </svg>`;
-      } else if (el.type === 'svg' && el.svgContent) {
-        jsxContent = _exportSvgMarkup(el);
-      } else {
-        jsxContent = `{children}`;
-      }
-    }
-
-    const imgStyleBlock = el.type === 'image'
-      ? `\n    img: {\n      width: '100%',\n      height: '100%',\n      objectFit: 'cover',\n      display: 'block',\n    },` : '';
-
-    const ariaAttr = opts.a11y ? `\n      aria-label={alt || '${el.label}'}` : '';
-
-    // ── Interaction / link codegen ──
-    const _lp = _generateReactLinkProps(el);
-    const reactLinkHandler = _lp.handlerCode || '';
-    const reactLinkProps   = _lp.props       || '';
-
-    return `import React from 'react';
-
-interface ${name}Props {
-${propLines.join('\n')}
-}
-
-${exportKw} ${name}({
-  ${argsStr}
-}: ${name}Props) {
-  const styles = {
-    root: {
-${styleLines.join('\n')}
-    },${imgStyleBlock}
-  } as const;
-
-${reactLinkHandler}
-  return (
-    <div
-      style={styles.root}
-      className={className}${reactLinkProps}${ariaAttr}
-    >
-      ${jsxContent}
-    </div>
-  );
-}`;
+    return _reactGenerator(el, opts, forMultiExport);
   }
 
   // ── Tailwind generator ────────────────────────
 
+  /** Generate tailwind. Returns the value selected by the condition. */
   function generateTailwind(el) {
+    el=_resolveExport(el);
     const link    = _getLink(el);
     const classes = _tailwindClasses(el) + _tailwindLinkClasses(el);
     const tag     = el.type === 'image' ? 'img' : el.type === 'text' ? 'p' : 'div';
@@ -1259,7 +1262,7 @@ ${reactLinkHandler}
         }
         d += 'Z';
       }
-      const base = `<!-- ${el.label} -->${linkComment}\n<svg class="${classes}" viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg" style="overflow:visible">\n  <path d="${d}" fill="${el.fill || 'transparent'}" stroke="${el.borderWidth ? (el.borderColor || 'none') : 'none'}" stroke-width="${el.borderWidth || 0}" />\n</svg>`;
+      const base = `<!-- ${el.label} -->${linkComment}\n<svg class="${classes}" viewBox="0 0 ${w} ${h}" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%;overflow:visible;display:block">\n  <path d="${d}" fill="${el.fill || 'transparent'}" stroke="${el.borderWidth ? (el.borderColor || 'none') : 'none'}" stroke-width="${el.borderWidth || 0}" />\n</svg>`;
       return link && (link.action === 'url' || link.action === 'scroll' || link.action === 'back')
         ? _wrapHTMLWithLink(el, base)
         : base;
@@ -1281,14 +1284,14 @@ ${reactLinkHandler}
         defs += `</defs>`;
       }
       const markerAttrs = `${arrowStart ? `marker-start=\"url(#arrow-start-${el.id})\"` : ''} ${arrowEnd ? `marker-end=\"url(#arrow-end-${el.id})\"` : ''}`.trim();
-      const base = `<!-- ${el.label} -->${linkComment}\n<svg class="${classes}" viewBox="${-pad} ${-pad} ${w + pad * 2} ${h + pad * 2}" xmlns="http://www.w3.org/2000/svg" style="overflow:visible">\n  ${defs}\n  <line x1="0" y1="${h / 2}" x2="${w}" y2="${h / 2}" stroke="${stroke}" stroke-width="${strokeW}" stroke-linecap="${el.lineCap || 'round'}" ${markerAttrs} />\n</svg>`;
+      const base = `<!-- ${el.label} -->${linkComment}\n<svg class="${classes}" viewBox="${-pad} ${-pad} ${w + pad * 2} ${h + pad * 2}" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%;overflow:visible;display:block">\n  ${defs}\n  <line x1="0" y1="${h / 2}" x2="${w}" y2="${h / 2}" stroke="${stroke}" stroke-width="${strokeW}" stroke-linecap="${el.lineCap || 'round'}" ${markerAttrs} />\n</svg>`;
       return link && (link.action === 'url' || link.action === 'scroll' || link.action === 'back')
         ? _wrapHTMLWithLink(el, base)
         : base;
     }
 
     if (el.type === 'image') {
-      const base = `<!-- ${el.label} -->${linkComment}\n<${tag}\n  class="${classes}"\n  src="${el.src || ''}"\n  alt="${el.label}"\n/>`;
+      const base = `<!-- ${el.label} -->${linkComment}\n<${tag}\n  class="${classes}"\n  src="${el.src || ''}"\n  alt="${_escHtml(el.alt ?? el.label ?? '')}"\n/>`;
       return link && (link.action === 'url' || link.action === 'scroll' || link.action === 'back')
         ? _wrapHTMLWithLink(el, base)
         : base;
@@ -1300,13 +1303,17 @@ ${reactLinkHandler}
       : base;
   }
 
+  /** Compute tailwind classes. Returns the result of classes.filter.join. */
   function _tailwindClasses(el) {
     const classes = [];
     const al = el.autoLayout && el.autoLayout.enabled ? el.autoLayout : null;
 
     // Layout
     if (al) {
-      classes.push('flex');
+      classes.push(al.direction==='grid'?'grid':'flex');
+      if(al.direction==='grid')classes.push(al.columnMode==='auto'?'grid-cols-[repeat(auto-fit,minmax(min(100%,'+Math.max(40,+al.minColumnWidth||240)+'px),1fr))]':'grid-cols-'+Math.max(1,Math.min(12,Math.round(+al.columns||3))));
+      if(al.rowGap!=null)classes.push(_twSpacing('gap-y',al.rowGap));
+      if(al.columnGap!=null)classes.push(_twSpacing('gap-x',al.columnGap));
       if (al.direction === 'column')   classes.push('flex-col');
       if (al.direction === 'row-wrap') classes.push('flex-wrap');
       if (al.gap) classes.push(_twSpacing('gap', al.gap));
@@ -1375,7 +1382,7 @@ ${reactLinkHandler}
       const opMap = {0:'opacity-0',5:'opacity-5',10:'opacity-10',20:'opacity-20',25:'opacity-25',
         30:'opacity-30',40:'opacity-40',50:'opacity-50',60:'opacity-60',70:'opacity-70',
         75:'opacity-75',80:'opacity-80',90:'opacity-90',95:'opacity-95'};
-      const nearest = Object.keys(opMap).reduce((p, c) =>
+      const nearest = Object.keys(opMap).reduce(/** Reuse c or reuse p. */ (p, c) =>
         Math.abs(+c - el.opacity) < Math.abs(+p - el.opacity) ? c : p);
       classes.push(opMap[nearest]);
     }
@@ -1420,6 +1427,7 @@ ${reactLinkHandler}
     '#f8fafc':'slate-50','transparent':'transparent',
   };
 
+  /** Compute tw color. */
   function _twColor(prefix, color) {
     if (!color) return null;
     const key = TW_COLORS[color.toLowerCase()];
@@ -1433,6 +1441,7 @@ ${reactLinkHandler}
     16:'4',20:'5',24:'6',28:'7',32:'8',36:'9',40:'10',48:'12',56:'14',64:'16',
     72:'18',80:'20',96:'24'};
 
+  /** Compute tw spacing. Returns the value selected by the condition. */
   function _twSpacing(prefix, val) {
     if (val === 0) return `${prefix}-0`;
     return TW_SPACING[val] ? `${prefix}-${TW_SPACING[val]}` : `${prefix}-[${val}px]`;
@@ -1446,12 +1455,14 @@ ${reactLinkHandler}
     '40':'h-10','44':'h-11','48':'h-12','56':'h-14','64':'h-16','80':'h-20',
     '96':'h-24','128':'h-32','160':'h-40','192':'h-48','256':'h-64','320':'h-80','384':'h-96'};
 
+  /** Compute tw size. */
   function _twSize(axis, val) {
     if (val === 'auto') return `${axis}-auto`;
     const map = axis === 'w' ? TW_SIZES_W : TW_SIZES_H;
     return map[String(val)] || `${axis}-[${val}px]`;
   }
 
+  /** Compute tw radius. */
   function _twRadius(r) {
     if (!r) return 'rounded-none';
     const m = {0:'rounded-none',2:'rounded-sm',4:'rounded',6:'rounded-md',8:'rounded-lg',
@@ -1460,14 +1471,16 @@ ${reactLinkHandler}
     return m[r] || `rounded-[${r}px]`;
   }
 
+  /** Compute tw gradient dir. */
   function _twGradientDir(angle) {
     const dirs = [[0,'to-t'],[45,'to-tr'],[90,'to-r'],[135,'to-br'],
                   [180,'to-b'],[225,'to-bl'],[270,'to-l'],[315,'to-tl']];
-    const nearest = dirs.reduce((p, c) =>
+    const nearest = dirs.reduce(/** Reuse c or reuse p. */ (p, c) =>
       Math.abs(c[0] - angle) < Math.abs(p[0] - angle) ? c : p);
     return `bg-gradient-${nearest[1]}`;
   }
 
+  /** Compute tw font size. */
   function _twFontSize(fs) {
     const m = {10:'text-[10px]',11:'text-[11px]',12:'text-xs',13:'text-[13px]',
                14:'text-sm',15:'text-[15px]',16:'text-base',18:'text-lg',
@@ -1477,6 +1490,7 @@ ${reactLinkHandler}
     return m[fs] || `text-[${fs}px]`;
   }
 
+  /** Compute tw font weight. */
   function _twFontWeight(fw) {
     const m = {100:'font-thin',200:'font-extralight',300:'font-light',400:'font-normal',
                500:'font-medium',600:'font-semibold',700:'font-bold',800:'font-extrabold',900:'font-black'};
@@ -1485,30 +1499,31 @@ ${reactLinkHandler}
 
   // ── JS interaction generator ──────────────────
 
+  /** Generate js. Returns the value selected by the condition. */
   function generateJS(el) {
     const name  = cls(el);
     const ref   = camel(el);
 
     const snippets = {
-      rect: () => `  // Hover lift
+      rect: /** Compute rect. */ () => `  // Hover lift
   ${ref}.addEventListener('mouseenter', () => {
-    ${ref}.style.transition = 'transform 0.18s ease, box-shadow 0.18s ease';
-    ${ref}.style.transform  = 'translateY(-2px)';
-    ${ref}.style.boxShadow  = '0 8px 24px rgba(0, 0, 0, 0.12)';
+    MoreExportStyles.forElement(${ref}).transition = 'transform 0.18s ease, box-shadow 0.18s ease';
+    MoreExportStyles.forElement(${ref}).transform  = 'translateY(-2px)';
+    MoreExportStyles.forElement(${ref}).boxShadow  = '0 8px 24px rgba(0, 0, 0, 0.12)';
   });
   ${ref}.addEventListener('mouseleave', () => {
-    ${ref}.style.transform = '';
-    ${ref}.style.boxShadow = '';
+    MoreExportStyles.forElement(${ref}).transform = '';
+    MoreExportStyles.forElement(${ref}).boxShadow = '';
   });`,
 
-      component: () => `  // Ripple click effect
-  ${ref}.style.position = 'relative';
-  ${ref}.style.overflow = 'hidden';
+      component: /** Compute component. */ () => `  // Ripple click effect
+  MoreExportStyles.forElement(${ref}).position = 'relative';
+  MoreExportStyles.forElement(${ref}).overflow = 'hidden';
   ${ref}.addEventListener('click', (e) => {
     const rect   = ${ref}.getBoundingClientRect();
     const size   = Math.max(rect.width, rect.height);
     const ripple = document.createElement('span');
-    Object.assign(ripple.style, {
+    Object.assign(MoreExportStyles.forElement(ripple), {
       position: 'absolute',
       width: size + 'px',
       height: size + 'px',
@@ -1521,10 +1536,10 @@ ${reactLinkHandler}
       pointerEvents: 'none',
     });
     ${ref}.appendChild(ripple);
-    ripple.addEventListener('animationend', () => ripple.remove());
+    ripple.addEventListener('animationend', () => { MoreExportStyles.release(ripple); ripple.remove(); });
   });`,
 
-      text: () => `  // Typewriter reveal on scroll
+      text: /** Compute text. */ () => `  // Typewriter reveal on scroll
   const originalText  = ${ref}.textContent;
   ${ref}.textContent  = '';
   let charIndex = 0;
@@ -1544,53 +1559,53 @@ ${reactLinkHandler}
   });
   observer.observe(${ref});`,
 
-      image: () => `  // Zoom on hover + lightbox
-  ${ref}.style.transition = 'transform 0.3s ease';
-  ${ref}.style.cursor     = 'zoom-in';
+      image: /** Compute image. */ () => `  // Zoom on hover + lightbox
+  MoreExportStyles.forElement(${ref}).transition = 'transform 0.3s ease';
+  MoreExportStyles.forElement(${ref}).cursor     = 'zoom-in';
 
-  ${ref}.addEventListener('mouseenter', () => { ${ref}.style.transform = 'scale(1.04)'; });
-  ${ref}.addEventListener('mouseleave', () => { ${ref}.style.transform = ''; });
+  ${ref}.addEventListener('mouseenter', () => { MoreExportStyles.forElement(${ref}).transform = 'scale(1.04)'; });
+  ${ref}.addEventListener('mouseleave', () => { MoreExportStyles.forElement(${ref}).transform = ''; });
 
   ${ref}.addEventListener('click', () => {
     const overlay = document.createElement('div');
-    Object.assign(overlay.style, {
+    Object.assign(MoreExportStyles.forElement(overlay), {
       position: 'fixed', inset: '0',
       background: 'rgba(0, 0, 0, 0.88)',
       display: 'flex', alignItems: 'center', justifyContent: 'center',
       zIndex: '9999', cursor: 'zoom-out',
     });
     const img = new Image();
-    img.src = ${ref}.src || ${ref}.style.backgroundImage.slice(5, -2);
-    Object.assign(img.style, {
+    img.src = ${ref}.src || MoreExportStyles.forElement(${ref}).backgroundImage.slice(5, -2);
+    Object.assign(MoreExportStyles.forElement(img), {
       maxWidth: '90vw', maxHeight: '90vh',
       borderRadius: '8px', objectFit: 'contain',
     });
     overlay.appendChild(img);
-    overlay.addEventListener('click', () => overlay.remove());
+    overlay.addEventListener('click', () => { MoreExportStyles.release(img); MoreExportStyles.release(overlay); overlay.remove(); });
     document.body.appendChild(overlay);
   });`,
 
-      ellipse: () => `  // Pulse on hover
-  ${ref}.style.transition = 'transform 0.2s ease, box-shadow 0.2s ease';
+      ellipse: /** Compute ellipse. */ () => `  // Pulse on hover
+  MoreExportStyles.forElement(${ref}).transition = 'transform 0.2s ease, box-shadow 0.2s ease';
   ${ref}.addEventListener('mouseenter', () => {
-    ${ref}.style.transform = 'scale(1.08)';
-    ${ref}.style.boxShadow = '0 0 0 6px ${el.fill || '#E5E7EB'}40';
+    MoreExportStyles.forElement(${ref}).transform = 'scale(1.08)';
+    MoreExportStyles.forElement(${ref}).boxShadow = '0 0 0 6px ${el.fill || '#E5E7EB'}40';
   });
   ${ref}.addEventListener('mouseleave', () => {
-    ${ref}.style.transform = '';
-    ${ref}.style.boxShadow = '';
+    MoreExportStyles.forElement(${ref}).transform = '';
+    MoreExportStyles.forElement(${ref}).boxShadow = '';
   });`,
 
-      frame: () => `  // Fade-in on scroll
-  Object.assign(${ref}.style, {
+      frame: /** Compute frame. */ () => `  // Fade-in on scroll
+  Object.assign(MoreExportStyles.forElement(${ref}), {
     opacity: '0',
     transform: 'translateY(20px)',
     transition: 'opacity 0.5s ease, transform 0.5s ease',
   });
   const observer = new IntersectionObserver((entries) => {
     if (entries[0].isIntersecting) {
-      ${ref}.style.opacity   = '1';
-      ${ref}.style.transform = '';
+      MoreExportStyles.forElement(${ref}).opacity   = '1';
+      MoreExportStyles.forElement(${ref}).transform = '';
       observer.disconnect();
     }
   }, { threshold: 0.15 });
@@ -1614,38 +1629,68 @@ ${linkJS}` : base;
 
   // ── Breakpoint-aware responsive CSS (from State.breakpoints + el.responsive) ──
 
+  /** Generate breakpoint responsive css. Returns the value selected by the condition. */
   function _generateBreakpointResponsiveCSS(elements, elClsFn) {
     const bps = (typeof State !== 'undefined' && State.get('breakpoints')) || [];
-    const targets = bps.filter(b => b.id && b.id !== 'desktop' && b.width);
+    const targets = bps.filter(/** Select b.id and exclude b.id against desktop and select b.width. */ b => b.id && b.id !== 'desktop' && b.width).sort(/** Compare b.width with a.width. */ (a,b)=>b.width-a.width);
     if (!targets.length) return '';
 
     const clsFn = elClsFn || cls;
     let css = '\n    /* more breakpoint overrides */\n';
-    targets.forEach(bp => {
+    css+='\n    [data-more-device-copy] { display: none; }\n    [data-more-device-copy="base"] { display: contents; }\n';
+    targets.forEach(/** Update css from targets. */ bp => {
       const rules = [];
       // Auto-fit produces the same geometry the canvas shows; manual overrides win.
       const auto = (typeof CanvasFeatures !== 'undefined' && CanvasFeatures.getAutoLayoutMap)
         ? CanvasFeatures.getAutoLayoutMap(bp.id) : null;
-      Object.values(elements).forEach(el => {
+      /** Emit el and derived and name and parent width and parent layout. */
+      function emit(el, derived, name, parentWidth, parentLayout, interactiveFlow=false) {
         const manual = el.responsive && el.responsive[bp.id];
-        const derived = auto && auto[el.id];
-        if (!manual && !derived) return;
         const ov = Object.assign({}, derived, manual);
-        const name = clsFn(el);
         const lines = [];
+        const hasOverride=/** Restate base values on devices without an override, avoiding media-query leakage. */ key=>Object.values(el.responsive||{}).some(/** Check for an explicitly stored property. */ value=>Object.hasOwn(value||{},key));
+        if(_hasDeviceCopy(el))rules.push('  .'+name+' > [data-more-device-copy] { display: none; }\n  .'+name+' > [data-more-device-copy="'+bp.id+'"] { display: contents; }');
+        if(el.autoLayout?.enabled && (manual?.autoLayout || Object.values(el.responsive||{}).some(value=>value.autoLayout))){
+          const al={...el.autoLayout,...manual?.autoLayout,padding:{...el.autoLayout?.padding,...manual?.autoLayout?.padding}};
+          if(al.direction==='grid')lines.push(..._gridCSS(al));
+          else lines.push('display: flex;','grid-template-columns: none;','flex-direction: '+(al.direction==='column'?'column':'row')+';','flex-wrap: '+(al.direction==='row-wrap'?'wrap':'nowrap')+';');
+          lines.push(..._layoutGapCSS(al),'padding: '+['top','right','bottom','left'].map(/** Serialize device-specific four-sided spacing. */ side=>px(al.padding[side]||0)).join(' ')+';');
+        }
+        const stateFlow=(interactiveFlow||!!el.interactive)&&parentLayout?.enabled;
+        if(stateFlow)lines.push('position: relative;','left: 0;','top: 0;');
+        else if(derived&&parentLayout?.enabled)lines.push('position: absolute;');
         // Edge-to-edge elements stay fluid so widths between breakpoints still fit.
-        const fullBleed = ov.width != null && ov.width >= bp.width - 1;
+        // Explicit device widths preserve the user's sizing; only derived edge-to-edge layouts become fluid.
+        const fullBleed = manual?.width == null && ov.width != null && ov.width >= parentWidth - 1;
         if (fullBleed) lines.push('width: 100%;', 'left: 0;');
         else if (ov.width != null) lines.push(`width: ${px(ov.width)};`);
         if (ov.height != null && ov.height !== 'auto') lines.push(`height: ${px(ov.height)};`);
-        if (ov.x != null && !fullBleed) lines.push(`left: ${px(ov.x)};`);
-        if (ov.y != null) lines.push(`top: ${px(ov.y)};`);
-        if (ov.fontSize != null) lines.push(`font-size: ${px(ov.fontSize)};`);
-        if (ov.fill != null) lines.push(`background: ${ov.fill};`);
-        if (ov.textColor != null) lines.push(`color: ${ov.textColor};`);
-        if (ov.visible === false) lines.push(`display: none;`);
+        if (ov.x != null && !fullBleed && !stateFlow) lines.push(`left: ${px(ov.x)};`);
+        if (ov.y != null && !stateFlow) lines.push(`top: ${px(ov.y)};`);
+        if(ov.fontSize!=null||hasOverride('fontSize'))lines.push('font-size: '+px(ov.fontSize??el.fontSize??14)+';');
+        if(hasOverride('fontWeight'))lines.push('font-weight: '+(ov.fontWeight??el.fontWeight??400)+';');
+        if(hasOverride('opacity')){const value=Number(ov.opacity??el.opacity??100);lines.push('opacity: '+(Number.isFinite(value)?Math.max(0,Math.min(100,value))/100:1)+';');}
+        if(Object.values(el.responsive||{}).some(/** Restate per-device rotation so a tablet angle cannot cascade into mobile inheritance. */ override=>override.rotation!=null))lines.push('transform: rotate('+(Number(ov.rotation??el.rotation)||0)+'deg);');
+
+        if(el.type==='text'&&(ov.textWrap!=null||hasOverride('textWrap'))){const wrap=ov.textWrap??el.textWrap;lines.push(wrap?'white-space: pre-wrap;':'white-space: pre;',wrap?'overflow-wrap: anywhere;':'overflow-wrap: normal;');}
+        if(ov.fill!=null||hasOverride('fill'))lines.push('background: '+((ov.fill??(el.type==='text'?'transparent':el.fill))||'transparent')+';');
+        if(ov.textColor!=null||hasOverride('textColor'))lines.push('color: '+(ov.textColor??el.textColor??'#111827')+';');
+        if(Object.values(el.responsive||{}).some(/** Visibility must be restated at each device to avoid cascading tablet hiding onto mobile. */ override=>typeof override.visible==='boolean')){
+          const shown=(ov.visible??el.visible)!==false;
+          const display=_buildCSSProps({...el,visible:true,autoLayout:{...el.autoLayout,...manual?.autoLayout}}).filter(/** Recover the element's natural display mode when showing it again. */ line=>line.startsWith('display:')).at(-1)||'display: block;';
+          lines.push(shown?display:'display: none;');
+        }else if(ov.visible===false)lines.push('display: none;');
+        if (ov.padding != null) lines.push(`padding: ${px(ov.padding)};`);
+        if (ov.borderRadius != null) lines.push(`border-radius: ${px(ov.borderRadius)};`);
+        if(parentLayout?.enabled&&parentLayout.direction==='grid'&&parentLayout.columnMode==='auto')lines.push(..._gridChildCSS({...el,...ov},parentLayout));
         if (lines.length) rules.push(`  .${name} {\n    ${lines.join('\n    ')}\n  }`);
-      });
+        if (_isNestingContainer(el)) (el.children || []).forEach(/** Apply children.find and emit to this entry. */ (child, index) => {
+          const children=ov.children || [];
+          const patch=children.find(/** Match candidate.id to child.id. */ candidate=>candidate.id===child.id) || children[index];
+          emit(child,patch,groupChildClass(name,child,index),ov.width || el.width || parentWidth,{...el.autoLayout,...manual?.autoLayout},interactiveFlow||!!el.interactive);
+        });
+      }
+      Object.values(elements).forEach(/** Apply emit and clsFn to this entry. */ el=>emit(el,auto && auto[el.id],clsFn(el),bp.width));
       if (rules.length) {
         css += `\n    @media (max-width: ${bp.width}px) {\n${rules.join('\n')}\n    }\n`;
       }
@@ -1661,7 +1706,7 @@ ${linkJS}` : base;
     if (typeof CanvasFeatures === 'undefined' || !CanvasFeatures.getAutoLayoutHeight) return '';
     const bps = (typeof State !== 'undefined' && State.get('breakpoints')) || [];
     let css = '';
-    bps.filter(b => b.id && b.id !== 'desktop' && b.width).forEach(bp => {
+    bps.filter(/** Select b.id and exclude b.id against desktop and select b.width. */ b => b.id && b.id !== 'desktop' && b.width).forEach(/** Update css from bps.filter. */ bp => {
       const h = CanvasFeatures.getAutoLayoutHeight(bp.id);
       css += `\n    @media (max-width: ${bp.width}px) {\n      ${selector} {\n` +
              `        width: ${bp.width}px;\n        max-width: none;\n` +
@@ -1672,9 +1717,8 @@ ${linkJS}` : base;
   }
 
   /**
-   * Fit the artboard inside a real browser window (View in Browser / Open with
-   * Chrome from Visual Studio). Corners clip when the 1440×900 frame is 1:1 in
-   * a slightly smaller window, or when a scrollbar eats the last pixels.
+   * Fill the browser width with the active artboard, preserving proportions.
+   * Pages start at the top and scroll vertically instead of being letterboxed.
    */
   function _artboardFitScript(artW, artH) {
     const w = Number(artW) || 1440;
@@ -1683,32 +1727,37 @@ ${linkJS}` : base;
       'var art=document.querySelector(".more-freehand");' +
       'var host=document.querySelector(".more-freehand-host");' +
       'if(!art)return;' +
+      'var artStyle=MoreExportStyles.forElement(art),hostStyle=host?MoreExportStyles.forElement(host):null,documentStyle=MoreExportStyles.forElement(document.documentElement);' +
       'function vp(){var vv=window.visualViewport;return{' +
         'w:(vv&&vv.width)||document.documentElement.clientWidth||window.innerWidth||W,' +
         'h:(vv&&vv.height)||document.documentElement.clientHeight||window.innerHeight||H};}' +
       // Measure the artboard the active breakpoint produced (media queries
       // change its width and children), not the desktop constants.
-      'function box(){art.style.transform="";art.style.marginRight="";art.style.marginBottom="";art.style.minHeight="";' +
+      'function box(){artStyle.transform="";artStyle.marginRight="";artStyle.marginBottom="";artStyle.minHeight="";' +
         'var w=art.offsetWidth||W,h=art.offsetHeight||H,k=art.children,b=0;' +
         'for(var i=0;i<k.length;i++){if(!k[i].offsetWidth&&!k[i].offsetHeight)continue;var e=k[i].offsetTop+k[i].offsetHeight;if(e>b)b=e;}' +
-        'if(b>h){h=b;art.style.minHeight=b+"px";}return{w:w,h:h};}' +
-      'function fit(){var v=vp(),d=box(),aw=d.w,ah=d.h,tall=ah>aw*0.75,inset=tall?0:24,s;' +
-      'if(tall){s=v.w>0?Math.min(1,(v.w-inset)/aw):1;document.documentElement.style.overflowX="hidden";document.documentElement.style.overflowY="auto";}' +
-      'else{s=Math.min(1,(v.w-inset)/aw,(v.h-inset)/ah);if(!isFinite(s)||s<=0)s=1;document.documentElement.style.overflow="hidden";}' +
-      'if(s<0.2)s=0.2;' +
-      'art.style.transformOrigin="top left";' +
+        'if(b>h){h=b;artStyle.minHeight=b+"px";}return{w:w,h:h};}' +
+      'function fit(){var v=vp(),d=box(),aw=d.w,ah=d.h,inset=0,s=v.w/aw;' +
+      'if(!isFinite(s)||s<=0)s=1;documentStyle.overflowX="hidden";documentStyle.overflowY="auto";' +
+      'artStyle.transformOrigin="top left";' +
       'var ox=window.__svFrameOx||0,oy=window.__svFrameOy||0,fw=window.__svFrameW||aw,fh=window.__svFrameH||ah;' +
       'if(window.__svFrameW){s=Math.min(1,(v.w-inset)/fw,(v.h-inset)/fh);if(!isFinite(s)||s<=0)s=1;if(s<0.2)s=0.2;}' +
       'var shift=(ox||oy)?("translate("+(-ox)+"px,"+(-oy)+"px)"):"";' +
       'var zoom=s===1?"":("scale("+s+")");' +
-      'art.style.transform=(shift&&zoom)?(shift+" "+zoom):(shift||zoom);' +
+      'artStyle.transform=(shift&&zoom)?(shift+" "+zoom):(shift||zoom);' +
       'if(host){var hw=Math.floor((window.__svFrameW?fw:aw)*s),hh=Math.floor((window.__svFrameH?fh:ah)*s);' +
-      'host.style.width=hw+"px";host.style.height=hh+"px";host.style.overflow=window.__svFrameW?"hidden":"visible";' +
-      'host.style.marginLeft="auto";host.style.marginRight="auto";' +
-      'host.style.marginTop=tall?"0":(Math.max(0,Math.floor((v.h-hh)/2))+"px");}' +
-      'art.style.marginRight=(aw*(s-1))+"px";art.style.marginBottom=(ah*(s-1))+"px";}' +
-      'fit();window.__svRefit=fit;window.addEventListener("resize",fit);' +
-      'if(window.visualViewport){window.visualViewport.addEventListener("resize",fit);window.visualViewport.addEventListener("scroll",fit);}' +
+      'hostStyle.width=hw+"px";hostStyle.height=hh+"px";hostStyle.overflow=window.__svFrameW?"hidden":"visible";' +
+      'hostStyle.marginLeft="0";hostStyle.marginRight="0";' +
+      'hostStyle.marginTop="0";}' +
+      'artStyle.marginRight=(aw*(s-1))+"px";artStyle.marginBottom=(ah*(s-1))+"px";}' +
+      'var pinned=Array.from(art.querySelectorAll("[data-more-scroll-position]"));' +
+      'function pin(){if(!pinned.length)return;var rect=art.getBoundingClientRect(),scale=rect.width/(art.offsetWidth||W);' +
+      'if(!scale)return;for(var i=0;i<pinned.length;i++){var el=pinned[i],y=-rect.top/scale;' +
+      'if(el.dataset.moreScrollPosition==="sticky")y=Math.max(0,Math.min(y-el.offsetTop,art.offsetHeight-el.offsetTop-el.offsetHeight));' +
+      'MoreExportStyles.forElement(el).translate="0 "+y+"px";}}' +
+      'if(pinned.length){window.addEventListener("scroll",pin,{passive:true});window.addEventListener("resize",pin);}' +
+      'function refresh(){fit();pin();}refresh();window.__svRefit=refresh;window.addEventListener("resize",refresh);' +
+      'if(window.visualViewport){window.visualViewport.addEventListener("resize",refresh);window.visualViewport.addEventListener("scroll",refresh);}' +
       '})();';
   }
 
@@ -1724,30 +1773,30 @@ ${linkJS}` : base;
     if (active === 'desktop') return live;
     if (saved && saved.width) return { width: saved.width, height: saved.height || live.height };
     const bps = (typeof State !== 'undefined' && State.get('breakpoints')) || [];
-    const desk = bps.find(b => b.id === 'desktop');
+    const desk = bps.find(/** Check b.id against desktop. */ b => b.id === 'desktop');
     return desk ? { width: desk.width, height: desk.height } : live;
   }
 
   // ── Full-page export ──────────────────────────
 
+  /** Generate page. */
   function generatePage(lang) {
-    const elements   = State.getAllElements();
+    if(State.getActiveFrameEdit?.())State.exitGroupEdit();
+    const elements   = Object.fromEntries(Object.entries(State.getAllElements()).map(/** Build a result tuple. */ ([id,el])=>[id,_resolveExport(el)]));
     const layerOrder = State.getLayerOrder();
     // Skip internal group children
-    const ids = layerOrder.filter(id => {
+    const ids = layerOrder.filter(/** Reuse el and exclude el.visible against false and exclude el. group child. */ id => {
       const el = elements[id];
-      return el && el.visible !== false && !el._groupChild;
+      return el && (el.visible !== false || Object.values(el.responsive||{}).some(/** Keep hidden base layers that are explicitly shown on a smaller device. */ override=>override.visible===true)) && !el._groupChild;
     });
-    if (!ids.length) return '';
+    if (!ids.length) { if (lang === 'react') _reactPageCSS = ''; return ''; }
 
     // Export the desktop base — narrower breakpoints ship as media queries.
     const deskFrame = _desktopFrameSize();
     const fw     = deskFrame.width;
     const fh     = deskFrame.height;
     const firstEl = elements[ids[0]];
-    const opts    = (firstEl && firstEl.codeOptions) || {
-      responsive: true, semantic: true, darkMode: false, cssTokens: true, a11y: true
-    };
+    const opts = { ..._defaultCodeOptions(), ...(firstEl?.codeOptions || {}) };
 
     switch (lang) {
 
@@ -1761,36 +1810,18 @@ ${linkJS}` : base;
         // flex children — never page placement. (Earlier bbox "containment"
         // reparented freehand into AL frames in document flow; that matched
         // neither the canvas DOM nor handmade layouts, and clipped overlays.)
-        const numW = el => (typeof el.width  === 'number' ? el.width  : 0);
-        const numH = el => (typeof el.height === 'number' ? el.height : 0);
-
-        const topEls = ids.map(id => elements[id]);
-        // Include corner layers that sit on / slightly past the frame edge.
-        // Do not skip them: VS / iframe panes clip anything outside the page box.
-        const pad = 24;
-        let originX = 0;
-        let originY = 0;
-        let canvasW = fw;
+        // The artboard defines the page width and origin. Off-artboard layers
+        // must not zoom out or shift the visible design. Content below the
+        // desktop frame may extend the page vertically, as it does in canvas.
+        const originX = 0, originY = 0, canvasW = fw;
         let canvasH = fh;
-        topEls.forEach(el => {
-          const x = el.x || 0;
-          const y = el.y || 0;
-          const r = x + numW(el);
-          const b = y + numH(el);
-          if (x > fw * 2 || y > Math.max(fh, 1) * 6) return;
-          if (x < originX) originX = x;
-          if (y < originY) originY = y;
-          if (r > canvasW) canvasW = r;
-          if (b > canvasH) canvasH = b;
+        ids.forEach(id => {
+          const el = elements[id];
+          if ((el.y || 0) > Math.max(fh, 1) * 6) return;
+          canvasH = Math.max(canvasH, (el.y || 0) + (Number(el.height) || 0));
         });
-        if (originX < 0) originX -= pad;
-        else originX = 0;
-        if (originY < 0) originY -= pad;
-        else originY = 0;
-        canvasW = Math.round(canvasW - originX + pad);
-        canvasH = Math.round(canvasH - originY + pad);
 
-        const cssBlocks = ids.map(id => {
+        const cssBlocks = ids.map(/** Reuse block. */ id => {
           const el   = elements[id];
           const name = elCls(el);
           const lines = _buildCSSProps(el, Object.assign({}, opts, { motionClass: name }));
@@ -1831,7 +1862,7 @@ ${linkJS}` : base;
             if (sh) tok.push(`  --${name}-shadow: ${sh};`);
           }
           const tokBlock = tok.length ? `:root {\n${tok.join('\n')}\n}\n\n` : '';
-          let block = tokBlock + `/* ${el.label} */\n.${name} {\n${lines.map(l => '  ' + l).join('\n')}\n}`;
+          let block = tokBlock + `/* ${el.label} */\n.${name} {\n${lines.map(/** Complete lines.map. */ l => '  ' + l).join('\n')}\n}`;
           // Canvas paints images as a background clipped to the element box.
           // A bare <img> would use the file's intrinsic size and spill across the page.
           if (el.type === 'image') block += '\n' + _imageFillRule(name, el);
@@ -1847,7 +1878,7 @@ ${linkJS}` : base;
 
         // ── Group children — matching CSS rules ──────────────────────────
         let groupChildCSSBlocks = [];
-        ids.forEach(id => {
+        ids.forEach(/** Update groupChildCSSBlocks from ids. */ id => {
           const el = elements[id];
           if (!_isNestingContainer(el)) return;
           const groupAL = _childAutoLayout(el);
@@ -1855,22 +1886,25 @@ ${linkJS}` : base;
           groupChildCSSBlocks = groupChildCSSBlocks.concat(_buildGroupChildCSS(el.children, pname, groupAL));
         });
 
-        const artboardBlocks = ids.map((id, idx) => {
+        const artboardBlocks = ids.map(/** Build the formatted text. */ (id, idx) => {
           const el      = elements[id];
           const name    = elCls(el);
-          const tag     = semanticTag(el.type, opts.semantic, el);
-          const aria    = opts.a11y ? ` aria-label="${el.label}"` : '';
-          const formAttr = el.type === 'form-container'
-            ? ` action="#" method="post" novalidate${el.formName ? ` id="${_escHtml(el.formName)}" name="${_escHtml(el.formName)}"` : ''} data-more-form="1"`
-            : '';
-          const content = _htmlInner(el, name, opts);
-          return `<${tag} class="${name}"${dataIdAttr(el)}${motionAttr(el)}${aria}${formAttr} style="z-index:${idx + 1};">${_bodyOf(el, content)}</${tag}>`;
+          const nativeLink=_nativeLink(el);
+          const tag     = nativeLink?'a':semanticTag(el.type, opts.semantic, el);
+          const aria    = opts.a11y && !['button','a'].includes(tag) ? ` aria-label="${_escHtml(el.label || '')}"` : '';
+          const buttonAttr = tag==='button' ? ` type="${el.buttonType || 'button'}"` : '';
+          const formAttr = el.type === 'form-container' && typeof Forms !== 'undefined' ? Forms.formAttributes(el) : '';
+          const content = _htmlInner(el, name, {...opts,_deviceCopy:true});
+          const pinned = ['sticky', 'fixed'].includes(el.scrollPosition);
+          const scrollAttr = pinned ? ` data-more-scroll-position="${el.scrollPosition}"` : '';
+          return `<${tag} class="${name}"${dataIdAttr(el)}${_linkAttrs(nativeLink)}${motionAttr(el)}${aria}${buttonAttr}${formAttr}${scrollAttr} style="z-index:${idx + 1 + (pinned ? ids.length : 0)};">${_bodyOf(el, content)}</${tag}>`;
         });
 
         const bpArtboardCSS = _breakpointArtboardCSS('.more-freehand');
         const freehandCSS = `
     /* Artboard: canvas coordinates for every top-level element */
     html, body { margin: 0; min-height: 100%; background: #fff; }
+    :where(button, input, textarea, select, a[href]):focus-visible { outline: 2px solid #7253c9; outline-offset: 3px; }
     .more-freehand-host {
       overflow: visible;
     }
@@ -1891,16 +1925,17 @@ ${linkJS}` : base;
         const motionRuntime = (typeof MotionCompile !== 'undefined' && MotionCompile.pageNeedsRuntime(elements))
           ? '<script>' + MotionCompile.runtimeScript() + '<\/script>'
           : '';
-        const hasLottie = ids.some(function (id) { return elements[id] && elements[id].type === 'lottie'; });
+        const hasLottie = ids.some(/** Select elements.id and check elements.id.type against lottie. */ function (id) { return elements[id] && elements[id].type === 'lottie'; });
         const lottieBoot = (hasLottie && typeof moreLottie !== 'undefined') ? moreLottie.exportBootstrap() : '';
         const hasForms = typeof Forms !== 'undefined' && Forms.pageHasForms(elements);
         const protoLinks = (typeof State !== 'undefined' && State.getProtoLinks) ? State.getProtoLinks() : [];
         const formBoot = hasForms && typeof Forms !== 'undefined'
-          ? '<script>' + Forms.buildPageInitScript(protoLinks, elements) + '<\/script>'
+          ? '<script>' + Forms.buildPageInitScript(protoLinks, elements) + Forms.exportSubmissionScript() + '<\/script>'
           : '';
 
-        const fitBoot = '<script>' + _artboardFitScript(canvasW, canvasH) + '<\/script>';
-        const hasVideo = ids.some(function (id) { return elements[id] && elements[id].type === 'video'; });
+        const scrollBoot='<script>document.addEventListener("click",function(event){var page=event.target.closest("a[data-more-page]");if(page&&parent!==window){event.preventDefault();parent.postMessage({type:"lcr:navigate-page",pageId:page.dataset.morePage},"*");return;}var link=event.target.closest("a[data-more-scroll]");if(!link)return;var id;try{id=decodeURIComponent(link.hash.slice(1));}catch(_){return;}var target=document.getElementById(id);if(target){event.preventDefault();target.scrollIntoView({behavior:link.dataset.moreScroll,block:"start"});}});<\/script>';
+        const fitBoot = scrollBoot+'<script>' + _artboardFitScript(canvasW, canvasH) + '<\/script>';
+        const hasVideo = ids.some(/** Select elements.id and check elements.id.type against video. */ function (id) { return elements[id] && elements[id].type === 'video'; });
         const videoBoot = hasVideo
           ? '<script>(function(){function start(){document.querySelectorAll("video").forEach(function(v){v.playsInline=true;if(v.hasAttribute("autoplay")&&v.paused){var p=v.play();if(p&&p.catch)p.catch(function(){});}});}if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",start);else start();})();<\/script>'
           : '';
@@ -1911,11 +1946,13 @@ ${linkJS}` : base;
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>more Export</title>
+  <style data-more-style-runtime>:root { --more-export-runtime: 1; }</style>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     svg, svg * { overflow: visible; }
     body { font-family: system-ui, -apple-system, sans-serif; background: #fff; }
     ${freehandCSS}
+    [data-more-ui] [data-more-part="trigger"]:focus-visible { outline: 2px solid #3157d5; outline-offset: 3px; z-index: 1; }
     ${motionCSS ? '\n    ' + motionCSS + '\n    ' : ''}
     ${cssBlocks.join('\n\n    ')}
     ${groupChildCSSBlocks.length ? '\n    ' + groupChildCSSBlocks.join('\n\n    ') : ''}
@@ -1928,9 +1965,12 @@ ${linkJS}` : base;
     ${artboardBlocks.join('\n\n    ')}
   </div>
   </div>
+<script data-more-style-runtime>${ExportStyleRuntime.source()}<\/script>
 ${lottieBoot ? '<script>' + lottieBoot + '<\/script>' : ''}
 ${videoBoot}
+${hasForms ? '<script data-more-form-runtime src="js/form-runtime.js"><\/script>' : ''}
 ${formBoot}
+${globalThis.InteractiveComponents?.hasComponents(elements)?'<script>'+InteractiveComponents.source()+'<\/script>':''}
 ${motionRuntime}
 ${fitBoot}
 </body>
@@ -1938,66 +1978,81 @@ ${fitBoot}
       }
 
       case 'react': {
+        const validate = el => {
+          if (el.interactive || /^form-/.test(el.type) || ['video', 'lottie'].includes(el.type) || el.textSpans?.length || el.motion?.tracks?.length || el.motionPreset || Object.values(el.responsive || {}).some(override => override.text !== undefined)) {
+            throw Object.assign(new Error('React export cannot yet preserve this page’s interactive components, forms, rich text, media or motion. Choose HTML export for this design.'), { userMessage: 'This design needs HTML export to preserve its interactive components, forms, rich text, media or motion.' });
+          }
+          (el.children || []).forEach(validate);
+        };
+        ids.forEach(id => validate(elements[id]));
         const motionCSS = (typeof MotionCompile !== 'undefined')
           ? MotionCompile.collectPageCSS(elements, elementClass)
           : '';
-        const blocks = ids.map((id, i) => {
-          const raw = generateReact(elements[id], opts, i > 0);
-          return i === 0 ? raw : raw.replace(/^import React from 'react';\n\n/, '');
+        if (_reactGenerator) _reactGenerator.resetCSS();
+        const pageKey = String(State.get('exportPageId') || State.getActivePageId?.() || 'page').replace(/[^a-zA-Z0-9_-]/g, '-');
+        const pageClass = 'more-page-' + pageKey;
+        const classes = new Map(ids.map(id => [id, pageClass + '-' + elementClass(elements[id])]));
+        const names = ids.map((id, index) => pascal(elements[id]) + 'Layer' + (index + 1));
+        const originX = 0, originY = 0, canvasWidth = fw;
+        let canvasHeight = fh;
+        ids.forEach(id => {
+          const el = elements[id];
+          if ((el.y || 0) > Math.max(fh, 1) * 6) return;
+          canvasHeight = Math.max(canvasHeight, (el.y || 0) + (Number(el.height) || 0));
         });
-        const motionHeader = motionCSS
-          ? '/* more motion keyframes — add to a global stylesheet */\n/*\n' + motionCSS + '\n*/\n\n'
-          : '';
-        return motionHeader + blocks.join('\n\n');
+        const blocks = ids.map((id, index) => generateReact(elements[id], { ...opts, reactName: names[index], reactCSSClass: classes.get(id), reactPlacement: ['position: absolute;', 'left: ' + ((elements[id].x || 0) - originX) + 'px;', 'top: ' + ((elements[id].y || 0) - originY) + 'px;', 'z-index: ' + (index + 1) + ';'] }, true).replace(/^import React from 'react';\n\n/, ''));
+        _reactPageCSS = (_reactGenerator?.getCSS() || '') + '\n' + ids.flatMap(id => _isNestingContainer(elements[id]) ? _buildGroupChildCSS(elements[id].children, classes.get(id), _childAutoLayout(elements[id])) : []).join('\n') + '\n' + _generateBreakpointResponsiveCSS(elements, el => classes.get(el.id) || elementClass(el)) +
+          `\n.${pageClass} { position: relative; width: ${canvasWidth}px; height: ${canvasHeight}px; min-height: ${canvasHeight}px; overflow: visible; }\n` + _breakpointArtboardCSS('.' + pageClass) + (motionCSS ? '\n' + motionCSS : '') + `\n.${pageClass}--viewport { --more-page-id: ${pageKey}; transform-origin: top left; }\n.${pageClass}-host { --more-page-host: ${pageKey}; overflow: visible; }`;
+        return "import React from 'react';\nimport useArtboardFit from '../useArtboardFit.js';\n\n" + blocks.join('\n\n') + `\n\nexport default function Page() {\n  const artboard = useArtboardFit(${JSON.stringify(pageClass)});\n  return <div className=${JSON.stringify(pageClass + '-host')}><main ref={artboard} className=${JSON.stringify(pageClass + ' ' + pageClass + '--viewport')}>\n${names.map(name => '    <' + name + ' />').join('\n')}\n  </main></div>;\n}\n`;
       }
 
       case 'css': {
-        const blocks = ids.map(id => {
+        const blocks = ids.map(/** Combine generate css and pos block. */ id => {
           const el   = elements[id];
           const name = cls(el);
           const isAL = el.autoLayout && el.autoLayout.enabled;
           // Auto-layout frames live in document flow — no canvas coordinates needed.
           // Freehand elements keep their absolute position inside the artboard.
           const posBlock = isAL
-            ? `\n\n/* Auto-layout frame — flows in document order */\n.${name} { display: flex; }`
+            ? `\n\n/* Auto-layout frame — flows in document order */\n.${name} { display: ${el.autoLayout.direction==='grid'?'grid':'flex'}; }`
             : `\n\n/* Freehand position — place inside a position:relative artboard */\n.${name} { position: absolute; left: ${el.x}px; top: ${el.y}px; }`;
           return generateCSS(el, opts) + posBlock;
         });
         const bpCss = _generateBreakpointResponsiveCSS(elements);
         const motionCSS = (typeof MotionCompile !== 'undefined')
-          ? MotionCompile.collectPageCSS(elements, (e) => cls(e))
+          ? MotionCompile.collectPageCSS(elements, /** Complete MotionCompile.collectPageCSS; compute cls. */ (e) => cls(e))
           : ((typeof MotionPresets !== 'undefined')
-            ? MotionPresets.collectPageCSS(elements, (e) => cls(e))
+            ? MotionPresets.collectPageCSS(elements, /** Complete MotionPresets.collectPageCSS; compute cls. */ (e) => cls(e))
             : '');
         return `/* more CSS Export — ${ids.length} element${ids.length > 1 ? 's' : ''} */\n/* Canvas: ${fw}×${fh}px */\n\n/* Freehand artboard — freehand elements are absolute inside this */\n.frame {\n  position: relative;\n  width: 100%;\n  max-width: ${fw}px;\n  height: ${fh}px;\n  margin: 0 auto;\n}\n\n${motionCSS ? motionCSS + '\n\n' : ''}${blocks.join('\n\n')}${bpCss ? '\n\n' + bpCss.trim() : ''}`;
       }
 
       case 'js': {
-        return ids.map(id => generateJS(elements[id])).join('\n\n');
+        return ids.map(/** Generate js. */ id => generateJS(elements[id])).join('\n\n');
       }
 
       case 'tailwind': {
-        const twEls = ids.map(id => elements[id]);
-        const twCanvasW = Math.max(fw, ...twEls.map(el => (el.x || 0) + (el.width  || 0)));
-        const twCanvasH = Math.max(fh, ...twEls.map(el => (el.y || 0) + (el.height || 0)));
+        const twEls = ids.map(/** Select elements.id. */ id => elements[id]);
+        const twCanvasW = Math.max(fw, ...twEls.map(/** Complete twEls.map. */ el => (el.x || 0) + (el.width  || 0)));
+        const twCanvasH = Math.max(fh, ...twEls.map(/** Complete twEls.map. */ el => (el.y || 0) + (el.height || 0)));
 
-        const _isAL = el => el.autoLayout && el.autoLayout.enabled;
+        const _isAL = /** Check whether al. */ el => el.autoLayout && el.autoLayout.enabled;
 
-        const autoLayoutBlocks = ids.filter(id => _isAL(elements[id])).map(id => {
+        const autoLayoutBlocks = ids.filter(/** Check whether al. */ id => _isAL(elements[id])).map(/** Build the formatted text. */ id => {
           const el    = elements[id];
           const tw    = _tailwindClasses(el);
           const tag   = el.type === 'image' ? 'img' : 'div';
           const inner = el.text ? `\n  ${el.text}\n` : '';
-          const attrs = el.type === 'image' ? ` src="${el.src || ''}" alt="${el.label}"` : '';
+          const attrs = el.type === 'image' ? ` src="${el.src || ''}" alt="${_escHtml(el.alt ?? el.label ?? '')}"` : '';
           return `<${tag} class="${tw}"${attrs}>${inner}</${tag}>`;
         });
 
-        const freehandBlocks = ids.filter(id => !_isAL(elements[id])).map(id => {
+        const freehandBlocks = ids.filter(/** Exclude is al. */ id => !_isAL(elements[id])).map(/** Build the formatted text. */ id => {
           const el    = elements[id];
           const tw    = _tailwindClasses(el);
           const tag   = el.type === 'image' ? 'img' : 'div';
           const inner = el.text ? `\n  ${el.text}\n` : '';
-          const attrs = el.type === 'image' ? ` src="${el.src || ''}" alt="${el.label}"` : '';
+          const attrs = el.type === 'image' ? ` src="${el.src || ''}" alt="${_escHtml(el.alt ?? el.label ?? '')}"` : '';
           return `<${tag} class="${tw}" style="position:absolute;left:${el.x}px;top:${el.y}px;"${attrs}>${inner}</${tag}>`;
         });
 
@@ -2030,6 +2085,7 @@ ${fitBoot}
 
   // ── Interaction / link helpers ─────────────────
   // Returns the first proto-link for this element (if any)
+  /** Read link. Returns the value selected by the condition. */
   function _getLink(el) {
     if (!el || !State.getProtoLinksFrom) return null;
     const links = State.getProtoLinksFrom(el.id);
@@ -2037,10 +2093,11 @@ ${fitBoot}
   }
 
   // Build a human-readable href string from a link
+  /** Compute link href. */
   function _linkHref(link) {
     if (!link) return null;
     switch (link.action) {
-      case 'url':      return link.url || '#';
+      case 'url':      return safeLinkHref(link.url);
       case 'scroll':   return link.anchor ? (link.anchor.startsWith('#') ? link.anchor : '#' + link.anchor) : '#';
       case 'navigate': return '#'; // handled by JS event listener
       case 'back':     return 'javascript:history.back()';
@@ -2049,16 +2106,19 @@ ${fitBoot}
   }
 
   // Wrap HTML string in <a> if element has a link interaction
+  /** Wrap html with link. */
   function _wrapHTMLWithLink(el, inner) {
     const link = _getLink(el);
     if (!link) return inner;
     const href   = _linkHref(link);
+    if(!href)return inner;
     const target = (link.action === 'url' && link.externalTarget === '_blank') ? ' target="_blank" rel="noopener noreferrer"' : '';
     const cursor = ' style="cursor:pointer;text-decoration:none;display:contents;"';
-    return `<a href="${href}"${target}${cursor}>\n  ${inner.split('\n').join('\n  ')}\n</a>`;
+    return `<a href="${_escHtml(href)}"${target}${cursor}>\n  ${inner.split('\n').join('\n  ')}\n</a>`;
   }
 
   // Generate onClick / event handler comment for HTML/CSS output
+  /** Compute link comment html. */
   function _linkCommentHTML(link) {
     if (!link) return '';
     switch (link.action) {
@@ -2067,7 +2127,7 @@ ${fitBoot}
         return `<!-- Navigates to: ${tgt ? tgt.label : link.targetFrameId || 'frame'} on ${link.trigger} -->`;
       }
       case 'url':
-        return `<!-- Opens ${link.url || '#'} in ${link.externalTarget === '_blank' ? 'new tab' : 'same tab'} on ${link.trigger} -->`;
+        return `<!-- Opens ${String(link.url || '#').replace(/--/g,'—').replace(/[<>]/g,'')} in ${link.externalTarget === '_blank' ? 'new tab' : 'same tab'} on ${link.trigger} -->`;
       case 'scroll':
         return `<!-- Scrolls to ${link.anchor || '#section'} (${link.scrollBehavior || 'smooth'}) on ${link.trigger} -->`;
       case 'back':
@@ -2078,6 +2138,7 @@ ${fitBoot}
   }
 
   // Generate clean JS interaction handler for an element
+  /** Generate link js. */
   function _generateLinkJS(el) {
     const link = _getLink(el);
     if (!link) return '';
@@ -2092,12 +2153,12 @@ ${fitBoot}
         const tgt = link.targetFrameId ? State.getElement(link.targetFrameId) : null;
         const tgtLabel = tgt ? cls(tgt) : 'target-screen';
         if (anim === 'fade') {
-          body = `  document.querySelector('.${tgtLabel}').style.opacity = '0';\n  document.querySelector('.${tgtLabel}').style.display = 'block';\n  requestAnimationFrame(() => {\n    document.querySelector('.${tgtLabel}').style.transition = 'opacity 0.25s ease';\n    document.querySelector('.${tgtLabel}').style.opacity = '1';\n  });`;
+          body = `  MoreExportStyles.forElement(document.querySelector('.${tgtLabel}')).opacity = '0';\n  MoreExportStyles.forElement(document.querySelector('.${tgtLabel}')).display = 'block';\n  requestAnimationFrame(() => {\n    MoreExportStyles.forElement(document.querySelector('.${tgtLabel}')).transition = 'opacity 0.25s ease';\n    MoreExportStyles.forElement(document.querySelector('.${tgtLabel}')).opacity = '1';\n  });`;
         } else if (anim && anim.startsWith('slide')) {
           const dir = anim.replace('slide-', '');
           const axisMap = { left: ['100%', '0', 'translateX'], right: ['-100%', '0', 'translateX'], up: ['100%', '0', 'translateY'], down: ['-100%', '0', 'translateY'] };
           const [from, to, fn] = axisMap[dir] || ['100%', '0', 'translateX'];
-          body = `  const target = document.querySelector('.${tgtLabel}');\n  target.style.transform = '${fn}(${from})';\n  target.style.display = 'block';\n  requestAnimationFrame(() => {\n    target.style.transition = 'transform 0.28s cubic-bezier(0.4, 0, 0.2, 1)';\n    target.style.transform = '${fn}(${to})';\n  });`;
+          body = `  const target = document.querySelector('.${tgtLabel}');\n  MoreExportStyles.forElement(target).transform = '${fn}(${from})';\n  MoreExportStyles.forElement(target).display = 'block';\n  requestAnimationFrame(() => {\n    MoreExportStyles.forElement(target).transition = 'transform 0.28s cubic-bezier(0.4, 0, 0.2, 1)';\n    MoreExportStyles.forElement(target).transform = '${fn}(${to})';\n  });`;
         } else {
           // Auto-layout frames are in document flow; freehand frames are inside
           // the .more-freehand artboard. In both cases, scrollIntoView is the
@@ -2107,20 +2168,21 @@ ${fitBoot}
         break;
       }
       case 'url':
-        body = `  window.open('${link.url || '#'}', '${link.externalTarget || '_blank'}');`;
+        body = `  window.open(${JSON.stringify(safeLinkHref(link.url)||'#')}, ${JSON.stringify(link.externalTarget||'_blank')}, 'noopener');`;
         break;
       case 'scroll':
-        body = `  document.querySelector('${link.anchor || '#section'}')?.scrollIntoView({ behavior: '${link.scrollBehavior || 'smooth'}' });`;
+        body = `  document.querySelector(${JSON.stringify(link.anchor || '#section')})?.scrollIntoView({ behavior: ${JSON.stringify(link.scrollBehavior || 'smooth')} });`;
         break;
       case 'back':
         body = `  history.back();`;
         break;
     }
 
-    return `\n// ${el.label} — ${link.action} interaction\nconst ${ref} = document.querySelector('.${cls(el)}');\nif (${ref}) {\n  ${ref}.style.cursor = 'pointer';\n  ${ref}.addEventListener('${evt}', () => {\n${body}\n  });\n}`;
+    return `\n// ${el.label} — ${link.action} interaction\nconst ${ref} = document.querySelector('.${cls(el)}');\nif (${ref}) {\n  MoreExportStyles.forElement(${ref}).cursor = 'pointer';\n  ${ref}.addEventListener('${evt}', () => {\n${body}\n  });\n}`;
   }
 
   // Generate React onClick/handler for an element
+  /** Generate react link props. Returns an object containing handlerCode, props, evtProp, fnName. */
   function _generateReactLinkProps(el) {
     const link = _getLink(el);
     if (!link) return { handlerCode: '', props: '' };
@@ -2131,17 +2193,15 @@ ${fitBoot}
     let body = '';
     switch (link.action) {
       case 'navigate': {
-        const tgt = link.targetFrameId ? State.getElement(link.targetFrameId) : null;
-        body = tgt
-          ? `  // Navigate to "${tgt.label}"\n  window.location.hash = 'screen-${link.targetFrameId}';`
-          : `  // Navigate to target frame\n  console.log('navigate');`;
+        if (link.targetPageId) body = `  window.moreNavigatePage?.(${JSON.stringify(link.targetPageId)});`;
+        else if (link.targetFrameId) body = `  document.querySelector('[data-more-id="' + CSS.escape(${JSON.stringify(link.targetFrameId)}) + '"]')?.scrollIntoView({ behavior: 'smooth' });`;
         break;
       }
       case 'url':
-        body = `  window.open('${link.url || '#'}', '${link.externalTarget || '_blank'}');`;
+        body = `  window.open(${JSON.stringify(safeLinkHref(link.url)||'#')}, ${JSON.stringify(link.externalTarget||'_blank')}, 'noopener');`;
         break;
       case 'scroll':
-        body = `  document.querySelector('${link.anchor || '#section'}')?.scrollIntoView({ behavior: '${link.scrollBehavior || 'smooth'}' });`;
+        body = `  document.querySelector(${JSON.stringify(link.anchor || '#section')})?.scrollIntoView({ behavior: ${JSON.stringify(link.scrollBehavior || 'smooth')} });`;
         break;
       case 'back':
         body = `  window.history.back();`;
@@ -2150,22 +2210,36 @@ ${fitBoot}
 
     return {
       handlerCode: `\n  const ${fnName} = () => {\n${body}\n  };\n`,
-      props: `\n      ${evtProp}={${fnName}}\n      style={{ ...styles.root, cursor: 'pointer' }}`,
+      props: `\n      ${evtProp}={${fnName}}\n`,
       evtProp,
       fnName,
     };
   }
 
   // Tailwind cursor class for linked elements
+  /** Compute tailwind link classes. Returns the value selected by the condition. */
   function _tailwindLinkClasses(el) {
     const link = _getLink(el);
     return link ? ' cursor-pointer' : '';
   }
 
+  /** Read raw. */
+  /** Resolve global export defaults; explicit layer options still take priority. */
+  function _defaultCodeOptions() {
+    if (typeof Settings === 'undefined') return { responsive: true, semantic: true, darkMode: false, cssTokens: true, a11y: true };
+    return {
+      responsive: Settings.get('responsive') !== false,
+      semantic: Settings.get('semanticHTML') !== false,
+      darkMode: Settings.get('darkMode') === true,
+      cssTokens: Settings.get('cssTokens') !== false,
+      a11y: Settings.get('ariaAttrs') !== false,
+    };
+  }
+
   function _getRaw(lang, elementId) {
     const el = State.getElement(elementId) || State.getSelectedElement();
     if (!el) return '';
-    const opts = el.codeOptions || { responsive: true, semantic: true, darkMode: false, cssTokens: true, a11y: true };
+    const opts = { ..._defaultCodeOptions(), ...(el.codeOptions || {}) };
     switch (lang) {
       case 'html':     return generateHTML(el, opts);
       case 'css':      return generateCSS(el, opts);
@@ -2178,8 +2252,9 @@ ${fitBoot}
   }
 
   return {
-    generate(lang, elementId) {
-      const raw = _getRaw(lang, elementId);
+    /** Generate lang and element id. Returns raw. */ generate(lang, elementId) {
+      let raw;
+      try { raw = _getRaw(lang, elementId); } catch (error) { if (!error.userMessage) throw error; raw = '// ' + error.userMessage; }
       if (!raw) return '<span class="tok-cmt">// Select an element to generate code</span>';
       switch (lang) {
         case 'html': case 'tailwind': return Highlight.html(raw);
@@ -2190,8 +2265,9 @@ ${fitBoot}
       }
     },
 
-    generatePageHighlighted(lang) {
-      const raw = generatePage(lang);
+    /** Generate page highlighted. Returns raw. */ generatePageHighlighted(lang) {
+      let raw;
+      try { raw = generatePage(lang); } catch (error) { if (!error.userMessage) throw error; raw = '// ' + error.userMessage; }
       if (!raw) return '<span class="tok-cmt">// No elements on canvas</span>';
       switch (lang) {
         case 'html': case 'tailwind': return Highlight.html(raw);
@@ -2202,12 +2278,21 @@ ${fitBoot}
       }
     },
 
-    getRaw: _getRaw,
-    generatePage,
+    safeLinkHref,
+    getRaw(lang, elementId) {
+      try { return _getRaw(lang, elementId); } catch (error) { if (!error.userMessage) throw error; return '// ' + error.userMessage; }
+    },
+    generatePage(lang, options = {}) {
+      try { return generatePage(lang); } catch (error) {
+        if (options.strict || !error.userMessage) throw error;
+        _reactPageCSS = ''; return '// ' + error.userMessage;
+      }
+    },
+    getReactCSS: () => _reactPageCSS,
     cls,
     elementClass,
 
-    getLineCount(lang, elementId) {
+    /** Read line count. Returns length from _getRaw.split. */ getLineCount(lang, elementId) {
       return _getRaw(lang, elementId).split('\n').length;
     },
   };

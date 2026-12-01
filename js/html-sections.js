@@ -4,8 +4,9 @@
  */
 'use strict';
 
-const HtmlSections = (function () {
+const HtmlSections = (/** Initialize the html sections module in its private scope. */ function () {
 
+  /** Escape text before inserting it into generated markup. Returns the transformed text. */
   function _esc(s) {
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;')
@@ -14,30 +15,32 @@ const HtmlSections = (function () {
       .replace(/"/g, '&quot;');
   }
 
+  /** Compute primary slug. */
   function _primarySlug() {
     const pages = (typeof State !== 'undefined' && State.get) ? (State.get('pages') || []) : [];
     const prefer = ['signup', 'contact', 'pricing', 'home'];
     for (let i = 0; i < prefer.length; i++) {
-      if (pages.some(function (p) { return p && p.slug === prefer[i]; })) return prefer[i];
+      if (pages.some(/** Reuse p and match p.slug to prefer.i. */ function (p) { return p && p.slug === prefer[i]; })) return prefer[i];
     }
     return (pages[0] && pages[0].slug) || 'home';
   }
 
+  /** Compute secondary slug. */
   function _secondarySlug() {
     const pages = (typeof State !== 'undefined' && State.get) ? (State.get('pages') || []) : [];
     const primary = _primarySlug();
     const prefer = ['pricing', 'features', 'product', 'about', 'contact'];
     for (let i = 0; i < prefer.length; i++) {
-      if (prefer[i] !== primary && pages.some(function (p) { return p && p.slug === prefer[i]; })) {
+      if (prefer[i] !== primary && pages.some(/** Reuse p and match p.slug to prefer.i. */ function (p) { return p && p.slug === prefer[i]; })) {
         return prefer[i];
       }
     }
-    const other = pages.find(function (p) { return p && p.slug && p.slug !== primary; });
+    const other = pages.find(/** Reuse p and select p.slug and exclude matching p.slug and primary. */ function (p) { return p && p.slug && p.slug !== primary; });
     return (other && other.slug) || primary;
   }
 
   const SNIPPETS = {
-    hero: function () {
+    hero: /** Compute hero. Returns the result of join. */ function () {
       const cta = _primarySlug();
       const secondary = _secondarySlug();
       return [
@@ -52,7 +55,7 @@ const HtmlSections = (function () {
         '</div></div></section>',
       ].join('');
     },
-    features: function () {
+    features: /** Compute features. Returns the result of join. */ function () {
       return [
         '<section data-more-section="features" class="sv-inserted-section" style="padding:80px 0">',
         '<div class="wrap">',
@@ -68,7 +71,7 @@ const HtmlSections = (function () {
         '</div></div></section>',
       ].join('');
     },
-    pricing: function () {
+    pricing: /** Compute pricing. Returns the result of join. */ function () {
       const cta = _primarySlug();
       return [
         '<section data-more-section="pricing" class="sv-inserted-section" style="padding:64px 0 0">',
@@ -91,7 +94,7 @@ const HtmlSections = (function () {
         '</div></section>',
       ].join('');
     },
-    cta: function () {
+    cta: /** Compute cta. Returns the result of join. */ function () {
       const cta = _primarySlug();
       return [
         '<section data-more-section="cta" class="sv-inserted-section cta-band">',
@@ -105,6 +108,7 @@ const HtmlSections = (function () {
     },
   };
 
+  /** Compute list kinds. Returns an array. */
   function listKinds() {
     return [
       { id: 'hero', label: 'Hero' },
@@ -114,11 +118,13 @@ const HtmlSections = (function () {
     ];
   }
 
+  /** Build snippet. Returns the value selected by the condition. */
   function buildSnippet(kind) {
     const fn = SNIPPETS[kind];
     return fn ? fn() : '';
   }
 
+  /** Parse html. Returns the result of parser.parseFromString. */
   function _parse(html) {
     if (typeof HtmlWebEdit !== 'undefined' && HtmlWebEdit._parseHtml) {
       // private — fall through
@@ -131,6 +137,7 @@ const HtmlSections = (function () {
     );
   }
 
+  /** Serialize doc. Returns the value selected by the condition. */
   function _serialize(doc) {
     if (!doc || !doc.documentElement) return '';
     const html = doc.documentElement.outerHTML;
@@ -179,7 +186,7 @@ const HtmlSections = (function () {
       return false;
     }
     if (typeof UI !== 'undefined' && UI.showToast) {
-      const label = (listKinds().find(function (k) { return k.id === kind; }) || {}).label || kind;
+      const label = (listKinds().find(/** Match k.id to kind. */ function (k) { return k.id === kind; }) || {}).label || kind;
       UI.showToast(label + ' section added');
     }
     return true;

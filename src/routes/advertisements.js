@@ -28,16 +28,19 @@ const VALID_TYPES = ['banner', 'video', 'inline', 'cards'];
 const VALID_SLOTS = ['top-banner', 'hero-media', 'post-hero', 'mid', 'between', 'pre-pricing', 'readly-hero'];
 const VALID_CATEGORIES = ['magazine', 'newspaper', 'article'];
 
+/** Read the current time for advertisements. Returns the transformed text. */
 function now() {
   return new Date().toISOString().replace('T', ' ').replace('Z', '');
 }
 
+/** Parse payload. Returns an object. */
 function parsePayload(raw) {
   if (!raw) return {};
   if (typeof raw === 'object') return raw;
   try { return JSON.parse(raw); } catch { return {}; }
 }
 
+/** Format ad. Returns an object containing id, name, type, slot, active, created_at. */
 function formatAd(row) {
   const payload = parsePayload(row.payload);
   return {
@@ -52,6 +55,7 @@ function formatAd(row) {
   };
 }
 
+/** Build payload. Returns an object. */
 function buildPayload(body) {
   const { type } = body;
   if (type === 'banner') {
@@ -87,6 +91,7 @@ function buildPayload(body) {
   return {};
 }
 
+/** Validate body. Returns errors. */
 function validateBody(body, isCreate = false) {
   const errors = [];
   if (isCreate || body.name !== undefined) {
@@ -116,6 +121,7 @@ const AD_VIDEO_MIME = new Set(['video/mp4', 'video/webm', 'video/quicktime']);
 const AD_UPLOAD_MIME = new Set([...AD_IMAGE_MIME, ...AD_VIDEO_MIME]);
 const AD_IMAGE_MAX  = 50 * 1024 * 1024;
 
+/** Compute ads upload dir. Returns dir. Accesses filesystem data. */
 function adsUploadDir() {
   const dir = path.join(objectStorage.uploadsDir(), 'advertisements');
   const fs = require('fs');
@@ -123,21 +129,22 @@ function adsUploadDir() {
   return dir;
 }
 
+/** Compute ad storage key. */
 function adStorageKey(filename) {
   return `advertisements/${filename}`;
 }
 
 const adImageUpload = multer({
   storage: multer.diskStorage({
-    destination: (_req, _file, cb) => cb(null, adsUploadDir()),
-    filename: (_req, file, cb) => {
+    destination: /** Compute destination. Returns the result of cb. */ (_req, _file, cb) => cb(null, adsUploadDir()),
+    filename: /** Compute filename. */ (_req, file, cb) => {
       const ext  = path.extname(file.originalname).toLowerCase() || '.jpg';
       const hash = crypto.randomBytes(12).toString('hex');
       cb(null, `${hash}${ext}`);
     },
   }),
   limits: { fileSize: AD_IMAGE_MAX },
-  fileFilter: (_req, file, cb) => {
+  fileFilter: /** Compute file filter. Returns the result of cb. */ (_req, file, cb) => {
     if (AD_UPLOAD_MIME.has(file.mimetype)) return cb(null, true);
     cb(new Error('Only image or video files are allowed (PNG, JPEG, GIF, WebP, AVIF, MP4, WebM)'));
   },
@@ -145,7 +152,7 @@ const adImageUpload = multer({
 
 // ── Public ────────────────────────────────────────────────────────────────────
 
-router.get('/', async (req, res) => {
+router.get('/', /** Handle GET / requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const slot = (req.query.slot || '').trim();
     let sql = `SELECT * FROM advertisements WHERE active = 1`;
@@ -165,7 +172,7 @@ router.get('/', async (req, res) => {
 
 // ── Admin ───────────────────────────────────────────────────────────────────
 
-adminRouter.get('/', async (_req, res) => {
+adminRouter.get('/', /** Handle GET / requests. Accesses database state and writes the HTTP response. */ async (_req, res) => {
   try {
     const rows = await db.all(`SELECT * FROM advertisements ORDER BY created_at DESC`);
     res.json({ advertisements: rows.map(formatAd) });
@@ -174,7 +181,7 @@ adminRouter.get('/', async (_req, res) => {
   }
 });
 
-adminRouter.post('/', async (req, res) => {
+adminRouter.post('/', /** Handle POST / requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const body = req.body || {};
   const errors = validateBody(body, true);
   if (errors.length) return res.status(400).json({ error: errors.join('; ') });
@@ -205,7 +212,7 @@ adminRouter.post('/', async (req, res) => {
   }
 });
 
-adminRouter.put('/:id', async (req, res) => {
+adminRouter.put('/:id', /** Handle PUT /:id requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const existing = await db.get(`SELECT * FROM advertisements WHERE id = ?`, [req.params.id]);
   if (!existing) return res.status(404).json({ error: 'Advertisement not found' });
 
@@ -238,7 +245,7 @@ adminRouter.put('/:id', async (req, res) => {
   }
 });
 
-adminRouter.delete('/:id', async (req, res) => {
+adminRouter.delete('/:id', /** Handle DELETE /:id requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const row = await db.get(`SELECT id FROM advertisements WHERE id = ?`, [req.params.id]);
     if (!row) return res.status(404).json({ error: 'Advertisement not found' });
@@ -249,7 +256,7 @@ adminRouter.delete('/:id', async (req, res) => {
   }
 });
 
-adminRouter.post('/upload', adImageUpload.single('file'), async (req, res) => {
+adminRouter.post('/upload', adImageUpload.single('file'), /** Handle POST /upload requests. Writes the HTTP response. */ async (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'No file uploaded' });
   const key = adStorageKey(req.file.filename);
   try {
@@ -260,7 +267,7 @@ adminRouter.post('/upload', adImageUpload.single('file'), async (req, res) => {
   res.status(201).json({ url: objectStorage.publicUrl(key) });
 });
 
-adminRouter.post('/:id/toggle', async (req, res) => {
+adminRouter.post('/:id/toggle', /** Handle POST /:id/toggle requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   try {
     const row = await db.get(`SELECT * FROM advertisements WHERE id = ?`, [req.params.id]);
     if (!row) return res.status(404).json({ error: 'Advertisement not found' });
@@ -275,7 +282,7 @@ adminRouter.post('/:id/toggle', async (req, res) => {
   }
 });
 
-adminRouter.use((err, _req, res, next) => {
+adminRouter.use(/** Complete adminRouter.use; decode the response JSON. Writes the HTTP response. */ (err, _req, res, next) => {
   if (err.code === 'LIMIT_FILE_SIZE') {
     return res.status(413).json({ error: 'File too large (max 50 MB)' });
   }

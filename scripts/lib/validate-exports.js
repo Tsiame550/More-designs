@@ -5,43 +5,43 @@
  * Run this to verify exported code works in your project.
  */
 
-const ExportValidator = (() => {
+const ExportValidator = (/** Initialize the validate exports module in its private scope. */ () => {
   // ── Step 1: Validate HTML/CSS Export ──────────
 
-  const validateHTMLExport = (htmlFile, cssFile) => {
+  const validateHTMLExport = /** Validate html export. Returns the result of _runChecks. */ (htmlFile, cssFile) => {
     console.log('📝 Validating HTML + CSS export...\n');
     
     const checks = [
       {
         name: 'HTML file exists and is readable',
-        test: () => typeof htmlFile === 'string' && htmlFile.length > 0,
+        test: /** Test the supplied value. */ () => typeof htmlFile === 'string' && htmlFile.length > 0,
       },
       {
         name: 'CSS file exists and is readable',
-        test: () => typeof cssFile === 'string' && cssFile.length > 0,
+        test: /** Test the supplied value. */ () => typeof cssFile === 'string' && cssFile.length > 0,
       },
       {
         name: 'HTML has valid structure (opening and closing tags)',
-        test: () => {
+        test: /** Test the supplied value. */ () => {
           const htmlLower = htmlFile.toLowerCase();
           return htmlLower.includes('<!doctype') && htmlLower.includes('</html>');
         },
       },
       {
         name: 'CSS has valid selectors and rules',
-        test: () => cssFile.includes('{') && cssFile.includes('}'),
+        test: /** Test the supplied value. */ () => cssFile.includes('{') && cssFile.includes('}'),
       },
       {
         name: 'HTML references CSS file correctly',
-        test: () => htmlFile.includes('style.css') || htmlFile.includes('<style'),
+        test: /** Test the supplied value. */ () => htmlFile.includes('style.css') || htmlFile.includes('<style'),
       },
       {
         name: 'No syntax errors in HTML',
-        test: () => !htmlFile.includes('<<') && !htmlFile.includes('>>'),
+        test: /** Test the supplied value. */ () => !htmlFile.includes('<<') && !htmlFile.includes('>>'),
       },
       {
         name: 'CSS uses valid color values',
-        test: () => {
+        test: /** Test the supplied value. Returns whether the condition matches. */ () => {
           const colorPattern = /#[0-9a-fA-F]{6}|rgba?\(\d+,\s*\d+,\s*\d+/g;
           return colorPattern.test(cssFile);
         },
@@ -53,33 +53,33 @@ const ExportValidator = (() => {
 
   // ── Step 2: Validate React Export ────────────
 
-  const validateReactExport = (jsx) => {
+  const validateReactExport = /** Validate react export. Returns the result of _runChecks. */ (jsx) => {
     console.log('⚛️  Validating React component export...\n');
 
     const checks = [
       {
         name: 'Has React import',
-        test: () => jsx.includes('import') && jsx.includes('react'),
+        test: /** Test the supplied value. */ () => jsx.includes('import') && jsx.includes('react'),
       },
       {
         name: 'Has export statement',
-        test: () => jsx.includes('export'),
+        test: /** Test the supplied value. Returns whether the condition matches. */ () => jsx.includes('export'),
       },
       {
         name: 'Component name is PascalCase',
-        test: () => /export\s+(default\s+)?function\s+[A-Z]/.test(jsx),
+        test: /** Test the supplied value. Returns the result of test. */ () => /export\s+(default\s+)?function\s+[A-Z]/.test(jsx),
       },
       {
         name: 'Component returns JSX',
-        test: () => jsx.includes('return') && (jsx.includes('<') && jsx.includes('>')),
+        test: /** Test the supplied value. */ () => jsx.includes('return') && (jsx.includes('<') && jsx.includes('>')),
       },
       {
         name: 'Props are documented',
-        test: () => jsx.includes('Props') || jsx.includes('props'),
+        test: /** Test the supplied value. */ () => jsx.includes('Props') || jsx.includes('props'),
       },
       {
         name: 'No TypeScript syntax errors (if using TS)',
-        test: () => {
+        test: /** Test the supplied value. */ () => {
           const tsPattern = /interface\s+\w+Props|type\s+\w+Props/;
           if (tsPattern.test(jsx)) {
             // Has types, check for syntax
@@ -90,7 +90,7 @@ const ExportValidator = (() => {
       },
       {
         name: 'Component is reusable (accepts props)',
-        test: () => jsx.includes('function') && jsx.includes('('),
+        test: /** Test the supplied value. */ () => jsx.includes('function') && jsx.includes('('),
       },
     ];
 
@@ -99,35 +99,35 @@ const ExportValidator = (() => {
 
   // ── Step 3: Validate Tailwind Export ────────
 
-  const validateTailwindExport = (html) => {
+  const validateTailwindExport = /** Validate tailwind export. Returns the result of _runChecks. */ (html) => {
     console.log('🎨 Validating Tailwind CSS export...\n');
 
     const checks = [
       {
         name: 'Uses Tailwind utility classes',
-        test: () => {
+        test: /** Test the supplied value. Returns whether the condition matches. */ () => {
           const utilities = /class="([^"]*(?:w-|h-|m-|p-|bg-|text-|rounded-|shadow-|border)[^"]*)"/g;
           return utilities.test(html);
         },
       },
       {
         name: 'No inline styles (uses Tailwind classes instead)',
-        test: () => {
+        test: /** Test the supplied value. */ () => {
           const inlineStyles = html.match(/style="[^"]*(?:color|background|width|height):[^"]*"/g);
           return !inlineStyles || inlineStyles.length === 0;
         },
       },
       {
         name: 'Responsive breakpoints included',
-        test: () => html.includes('md:') || html.includes('sm:') || html.includes('lg:'),
+        test: /** Test the supplied value. */ () => html.includes('md:') || html.includes('sm:') || html.includes('lg:'),
       },
       {
         name: 'Valid Tailwind color names',
-        test: () => /bg-blue-\d{3}|text-gray-\d{3}|border-\w+-\d{3}/.test(html),
+        test: /** Test the supplied value. Returns the result of test. */ () => /bg-blue-\d{3}|text-gray-\d{3}|border-\w+-\d{3}/.test(html),
       },
       {
         name: 'Hover/focus states defined where applicable',
-        test: () => html.includes('hover:') || html.includes('focus:'),
+        test: /** Test the supplied value. */ () => html.includes('hover:') || html.includes('focus:'),
       },
     ];
 
@@ -136,13 +136,13 @@ const ExportValidator = (() => {
 
   // ── Step 4: Validate JavaScript Export ─────
 
-  const validateJSExport = (js) => {
+  const validateJSExport = /** Validate js export. Returns the result of _runChecks. */ (js) => {
     console.log('⚡ Validating JavaScript export...\n');
 
     const checks = [
       {
         name: 'No syntax errors',
-        test: () => {
+        test: /** Test the supplied value. */ () => {
           try {
             new Function(js);
             return true;
@@ -154,27 +154,27 @@ const ExportValidator = (() => {
       },
       {
         name: 'Uses valid DOM APIs',
-        test: () => {
+        test: /** Test the supplied value. Returns whether the condition matches. */ () => {
           const apis = [
             'document.querySelector',
             'document.getElementById',
             'addEventListener',
             'addEventListener',
           ];
-          return apis.some(api => js.includes(api));
+          return apis.some(/** Check membership in js. */ api => js.includes(api));
         },
       },
       {
         name: 'Event handlers are properly structured',
-        test: () => js.includes('addEventListener') && js.includes('=>' || 'function'),
+        test: /** Test the supplied value. */ () => js.includes('addEventListener') && js.includes('=>' || 'function'),
       },
       {
         name: 'No console.log in production code',
-        test: () => !js.includes('console.log') || js.includes('// debug') || js.includes('DEBUG'),
+        test: /** Test the supplied value. */ () => !js.includes('console.log') || js.includes('// debug') || js.includes('DEBUG'),
       },
       {
         name: 'Uses optional chaining for safe DOM access',
-        test: () => js.includes('?.') || js.includes('if (element)'),
+        test: /** Test the supplied value. */ () => js.includes('?.') || js.includes('if (element)'),
       },
     ];
 
@@ -183,26 +183,26 @@ const ExportValidator = (() => {
 
   // ── Step 5: Integration Test ────────────────
 
-  const validateIntegration = (elements) => {
+  const validateIntegration = /** Validate integration. Returns the result of _runChecks. */ (elements) => {
     console.log('🔗 Validating export integration...\n');
 
     const checks = [
       {
         name: 'All elements have unique IDs/classes',
-        test: () => {
-          const ids = elements.map((el, i) => el.id || `el-${i}`);
+        test: /** Test the supplied value. */ () => {
+          const ids = elements.map(/** Select el.id or build the formatted text. */ (el, i) => el.id || `el-${i}`);
           const uniqueIds = new Set(ids);
           return uniqueIds.size === ids.length;
         },
       },
       {
         name: 'Element hierarchy is preserved',
-        test: () => elements.every(el => el.parent !== undefined || !el.parent),
+        test: /** Test the supplied value. Returns whether the condition matches. */ () => elements.every(/** Exclude matching el.parent and undefined or exclude el.parent. */ el => el.parent !== undefined || !el.parent),
       },
       {
         name: 'Style properties are consistent',
-        test: () => {
-          return elements.every(el => {
+        test: /** Test the supplied value. Returns whether the condition matches. */ () => {
+          return elements.every(/** Complete elements.every. */ el => {
             if (!el.style) return true;
             return typeof el.style === 'object';
           });
@@ -210,8 +210,8 @@ const ExportValidator = (() => {
       },
       {
         name: 'Layout system is intact',
-        test: () => {
-          return elements.every(el => {
+        test: /** Test the supplied value. Returns whether the condition matches. */ () => {
+          return elements.every(/** Complete elements.every. */ el => {
             if (!el.x || !el.y) return true;
             return typeof el.x === 'number' && typeof el.y === 'number';
           });
@@ -224,11 +224,11 @@ const ExportValidator = (() => {
 
   // ── Helper: Run checks and report ──────────
 
-  const _runChecks = (checks) => {
+  const _runChecks = /** Compute run checks. Returns an object containing passed, failed, total, percentage, isValid. */ (checks) => {
     let passed = 0;
     let failed = 0;
 
-    checks.forEach(check => {
+    checks.forEach(/** Update passed, failed from checks. */ check => {
       try {
         if (check.test()) {
           console.log(`  ✓ ${check.name}`);
@@ -262,19 +262,19 @@ const ExportValidator = (() => {
   // ── Quick validation for common issues ──────
 
   const commonIssues = {
-    checkForBrokenLinks(html) {
+    /** Check for broken links. Returns a derived array. */ checkForBrokenLinks(html) {
       const linkPattern = /href=["']([^"']+)["']/g;
-      const links = [...html.matchAll(linkPattern)].map(m => m[1]);
-      return links.filter(link => link.includes('undefined') || link === '');
+      const links = [...html.matchAll(linkPattern)].map(/** Select m. */ m => m[1]);
+      return links.filter(/** Check membership in link or check link against. */ link => link.includes('undefined') || link === '');
     },
 
-    checkForMissingAlt(html) {
+    /** Check for missing alt. Returns a derived array. */ checkForMissingAlt(html) {
       const imgPattern = /<img[^>]*>/g;
       const imgs = [...html.matchAll(imgPattern)];
-      return imgs.filter(img => !img[0].includes('alt='));
+      return imgs.filter(/** Exclude img.includes. */ img => !img[0].includes('alt='));
     },
 
-    checkForAccessibility(html) {
+    /** Check for accessibility. Returns issues. */ checkForAccessibility(html) {
       const issues = [];
       if (! html.includes('role=')) issues.push('Missing ARIA roles');
       if (!html.includes('aria-')) issues.push('Missing ARIA attributes');
@@ -282,7 +282,7 @@ const ExportValidator = (() => {
       return issues;
     },
 
-    checkForPerformance(code) {
+    /** Check for performance. Returns issues. */ checkForPerformance(code) {
       const issues = [];
       if (code.match(/\binline\s+style/gi)) issues.push('Inline styles present (use CSS classes)');
       if (code.match(/\bwidth:\s*100%.*height:\s*100%/i)) issues.push('Large fixed dimensions detected');
@@ -301,7 +301,7 @@ const ExportValidator = (() => {
     commonIssues,
     
     // Quick validation all-in-one
-    validateAll(exports) {
+    /** Validate all. Returns results. */ validateAll(exports) {
       console.log('🚀 Running full export validation...\n');
       
       const results = {};
@@ -331,12 +331,12 @@ const ExportValidator = (() => {
       console.log('📋 VALIDATION SUMMARY');
       console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
 
-      Object.entries(results).forEach(([type, result]) => {
+      Object.entries(results).forEach(/** Apply type.toUpperCase to this entry. */ ([type, result]) => {
         console.log(`${type.toUpperCase()}: ${result.passed}/${result.total} (${result.percentage}%)`);
       });
 
-      const totalPassed = Object.values(results).reduce((sum, r) => sum + r.passed, 0);
-      const totalTests = Object.values(results).reduce((sum, r) => sum + r.total, 0);
+      const totalPassed = Object.values(results).reduce(/** Combine sum and r.passed. */ (sum, r) => sum + r.passed, 0);
+      const totalTests = Object.values(results).reduce(/** Combine sum and r.total. */ (sum, r) => sum + r.total, 0);
 
       console.log(
         `\n✨ Overall: ${totalPassed}/${totalTests} checks passed\n`

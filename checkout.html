@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Checkout — More</title>
+  <title>More Checkout</title>
+<link rel="icon" type="image/svg+xml" href="/img/more-favicon.svg?v=cube-2">
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Fraunces:opsz,wght@9..144,300&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/account-pages.css" />
@@ -49,14 +50,16 @@ const PRICES = {
   team: { monthly: 35, annual: 348, label: 'Team' },
 };
 
+/** Set billing. */
 function setBilling(b) {
   billing = b;
-  document.querySelectorAll('#billing-toggle .docs-pill').forEach(p => {
+  document.querySelectorAll('#billing-toggle .docs-pill').forEach(/** Apply p.classList.toggle to this entry. */ p => {
     p.classList.toggle('active', p.dataset.b === b);
   });
   renderLines();
 }
 
+/** Render lines. */
 function renderLines() {
   const meta = PRICES[plan] || PRICES.pro;
   document.getElementById('line-plan').textContent = meta.label;
@@ -66,6 +69,7 @@ function renderLines() {
 renderLines();
 document.getElementById('line-total').textContent = '$0.00';
 
+/** Confirm checkout. May navigate the current page. */
 async function confirmCheckout() {
   const btn = document.getElementById('btn-pay');
   btn.disabled = true;

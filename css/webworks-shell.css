@@ -1,0 +1,202 @@
+/* Webworks canvas-first application chrome. Never included in site exports. */
+body.webworks-shell {
+  --accent: #7253c9; --accent-hover: #6143b2; --accent-dim: #f0ebfa;
+  --surface: #fff; --surface-2: #f7f7fa; --surface-3: #eeeef4;
+  --border: #eaeaf0; --border-md: #dedee7; --border-strong: #c9c6d5;
+  --text-primary: #292936; --text-secondary: #777482; --text-tertiary: #96929f;
+  --topbar-height: 58px; --statusbar-height: 30px; --page-strip-h: 0px;
+  --sidebar-width: 224px; --panel-width: 264px;
+  display: flex; flex-direction: column; min-width: 360px; height: 100dvh; overflow: hidden;
+  font-size: 11px;
+}
+html:has(body.webworks-shell) { min-width: 360px; overflow: hidden; }
+body.webworks-shell #topbar { display: flex; padding: 0 18px; height: 58px; min-height: 58px; gap: 20px; border-bottom: 1px solid var(--border); background: #fff; }
+body.webworks-shell #topbar > .tb-right-zone { display: none; }
+.ww-identity { display: flex; align-items: center; gap: 16px; flex: 1; min-width: 0; }
+.ww-brand { display: flex; align-items: center; gap: 12px; color: #5e596b; text-decoration: none; flex-shrink: 0; font-size: 11px; }
+.ww-brand img { width: 77px; height: 25px; object-fit: contain; }
+.ww-brand > span { border-left: 1px solid #e7e4ed; padding-left: 12px; }
+body.webworks-shell #tb-center { padding: 0; flex: 0 1 190px; }
+body.webworks-shell .ww-identity #tb-center > :not(.tb-doc-title) { display: none !important; }
+body.webworks-shell .tb-doc-title { padding: 0 4px; gap: 5px; height: 30px; }
+body.webworks-shell #file-name { font-size: 11px; font-weight: 600; max-width: 180px; min-width: 40px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.webworks-shell #file-dot, body.webworks-shell #file-saved-label { display: none; }
+.ww-identity .status-sync { font-size: 9px; color: #64796b; padding: 4px 7px; border-radius: 5px; background: #edf6f0; white-space: nowrap; }
+.ww-header-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+body.webworks-shell .ww-header-actions .btn-export, body.webworks-shell .ww-header-actions .btn-export-chevron { background: var(--accent); border-color: var(--accent); color: white; height: 32px; font-size: 11px; }
+body.webworks-shell .ww-header-actions .btn-export { padding-inline: 16px; border-radius: 6px 0 0 6px; }
+body.webworks-shell .ww-header-actions .btn-export-chevron { border-radius: 0 6px 6px 0; border-left-color: #ffffff30; }
+body.webworks-shell .ww-header-actions #btn-preview { width: auto; padding: 0 10px; height: 32px; border: 1px solid var(--border-md); border-radius: 6px 0 0 6px; gap: 6px; font-size: 10px; }
+body.webworks-shell .ww-header-actions #btn-preview::after { content: 'Preview'; }
+body.webworks-shell .ww-header-actions #btn-preview-chevron { height: 32px; border: 1px solid var(--border-md); }
+body.webworks-shell #rail-avatar-btn { width: 28px; height: 28px; margin: 0; border: 1px solid #e6dfef; background: #f0ebf8; font-size: 10px; }
+body.webworks-shell #profile-dropdown { top: 53px !important; right: 16px !important; bottom: auto !important; left: auto !important; }
+body.webworks-shell #breakpoint-bar { display: flex; border: 1px solid #e9e6f0; border-radius: 7px; padding: 3px; height: 33px; min-height: 0; background: #f8f7fb; gap: 3px; margin: 0; }
+body.webworks-shell #breakpoint-bar .bp-label, body.webworks-shell #breakpoint-bar .bp-size { display: none; }
+body.webworks-shell #breakpoint-bar .bp-chip { border: 0; border-radius: 4px; font-size: 10px; font-weight: 400; color: #837b90; padding: 4px 10px; background: transparent; }
+body.webworks-shell #breakpoint-bar .bp-chip.active { color: #6949bd; background: #ece5fc; box-shadow: 0 0 0 1px #dacbf8; }
+body.webworks-shell #secondary-toolbar, body.webworks-shell #canvas-toolbar, body.webworks-shell #page-strip { display: none !important; }
+body.webworks-shell #app-body { flex: 1; height: auto !important; min-height: 0; overflow: hidden; }
+body.webworks-shell #sidebar-left { flex: 0 0 auto; width: auto !important; min-width: 64px !important; background: #fff; }
+body.webworks-shell #sidebar-rail { width: 64px; padding: 10px 5px; border-right: 1px solid var(--border); flex-shrink: 0; }
+body.webworks-shell .rail-top, body.webworks-shell .rail-bottom { gap: 5px; width: 100%; }
+body.webworks-shell .rail-btn { width: 52px; min-height: 53px; padding: 7px 2px; gap: 5px; border-radius: 8px; font-size: 9px; }
+body.webworks-shell .rail-btn span { display: block; font-size: 9px; line-height: 1.3; }
+body.webworks-shell .rail-btn svg { width: 18px; height: 18px; }
+body.webworks-shell .rail-btn.active { color: #6b49ba; background: #f1ebfc; }
+body.webworks-shell #sidebar-panels { width: var(--sidebar-width); min-width: 0; background: #fff; }
+body.webworks-shell #sidebar-panels.is-hidden { display: none !important; }
+body.webworks-shell .sidebar-panel-header { height: 49px; padding-inline: 16px; border-bottom: 1px solid var(--border); }
+body.webworks-shell .sidebar-panel-title { font-size: 11px; letter-spacing: 0; text-transform: none; font-weight: 600; }
+.ww-panel-close { margin-left: auto; color: #9991a5; font-size: 18px; padding: 4px; }
+body.webworks-shell .panel-toggle { display: none !important; }
+body.webworks-shell #canvas-wrapper { min-width: 0; --canvas-workspace-bg: #f3f4f7; }
+body.webworks-shell #canvas-workspace { background: #f3f4f7; }
+body.webworks-shell #canvas-frame { box-shadow: 0 6px 32px #28203512; }
+body.webworks-shell .canvas-ruler-h, body.webworks-shell .canvas-ruler-v, body.webworks-shell .canvas-ruler-corner { opacity: .65; }
+.ww-canvas-bar { min-height: 45px; flex-shrink: 0; display: flex; align-items: center; flex-wrap: wrap; padding: 6px 12px; gap: 7px; border-bottom: 1px solid var(--border); background: #fff; z-index: 100; position: relative; }
+body.webworks-shell .ww-canvas-bar .tb-left { min-width: 0; flex-shrink: 1; gap: 4px; }
+body.webworks-shell .ww-canvas-bar .tb-left > .tb-sep { display: none; }
+body.webworks-shell .ww-canvas-bar [data-menu]:not([data-menu=file]):not([data-menu=edit]):not([data-menu=view]) { display: none; }
+body.webworks-shell .ww-canvas-bar .tb-btn, body.webworks-shell .ww-canvas-bar .canvas-tool-btn { height: 28px; font-size: 10px; border-radius: 5px; }
+.ww-history { display: flex; align-items: center; gap: 2px; border-left: 1px solid var(--border); padding-left: 6px; }
+.ww-icon { width: 28px; height: 28px; padding: 5px; color: #8a8298; border-radius: 5px; flex-shrink: 0; }
+.ww-icon:hover, .ww-icon[aria-pressed=true] { background: #f0ebfa; color: #7253c9; }
+.ww-disclosure { position: relative; font-size: 10px; }
+.ww-disclosure > summary { cursor: pointer; list-style: none; white-space: nowrap; padding: 7px 9px; color: #777080; border: 1px solid transparent; border-radius: 5px; }
+.ww-disclosure > summary::-webkit-details-marker { display: none; }
+.ww-disclosure > summary:focus-visible { outline: 2px solid #7253c9; outline-offset: 2px; }
+.ww-disclosure[open] > summary { background: #f0ebfa; color: #6c49b7; }
+.ww-popover { position: absolute; top: calc(100% + 7px); left: 0; min-width: 230px; padding: 9px; border: 1px solid var(--border); border-radius: 9px; background: #fff; box-shadow: 0 10px 35px #28203220; z-index: 10060; max-height: 70dvh; overflow-y: auto; }
+#ww-project-options > .ww-popover, #ww-responsive-options > .ww-popover { left: auto; right: 0; }
+body.webworks-shell .ww-popover > button, body.webworks-shell .ww-popover > a, body.webworks-shell .ww-popover > select { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; border: 0; border-radius: 5px; padding: 9px; margin: 0; font-size: 10px; color: #62596f; }
+body.webworks-shell .ww-popover > button:hover, body.webworks-shell .ww-popover > a:hover { background: #f6f3fa; }
+body.webworks-shell .ww-popover .bp-tools { display: grid; gap: 5px; margin: 0; padding: 0; }
+body.webworks-shell .ww-popover .bp-tools button { width: 100%; text-align: left; font-size: 10px; padding: 9px; border: 0; }
+body.webworks-shell #ww-insert .ww-popover .tb-group { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+body.webworks-shell #ww-insert .ww-popover .tb-btn { width: 100%; height: 55px; display: flex !important; flex-direction: column; justify-content: center; gap: 5px; border: 1px solid var(--border); }
+body.webworks-shell #ww-insert .ww-popover .tb-btn .ww-tool-label { display: block; font-size: 9px; }
+body.webworks-shell #ww-insert .tb-pen-group { display: flex; position: relative; }
+body.webworks-shell #ww-insert #tb-pen-chevron { display: none !important; }
+body.webworks-shell #panel-right { width: var(--panel-width); min-width: 0; background: #fff; border-left: 1px solid var(--border); }
+body.webworks-shell #panel-right .panel-tabs { height: 45px; min-height: 45px; padding-inline: 8px; }
+body.webworks-shell #panel-right .panel-tab { font-size: 10px; height: 45px; }
+body.webworks-shell .prop-element-header { padding: 14px 16px; min-height: 49px; font-size: 11px; border-bottom: 1px solid var(--border); }
+.ww-inspector-tabs { display: flex; padding: 5px 9px; gap: 4px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+.ww-inspector-tabs button { flex: 1; padding: 7px 3px; border-radius: 5px; font-size: 10px; color: #8b8397; }
+.ww-inspector-tabs button[aria-pressed=true] { background: #f1ebfa; color: #7253c9; }
+body.webworks-shell .prop-section { padding: 16px; border-bottom: 1px solid var(--border); }
+body.webworks-shell .prop-section-label { font-size: 10px; text-transform: none; letter-spacing: 0; color: #686070; font-weight: 600; }
+body.webworks-shell .prop-input, body.webworks-shell .prop-select { height: 29px; border-color: #e7e3ed; border-radius: 5px; background: #faf9fc; font-size: 10px; }
+body.webworks-shell[data-inspector-group=layout] [data-ww-group]:not([data-ww-group=layout]),
+body.webworks-shell[data-inspector-group=style] [data-ww-group]:not([data-ww-group=style]),
+body.webworks-shell[data-inspector-group=interact] [data-ww-group]:not([data-ww-group=interact]),
+body.webworks-shell[data-inspector-group=advanced] [data-ww-group]:not([data-ww-group=advanced]) { display: none !important; }
+body.webworks-shell.ww-live-html .ww-inspector-tabs { display: none; }
+body.webworks-shell.ww-live-html #prop-section-web { display: block !important; }
+body.webworks-shell.ww-no-selection:not(.ww-code-view):not(.ww-manual-inspector) #panel-right,
+body.webworks-shell.ww-inspector-hidden #panel-right,
+body.webworks-shell.ww-focus #panel-right { display: none !important; }
+body.webworks-shell.ww-focus #sidebar-panels { display: none !important; }
+body.webworks-shell #statusbar { min-height: 30px; height: 30px; gap: 10px; padding-inline: 16px; font-size: 9px; border-top: 1px solid var(--border); }
+body.webworks-shell #statusbar .status-right { display: none; }
+body.webworks-shell .ww-zoom { display: flex; align-items: center; gap: 4px; margin-left: auto; flex-shrink: 0; }
+body.webworks-shell .ww-zoom button { font-size: 10px; padding: 4px 6px; height: 25px; }
+body.webworks-shell .ww-zoom svg { width: 13px; height: 13px; }
+@media(max-width:1200px) {
+  body.webworks-shell { --sidebar-width: 200px; --panel-width: 240px; }
+  body.webworks-shell #topbar { gap: 10px; padding-inline: 12px; }
+  .ww-identity { gap: 8px; }
+  body.webworks-shell #file-name { max-width: 120px; }
+  body.webworks-shell .ww-canvas-bar { gap: 3px; padding-inline: 8px; }
+}
+@media(max-width:1000px) {
+  body.webworks-shell #panel-right { position: absolute; top: 104px; bottom: 40px; right: 10px; z-index: 150; border: 1px solid var(--border); border-radius: 9px; box-shadow: 0 6px 24px #28203218; }
+  body.webworks-shell:not(.ww-manual-inspector):not(.ww-code-view) #panel-right { display: none !important; }
+}
+@media(max-width:760px) {
+  .ww-brand > span { display: none; }
+  body.webworks-shell #file-name { max-width: 90px; }
+  body.webworks-shell .ww-header-actions #btn-preview::after { display: none; }
+  body.webworks-shell #sidebar-panels { position: absolute; top: 58px; left: 64px; bottom: 30px; z-index: 160; width: 224px; box-shadow: 4px 0 24px #28203214; }
+  body.webworks-shell #topbar { flex-wrap: wrap; height: auto; min-height: 58px; padding-block: 8px; row-gap: 8px; }
+  .ww-device-slot { order: 3; width: 100%; display: flex; justify-content: center; }
+  .ww-header-actions { gap: 4px; }
+  body.webworks-shell .ww-header-actions .btn-export { padding-inline: 8px; }
+  body.webworks-shell #statusbar .status-center, body.webworks-shell #room-pill { display: none !important; }
+}
+@media(prefers-reduced-motion:reduce) { body.webworks-shell #sidebar-left, body.webworks-shell #panel-right { transition: none; } }
+body.webworks-shell .ww-canvas-bar .tb-group { height: auto; }
+body.webworks-shell .ww-canvas-bar .tb-left { flex: 0 1 auto; }
+body.webworks-shell .ww-popover #view-proto, body.webworks-shell .ww-popover #view-split { display: flex; }
+body.webworks-shell #ww-project-options .stb-btn { display: flex !important; }
+/* The view switch remains available when Code replaces the canvas. */
+body.webworks-shell .ww-header-actions .view-mode-group { display: flex; height: 31px; border: 1px solid var(--border); border-radius: 6px; padding: 2px; gap: 2px; }
+body.webworks-shell .ww-header-actions .view-mode-group .tb-btn { width: auto; min-width: 26px; height: 25px; padding: 3px 7px; border-radius: 4px; font-size: 9px; }
+body.webworks-shell .ww-header-actions .view-mode-group .tb-btn span { display: inline; font-size: 9px; }
+body.webworks-shell .ww-header-actions .view-mode-group .tb-btn.active { background: #efe9fa; color: #7150bc; }
+#ww-responsive-options { margin-left: auto; }
+.ww-device-slot { position: absolute; left: 50%; transform: translateX(-50%); }
+@media(max-width:1100px) {
+  body.webworks-shell .ww-header-actions .view-mode-group .tb-btn span { display: none; }
+  body.webworks-shell .ww-header-actions .view-mode-group .tb-btn { padding-inline: 4px; }
+}
+@media(max-width:760px) {
+  .ww-device-slot { position: static; transform: none; }
+  .ww-identity { flex-basis: 100%; }
+  .ww-brand img { width: 62px; height: 23px; }
+  body.webworks-shell #file-name { max-width: 50px; }
+  body.webworks-shell .ww-header-actions #btn-preview-chevron { display: none; }
+  body.webworks-shell .ww-header-actions #btn-preview { border-radius: 5px; padding-inline: 6px; }
+}
+
+/* Responsive context is a quiet disclosure of plain text actions. */
+#prop-bp-edit-banner{margin:0 0 8px;padding:12px 16px;border:0;background:transparent;font-size:11px;line-height:1.5;color:var(--color-text-secondary)}
+#prop-bp-edit-banner strong{font-size:12px;color:var(--color-text-primary)}
+#prop-bp-edit-banner p{margin:6px 0 10px}
+#prop-bp-edit-banner summary{cursor:pointer;padding:4px 0}
+.ww-responsive-change{display:flex;align-items:baseline;gap:12px;padding:5px 0}
+.ww-responsive-change span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#prop-bp-edit-banner button{padding:5px 0;border:0;border-radius:0;box-shadow:none;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+#prop-bp-edit-banner button:hover,#prop-bp-edit-banner button:focus-visible,#prop-bp-edit-banner summary:focus-visible{outline:0;text-decoration:underline;text-underline-offset:4px}
+#prop-bp-edit-banner button:disabled{opacity:.4;cursor:default}
+
+#ww-copy-device-changes,#ww-reset-device-changes{display:block}
+#prop-bp-edit-banner .ww-responsive-copy-hint{font-size:10px;opacity:.8;margin:3px 0 0}
+
+/* Responsive review remains a column of text inside the settings dropdown. */
+#ww-responsive-options>.ww-popover{border:0;border-radius:0;box-shadow:none;max-width:min(360px,calc(100vw - 24px))}
+#ww-responsive-options .ww-text-action{display:block;width:100%;padding:8px 9px;margin:0;border:0;border-radius:0;box-shadow:none;background:transparent;text-align:left;font:inherit;font-size:11px;color:inherit;white-space:normal;overflow-wrap:anywhere;cursor:pointer}
+#ww-responsive-options .ww-text-action:hover,#ww-responsive-options .ww-text-action:focus-visible{background:transparent;outline:0;text-decoration:underline;text-underline-offset:4px}
+.ww-overflow-status{margin:8px 9px;font-size:11px;line-height:1.5;color:var(--color-text-secondary)}
+
+/* New device layout context and controls stay flat and text based. */
+.al-device-scope{font-size:11px;line-height:1.5;color:var(--color-text-secondary);margin:4px 0 12px}
+body.webworks-shell #prop-section-autolayout button,body.webworks-shell #prop-section-autolayout input,body.webworks-shell #prop-section-autolayout select{border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important}
+body.webworks-shell #prop-section-autolayout button:focus-visible,body.webworks-shell #prop-section-autolayout input:focus-visible,body.webworks-shell #prop-section-autolayout select:focus-visible{outline:0;text-decoration:underline;text-underline-offset:4px}
+
+#ww-responsive-options .ww-overflow-fit{padding-top:0;padding-left:18px;color:var(--color-text-secondary)}
+
+body.webworks-shell .ww-text-fit{display:block;margin:8px 0 0;padding:6px 0;border:0;border-radius:0;box-shadow:none;background:transparent;color:var(--color-text-primary);font:inherit;font-size:11px;text-align:left;cursor:pointer}
+body.webworks-shell .ww-text-fit:hover,body.webworks-shell .ww-text-fit:focus-visible{outline:0;text-decoration:underline;text-underline-offset:4px}
+body.webworks-shell .ww-text-fit:disabled{opacity:.4;cursor:default}
+
+#ww-project-options>.ww-popover{border:0;border-radius:0;box-shadow:none}
+.ww-align-menu{padding:8px 9px;font-size:11px}
+.ww-align-menu summary{cursor:pointer;padding:5px 0}
+.ww-align-actions{display:flex;flex-direction:column;align-items:stretch;gap:2px;padding:8px 0}
+.ww-align-actions label{font-size:10px;color:var(--color-text-secondary)}
+.ww-align-actions button,.ww-align-actions select{display:block;padding:7px 0;border:0;border-radius:0;box-shadow:none;background:transparent;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.ww-align-actions button:hover,.ww-align-actions button:focus-visible,.ww-align-actions select:focus-visible{outline:0;text-decoration:underline;text-underline-offset:4px}
+.ww-align-actions button:disabled{opacity:.4;cursor:default}
+
+/* Guided prototype setup uses the same saved interactions as Preview/export. */
+.interaction-guide { margin: 10px 0 14px; font-size: 12px; line-height: 1.5; }
+.interaction-guide p { color: var(--text-secondary); margin: 6px 0 10px; }
+.interaction-shortcuts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.interaction-shortcuts button, .interaction-preview { border: 1px solid var(--border); border-radius: 6px; padding: 8px; background: var(--surface); color: var(--text-primary); font: inherit; cursor: pointer; }
+.interaction-shortcuts button:hover, .interaction-preview:hover { background: var(--surface-hover, #f4f0fa); }
+.interaction-preview { width: 100%; margin-top: 8px; color: var(--accent, #7253c9); }
+.interaction-status { margin: 10px 0 0; font-size: 11px; line-height: 1.5; color: var(--text-secondary); }
+.interaction-status[data-ready=false] { color: #a34b25; }
+.interaction-guide button:disabled { opacity: .5; cursor: default; }

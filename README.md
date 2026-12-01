@@ -52,6 +52,79 @@ npm run dev
 
 ## Tests
 
+Writer now has a local-first **Book project** workspace with independent manuscript
+items and seven focused areas: Manuscript, Plan, Story Bible, Research, Progress,
+Revision, and Compile. Open `writer.html#project=new` to create a local project
+without signing in. From an existing Writer file, **Book project** makes an
+independent local copy; the original cloud file stays intact.
+
+Projects journal scenes in IndexedDB, keep local snapshots, reject conflicting
+scene writes, and support full project ZIP backup/restore with attachments.
+They are local to the browser profile and are **not cloud-synced**. Download
+backups before clearing browser storage or moving devices. Offline reload needs
+one successful online visit to install the static book-shell cache.
+
+**Protection** in the book sidebar provides interrupted-draft preview/recovery,
+a deleted-branch restore list, and persistent structural undo/redo for the last
+30 operations. Split/merge undo stops if affected documents have newer writing;
+text undo remains independent. Recovery always creates a new scene. The draft
+journal is committed before the main scene save and cleared in that save's
+transaction. A crash before a journal transaction commits can still lose the
+latest edit; this is not an unconditional no-data-loss guarantee.
+
+For automatic external backups, open **Protection → Choose backup folder** in
+desktop Chrome/Edge on HTTPS or localhost. Grant access to a folder on your
+computer or mounted drive. Changed projects are backed up while the book is open
+(default: every five minutes, last ten ZIPs retained). Reconnect access if the
+browser revokes permission. A new ZIP is closed before older app-created backups
+are rotated; unrelated files are never removed. Finished files remain after
+clearing browser storage. Other browsers retain manual ZIP download/restore.
+Restore a backup with **Compile → Restore a project archive**. Archives include
+deleted items and pending drafts; restored copies get fresh IDs and a fresh
+structural undo history. Folder handles/permissions are device-specific and are
+never included in the archive. If a main save fails, ZIP backups also include the
+current in-memory scene as a recovery draft, provided the project can still be read.
+
+**Writing tools** adds optional live punctuation, paragraph focus/typewriter
+controls, and a portable book dictionary. **Revision** runs local English spelling
+and mechanical grammar/style reports with reviewable, snapshotted corrections.
+**Plan** includes saved filters, a story timeline and reference consistency checks;
+**Story Bible** supports images and structured relationships with reverse links.
+See [BOOK_AUTHOR_TOOLS.md](docs/BOOK_AUTHOR_TOOLS.md) for workflows and limitations.
+These are local heuristics, not a full multilingual grammar or plot-fact service.
+
+**Projects → Import a book** accepts DOCX, Markdown, TXT, RTF and zipped Scrivener
+projects with an outline preview and chapter-detection options. Import creates a
+new book, retains the source upload and conversion report, and writes the whole
+project atomically. See [BOOK_IMPORTS.md](docs/BOOK_IMPORTS.md) for preparation,
+format support and conversion limits.
+
+Compile includes book trim/margin/typography controls and a **Check book** preflight.
+PDF and EPUB embed the licensed Liberation Serif family. PDF/DOCX separate opening
+Roman numerals from the main text; submission uses continuous Arabic numbering.
+See [BOOK_PUBLISHING.md](docs/BOOK_PUBLISHING.md) for usage, independent EPUBCheck
+validation and remaining print/format limitations.
+
+Compile supports included nodes, scene separators, submission/paperback presets,
+DOCX, PDF, EPUB 2/3, plain text, Markdown and RTF. EPUB currently requires embedded
+images. The original book workspace also retains chapter navigation, reordering and deletion,
+front/back matter, cover artwork, six book starters, author metadata and word
+targets. Existing Writer files remain editable. Book content and settings use
+the existing document save and undo flow. Print wraparound covers are not included. Page presets change manuscript
+geometry and do not certify a file against a printer's submission requirements.
+
+The complete user specification and an honest feature-by-feature audit are in
+[BOOK_EDITOR_SPECIFICATION.md](docs/BOOK_EDITOR_SPECIFICATION.md) and
+[BOOK_EDITOR_STATUS.md](docs/BOOK_EDITOR_STATUS.md). This implementation is not
+the complete launch specification; the audit records remaining integration and
+validation work, including localization, advanced typography, accessibility,
+collaboration, encryption and advanced production workflows.
+
+Book checks: `node scripts/test-writer-book.js` and
+`CHROMIUM_PATH=/usr/bin/chromium node scripts/test-writer-book-browser.js`
+(omit `CHROMIUM_PATH` to use installed Playwright Chromium).
+Run the complete book regression target with `CHROMIUM_PATH=/usr/bin/chromium npm run test:books`.
+
 ```bash
 # Geometry / boolean unit tests (no server)
 npm run test:geometry

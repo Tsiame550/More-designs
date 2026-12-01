@@ -104,3 +104,12 @@
   background: var(--surface-2);
   color: var(--text-secondary);
 }
+#status-save-retry {
+  padding: 2px 4px;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}

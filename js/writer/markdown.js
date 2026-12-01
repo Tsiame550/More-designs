@@ -1,29 +1,31 @@
 /**
  * writer/markdown.js — Ownable Markdown in and out (agency / git merge path).
  */
-const WriterMarkdown = (() => {
+const WriterMarkdown = (/** Initialize the markdown module in its private scope. */ () => {
   'use strict';
 
+  /** Compute m. Returns the value selected by the condition. */
   function M() { return typeof WriterModel !== 'undefined' ? WriterModel : null; }
 
+  /** Compute inline md. Returns out. */
   function inlineMd(text, marks) {
     text = String(text || '');
     marks = marks || [];
     if (!marks.length) return escapeMd(text);
     const pts = { 0: 1 };
     pts[text.length] = 1;
-    marks.forEach(function (m) {
+    marks.forEach(/** Update pts from marks. */ function (m) {
       if (m.from >= 0) pts[m.from] = 1;
       if (m.to >= 0) pts[m.to] = 1;
     });
-    const uniq = Object.keys(pts).map(Number).sort(function (a, b) { return a - b; });
+    const uniq = Object.keys(pts).map(Number).sort(/** Compare a with b. */ function (a, b) { return a - b; });
     let out = '';
     for (let i = 0; i < uniq.length - 1; i++) {
       const a = uniq[i];
       const b = uniq[i + 1];
       if (b <= a) continue;
       let chunk = escapeMd(text.slice(a, b));
-      marks.filter(function (m) { return m.from <= a && m.to >= b; }).forEach(function (m) {
+      marks.filter(/** Complete marks.filter. */ function (m) { return m.from <= a && m.to >= b; }).forEach(/** Update chunk from marks.filter. */ function (m) {
         if (m.type === 'bold') chunk = '**' + chunk + '**';
         else if (m.type === 'italic') chunk = '*' + chunk + '*';
         else if (m.type === 'strike') chunk = '~~' + chunk + '~~';
@@ -35,10 +37,12 @@ const WriterMarkdown = (() => {
     return out;
   }
 
+  /** Escape md. Returns the transformed text. */
   function escapeMd(s) {
     return String(s || '').replace(/([\\`*_[\]~])/g, '\\$1');
   }
 
+  /** Convert to markdown. */
   function toMarkdown(doc) {
     const lines = [];
     const title = doc && doc.meta && doc.meta.title;
@@ -48,7 +52,7 @@ const WriterMarkdown = (() => {
       lines.push('---');
       lines.push('');
     }
-    (doc.content || []).forEach(function (b) {
+    (doc.content || []).forEach(/** Apply Array and inlineMd to this entry. */ function (b) {
       if (!b) return;
       if (b.type === 'heading') {
         const n = Math.max(1, Math.min(3, b.level || 1));
@@ -74,11 +78,11 @@ const WriterMarkdown = (() => {
       } else if (b.type === 'table') {
         const rows = b.rows || [];
         if (rows.length) {
-          const head = rows[0].map(function (c) { return (c.text || '').replace(/\|/g, '\\|'); });
+          const head = rows[0].map(/** Replace the supplied value. */ function (c) { return (c.text || '').replace(/\|/g, '\\|'); });
           lines.push('| ' + head.join(' | ') + ' |');
-          lines.push('| ' + head.map(function () { return '---'; }).join(' | ') + ' |');
-          rows.slice(1).forEach(function (row) {
-            lines.push('| ' + row.map(function (c) { return (c.text || '').replace(/\|/g, '\\|'); }).join(' | ') + ' |');
+          lines.push('| ' + head.map(/** Build the formatted text. */ function () { return '---'; }).join(' | ') + ' |');
+          rows.slice(1).forEach(/** Collect this entry in lines. */ function (row) {
+            lines.push('| ' + row.map(/** Replace the supplied value. */ function (c) { return (c.text || '').replace(/\|/g, '\\|'); }).join(' | ') + ' |');
           });
           lines.push('');
         }
@@ -114,11 +118,13 @@ const WriterMarkdown = (() => {
     return lines.join('\n').replace(/\n{3,}/g, '\n\n').trim() + '\n';
   }
 
+  /** Parse inline. Returns an object containing text, marks. */
   function parseInline(src) {
     const marks = [];
     let text = '';
     const s = String(src || '');
     let i = 0;
+    /** Push chunk and type and extra. */
     function push(chunk, type, extra) {
       if (!chunk) return;
       const from = text.length;
@@ -178,6 +184,7 @@ const WriterMarkdown = (() => {
     return { text: text, marks: marks };
   }
 
+  /** Convert from markdown. Returns the result of fillDoc. */
   function fromMarkdown(md, opts) {
     opts = opts || {};
     const doc = {
@@ -188,6 +195,7 @@ const WriterMarkdown = (() => {
     return fillDoc(doc, md, opts);
   }
 
+  /** Compute fill doc. Returns doc. */
   function fillDoc(doc, md, opts) {
     const m = M();
     if (m && m.ensureDoc) m.ensureDoc(doc);
@@ -205,6 +213,7 @@ const WriterMarkdown = (() => {
     const content = [];
     const lines = body.split(/\r?\n/);
     let i = 0;
+    /** Push para. */
     function pushPara(line) {
       const inline = parseInline(line);
       const p = m ? m.emptyParagraph() : { id: 'p' + content.length, type: 'paragraph', styleId: 'normal', text: '', marks: [] };
@@ -306,9 +315,9 @@ const WriterMarkdown = (() => {
       if (trim.charAt(0) === '|') {
         const rows = [];
         while (i < lines.length && lines[i].trim().charAt(0) === '|') {
-          const cells = lines[i].trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(function (c) { return c.trim(); });
+          const cells = lines[i].trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(/** Trim the supplied value. */ function (c) { return c.trim(); });
           if (!/^[-: |]+$/.test(cells.join(''))) {
-            rows.push(cells.map(function (t) { return { text: t.replace(/\\\|/g, '|'), marks: [] }; }));
+            rows.push(cells.map(/** Build a result with text, marks. */ function (t) { return { text: t.replace(/\\\|/g, '|'), marks: [] }; }));
           }
           i += 1;
         }
