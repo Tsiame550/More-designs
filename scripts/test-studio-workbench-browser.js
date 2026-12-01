@@ -71,6 +71,10 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
   const json = /** Compute json. Writes the HTTP response. */ value => { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(value)); };
   const body = /** Compute body. Returns the value selected by the condition. */ async () => { let value = ''; for await (const chunk of req) value += chunk; return value ? JSON.parse(value) : {}; };
   if (req.method === 'OPTIONS') { res.end(); return; }
+  if (url.pathname === '/studio/arrange' && req.method === 'POST') {
+    const { propose } = require('../src/private/studio-arrange');
+    json({ options: propose(await body()) }); return;
+  }
   if(url.pathname==='/media/categories'){json({categories:[{id:'photos',label:'Photos'},{id:'icons',label:'Icons'},{id:'textures',label:'Textures'},{id:'backgrounds',label:'Backgrounds'},{id:'videos',label:'Videos'}]});return;}
   if(url.pathname==='/media/items'){mediaRequests.push(req.url);if(url.searchParams.get('q')==='fail'){res.statusCode=503;json({error:'Library is temporarily unavailable'});return;}const category=url.searchParams.get('category')||'photos';json({page:1,hasMore:false,items:[{id:'sample-'+category,name:category==='textures'?'Linen texture':'Reference artwork',category,width:600,height:800,credit:'More Library / Test artist',meta:{sourceUrl:'https://example.test/original',license:'cc0',licenseUrl:'https://creativecommons.org/publicdomain/zero/1.0/'},src:'/media/file/'+category+'/sample'}]});return;}
   if(url.pathname.startsWith('/media/file/')){mediaRequests.push(req.url);res.setHeader('Content-Type','image/svg+xml');res.end(mediaSvg);return;}
@@ -205,6 +209,55 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
     const waitSaved = /** Compute wait saved. Returns the result of page.waitForFunction. */ () => page.waitForFunction(/** Complete page.waitForFunction; check document.get element by id.text content against Saved. */ () => document.getElementById('save-status').textContent === 'Saved');
     const selectLayer = /** Select layer. */ async (id, additive) => { await page.locator('[data-tab="layers"]').click(); await page.locator('#layer-list [data-id="' + id + '"] .layer-label').click(additive ? { modifiers:['Control'] } : {}); };
     const x = /** Compute x. Returns the result of page.locator.evaluate. */ id => page.locator('#page-stage [data-id="' + id + '"]').evaluate(/** Complete page.locator.evaluate; parse float. */ node => parseFloat(node.style.left));
+    if (process.env.STUDIO_ARRANGE_ONLY) {
+      await selectLayer('a');
+      await selectLayer('b', true);
+      await selectLayer('c', true);
+      const stage = page.locator('#page-stage');
+      const positions = () => stage.locator('.block[data-id]').evaluateAll(nodes =>
+        nodes.map(node => [node.dataset.id, node.style.left, node.style.top, node.style.width]));
+      const before = await positions();
+      const originalFile = structuredClone(files.get('project').data.pages[0].blocks);
+      const arrange = page.getByRole('button', { name: 'Arrange', exact: true });
+      await arrange.click();
+      const modal = page.getByRole('dialog', { name: 'Arrange layers' });
+      await modal.getByRole('button', { name: 'Vertical' }).click();
+      assert.deepEqual(await positions(), before, 'preview leaves the canvas unchanged');
+      await modal.getByText('Keep layers in place').click();
+      await modal.getByLabel('C', { exact: true }).check();
+      const gap = modal.getByRole('slider');
+      await gap.fill('30');
+      await modal.getByRole('button', { name: 'Vertical' }).click();
+      assert.equal(await modal.locator('[data-preview] [data-id="c"]').evaluate(node => node.style.left), before[2][1]);
+      await modal.getByRole('button', { name: 'Apply layout' }).click();
+      const after = await positions();
+      assert.notDeepEqual(after, before);
+      assert.deepEqual(after[2], before[2]);
+      assert.equal(parseFloat(after[1][2]) - parseFloat(after[0][2]), 72);
+      await waitSaved();
+      await page.locator('#btn-undo').click();
+      assert.deepEqual(await positions(), before);
+      await page.locator('#btn-redo').click();
+      assert.deepEqual(await positions(), after);
+      await waitSaved();
+      await page.reload();
+      await stage.locator('[data-id="a"]').waitFor();
+      assert.deepEqual(await positions(), after);
+      await selectLayer('a');
+      await selectLayer('b', true);
+      await arrange.click();
+      await modal.getByRole('button', { name: 'Horizontal' }).click();
+      await modal.getByRole('button', { name: 'Save as artboard' }).click();
+      await waitSaved();
+      const pages = files.get('project').data.pages;
+      assert.equal(pages.length, 2);
+      assert.equal(pages[0].blocks[0].x, parseFloat(after[0][1]));
+      assert.equal(pages[1].blocks[0].text, originalFile[0].text);
+      assert.notEqual(pages[1].blocks[0].id, originalFile[0].id);
+      assert.deepEqual(errors, []);
+      console.log('Studio Arrange: preview, pinned layer, spacing, editable frames, undo/redo, persistence and artboard copy passed');
+      return;
+    }
     if (process.env.STUDIO_CANVAS_ACTIONS_ONLY) {
       const stage = page.locator('#page-stage');
       const menu = page.getByRole('menu', { name: 'Canvas actions' });

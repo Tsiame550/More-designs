@@ -327,6 +327,175 @@
       $('studio-reposition').onclick = /** Compute $.onclick. Returns the result of crop.catch. */ () => crop(b).catch(notify);
       $('studio-remove-background').onclick = /** Compute $.onclick. Returns the result of removeBackground.catch. */ () => removeBackground(b).catch(notify);
     }
+    function openArrange() {
+      const page = app.page(), document = doc();
+      const layers = selected();
+      const editable = layers.filter(layer => {
+        const state = StudioLayers.layerState(page, layer);
+        return !state.locked && !state.hidden && !layer.parentId && !layer.rotation &&
+          !layer.photoLink && !layer.spreadSpan && !layer.clipTo &&
+          !page.blocks.some(other => other.clipTo === layer.id) &&
+          (F.textTypes.has(layer.type) || ['image', 'shape'].includes(layer.type));
+      });
+      if (!page || page.editLocked || editable.length < 2 || editable.length > 24) {
+        app.status('Select 2–24 editable text, image, or shape layers.');
+        return;
+      }
+      const snapshot = JSON.stringify(document);
+      const ids = new Set(editable.map(layer => layer.id));
+      const initialGap = Math.min(48, Math.round(Math.min(page.width, page.height) / 30));
+      const canCopy = !page.blocks.some(layer => layer.spreadSpan) &&
+        StudioData.getSpreadPair(document, page.id).length === 1;
+      dialog('Arrange layers', `
+        <div class="studio-arrange-controls">
+          <label>Spacing <input data-gap type="range" min="0" max="160" value="${initialGap}"> <output>${initialGap} px</output></label>
+          <details><summary>Keep layers in place</summary>${editable.map((layer, index) =>
+            '<label><input type="checkbox" value="' + index + '"> ' +
+            esc(StudioLayers.layerDisplayName(layer, StudioData.blockLabel)) + '</label>'
+          ).join('')}</details>
+        </div>
+        <div class="studio-arrange-options" aria-label="Layout options"></div>
+        <div class="studio-arrange-comparison">
+          <figure><figcaption>Original</figcaption><div class="studio-arrange-preview" data-original></div></figure>
+          <figure><figcaption>Preview</figcaption><div class="studio-arrange-preview" data-preview></div></figure>
+        </div>
+        <p role="status"></p>
+        <div class="feature-dialog-actions">
+          ${canCopy ? '<button type="button" data-copy disabled>Save as artboard</button>' : ''}
+          <button type="button" data-apply disabled>Apply layout</button>
+        </div>`, element => {
+        element.classList.add('studio-arrange-dialog');
+        const gap = element.querySelector('[data-gap]');
+        const buttons = element.querySelector('.studio-arrange-options');
+        const apply = element.querySelector('[data-apply]');
+        const copy = element.querySelector('[data-copy]');
+        const status = element.querySelector('[role="status"]');
+        const preview = element.querySelector('[data-preview]');
+        let choice = null, pending, timer;
+
+        function paint(host, artboard) {
+          const scale = Math.min(host.clientWidth / page.width, host.clientHeight / page.height);
+          const canvas = host.ownerDocument.createElement('div');
+          canvas.inert = true;
+          Object.assign(canvas.style, {
+            position: 'absolute', left: '50%', top: '50%',
+            width: page.width + 'px', height: page.height + 'px',
+            transform: 'translate(-50%, -50%) scale(' + scale + ')',
+          });
+          canvas.innerHTML = StudioEditor.renderPageInner(artboard, { doc: document, preview: true });
+          host.replaceChildren(canvas);
+        }
+        function draft(option) {
+          const changes = new Map(option.positions.map(position => [position.id, position]));
+          return { ...page, blocks: page.blocks.map(layer => ({ ...layer, ...changes.get(layer.id) })) };
+        }
+        function choose(option) {
+          choice = option;
+          apply.disabled = !option;
+          if (copy) copy.disabled = !option;
+          if (option) paint(preview, draft(option));
+          else preview.replaceChildren();
+          for (const button of buttons.children) {
+            button.setAttribute('aria-pressed', String(button.textContent === option?.label));
+          }
+        }
+        function applyLayout(asCopy) {
+          if (!choice || app.page() !== page || doc() !== document ||
+              JSON.stringify(document) !== snapshot) {
+            status.textContent = 'The artboard changed. Close Arrange and try again.';
+            return;
+          }
+          const next = draft(choice);
+          if (asCopy) {
+            const branch = StudioData.clonePage(next);
+            branch.name = page.name + ' · ' + choice.label;
+            delete branch.campaignGroup;
+            document.pages.splice(document.pages.indexOf(page) + 1, 0, branch);
+            app.select([], branch.id);
+          } else {
+            const changes = new Map(choice.positions.map(position => [position.id, position]));
+            for (const layer of page.blocks) {
+              const position = changes.get(layer.id);
+              if (position) Object.assign(layer, position);
+            }
+          }
+          element.close();
+          app.commit(asCopy ? [] : choice.positions.map(position => position.id));
+        }
+        async function refresh() {
+          const controller = new AbortController();
+          pending = controller;
+          const pinned = new Set([...element.querySelectorAll('.studio-arrange-controls input:checked')].map(input => editable[input.value].id));
+          const moves = editable.filter(layer => !pinned.has(layer.id));
+          if (moves.length < 2) {
+            status.textContent = 'Leave at least two layers available to arrange.';
+            return;
+          }
+          const bounds = layer => {
+            const { x, y, width, height } = layer;
+            const angle = (layer.rotation || 0) * Math.PI / 180;
+            const w = Math.abs(Math.cos(angle)) * width + Math.abs(Math.sin(angle)) * height;
+            const h = Math.abs(Math.sin(angle)) * width + Math.abs(Math.cos(angle)) * height;
+            return { x: x + (width - w) / 2, y: y + (height - h) / 2, width: w, height: h };
+          };
+          const obstacles = StudioData.getEffectiveBlocks(page, document).filter(layer => {
+            if ((ids.has(layer.id) && !pinned.has(layer.id)) ||
+                StudioLayers.layerState(page, layer).hidden || layer.type === 'group') return false;
+            const coversArtboard = layer.x <= 0 && layer.y <= 0 &&
+              layer.x + layer.width >= page.width && layer.y + layer.height >= page.height;
+            return pinned.has(layer.id) || !coversArtboard;
+          }).map(bounds).filter(box => box.width > 0 && box.height > 0);
+          try {
+            const response = await app.request('/studio/arrange', {
+              method: 'POST', signal: controller.signal, headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                width: page.width, height: page.height, gap: Number(gap.value), obstacles,
+                layers: moves.map(layer => ({
+                  ...bounds(layer), id: layer.id, fontSize: layer.fontSize,
+                  role: ['headline', 'masthead'].includes(layer.type) ? 'heading' :
+                    F.textTypes.has(layer.type) ? 'text' : 'visual',
+                })),
+              }),
+            });
+            const { options } = await response.json();
+            if (controller.signal.aborted || !element.open) return;
+            for (const option of options) {
+              const button = element.ownerDocument.createElement('button');
+              button.type = 'button';
+              button.textContent = option.label;
+              button.onclick = () => choose(option);
+              buttons.appendChild(button);
+            }
+            choose(options[0]);
+            status.textContent = options.length ? '' : 'No layout fits here. Try a smaller gap or fewer layers.';
+          } catch (error) {
+            if (!controller.signal.aborted) status.textContent = error.message;
+          }
+        }
+        function schedule() {
+          pending?.abort();
+          clearTimeout(timer);
+          choose(null);
+          buttons.replaceChildren();
+          element.querySelector('output').textContent = gap.value + ' px';
+          status.textContent = 'Finding layouts…';
+          timer = setTimeout(refresh, 160);
+        }
+        element.addEventListener('input', schedule);
+        element.addEventListener('close', () => { clearTimeout(timer); pending?.abort(); });
+        apply.onclick = () => applyLayout(false);
+        if (copy) copy.onclick = () => applyLayout(true);
+        const observer = new ResizeObserver(() => {
+          if (!element.open) return;
+          paint(element.querySelector('[data-original]'), page);
+          if (choice) paint(preview, draft(choice));
+        });
+        observer.observe(preview);
+        element.addEventListener('close', () => observer.disconnect(), { once: true });
+        schedule();
+      });
+    }
+
     /** Compute arrangement. */
     function arrangement() {
       if (!block()) return;
@@ -485,6 +654,7 @@
     }
     /** Render the supplied value. */
     function render() {
+      $('studio-arrange').hidden = selected().length < 2;
       if (!doc()) return;
       loadFonts(); textStyles();
       if (!$('studio-export-page-list').matches(':focus-within')) {
@@ -522,7 +692,7 @@
     document.querySelector('.studio-rail').insertAdjacentHTML('beforeend', '<button data-tab="history" aria-pressed="false" title="History"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 12a9 9 0 1 0 3-7M3 3v6h6M12 7v5l3 2"/></svg><span>History</span></button>');
     document.querySelector('.studio-sidebar').insertAdjacentHTML('beforeend', '<section data-panel="history" hidden><div class="panel-heading"><h2>History &amp; recovery</h2></div><div class="studio-extra-section"><label class="field">Version name<input id="studio-version-name" placeholder="Ready for review"></label><button id="studio-save-version">Save named version</button><button id="studio-refresh-versions">Refresh versions</button><div id="studio-versions-list"></div><h3>Local recovery</h3><button id="studio-recover-draft">Review local draft</button><button id="studio-download-backup">Download design backup</button><p class="panel-note">Unsaved edits stay in this browser. Named versions are saved to your account when supported by your plan.</p></div></section>');
     document.querySelector('[data-tab="history"]').onclick = /** Compute document.query selector.onclick. Returns the result of app.panel. */ () => app.panel('history');
-    $('workspace-status').insertAdjacentHTML('beforeend', '<div class="studio-production-tools"><button id="studio-snap-toggle" title="Snap to smart guides" aria-pressed="true">Snap</button><button id="studio-checks">Checks</button></div>');
+    $('workspace-status').insertAdjacentHTML('beforeend', '<div class="studio-production-tools"><button id="studio-snap-toggle" title="Snap to smart guides" aria-pressed="true">Snap</button><button type="button" id="studio-arrange" hidden>Arrange</button><button id="studio-checks">Checks</button></div>');
     $('download-menu').insertAdjacentHTML('beforeend', '<details class="studio-export-options"><summary>Pages &amp; output</summary><label class="field">Pages<select id="studio-export-scope"><option value="current">Current page</option><option value="all">All pages</option><option value="selected">Selected pages</option></select></label><div id="studio-export-page-list" hidden></div><label class="field">Image size<select id="studio-export-scale"><option value="1">1× · original size</option><option value="2">2× · high resolution</option><option value="3">3× · high resolution</option></select></label><label><input id="studio-export-transparent" type="checkbox"> Transparent PNG background</label><div id="studio-export-outside-controls" hidden><p class="panel-note">Keeps floating objects, overlaps and shadows in PNG, JPG and PDF downloads. Your saved page size stays unchanged.</p><label class="field">Outside-page background<select id="studio-export-outside-background"><option value="transparent">Transparent · PNG / PDF</option><option value="page">Match page background</option><option value="custom">Choose a color</option></select></label><label class="field" id="studio-export-outside-color-field" hidden>Outside color<input id="studio-export-outside-color" type="color" value="#ffffff"></label><label class="field">Extra space · px<input id="studio-export-outside-padding" type="number" min="0" max="200" value="16"></label><p class="panel-note">Outside background affects only added space. The transparent PNG checkbox also removes the page color. JPG uses white for transparent areas; PDF shows white paper. HTML keeps the original bounds.</p></div><label><input id="studio-export-bleed" type="checkbox"> PDF bleed and crop marks</label><label class="field">Bleed · mm<input id="studio-export-bleed-size" type="number" min="1" max="10" value="3"></label></details>');
     $('download-menu').querySelector('strong').insertAdjacentHTML('afterend','<div class="studio-export-full-art"><label><input id="studio-export-outside" type="checkbox"> Include artwork outside page</label><p id="studio-export-outside-note" class="panel-note" role="status" hidden>Artwork extends outside the page. Full artwork export is enabled to keep it.</p></div>');
     $('studio-export-outside').onchange=/** Compute $.onchange. Returns the result of setOutsideExport. */ ()=>setOutsideExport($('studio-export-outside').checked,true);
@@ -531,6 +701,7 @@
     $('studio-export-outside-background').onchange=/** Compute $.onchange. */ ()=>{$('studio-export-outside-color-field').hidden=$('studio-export-outside-background').value!=='custom';};
     $('studio-export-scope').onchange = /** Compute $.onchange. */ event => { $('studio-export-page-list').hidden = event.target.value !== 'selected';updateOutsideNote(); };
     $('studio-checks').onclick = showChecks;
+    $('studio-arrange').onclick = openArrange;
     $('studio-snap-toggle').onclick = /** Compute $.onclick. */ () => { if (!doc()) return; doc().editorSettings = Object.assign({}, doc().editorSettings, { snap: doc().editorSettings && doc().editorSettings.snap === false }); app.commit(); };
     $('studio-upload-font').onclick = /** Compute $.onclick. */ () => { if (doc()) $('studio-font-file').click(); else app.status('Open a design before uploading a font.'); };
     $('studio-font-file').onchange = /** Compute $.onchange. */ event => { customFont(event.target.files[0]).catch(notify); event.target.value = ''; };

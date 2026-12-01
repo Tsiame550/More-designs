@@ -67,6 +67,7 @@ const readlyReaderRoutes = require('./src/routes/readly-reader');
   const communityRoutes = require('./src/routes/community');
   const spineRoutes = require('./src/routes/spine');
   const studioExportRoutes = require('./src/routes/studio-export');
+  const { propose: proposeStudioLayouts } = require('./src/private/studio-arrange');
 const {
   MARKETING_PAGES,
   injectMarketingHtml,
@@ -307,6 +308,17 @@ async function start() {
   app.get(['/shared', '/shared.html'], serveFrontendPage('shared.html'));
   app.get(['/present', '/present.html'], serveFrontendPage('present.html'));
   app.get(/^\/[a-z][a-z0-9-]*\.html$/, serveFrontendPage());
+  app.use((req, res, next) => {
+    let asset;
+    try {
+      asset = path.resolve(FRONTEND_DIR, '.' + decodeURIComponent(req.path)).toLowerCase();
+    } catch (_) {
+      return res.sendStatus(400);
+    }
+    const privateSource = path.join(path.resolve(FRONTEND_DIR), 'src', 'private').toLowerCase();
+    if (asset === privateSource || asset.startsWith(privateSource + path.sep)) return res.sendStatus(404);
+    next();
+  });
   app.use(express.static(FRONTEND_DIR, { index: false, /** Set headers. */ setHeaders(res, assetPath) { if (/\.(woff2?|ttf|otf)$/i.test(assetPath)) res.setHeader('Access-Control-Allow-Origin', '*'); } }));
 
   // JSON APIs that share URL prefixes with marketing pages (register before page GET routes)
@@ -450,6 +462,13 @@ async function start() {
   });
 
   // ── Auth routes ───────────────────────────────────────────────────────────
+  app.post('/studio/arrange', require('./src/middleware/auth').requireAuth, (req, res) => {
+    try {
+      res.json({ options: proposeStudioLayouts(req.body) });
+    } catch (error) {
+      res.status(400).json({ error: error.message });
+    }
+  });
   app.use('/ai', aiRoutes);
   app.use('/auth', authRoutes);
   app.use('/files', filesRoutes);

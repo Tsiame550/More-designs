@@ -79,6 +79,7 @@ export default defineConfig(/** Complete defineConfig; build a result with root,
     port: 3000,
     open: false,
     hmr: true,
+    fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/src/private/**'] },
     proxy: { '/vendor/studio-onnx': 'http://localhost:3001' },
   },
 
