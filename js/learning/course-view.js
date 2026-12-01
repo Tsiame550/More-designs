@@ -1,0 +1,212 @@
+import { publishedCourses } from './catalog.js';
+import { courseLessons, createProgress, validateCourse } from './model.js';
+import { element, renderBlock } from './blocks.js';
+
+function link(label, hash) {
+  const node = element('a', label);
+  node.href = '/courses' + hash;
+  return node;
+}
+
+const courseRoute = course => '#course/' + course.id;
+const lessonRoute = (course, lesson) => courseRoute(course) + '/' + lesson.id;
+
+export function connectLearningView(page, learner) {
+  const courses = new Map();
+  const authorshipErrors = new Map();
+  for (const manifest of publishedCourses) {
+    try {
+      const course = validateCourse(manifest);
+      if (courses.has(course.id)) throw new Error('Duplicate catalog course ID: ' + course.id);
+      courses.set(course.id, course);
+    } catch (error) {
+      authorshipErrors.set(manifest?.id, error.message);
+      console.error('Course manifest error:', error.message);
+    }
+  }
+  const temporaryStorage = new Map();
+  const storage = learner == null ? {
+    getItem: key => temporaryStorage.get(key) ?? null,
+    setItem: (key, value) => temporaryStorage.set(key, value),
+  } : {
+    getItem: key => localStorage.getItem(key),
+    setItem: (key, value) => localStorage.setItem(key, value),
+  };
+  const progressByCourse = new Map([...courses].map(([id, course]) =>
+    [id, createProgress(course, learner, storage)]));
+  const catalog = page.querySelector('.courses-grid');
+  for (const course of courses.values()) {
+    const tile = element('article');
+    tile.className = 'course-tile course-content';
+    tile.dataset.subjectTile = course.subject;
+    tile.append(element('h2', course.title), element('p', course.description), link('View syllabus', courseRoute(course)));
+    catalog.append(tile);
+    const subject = page.querySelector('[data-subject]');
+    if (![...subject.options].some(option => option.value === course.subject)) {
+      subject.add(new Option(course.subject));
+    }
+  }
+
+  function isAvailable(lesson, lessons, progress) {
+    return lesson.prerequisites.every(id => progress.mastered(lessons.find(item => item.id === id)));
+  }
+
+  function overview(course, lessons, progress) {
+    const panel = element('div');
+    panel.append(element('h1', course.title), element('p', course.description));
+    panel.append(element('p', lessons.filter(lesson => progress.mastered(lesson)).length + ' of ' + lessons.length + ' lessons mastered'));
+    const last = lessons.find(lesson => lesson.id === progress.lastVisited());
+    const resume = (last && !progress.mastered(last) && isAvailable(last, lessons, progress) ? last : null)
+      || lessons.find(lesson => !progress.mastered(lesson) && isAvailable(lesson, lessons, progress));
+    if (resume) {
+      const start = link(last ? 'Continue course' : 'Start course', lessonRoute(course, resume));
+      start.className = 'course-button';
+      panel.append(start);
+    }
+    for (const volume of course.volumes) {
+      panel.append(element('h2', volume.title));
+      for (const week of volume.weeks) {
+        panel.append(element('h3', week.title));
+        const list = element('ol');
+        for (const lesson of week.lessons) {
+          const item = element('li');
+          if (isAvailable(lesson, lessons, progress)) {
+            item.append(link(lesson.title + (progress.mastered(lesson) ? ' · Mastered' : ''), lessonRoute(course, lesson)));
+          } else {
+            item.textContent = lesson.title + ' · Requires ' + lesson.prerequisites
+              .filter(id => !progress.mastered(lessons.find(candidate => candidate.id === id)))
+              .map(id => lessons.find(candidate => candidate.id === id).title).join(', ');
+          }
+          list.append(item);
+        }
+        panel.append(list);
+      }
+    }
+    return panel;
+  }
+
+  const host = page.querySelector('[data-learning-engine]');
+  function renderCourse(hash) {
+    const [, id, lessonId, extra] = hash.split('/');
+    const course = courses.get(id);
+    host.replaceChildren(link('← All courses', ''));
+    if (!course || extra !== undefined) {
+      host.append(element('h1', 'Course unavailable'), element('p', 'This course is unavailable. Return to the catalog.'));
+      if (authorshipErrors.has(id)) console.error(authorshipErrors.get(id));
+      return;
+    }
+    const progress = progressByCourse.get(id);
+    const lessons = courseLessons(course);
+    const lesson = lessons.find(item => item.id === lessonId);
+    if (!lessonId) {
+      host.append(overview(course, lessons, progress));
+      return;
+    }
+    host.append(document.createTextNode(' · '), link('Course overview', courseRoute(course)));
+    if (!lesson || !isAvailable(lesson, lessons, progress)) {
+      host.append(element('h1', 'Lesson unavailable'), element('p', 'Check the course overview for prerequisite lessons.'));
+      return;
+    }
+    const layout = element('div');
+    layout.className = 'lesson-layout';
+    const outline = element('details');
+    outline.className = 'lesson-nav';
+    outline.open = !matchMedia('(max-width: 720px)').matches;
+    outline.append(element('summary', 'Course outline'));
+    const content = element('div');
+    content.className = 'lesson-content';
+    layout.append(outline, content);
+    host.append(layout);
+    const saveError = element('p');
+    saveError.setAttribute('role', 'status');
+    const retry = element('button', 'Retry save');
+    retry.type = 'button';
+    retry.addEventListener('click', () => reportSave(progress.retry()));
+    function reportSave(ok) {
+      saveError.textContent = ok ? '' : 'Progress is still available here. Retry to save it in this browser.';
+      retry.hidden = ok;
+    }
+    const navigation = element('div');
+    function refreshNavigation() {
+      const old = outline.querySelector('ol');
+      const list = element('ol');
+      for (const item of lessons) {
+        const row = element('li');
+        if (isAvailable(item, lessons, progress)) {
+          const anchor = link(item.title + (progress.mastered(item) ? ' · Mastered' : ''), lessonRoute(course, item));
+          if (item === lesson) anchor.setAttribute('aria-current', 'step');
+          row.append(anchor);
+        } else {
+          row.textContent = item.title + ' · Locked';
+        }
+        list.append(row);
+      }
+      if (old) old.replaceWith(list);
+      else outline.append(list);
+      navigation.replaceChildren();
+      if (progress.mastered(lesson)) {
+        const next = lessons.slice(lessons.indexOf(lesson) + 1).find(item => isAvailable(item, lessons, progress));
+        navigation.append(element('p', 'Lesson mastered.'), next ? link('Next lesson', lessonRoute(course, next)) : link('Back to course overview', courseRoute(course)));
+      }
+    }
+    content.append(element('h1', lesson.title), saveError, retry);
+    reportSave(progress.visit(lesson));
+    if (lesson.prerequisites.length) {
+      content.append(element('p', 'Prerequisites: ' + lesson.prerequisites.map(id => lessons.find(item => item.id === id).title).join(', ')));
+    }
+    const objectives = element('ul');
+    for (const objective of lesson.objectives) objectives.append(element('li', objective.text));
+    content.append(element('h2', 'Objectives'), objectives);
+    for (const block of lesson.blocks) {
+      content.append(renderBlock(block, {
+        saved: progress.entry(lesson, block),
+        update(patch, attempt) {
+          const wasMastered = progress.mastered(lesson);
+          reportSave(progress.update(lesson, block, patch, attempt));
+          if (wasMastered !== progress.mastered(lesson)) refreshNavigation();
+        },
+      }));
+    }
+    if (!lesson.requiredActivityIds.length) {
+      const review = element('button', 'Mark lesson reviewed');
+      review.type = 'button';
+      review.disabled = progress.mastered(lesson);
+      review.addEventListener('click', () => {
+        reportSave(progress.update(lesson, lesson, { completedAt: new Date().toISOString() }));
+        refreshNavigation();
+        review.disabled = true;
+        navigation.querySelector('a')?.focus();
+      });
+      content.append(review);
+    }
+    content.append(navigation);
+    refreshNavigation();
+  }
+  return {
+    render(hash) {
+      const active = hash.startsWith('#course/');
+      host.hidden = !active;
+      if (active) renderCourse(hash);
+      return active;
+    },
+    renderResume() {
+      const list = page.querySelector('[data-engine-resume]');
+      list.replaceChildren();
+      for (const [id, course] of courses) {
+        const progress = progressByCourse.get(id);
+        if (!progress.lastVisited()) continue;
+        const lessons = courseLessons(course);
+        const latest = lessons.find(lesson => lesson.id === progress.lastVisited());
+        const next = latest && !progress.mastered(latest) && isAvailable(latest, lessons, progress)
+          ? latest : lessons.find(lesson => !progress.mastered(lesson) && isAvailable(lesson, lessons, progress));
+        const card = element('article');
+        card.className = 'learning-resume';
+        const details = element('div');
+        details.append(element('h2', course.title), element('p', lessons.filter(lesson => progress.mastered(lesson)).length + ' of ' + lessons.length + ' lessons mastered'));
+        card.append(details, link(next ? 'Continue learning' : 'Review course', next ? lessonRoute(course, next) : courseRoute(course)));
+        list.append(card);
+      }
+      return list.childElementCount > 0;
+    },
+  };
+}

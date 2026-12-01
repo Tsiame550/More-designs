@@ -1,3 +1,5 @@
+import { connectLearningView } from './learning/course-view.js';
+
 const courseTitle = 'Visual Design Fundamentals';
 const courseHash = '#visual-design';
 const storageKey = 'more.visual-design.progress.v1';
@@ -114,6 +116,7 @@ async function loadCourseAccount() {
 const page = document.querySelector('[data-courses]');
 if (page) {
   const key = await loadCourseAccount();
+  const learningView = connectLearningView(page, key);
   const progress = key ? loadProgress(key) : { current: null, completed: [] };
   const get = name => page.querySelector('[data-' + name + ']');
   const form = get('exercise');
@@ -152,11 +155,26 @@ if (page) {
   });
 
   function renderOutline(list) {
-    list.replaceChildren(...lessons.map(lesson => {
+    list.replaceChildren(...lessons.map((lesson, index) => {
       const row = document.createElement('li');
       const link = document.createElement('a');
       link.href = lessonHash(lesson);
-      link.textContent = lesson.title + (progress.completed.includes(lesson.id) ? ' · Complete' : '');
+      const complete = progress.completed.includes(lesson.id);
+      if (list.hasAttribute('data-lesson-list')) {
+        const number = document.createElement('span');
+        number.className = 'lesson-number';
+        number.setAttribute('aria-hidden', 'true');
+        number.textContent = String(index + 1);
+        const title = document.createElement('span');
+        title.textContent = lesson.title;
+        const indicator = document.createElement('span');
+        indicator.className = 'lesson-indicator';
+        indicator.textContent = complete ? 'Complete' : '→';
+        if (!complete) indicator.setAttribute('aria-hidden', 'true');
+        link.append(number, title, indicator);
+      } else {
+        link.textContent = lesson.title + (complete ? ' · Complete' : '');
+      }
       if (lesson === activeLesson) link.setAttribute('aria-current', 'step');
       row.append(link);
       return row;
@@ -166,11 +184,14 @@ if (page) {
   function renderProgress() {
     const count = progress.completed.length + ' of ' + lessons.length + ' lessons complete';
     get('progress').textContent = count;
+    get('progress-bar').max = lessons.length;
+    get('progress-bar').value = progress.completed.length;
     get('outline-progress').textContent = count;
     renderOutline(get('outline-list'));
     const resume = resumeLesson(progress);
     get('learning-resume').hidden = !progress.current;
-    get('learning-empty').hidden = Boolean(progress.current);
+    const hasEngineProgress = learningView.renderResume();
+    get('learning-empty').hidden = Boolean(progress.current) || hasEngineProgress;
     get('resume-status').textContent = count;
     const resumeLink = get('resume-link');
     resumeLink.href = resume ? lessonHash(resume) : courseHash;
@@ -182,13 +203,14 @@ if (page) {
 
   function render() {
     const hash = location.hash;
+    const engineActive = learningView.render(hash);
     activeLesson = lessons.find(lesson => lessonHash(lesson) === hash);
     const learning = hash === '#my-learning';
     const currentNav = document.querySelector(learning ? '[data-nav-learning]' : '[data-nav-catalog]');
     document.querySelector('.courses-header [aria-current]')?.removeAttribute('aria-current');
     currentNav.setAttribute('aria-current', 'page');
     get('learning').hidden = !learning;
-    get('catalog').hidden = Boolean(activeLesson) || hash === courseHash || learning;
+    get('catalog').hidden = Boolean(activeLesson) || hash === courseHash || learning || engineActive;
     get('syllabus').hidden = hash !== courseHash;
     get('lesson').hidden = !activeLesson;
     if (hash === courseHash) renderOutline(get('lesson-list'));

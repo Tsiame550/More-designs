@@ -1,0 +1,199 @@
+const blockTypes = new Set(['prose', 'heading', 'code', 'figure', 'callout', 'table', 'interaction', 'practice', 'checkpoint']);
+const activityTypes = new Set(['interaction', 'practice', 'checkpoint']);
+const interactionTypes = new Set(['walkthrough', 'variables', 'array', 'loop']);
+
+function requireField(condition, path, message) {
+  if (!condition) throw new Error(path + ': ' + message);
+}
+
+const text = value => typeof value === 'string' && value.trim().length > 0;
+const list = value => Array.isArray(value);
+const strings = value => list(value) && value.every(text);
+const asset = value => text(value) && /^\/(?![\/\\])/.test(value) && !value.includes('\\');
+const id = value => text(value) && /^[a-z0-9][a-z0-9-]*$/.test(value);
+
+export function validateCourse(course) {
+  const seen = new Set();
+  const lessons = new Set();
+  function record(value, path) {
+    requireField(id(value?.id) && text(value.contentVersion), path, 'requires a stable ID and contentVersion');
+    requireField(!seen.has(value.id), path, 'duplicate ID ' + value.id);
+    seen.add(value.id);
+    return path + '/' + value.id;
+  }
+  function group(value, children, path) {
+    const key = record(value, path);
+    requireField(text(value.title) && list(value[children]) && value[children].length, key, 'requires title and ' + children);
+    return key;
+  }
+  group(course, 'volumes', 'course');
+  requireField(text(course.subject) && text(course.description), course.id, 'requires subject and description');
+  for (const volume of course.volumes) {
+    const vp = group(volume, 'weeks', course.id);
+    for (const week of volume.weeks) {
+      const wp = group(week, 'lessons', vp);
+      for (const lesson of week.lessons) {
+        const lp = group(lesson, 'blocks', wp);
+        requireField(strings(lesson.prerequisites) && strings(lesson.requiredActivityIds), lp, 'requires prerequisite and required activity ID arrays');
+        requireField(list(lesson.objectives) && lesson.objectives.length, lp, 'requires at least one objective');
+        const objectives = new Set();
+        for (const objective of lesson.objectives) {
+          requireField(id(objective?.id) && text(objective.text) && !objectives.has(objective.id), lp, 'invalid or duplicate objective');
+          objectives.add(objective.id);
+        }
+        requireField(lesson.prerequisites.every(key => lessons.has(key)), lp, 'prerequisites must reference earlier lessons');
+        lessons.add(lesson.id);
+        const activities = new Set();
+        for (const block of lesson.blocks) {
+          const bp = record(block, lp);
+          requireField(blockTypes.has(block.type), bp, 'unknown block type');
+          if (activityTypes.has(block.type)) activities.add(block.id);
+          if (['prose', 'heading', 'code', 'callout'].includes(block.type)) {
+            requireField(text(block.text), bp, 'requires text');
+          }
+          if (block.type === 'figure') {
+            requireField(asset(block.src) && [block.alt, block.caption, block.equivalent].every(text), bp, 'requires still image, alt text, caption and text equivalent');
+            requireField(block.animation == null || asset(block.animation), bp, 'invalid animation asset');
+          }
+          if (block.type === 'table') validateTable(block, bp);
+          if (block.type === 'interaction') validateInteraction(block, bp);
+          if (block.type === 'checkpoint' || block.type === 'practice') validateAssessment(block, bp, objectives);
+        }
+        requireField(lesson.requiredActivityIds.every(key => activities.has(key)), lp, 'required activity IDs must reference lesson activities');
+      }
+    }
+  }
+  return course;
+}
+
+function validateTable(block, path) {
+  requireField(text(block.caption) && strings(block.headers) && block.headers.length && list(block.rows)
+    && block.rows.every(row => list(row) && row.length === block.headers.length && row.every(cell => typeof cell === 'string')), path, 'invalid table');
+}
+
+function validateInteraction(block, path) {
+  requireField(interactionTypes.has(block.componentType), path, 'unknown component type');
+  requireField([block.title, block.instructions, block.goal, block.accessibilityText].every(text)
+    && strings(block.actions) && block.actions.length && strings(block.acceptanceTests) && block.acceptanceTests.length, path, 'missing interaction contract fields');
+  requireField(list(block.states) && block.states.length && Number.isInteger(block.initialState)
+    && block.initialState >= 0 && block.initialState < block.states.length, path, 'invalid snapshots or initial state');
+  requireField(block.states.every(state => text(state?.feedback)
+    && (state.line == null || Number.isInteger(state.line) && state.line > 0 && text(block.code) && state.line <= block.code.split('\n').length)
+    && (state.values == null || (list(state.values) && state.values.every(pair => strings(pair) && pair.length === 2)))
+    && (state.condition == null || text(state.condition))
+    && (state.output == null || typeof state.output === 'string')), path, 'invalid snapshot');
+  requireField(['review', 'last-state'].includes(block.completionCondition), path, 'invalid completion condition');
+  const expected = block.componentType === 'array' ? ['select', 'reset'] : ['previous', 'next', 'reset'];
+  requireField(expected.every(action => block.actions.includes(action)) && block.actions.length === expected.length, path, 'unsupported action set');
+  if (block.componentType === 'array') {
+    requireField(strings(block.indices) && block.indices.length === block.states.length
+      && new Set(block.indices).size === block.indices.length, path, 'requires one distinct index label per snapshot');
+  }
+}
+
+function validateAssessment(block, path, objectives) {
+  requireField(text(block.title) && block.grading === 'formative', path, 'public content supports formative grading only');
+  if (block.type === 'practice' && ['coding', 'rubric'].includes(block.componentType)) {
+    requireField(objectives.has(block.objectiveId) && text(block.prompt) && strings(block.rubric) && block.rubric.length,
+      path, 'requires an objective, prompt and review criteria');
+    if (block.componentType === 'coding') {
+      requireField(text(block.language) && text(block.filename) && !/[\\/]/.test(block.filename)
+        && typeof block.starter === 'string' && text(block.runInstructions), path, 'requires language, filename, starter and local-run instructions');
+    }
+    return;
+  }
+  requireField(list(block.questions) && block.questions.length, path, 'requires questions');
+  requireField(block.threshold == null || Number.isFinite(block.threshold) && block.threshold > 0 && block.threshold <= 1, path, 'threshold must be in (0, 1]');
+  const questionIds = new Set();
+  for (const question of block.questions) {
+    const qp = path + '/' + question?.id;
+    requireField(id(question?.id) && !questionIds.has(question.id) && objectives.has(question.objectiveId)
+      && text(question.prompt) && Number.isFinite(question.points) && question.points > 0, qp, 'invalid question ID, objective, prompt or points');
+    requireField(question.type === 'single-choice' && list(question.options) && question.options.length >= 2
+      && question.options.every(option => id(option?.id) && text(option.text) && text(option.feedback))
+      && new Set(question.options.map(option => option.id)).size === question.options.length
+      && question.options.some(option => option.id === question.correctOptionId)
+      && (question.hints == null || strings(question.hints)), qp, 'invalid choices, grading rule, hints or feedback');
+    questionIds.add(question.id);
+  }
+}
+
+export function gradeCheckpoint(block, answers) {
+  let earned = 0;
+  let possible = 0;
+  const feedback = block.questions.map(question => {
+    const option = question.options.find(item => item.id === answers[question.id]);
+    if (!option) throw new Error('Choose an answer for each question.');
+    possible += question.points;
+    if (option.id === question.correctOptionId) earned += question.points;
+    return option.feedback;
+  });
+  return { earned, possible, feedback, passed: earned / possible >= (block.threshold ?? .8) };
+}
+
+export function courseLessons(course) {
+  return course.volumes.flatMap(volume => volume.weeks.flatMap(week => week.lessons));
+}
+
+export function createProgress(course, learner, storage) {
+  const key = 'more.learning:' + JSON.stringify([learner, course.id, course.contentVersion]);
+  const empty = () => ({ lastVisited: null, activities: {} });
+  const valid = value => value && typeof value.activities === 'object' && value.activities !== null;
+  let state = empty();
+  let writes = [];
+  function read() {
+    try {
+      const saved = JSON.parse(storage.getItem(key));
+      return valid(saved) ? saved : empty();
+    } catch {
+      return null;
+    }
+  }
+  state = read() || state;
+  const activityKey = (lesson, block) => JSON.stringify([lesson.id, lesson.contentVersion, block.id, block.contentVersion]);
+  const entry = (lesson, block) => state.activities[activityKey(lesson, block)] || {};
+
+  function retry() {
+    if (!writes.length) return true;
+    const saved = read();
+    if (!saved) return false;
+    for (const write of writes) write(saved);
+    try {
+      storage.setItem(key, JSON.stringify(saved));
+      state = saved;
+      writes = [];
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function save(write) {
+    write(state);
+    writes.push(write);
+    return retry();
+  }
+
+  return {
+    entry,
+    lastVisited: () => state.lastVisited,
+    visit: lesson => save(data => { data.lastVisited = lesson.id; }),
+    retry,
+    update(lesson, block, patch, attempt) {
+      const key = activityKey(lesson, block);
+      return save(data => {
+        const previous = data.activities[key] || {};
+        const attempts = previous.attempts || [];
+        const next = { ...previous, ...patch };
+        if (attempt && !attempts.some(item => item.id === attempt.id)) next.attempts = [...attempts, attempt];
+        next.completedAt = previous.completedAt || patch.completedAt || null;
+        data.activities[key] = next;
+      });
+    },
+    mastered(lesson) {
+      return lesson.requiredActivityIds.length
+        ? lesson.requiredActivityIds.every(key => entry(lesson, lesson.blocks.find(block => block.id === key)).completedAt)
+        : Boolean(state.activities[activityKey(lesson, lesson)]?.completedAt);
+    },
+  };
+}
