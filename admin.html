@@ -1317,6 +1317,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text-primary);font
           <div class="form-label">Page slot</div>
           <select class="form-select" id="ad-slot" onchange="updateSlotDesc()">
             <option value="readly-hero">Readly hero carousel (rotating images)</option>
+            <option value="site-video">Site-wide video</option>
             <option value="hero-media">Hero media (video in hero panel)</option>
             <option value="top-banner">Top banner (below nav)</option>
             <option value="post-hero">Post-hero</option>
@@ -3162,6 +3163,7 @@ function selectAdType(type, btn){
 
 const SLOT_DESCS={
   'readly-hero':'Readly reader home page — rotating banner images for magazines, newspapers, and articles. Use banner type with image URL.',
+  'site-video':'A play-on-tap video placement on More pages. Upload a video or enter a supported video URL.',
   'hero-media':'Landing hero preview panel — product tour video or banner (MP4 upload, YouTube, or Vimeo).',
   'top-banner':'Immediately below the navigation bar and announcement bar. Very high visibility.',
   'post-hero':'Between the hero headline and the live user stats strip.',
@@ -3320,6 +3322,7 @@ async function saveAd(){
   const type=_currentAdType;
   const slot=document.getElementById('ad-slot').value;
   const active=document.getElementById('ad-active').checked;
+  if(slot==='site-video' && type!=='video'){toast('Choose the Video ad type for the site-wide placement.','error');return;}
   let payload={name,type,slot,active};
 
   if(type==='banner'){
@@ -3331,7 +3334,7 @@ async function saveAd(){
   } else if(type==='video'){
     payload.video_url=document.getElementById('ad-video-url').value.trim();
     payload.link_url=document.getElementById('ad-video-link').value.trim();
-    payload.autoplay=document.getElementById('ad-video-autoplay').checked;
+    payload.autoplay=slot!=='site-video' && document.getElementById('ad-video-autoplay').checked;
     payload.loop=document.getElementById('ad-video-loop').checked;
     if(!payload.video_url){toast('Video URL is required.','error');return;}
   } else if(type==='inline'){

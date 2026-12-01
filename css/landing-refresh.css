@@ -203,3 +203,29 @@ body.landing-refresh {
 .example-site-button .arrow-icon { width: 9px; height: 9px; }
 .landing-refresh .mobile-account-link { display: none; }
 @media(max-width:600px) { .landing-refresh #nav-links .mobile-account-link { display: block; border-top: 1px solid var(--border); padding-top: 12px; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .landing-refresh .hero-copy {
+    animation: landing-enter 560ms cubic-bezier(.2,.75,.25,1) both;
+  }
+  .landing-refresh .creation-showcase {
+    animation: landing-enter 720ms 100ms cubic-bezier(.2,.75,.25,1) both;
+  }
+  .landing-refresh.landing-motion-ready .product-card:not(.visible):not(:focus-within),
+  .landing-refresh.landing-motion-ready .workflow-grid > div:not(.visible) {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  .landing-refresh .product-card.visible,
+  .landing-refresh .workflow-grid > div.visible {
+    animation: landing-enter 550ms cubic-bezier(.2,.75,.25,1) both;
+  }
+  .landing-refresh .product-card.visible:nth-child(2),
+  .landing-refresh .workflow-grid > div.visible:nth-child(2) { animation-delay: 65ms; }
+  .landing-refresh .product-card.visible:nth-child(3),
+  .landing-refresh .workflow-grid > div.visible:nth-child(3) { animation-delay: 130ms; }
+  @keyframes landing-enter {
+    from { opacity: 0; transform: translateY(16px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}

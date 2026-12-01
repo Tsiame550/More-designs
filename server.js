@@ -157,6 +157,20 @@ async function start() {
 
   const FRONTEND_DIR = process.env.FRONTEND_DIR || path.resolve(__dirname);
 
+  function withVideoAdvertisement(html) {
+    if (html.includes('/js/site-video-ad.js')) return html;
+    return html.replace('</head>', '<script defer src="/js/site-video-ad.js"></script>\n</head>');
+  }
+
+  function serveFrontendPage(fileName) {
+    return (req, res, next) => {
+      require('fs').readFile(path.join(FRONTEND_DIR, fileName || path.basename(req.path)), 'utf8', (error, html) => {
+        if (error) return error.code === 'ENOENT' ? next() : next(error);
+        res.type('html').send(withVideoAdvertisement(html));
+      });
+    };
+  }
+
   // Admin console — serve the same sign-in shell on both URLs
   /** Compute serve admin. Returns the result of res.status.send. Accesses filesystem data and writes the HTTP response. */
   function serveAdmin(_req, res) {
@@ -187,7 +201,7 @@ async function start() {
         res.setHeader('Content-Type', 'text/html');
         const appShell = pageId === 'dashboard' || pageId === 'team' || pageId === 'settings';
         res.setHeader('Cache-Control', appShell ? 'no-store' : (pageId === 'landing' ? 'public, max-age=300' : 'public, max-age=600'));
-        res.send(html);
+        res.send(withVideoAdvertisement(html));
       } catch {
         res.status(404).send('Page not found');
       }
@@ -279,7 +293,7 @@ async function start() {
     html = html.replace('</head>', injection + '\n</head>');
     res.setHeader('Content-Type', 'text/html');
     res.setHeader('Cache-Control', 'no-store');
-    res.send(html);
+    res.send(withVideoAdvertisement(html));
   }
   app.get('/app', serveApp);
   app.get('/app.html', serveApp);
@@ -289,6 +303,10 @@ async function start() {
   app.use(require('./src/lib/siteHosting').staticGuard(FRONTEND_DIR));
   app.use('/uploads', require('express').static(require('path').resolve(process.env.UPLOADS_DIR || './uploads'), { /** Set headers. */ setHeaders(res, assetPath) { if (/\.(woff2?|ttf|otf)$/i.test(assetPath)) res.setHeader('Access-Control-Allow-Origin', '*'); } }));
   app.use('/vendor/studio-onnx/1.22.0', express.static(require('path').resolve(__dirname, 'node_modules/onnxruntime-web/dist'), { maxAge: '1y', immutable: true }));
+  app.get(['/error', '/error.html'], serveFrontendPage('error.html'));
+  app.get(['/shared', '/shared.html'], serveFrontendPage('shared.html'));
+  app.get(['/present', '/present.html'], serveFrontendPage('present.html'));
+  app.get(/^\/[a-z][a-z0-9-]*\.html$/, serveFrontendPage());
   app.use(express.static(FRONTEND_DIR, { index: false, /** Set headers. */ setHeaders(res, assetPath) { if (/\.(woff2?|ttf|otf)$/i.test(assetPath)) res.setHeader('Access-Control-Allow-Origin', '*'); } }));
 
   // JSON APIs that share URL prefixes with marketing pages (register before page GET routes)
@@ -321,12 +339,6 @@ async function start() {
   });
   app.use('/community', communityRoutes);
   app.use('/spine', spineRoutes);
-  app.get('/error', /** Handle GET /error requests. Writes the HTTP response. */ (_req, res) => res.sendFile(path.join(FRONTEND_DIR, 'error.html')));
-  app.get('/error.html', /** Handle GET /error.html requests. Writes the HTTP response. */ (_req, res) => res.sendFile(path.join(FRONTEND_DIR, 'error.html')));
-  app.get('/shared', /** Handle GET /shared requests. Writes the HTTP response. */ (_req, res) => res.sendFile(path.join(FRONTEND_DIR, 'shared.html')));
-  app.get('/shared.html', /** Handle GET /shared.html requests. Writes the HTTP response. */ (_req, res) => res.sendFile(path.join(FRONTEND_DIR, 'shared.html')));
-  app.get('/present', /** Handle GET /present requests. Writes the HTTP response. */ (_req, res) => res.sendFile(path.join(FRONTEND_DIR, 'present.html')));
-  app.get('/present.html', /** Handle GET /present.html requests. Writes the HTTP response. */ (_req, res) => res.sendFile(path.join(FRONTEND_DIR, 'present.html')));
 
   // ── Readly (reader SaaS) ─────────────────────────────────────────────────────
   const READLY_DIR = path.join(FRONTEND_DIR, 'readly');

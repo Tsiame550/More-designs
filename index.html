@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="/css/brand-logo.css">
 <link rel="stylesheet" href="/css/landing-refresh.css">
 <script src="/js/brand-logo.js"></script>
+<script defer src="/js/site-video-ad.js"></script>
 </head>
 <body class="landing-refresh">
 <a class="skip-link" href="#main-content">Skip to content</a>
@@ -90,6 +91,7 @@
     <article class="product-card library-card"><div class="product-card-copy"><span class="product-number">03 / MORE LIBRARY</span><h3>A head start, whenever you need it.</h3><p>Find templates, photos, and creative assets. Spend more time making them yours.</p><a href="login.html?mode=signin&redirect=community.html">Browse the library <svg class="arrow-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M4 12 12 4M4 4h8v8"/></svg></a></div><div class="product-visual library-visual"><img src="/img/landing/ritual-coffee-preview.webp" width="1080" height="1350" alt="Coffee campaign template from the creative collection" loading="lazy"><img src="/img/landing/aero-reflected-future-preview.webp" width="1080" height="1350" alt="Colorful sneaker campaign template" loading="lazy"></div></article>
   </div>
 </section>
+<div id="site-video-ad-placement" hidden></div>
 <section class="landing-section workflow-section" aria-labelledby="workflow-title"><div class="section-intro"><div><span class="section-kicker">FROM IDEA TO OUT THERE</span><h2 id="workflow-title">A simple way to make more.</h2></div></div><div class="workflow-grid"><div><span>01</span><h3>Find your starting point.</h3><p>Choose a template or start with a blank canvas.</p></div><div><span>02</span><h3>Make it your own.</h3><p>Add your photos, your words, and your finishing touches.</p></div><div><span>03</span><h3>Put it out there.</h3><p>Download your designs or export your website. Your work goes with you.</p></div></div></section>
 <section id="hero-promo" class="landing-promo" aria-label="Featured from More" hidden><div class="hero-media-body"><div id="ad-slot-hero-media"></div><div id="hero-preview-fallback" hidden></div></div></section>
 <div id="ad-slot-between" style="display:none"></div><div id="ad-slot-pre-pricing" style="display:none"></div>
@@ -343,8 +345,16 @@ function signInWithGoogle(){
 }
 
 // ── SCROLL REVEAL ──
-const ro=new IntersectionObserver(/** Complete IntersectionObserver; compute for each. */ entries=>entries.forEach(/** Apply e.target.classList.add to this entry. */ e=>{if(e.isIntersecting)e.target.classList.add('visible')}),{threshold:0.10});
-document.querySelectorAll('.reveal,.feature-cell,.testimonial,.pricing-card').forEach(/** Apply ro.observe to this entry. */ el=>ro.observe(el));
+const ro = new IntersectionObserver(entries => {
+  for (const entry of entries) {
+    if (entry.isIntersecting) {
+      entry.target.classList.add('visible');
+      ro.unobserve(entry.target);
+    }
+  }
+}, { threshold: 0.10 });
+document.body.classList.add('landing-motion-ready');
+document.querySelectorAll('.reveal,.feature-cell,.testimonial,.pricing-card,.product-card,.workflow-grid > div').forEach(/** Apply ro.observe to this entry. */ el=>ro.observe(el));
 
 // ── AD RENDERING ENGINE ──
 // Supported ad types: banner | video | inline | cards
@@ -369,7 +379,6 @@ function embedVideo(vWrap, ad) {
     vid.playsInline = true;
     vid.setAttribute('playsinline', '');
     vid.setAttribute('muted', '');
-    vid.setAttribute('autoplay', '');
     vid.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block';
     vWrap.appendChild(vid);
   }

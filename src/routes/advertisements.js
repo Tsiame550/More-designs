@@ -25,7 +25,7 @@ const router      = express.Router();
 const adminRouter = express.Router();
 
 const VALID_TYPES = ['banner', 'video', 'inline', 'cards'];
-const VALID_SLOTS = ['top-banner', 'hero-media', 'post-hero', 'mid', 'between', 'pre-pricing', 'readly-hero'];
+const VALID_SLOTS = ['top-banner', 'hero-media', 'post-hero', 'mid', 'between', 'pre-pricing', 'readly-hero', 'site-video'];
 const VALID_CATEGORIES = ['magazine', 'newspaper', 'article'];
 
 /** Read the current time for advertisements. Returns the transformed text. */
@@ -69,7 +69,7 @@ function buildPayload(body) {
   if (type === 'video') {
     return {
       video_url: body.video_url || '',
-      autoplay:  !!body.autoplay,
+      autoplay:  body.slot !== 'site-video' && !!body.autoplay,
       loop:      !!body.loop,
       link_url:  body.link_url || '',
     };
@@ -105,6 +105,7 @@ function validateBody(body, isCreate = false) {
   if (body.slot !== undefined && !VALID_SLOTS.includes(body.slot)) {
     errors.push(`slot must be one of: ${VALID_SLOTS.join(', ')}`);
   }
+  if (body.slot === 'site-video' && body.type !== 'video') errors.push('Site-wide placement requires a video ad');
   if (body.type === 'banner' && !body.image_url) errors.push('image_url is required for banner ads');
   if (body.type === 'video' && !body.video_url) errors.push('video_url is required for video ads');
   if (body.type === 'inline' && !body.title) errors.push('title is required for inline ads');
