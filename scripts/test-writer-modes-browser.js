@@ -1,8 +1,9 @@
 'use strict';
 const assert=require('node:assert/strict'),model=require('../js/writer/model');
 module.exports=async(page,errors)=>{
+  let offline=false;
   let record={id:'mode-test',name:'Invoice',data:model.ensureDoc({product:'writer',schemaVersion:1,meta:{title:'Invoice'},content:[model.headingBlock(1,'Invoice'),{...model.emptyParagraph(),text:'Design services — 1 project\nTotal: 250.00\nThank you for your business.'}]})};
-  await page.route('**/files/mode-test',route=>{if(route.request().method()==='PUT')record={...record,...JSON.parse(route.request().postData())};return route.fulfill({contentType:'application/json',body:JSON.stringify({file:record})});});
+  await page.route('**/files/mode-test',route=>{if(offline)return route.abort();if(route.request().method()==='PUT')record={...record,...JSON.parse(route.request().postData())};return route.fulfill({contentType:'application/json',body:JSON.stringify({file:record})});});
   await page.goto('http://localhost:3001/writer.html?modes-test=1#file=mode-test');await page.locator('.w-page').first().waitFor();
   assert.equal(await page.locator('#writer-mode').inputValue(),'document');
   assert.equal(await page.locator('#book-sidebar').isVisible(),false);
@@ -49,8 +50,49 @@ module.exports=async(page,errors)=>{
   await page.screenshot({path:'/tmp/writer-book-mode.png'});
   await page.setViewportSize({width:390,height:844});await page.reload();await page.locator('.w-page').first().waitFor();
   assert.equal(await page.locator('#book-sidebar').isVisible(),false,'mobile book navigation starts closed');
-  await page.locator('#writer-mode').selectOption('document');await page.locator('#book-toggle').click();
-  assert(await page.locator('#writer-document-outline').isVisible());await page.locator('#document-outline-close').click();
+  const actions=page.locator('#writer-actions-toggle');
+  await actions.click();
+  await page.locator('#writer-mode').selectOption('document');
+  await page.locator('#book-toggle').click();
+  assert(await page.locator('#writer-document-outline').isVisible());
+  await page.locator('#document-outline-close').click();
+
+  const title=page.locator('#doc-title');
+  const status=page.locator('#save-status');
+  assert(await status.isVisible());
+  await title.fill('Mobile invoice');
+  await title.press('Enter');
+  await page.waitForFunction(()=>document.querySelector('#save-status').textContent==='Saved');
+  assert.equal(record.name,'Mobile invoice');
+  const paragraph=page.locator('.w-page [contenteditable=true]').filter({hasText:'Design services'}).first();
+  await paragraph.press('End');
+  await page.keyboard.type(' Revised.');
+  await page.getByRole('toolbar',{name:'Quick formatting'}).getByRole('button',{name:'Heading 1'}).click();
+  await page.waitForFunction(()=>document.querySelector('#save-status').textContent==='Saved');
+  assert(record.data.content.some(block=>block.type==='heading'&&block.text.includes('Revised.')));
+  await page.reload();
+  await page.waitForFunction(()=>document.querySelector('#doc-title').value==='Mobile invoice');
+  assert((await page.locator('.w-page').first().innerText()).includes('Revised.'));
+  await actions.click();
+  await page.locator('#btn-export').click();
+  assert(await page.locator('#export-menu').isVisible());
+  await page.keyboard.press('Escape');
+  assert.equal(await actions.getAttribute('aria-expanded'),'false');
+  // Simulate keyboard occlusion while the caret is in the manuscript.
+  await paragraph.press('End');
+  await page.evaluate(()=>{
+    Object.defineProperty(visualViewport,'height',{configurable:true,value:450});
+    visualViewport.dispatchEvent(new Event('resize'));
+  });
+  assert(await page.locator('body').evaluate(body=>body.classList.contains('writer-keyboard-open')));
+  assert(await page.getByRole('toolbar',{name:'Quick formatting'}).isVisible());
+  offline=true;
+  await page.keyboard.type(' Offline edit.');
+  await page.waitForFunction(()=>document.querySelector('#save-status').textContent==='Saved locally');
+  await page.reload();
+  await page.waitForFunction(()=>document.querySelector('#save-status').textContent==='Offline copy');
+  assert((await page.locator('.w-page').first().innerText()).includes('Offline edit.'));
+  await page.setViewportSize({width:320,height:660});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   assert.deepEqual(errors,[]);
   console.log('Writer modes browser: ordinary invoice, outline focus, mode labels, unchanged content/page setup, Undo/Redo, save/reopen, legacy books and phone switching passed');

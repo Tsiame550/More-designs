@@ -1270,3 +1270,45 @@ body[data-book-paragraph-focus=true] #writer-app [data-block][contenteditable=tr
 #document-outline-items button{border:0;background:transparent;padding:9px;border-radius:6px;text-align:left;color:#344d3e;font-size:12px;line-height:1.5;overflow-wrap:anywhere}
 #document-outline-items button:hover,#document-outline-items button:focus-visible{background:#eaf0e9}
 #document-outline-items p{font-size:11px;line-height:1.7;color:#738176}
+
+#writer-actions{display:contents}
+#writer-actions-toggle,.wr-mobile-format{display:none}
+
+@media screen and (max-width:600px){
+  body.writer-workspace{height:var(--writer-viewport-height,100dvh)}
+  .writer-workspace .wr-top{position:relative;min-height:56px;flex-wrap:nowrap;gap:4px;padding:6px 10px}
+  .writer-workspace .wr-top #btn-back{order:-3}
+  .writer-workspace .wr-top .doc-title{min-width:0;max-width:none;font-size:16px;padding-inline:6px}
+  .writer-workspace .wr-top #save-status{display:block;order:0;max-width:110px;color:#526359;font-size:11px}
+  .writer-workspace .wr-top #save-status[title="Couldn’t save"]{color:#a32626}
+  #writer-actions-toggle,.wr-mobile-format button{
+    display:inline-flex;align-items:center;justify-content:center;min-height:44px;
+    min-width:40px;border:0;border-radius:8px;background:transparent;color:inherit;
+  }
+  #writer-actions-toggle[aria-expanded="true"],#writer-mobile-tools[aria-expanded="true"]{background:#e9eeea}
+  #writer-actions{
+    display:none;position:absolute;inset:calc(100% + 4px) 8px auto auto;z-index:50;
+    width:min(240px,calc(100vw - 16px));max-height:min(65dvh,360px);overflow:auto;
+    padding:6px;border:1px solid #dce4de;border-radius:12px;
+    background:var(--book-card,#fff);box-shadow:0 8px 24px #18271c24;
+  }
+  #writer-actions-toggle[aria-expanded="true"] + #writer-actions{display:grid;gap:2px}
+  #writer-actions > button,#writer-actions > select,#writer-actions > .wr-menu > button{
+    width:100%;min-height:44px;padding:8px;text-align:left;
+  }
+  #writer-actions #btn-ship,#writer-actions #btn-share,#writer-actions #btn-focus{display:block}
+  #writer-actions #book-project-new,.book-project-open #writer-actions #btn-share{display:none}
+  #writer-actions .wr-top-spacer{display:none}
+  #writer-actions .wr-drop{position:static;min-width:0;width:100%;box-shadow:none}
+  .wr-mobile-format{
+    display:flex;justify-content:space-between;flex:none;gap:2px;padding:0 8px;
+    border-bottom:1px solid #dce4de;background:var(--book-card,#fff);
+  }
+  .wr-mobile-format button{padding:0 5px;font-size:13px}
+  #writer-mobile-tools{margin-left:auto;font-weight:600}
+  .writer-workspace:not(.writer-mobile-tools-open) #writer-ribbon{display:none}
+  .writer-workspace .stage{padding:12px 8px 24px;scroll-padding-block:16px 32px}
+  .writer-keyboard-open .wr-status{display:none}
+  body.writer-print-preview .wr-mobile-format,body.wr-print-preview .wr-mobile-format{display:none}
+}
+@media print{.wr-mobile-format{display:none!important}}

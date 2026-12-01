@@ -81,12 +81,18 @@
 
   /** Set status. */
   function setStatus(msg) {
-    if (el.status) el.status.textContent = msg || '';
+    if (!el.status || el.status.textContent === msg) return;
+    el.status.textContent = msg || '';
+    el.status.title = msg || '';
   }
+
+  let saveRevision = 0;
+  let cloudSave = Promise.resolve();
 
   /** Schedule save. */
   function scheduleSave() {
     clearTimeout(saveTimer);
+    saveRevision += 1;
     setStatus('Saving…');
     saveTimer = setTimeout(/** Defer save.catch and save until this scheduled callback. */ function () { save().catch(/** Ignore this rejected optional operation. */ function () {}); }, projectState ? (Number(projectState.project.autosaveSeconds) || 30) * 1000 : 900);
     persistLocal();
@@ -95,30 +101,38 @@
   /** Persist local. */
   function persistLocal() {
     if (projectState) { persistProject().catch(/** Ignore this rejected optional operation. */ function () {}); return; }
-    if (!fileId || !doc || typeof LocalStore === 'undefined' || !LocalStore.set) return;
-    try {
-      LocalStore.set(idbKey(), { data: doc, name: fileName, savedAt: Date.now() });
-    } catch (_) {}
+    if (!fileId || !doc || typeof LocalStore === 'undefined' || !LocalStore.set) return Promise.resolve(false);
+    return LocalStore.set(idbKey(), { data: doc, name: fileName, savedAt: Date.now() }).catch(() => false);
   }
 
-  /** Save the supplied value. Returns the result of persistProject. Performs a network request. */
+  /** Serialize cloud writes so an older save cannot overwrite a newer one. */
   async function save() {
     if (projectState) return persistProject();
     if (!fileId || !doc) return;
-    persistLocal();
-    try {
-      const r = await fetch(API + '/files/' + fileId, {
-        method: 'PUT',
-        headers: { Authorization: 'Bearer ' + TOKEN, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ data: doc, name: fileName }),
-      });
-      if (!r.ok) throw new Error();
-      setStatus('Saved');
-      pushNewsroomBridgeReturn();
-    } catch (_) {
-      setStatus('Saved locally');
-      pushNewsroomBridgeReturn();
-    }
+    const revision = saveRevision;
+    const id = fileId;
+    const body = JSON.stringify({ data: doc, name: fileName });
+    const localSave = persistLocal();
+    setStatus('Saving…');
+    cloudSave = cloudSave.then(async () => {
+      let status;
+      try {
+        const response = await fetch(API + '/files/' + id, {
+          method: 'PUT',
+          headers: { Authorization: 'Bearer ' + TOKEN, 'Content-Type': 'application/json' },
+          body,
+        });
+        if (!response.ok) throw new Error();
+        status = 'Saved';
+      } catch (_) {
+        status = (await localSave) ? 'Saved locally' : 'Couldn’t save';
+      }
+      if (revision === saveRevision && id === fileId) {
+        setStatus(status);
+        pushNewsroomBridgeReturn();
+      }
+    });
+    return cloudSave;
   }
 
   /** Compute plain from writer doc. Returns the result of d.content.map.filter.join. */
@@ -174,6 +188,7 @@
     document.body.dataset.writerMode=mode;
     const select=document.getElementById('writer-mode');if(select){select.value=mode;select.disabled=!!projectState;}
     const label=(id,text)=>{const element=document.getElementById(id);if(element)element.textContent=text;};
+    el.title?.setAttribute('aria-label', isBook ? 'Book title' : 'Document title');
     label('book-toggle',isBook?'Manuscript':'Outline');
     label('btn-export',isBook?'Export book':'Export document');
     label('btn-ship',isBook?'Review book':'Review document');
@@ -569,7 +584,7 @@
     mountEditor();
     applyPhotoLabResult();
     refreshChrome();
-    setStatus('Saved');
+    if (!saveTimer) setStatus('Saved');
     loadRecent();
   }
 
@@ -1337,6 +1352,62 @@
 
   /** Connect ui. */
   function wireUi() {
+    const actionsToggle = document.getElementById('writer-actions-toggle');
+    const actions = document.getElementById('writer-actions');
+    const mobileTools = document.getElementById('writer-mobile-tools');
+    function closeActions() {
+      if (actions.contains(document.activeElement)) actionsToggle.focus();
+      actionsToggle.setAttribute('aria-expanded', 'false');
+      document.getElementById('export-menu').hidden = true;
+    }
+    actionsToggle.addEventListener('click', () => {
+      if (actionsToggle.getAttribute('aria-expanded') === 'true') closeActions();
+      else actionsToggle.setAttribute('aria-expanded', 'true');
+    });
+    document.addEventListener('click', event => {
+      if (actionsToggle.getAttribute('aria-expanded') !== 'true' || actionsToggle.contains(event.target)) return;
+      if (event.target.closest('#btn-export') || event.target.matches('select')) return;
+      closeActions();
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && actionsToggle.getAttribute('aria-expanded') === 'true') closeActions();
+    });
+    mobileTools.addEventListener('click', () => {
+      const expanded = document.body.classList.toggle('writer-mobile-tools-open');
+      mobileTools.setAttribute('aria-expanded', String(expanded));
+    });
+
+    const viewport = window.visualViewport;
+    const phone = window.matchMedia('(max-width:600px)');
+    let fullHeight = window.innerHeight;
+    function resizeWritingArea() {
+      const active = document.activeElement;
+      const editing = active?.isContentEditable || active?.matches('input, textarea');
+      if (!editing) fullHeight = window.innerHeight;
+      const keyboardOpen = phone.matches && viewport?.scale === 1 &&
+        editing && fullHeight - viewport.height > 100;
+      document.body.classList.toggle('writer-keyboard-open', keyboardOpen);
+      if (keyboardOpen) {
+        document.body.style.setProperty('--writer-viewport-height', viewport.height + 'px');
+        const stage = active.closest('.stage');
+        const selection = window.getSelection();
+        if (stage && selection?.rangeCount && active.contains(selection.focusNode)) {
+          const caret = selection.getRangeAt(0).getBoundingClientRect();
+          const bounds = stage.getBoundingClientRect();
+          if (caret.bottom > bounds.bottom - 16) stage.scrollTop += caret.bottom - bounds.bottom + 16;
+        }
+      } else {
+        document.body.style.removeProperty('--writer-viewport-height');
+      }
+    }
+    viewport?.addEventListener('resize', resizeWritingArea);
+    window.addEventListener('resize', resizeWritingArea);
+    document.addEventListener('focusout', () => requestAnimationFrame(resizeWritingArea));
+
+    el.title?.addEventListener('keydown', event => {
+      if (event.key === 'Enter') { event.preventDefault(); el.title.blur(); }
+    });
+
     document.getElementById('writer-mode')?.addEventListener('change',event=>{
       if(!doc||projectState||!editor)return;
       editor.replaceDocument(WriterBook.withWorkspaceMode(doc,event.target.value),{coalesceKey:null});
@@ -1349,7 +1420,7 @@
       const hidden=document.body.classList.toggle('book-sidebar-closed');
       document.getElementById('book-toggle').setAttribute('aria-expanded',String(!hidden));
     });
-    document.getElementById('document-outline-close')?.addEventListener('click',()=>{document.body.classList.add('document-outline-closed');document.getElementById('book-toggle').setAttribute('aria-expanded','false');document.getElementById('book-toggle').focus();});
+    document.getElementById('document-outline-close')?.addEventListener('click',()=>{document.body.classList.add('document-outline-closed');document.getElementById('book-toggle').setAttribute('aria-expanded','false');(phone.matches ? actionsToggle : document.getElementById('book-toggle')).focus();});
     document.getElementById('document-templates')?.addEventListener('click',openTemplates);
 
     const projectButton = document.getElementById('book-project-new');

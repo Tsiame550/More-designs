@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content">
 <title>More Writer</title>
 <link rel="icon" type="image/svg+xml" href="/img/more-favicon.svg?v=cube-2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -53,44 +53,55 @@
   <div class="wr-mid">
 <header class="wr-top">
   <button type="button" id="btn-back" class="editor-project-action" title="Back to workspace" aria-label="Back to workspace"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9l7-6 7 6v7a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1zm5 8v-5h4v5"/></svg></button>
-  <button type="button" class="editor-project-action" data-quick-open aria-label="Quick Open" aria-keyshortcuts="Control+Shift+K Meta+Shift+K" title="Quick Open (Ctrl+Shift+K or ⌘⇧K)"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5"/><path d="m12.2 12.2 4 4"/></svg></button>
-  <button type="button" id="cmd-search" class="wr-search" title="Command palette (Ctrl+K)">
-    Search commands <kbd>Ctrl</kbd><kbd>K</kbd>
-  </button>
-  <button type="button" id="book-toggle" class="wr-link" aria-controls="book-sidebar" aria-expanded="true">Outline</button>
-  <select id="writer-mode" class="wr-mode-select" aria-label="Workspace mode" title="Choose document or book workspace"><option value="document">Document</option><option value="book">Book</option></select>
-  <button type="button" id="document-templates" class="wr-link">Templates</button>
-  <button type="button" id="book-project-new" class="wr-link" title="Create a local-first project copy with independent manuscript items">Book project</button>
   <input id="doc-title" class="doc-title" value="Untitled document" maxlength="120" title="Rename project" aria-label="Rename project" />
-  <span id="save-status" class="status">Saved</span>
+  <span id="save-status" class="status" role="status">Opening…</span>
   <a id="live-chip" class="wr-live" href="#" target="_blank" rel="noopener" hidden title="Open live site">Live</a>
-  <span class="wr-top-spacer"></span>
+  <button type="button" id="writer-actions-toggle" aria-expanded="false" aria-controls="writer-actions" aria-label="Document actions">•••</button>
+  <div id="writer-actions">
+    <button type="button" class="editor-project-action" data-quick-open aria-label="Quick Open" aria-keyshortcuts="Control+Shift+K Meta+Shift+K" title="Quick Open (Ctrl+Shift+K or ⌘⇧K)"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5"/><path d="m12.2 12.2 4 4"/></svg></button>
+    <button type="button" id="cmd-search" class="wr-search" title="Command palette (Ctrl+K)">
+      Search commands <kbd>Ctrl</kbd><kbd>K</kbd>
+    </button>
+    <button type="button" id="book-toggle" class="wr-link" aria-controls="book-sidebar" aria-expanded="true">Outline</button>
+    <select id="writer-mode" class="wr-mode-select" aria-label="Workspace mode" title="Choose document or book workspace"><option value="document">Document</option><option value="book">Book</option></select>
+    <button type="button" id="document-templates" class="wr-link">Templates</button>
+    <button type="button" id="book-project-new" class="wr-link" title="Create a local-first project copy with independent manuscript items">Book project</button>
 
-  <button type="button" id="btn-share" class="wr-share">Share</button>
-  <button type="button" id="btn-forms" class="wr-link">Forms</button>
-  <button type="button" id="btn-ship" class="wr-link wr-link-strong" title="Manuscript checks">Review document</button>
-  <button type="button" id="btn-focus" class="wr-link" title="Focus mode">Focus</button>
-  <div class="wr-menu">
-    <button type="button" id="btn-export" class="wr-link">Export document</button>
-    <div id="export-menu" class="wr-drop" hidden>
-    <button type="button" data-export="print">Print</button>
-      <button type="button" data-export="pdf">PDF</button>
-      <button type="button" data-export="docx">DOCX</button>
-      <button type="button" data-export="html">HTML</button>
-      <button type="button" data-export="markdown">Markdown</button>
-      <button type="button" data-export="link">Copy link</button>
-      <button type="button" data-export="design">Send to Design</button>
-      <button type="button" data-export="studio">Send to Studio</button>
-      <button type="button" data-export="formbuilder">Open in Forms</button>
-      <button type="button" data-export="publish">Publish live URL</button>
-      <button type="button" data-export="open-live" id="export-open-live" hidden>Open live site</button>
-      <button type="button" data-export="copy-live" id="export-copy-live" hidden>Copy live URL</button>
+    <span class="wr-top-spacer"></span>
+    <button type="button" id="btn-share" class="wr-share">Share</button>
+    <button type="button" id="btn-forms" class="wr-link">Forms</button>
+    <button type="button" id="btn-ship" class="wr-link wr-link-strong" title="Manuscript checks">Review document</button>
+    <button type="button" id="btn-focus" class="wr-link" title="Focus mode">Focus</button>
+    <div class="wr-menu">
+      <button type="button" id="btn-export" class="wr-link">Export document</button>
+      <div id="export-menu" class="wr-drop" hidden>
+      <button type="button" data-export="print">Print</button>
+        <button type="button" data-export="pdf">PDF</button>
+        <button type="button" data-export="docx">DOCX</button>
+        <button type="button" data-export="html">HTML</button>
+        <button type="button" data-export="markdown">Markdown</button>
+        <button type="button" data-export="link">Copy link</button>
+        <button type="button" data-export="design">Send to Design</button>
+        <button type="button" data-export="studio">Send to Studio</button>
+        <button type="button" data-export="formbuilder">Open in Forms</button>
+        <button type="button" data-export="publish">Publish live URL</button>
+        <button type="button" data-export="open-live" id="export-open-live" hidden>Open live site</button>
+        <button type="button" data-export="copy-live" id="export-copy-live" hidden>Copy live URL</button>
+      </div>
     </div>
+    <a href="settings.html" class="wr-avatar" id="user-avatar" title="Account">U</a>
   </div>
-  <a href="settings.html" class="wr-avatar" id="user-avatar" title="Account">U</a>
 </header>
 
-    <div class="wr-ribbon">
+    <div class="wr-mobile-format" role="toolbar" aria-label="Quick formatting">
+      <button type="button" data-cmd="h1" aria-label="Heading 1">H1</button>
+      <button type="button" data-cmd="bold" aria-label="Bold"><b>B</b></button>
+      <button type="button" data-cmd="italic" aria-label="Italic"><i>I</i></button>
+      <button type="button" data-cmd="ul" aria-label="Bulleted list">• List</button>
+      <button type="button" data-cmd="link">Link</button>
+      <button type="button" id="writer-mobile-tools" aria-expanded="false" aria-controls="writer-ribbon">Tools</button>
+    </div>
+    <div class="wr-ribbon" id="writer-ribbon">
       <div class="wr-tabs" role="tablist">
         <button type="button" class="on" data-tab="home">Home</button>
         <button type="button" data-tab="insert">Insert</button>
