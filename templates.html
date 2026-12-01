@@ -45,6 +45,19 @@
   </main>
 </div>
 
+<dialog class="template-preview" id="template-preview" aria-labelledby="template-preview-title">
+  <header class="template-preview-header">
+    <h2 id="template-preview-title"></h2>
+    <form method="dialog"><button class="btn btn-sm" type="submit">Close</button></form>
+  </header>
+  <div class="template-preview-body">
+    <img id="template-preview-image" alt="" hidden>
+    <p id="template-preview-unavailable" hidden>No preview image is available.</p>
+    <p id="template-preview-description" hidden></p>
+    <p class="template-preview-hint">Open this template on a larger screen to create a canvas project.</p>
+  </div>
+</dialog>
+
 <script src="/js/dialogs.js"></script>
 <script src="/js/loading-ui.js"></script>
 <script src="/js/account-pages.js"></script>
@@ -53,6 +66,29 @@ const AP = AccountPages;
 const L = LoadingUI;
 const LOGGED_IN = !!AP.token();
 const phoneTemplates = document.documentElement.classList.contains('more-phone');
+const preview = document.getElementById('template-preview');
+const previewImage = document.getElementById('template-preview-image');
+const previewUnavailable = document.getElementById('template-preview-unavailable');
+const previewDescription = document.getElementById('template-preview-description');
+previewImage.addEventListener('error', () => {
+  previewImage.hidden = true;
+  previewUnavailable.hidden = false;
+});
+
+function openTemplatePreview(template) {
+  preview.querySelector('h2').textContent = template.name;
+  previewDescription.textContent = template.description || '';
+  previewDescription.hidden = !template.description;
+  previewImage.hidden = !template.preview_url;
+  previewUnavailable.hidden = !!template.preview_url;
+  if (template.preview_url) {
+    previewImage.alt = 'Preview of ' + template.name;
+    previewImage.src = template.preview_url;
+  } else {
+    previewImage.removeAttribute('src');
+  }
+  if (!preview.open) preview.showModal();
+}
 if (phoneTemplates) {
   document.querySelector('.page-sub').textContent = 'Browse published templates. Open More on a larger screen to start a canvas project.';
 }
@@ -86,6 +122,23 @@ let ALL = [];
 let activeCat = '';
 let _autoUsedHash = false;
 
+function linkedTemplate() {
+  try {
+    const id = decodeURIComponent(location.hash.slice(1));
+    return ALL.find(template => String(template.id) === id);
+  } catch (_) {
+    return undefined;
+  }
+}
+
+if (phoneTemplates) {
+  window.addEventListener('hashchange', () => {
+    const match = linkedTemplate();
+    if (match) openTemplatePreview(match);
+    else if (preview.open) preview.close();
+  });
+}
+
 /** Filter cat. */
 function filterCat(cat, btn) {
   activeCat = cat;
@@ -109,17 +162,20 @@ function render(list) {
   }
   empty.style.display = 'none';
   grid.style.display = 'grid';
-  grid.innerHTML = list.map(/** Complete list.map; run AP.esc. */ t => {
+  grid.innerHTML = list.map(t => {
     const thumb = t.preview_url
-      ? '<img src="' + AP.esc(t.preview_url) + '" alt="">'
-      : '<span style="font-size:28px;opacity:0.35">◇</span>';
-    return '<div class="tmpl-card" data-id="' + t.id + '">' +
-      '<div class="tmpl-thumb">' + thumb + '</div>' +
-      '<div class="tmpl-info"><div class="tmpl-name">' + AP.esc(t.name) + '</div>' +
-      '<div class="tmpl-cat">' + AP.esc(t.category) + '</div></div></div>';
+      ? '<img src="' + AP.esc(t.preview_url) + '" alt="" loading="lazy">'
+      : '<span aria-hidden="true" class="template-placeholder">◇</span>';
+    return '<button type="button" class="tmpl-card" data-id="' + AP.esc(t.id) + '">' +
+      '<span class="tmpl-thumb">' + thumb + '</span>' +
+      '<span class="tmpl-info"><span class="tmpl-name">' + AP.esc(t.name) + '</span>' +
+      '<span class="tmpl-cat">' + AP.esc(t.category) + '</span></span></button>';
   }).join('');
-  grid.querySelectorAll('.tmpl-card').forEach(card => {
-    if (!phoneTemplates) card.addEventListener('click', () => useTemplate(card.dataset.id));
+  grid.querySelectorAll('.tmpl-card').forEach((card, index) => {
+    card.addEventListener('click', () => {
+      if (phoneTemplates) openTemplatePreview(list[index]);
+      else useTemplate(card.dataset.id);
+    });
   });
 }
 
@@ -142,34 +198,35 @@ async function load() {
       ];
     }
     render(ALL);
-    const hashId = decodeURIComponent(location.hash.replace(/^#/, ''));
-    if (hashId) {
-      const match = ALL.find(/** Match t.id to hash id. */ t => t.id === hashId);
-      if (match) {
-        const catBtn = catEl.querySelector('[data-cat="' + (match.category || '') + '"]') || catEl.querySelector('[data-cat=""]');
-        filterCat(match.category || '', catBtn);
-        requestAnimationFrame(/** Defer document.querySelector and card.scrollIntoView until this scheduled callback. */ function () {
-          const card = document.querySelector('.tmpl-card[data-id="' + hashId + '"]');
-          if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        });
-        if (phoneTemplates) return;
-        if (AP.token() && !_autoUsedHash) {
-          _autoUsedHash = true;
-          const onceKey = 'more_tmpl_autouse_' + hashId;
-          if (!sessionStorage.getItem(onceKey)) {
-            sessionStorage.setItem(onceKey, '1');
-            useTemplate(hashId);
-          }
-        } else if (!AP.token()) {
-          const banner = document.createElement('div');
-          banner.className = 'empty-state';
-          banner.style.cssText = 'margin:0 0 16px;padding:14px 16px;text-align:left;display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--surface);border:1px solid var(--border)';
-          banner.innerHTML = '<div><strong>Use “' + AP.esc(match.name) + '”</strong><div style="font-size:13px;color:var(--text-secondary);margin-top:2px">Sign in to create a project from this template.</div></div>' +
-            '<a class="btn btn-sm btn-primary" href="' + loginRedirectFor(hashId) + '">Sign in</a>';
-          const main = document.querySelector('.main-inner');
-          const title = document.querySelector('.page-sub');
-          if (main && title) title.insertAdjacentElement('afterend', banner);
+    const match = linkedTemplate();
+    if (match) {
+      const hashId = String(match.id);
+      const catBtn = catEl.querySelector('[data-cat="' + (match.category || '') + '"]') || catEl.querySelector('[data-cat=""]');
+      filterCat(match.category || '', catBtn);
+      requestAnimationFrame(/** Defer document.querySelector and card.scrollIntoView until this scheduled callback. */ function () {
+        const card = document.querySelector('.tmpl-card[data-id="' + hashId + '"]');
+        if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+      if (phoneTemplates) {
+        openTemplatePreview(match);
+        return;
+      }
+      if (AP.token() && !_autoUsedHash) {
+        _autoUsedHash = true;
+        const onceKey = 'more_tmpl_autouse_' + hashId;
+        if (!sessionStorage.getItem(onceKey)) {
+          sessionStorage.setItem(onceKey, '1');
+          useTemplate(hashId);
         }
+      } else if (!AP.token()) {
+        const banner = document.createElement('div');
+        banner.className = 'empty-state';
+        banner.style.cssText = 'margin:0 0 16px;padding:14px 16px;text-align:left;display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--surface);border:1px solid var(--border)';
+        banner.innerHTML = '<div><strong>Use “' + AP.esc(match.name) + '”</strong><div style="font-size:13px;color:var(--text-secondary);margin-top:2px">Sign in to create a project from this template.</div></div>' +
+          '<a class="btn btn-sm btn-primary" href="' + loginRedirectFor(hashId) + '">Sign in</a>';
+        const main = document.querySelector('.main-inner');
+        const title = document.querySelector('.page-sub');
+        if (main && title) title.insertAdjacentElement('afterend', banner);
       }
     }
   } catch (e) {

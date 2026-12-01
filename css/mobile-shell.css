@@ -187,7 +187,6 @@ body.more-phone .stage{
 body.more-phone .app-nav .nav-item[href="app.html"]{display:none !important}
 
 .more-phone [data-desktop-canvas]{display:none!important}
-.more-phone .tmpl-card{cursor:default}
 .more-phone .file-meta .btn-new{margin-top:6px}
 #phone-chat-clear{margin-top:10px}
 
