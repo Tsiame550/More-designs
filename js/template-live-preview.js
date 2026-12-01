@@ -29,6 +29,9 @@ const TemplateLivePreview = (() => {
     if (document.moreNativeTemplate === 1) {
       await loadNativeRenderer();
       signal.throwIfAborted();
+      State.set('breakpoints', State.get('breakpoints').filter(bp => bp.id !== 'tablet').map(bp =>
+        bp.id === 'mobile' ? { ...bp, maxWidth: 900 } : bp
+      ));
       return (document.pages?.length ? document.pages : [document]).map(page => {
         State.set('elements', page.elements || {});
         State.set('layerOrder', page.layerOrder || []);

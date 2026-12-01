@@ -1692,7 +1692,7 @@ ${linkJS}` : base;
       }
       Object.values(elements).forEach(/** Apply emit and clsFn to this entry. */ el=>emit(el,auto && auto[el.id],clsFn(el),bp.width));
       if (rules.length) {
-        css += `\n    @media (max-width: ${bp.width}px) {\n${rules.join('\n')}\n    }\n`;
+        css += `\n    @media (max-width: ${Number(bp.maxWidth) || bp.width}px) {\n${rules.join('\n')}\n    }\n`;
       }
     });
     return css.trim() ? css : '';
@@ -1702,17 +1702,23 @@ ${linkJS}` : base;
    * Artboard box per breakpoint. Reflowed pages get taller rather than being
    * scaled down, so exported text stays the size it is on the canvas.
    */
-  function _breakpointArtboardCSS(selector) {
-    if (typeof CanvasFeatures === 'undefined' || !CanvasFeatures.getAutoLayoutHeight) return '';
+  function _breakpointArtboardCSS(selector, elements) {
+    const hasAutoLayout = typeof CanvasFeatures !== 'undefined' && CanvasFeatures.getAutoLayoutHeight;
     const bps = (typeof State !== 'undefined' && State.get('breakpoints')) || [];
+    const nodes = Object.values(elements);
     let css = '';
-    bps.filter(/** Select b.id and exclude b.id against desktop and select b.width. */ b => b.id && b.id !== 'desktop' && b.width).forEach(/** Update css from bps.filter. */ bp => {
-      const h = CanvasFeatures.getAutoLayoutHeight(bp.id);
-      css += `\n    @media (max-width: ${bp.width}px) {\n      ${selector} {\n` +
+    const targets = bps.filter(bp => bp.id && bp.id !== 'desktop' && bp.width)
+      .sort((a, b) => b.width - a.width);
+    for (const bp of targets) {
+      const hasStoredLayout = nodes.some(node => node.responsive?.[bp.id]);
+      if (!hasAutoLayout && !hasStoredLayout) continue;
+      const height = hasAutoLayout ? CanvasFeatures.getAutoLayoutHeight(bp.id) : 0;
+      css += `\n    @media (max-width: ${Number(bp.maxWidth) || bp.width}px) {\n      ${selector} {\n` +
              `        width: ${bp.width}px;\n        max-width: none;\n` +
-             (h ? `        min-height: ${h + 48}px;\n` : '') +
+             (height ? `        min-height: ${height + 48}px;\n` : '') +
+             (!hasAutoLayout ? `        height: auto;\n        min-height: ${bp.height || 0}px;\n` : '') +
              `      }\n    }`;
-    });
+    }
     return css;
   }
 
@@ -1900,7 +1906,7 @@ ${linkJS}` : base;
           return `<${tag} class="${name}"${dataIdAttr(el)}${_linkAttrs(nativeLink)}${motionAttr(el)}${aria}${buttonAttr}${formAttr}${scrollAttr} style="z-index:${idx + 1 + (pinned ? ids.length : 0)};">${_bodyOf(el, content)}</${tag}>`;
         });
 
-        const bpArtboardCSS = _breakpointArtboardCSS('.more-freehand');
+        const bpArtboardCSS = _breakpointArtboardCSS('.more-freehand', elements);
         const freehandCSS = `
     /* Artboard: canvas coordinates for every top-level element */
     html, body { margin: 0; min-height: 100%; background: #fff; }
@@ -2002,7 +2008,7 @@ ${fitBoot}
         });
         const blocks = ids.map((id, index) => generateReact(elements[id], { ...opts, reactName: names[index], reactCSSClass: classes.get(id), reactPlacement: ['position: absolute;', 'left: ' + ((elements[id].x || 0) - originX) + 'px;', 'top: ' + ((elements[id].y || 0) - originY) + 'px;', 'z-index: ' + (index + 1) + ';'] }, true).replace(/^import React from 'react';\n\n/, ''));
         _reactPageCSS = (_reactGenerator?.getCSS() || '') + '\n' + ids.flatMap(id => _isNestingContainer(elements[id]) ? _buildGroupChildCSS(elements[id].children, classes.get(id), _childAutoLayout(elements[id])) : []).join('\n') + '\n' + _generateBreakpointResponsiveCSS(elements, el => classes.get(el.id) || elementClass(el)) +
-          `\n.${pageClass} { position: relative; width: ${canvasWidth}px; height: ${canvasHeight}px; min-height: ${canvasHeight}px; overflow: visible; }\n` + _breakpointArtboardCSS('.' + pageClass) + (motionCSS ? '\n' + motionCSS : '') + `\n.${pageClass}--viewport { --more-page-id: ${pageKey}; transform-origin: top left; }\n.${pageClass}-host { --more-page-host: ${pageKey}; overflow: visible; }`;
+          `\n.${pageClass} { position: relative; width: ${canvasWidth}px; height: ${canvasHeight}px; min-height: ${canvasHeight}px; overflow: visible; }\n` + _breakpointArtboardCSS('.' + pageClass, elements) + (motionCSS ? '\n' + motionCSS : '') + `\n.${pageClass}--viewport { --more-page-id: ${pageKey}; transform-origin: top left; }\n.${pageClass}-host { --more-page-host: ${pageKey}; overflow: visible; }`;
         return "import React from 'react';\nimport useArtboardFit from '../useArtboardFit.js';\n\n" + blocks.join('\n\n') + `\n\nexport default function Page() {\n  const artboard = useArtboardFit(${JSON.stringify(pageClass)});\n  return <div className=${JSON.stringify(pageClass + '-host')}><main ref={artboard} className=${JSON.stringify(pageClass + ' ' + pageClass + '--viewport')}>\n${names.map(name => '    <' + name + ' />').join('\n')}\n  </main></div>;\n}\n`;
       }
 
