@@ -9,16 +9,17 @@
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Fraunces:opsz,wght@9..144,300&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/account-pages.css" />
   <link rel="stylesheet" href="/css/mobile-shell.css" />
+  <link rel="stylesheet" href="/css/brand-logo.css" />
+  <link rel="stylesheet" href="/css/templates.css" />
   <script src="/js/more-api-base.js"></script>
   <script src="/js/mobile-shell.js"></script>
 </head>
-<body>
+<body class="templates-page">
 <header class="topbar">
-  <a class="topbar-brand" href="dashboard.html">
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M3 21L12 3L21 12L12 21L10 16L5 14L3 21Z" fill="#18180F"/></svg>
-    <span class="topbar-brand-name">More</span>
+  <a class="topbar-brand" href="dashboard.html" aria-label="More dashboard">
+    <span class="more-logo sv-logo"><img class="more-logo-mark" src="/img/more-logo.svg?v=cube-1" alt="" draggable="false"></span>
   </a>
-  <div class="topbar-center">Workspace / <strong>Templates</strong></div>
+  <div class="topbar-center">Templates</div>
   <div class="topbar-right"><a class="btn btn-sm" href="dashboard.html">Dashboard</a></div>
 </header>
 
@@ -29,8 +30,8 @@
       <h1 class="page-title">Template library</h1>
       <p class="page-sub">Start a new project from a published template.</p>
 
-      <div class="docs-nav" id="cat-filters">
-        <button type="button" class="docs-pill active" data-cat="">All</button>
+      <div class="docs-nav" id="cat-filters" role="group" aria-label="Template categories">
+        <button type="button" class="docs-pill active" data-cat="" aria-pressed="true">All</button>
       </div>
 
       <div id="tmpl-loading"></div>
@@ -58,6 +59,7 @@ if (phoneTemplates) {
 if (LOGGED_IN) {
   AP.renderSidebar('templates');
 } else {
+  document.body.classList.add('templates-guest');
   const sidebar = document.getElementById('account-sidebar');
   if (sidebar) sidebar.style.display = 'none';
   const returnTo = 'templates.html' + (location.hash || '');
@@ -73,6 +75,7 @@ CATEGORIES.forEach(/** Update b.type, b.className, b.dataset.cat from CATEGORIES
   b.type = 'button';
   b.className = 'docs-pill';
   b.dataset.cat = c;
+  b.setAttribute('aria-pressed', 'false');
   b.textContent = c;
   b.onclick = /** Compute b.onclick. Returns the result of filterCat. */ () => filterCat(c, b);
   catEl.appendChild(b);
@@ -86,8 +89,11 @@ let _autoUsedHash = false;
 /** Filter cat. */
 function filterCat(cat, btn) {
   activeCat = cat;
-  catEl.querySelectorAll('.docs-pill').forEach(/** Apply p.classList.remove to this entry. */ p => p.classList.remove('active'));
-  btn.classList.add('active');
+  catEl.querySelectorAll('.docs-pill').forEach(button => {
+    const selected = button === btn;
+    button.classList.toggle('active', selected);
+    button.setAttribute('aria-pressed', String(selected));
+  });
   render(ALL.filter(/** Exclude cat or match t.category to cat. */ t => !cat || t.category === cat));
 }
 
