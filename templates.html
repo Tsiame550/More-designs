@@ -51,6 +51,11 @@
     <form method="dialog"><button class="btn btn-sm" type="submit">Close</button></form>
   </header>
   <div class="template-preview-body">
+    <label id="template-preview-page-label" hidden>Preview page
+      <select id="template-preview-page"></select>
+    </label>
+    <p id="template-preview-status" role="status" hidden></p>
+    <iframe id="template-preview-frame" title="Interactive template preview" sandbox="allow-scripts allow-forms" hidden></iframe>
     <img id="template-preview-image" alt="" hidden>
     <p id="template-preview-unavailable" hidden>No preview image is available.</p>
     <p id="template-preview-description" hidden></p>
@@ -61,6 +66,7 @@
 <script src="/js/dialogs.js"></script>
 <script src="/js/loading-ui.js"></script>
 <script src="/js/account-pages.js"></script>
+<script src="/js/template-live-preview.js"></script>
 <script>
 const AP = AccountPages;
 const L = LoadingUI;
@@ -75,22 +81,73 @@ previewImage.addEventListener('error', () => {
   previewUnavailable.hidden = false;
 });
 
-function openTemplatePreview(template) {
+const previewFrame = document.getElementById('template-preview-frame');
+const previewStatus = document.getElementById('template-preview-status');
+const previewPage = document.getElementById('template-preview-page');
+const previewPageLabel = document.getElementById('template-preview-page-label');
+let previewRequest;
+let previewPages = [];
+
+function showPreviewPage(index) {
+  const page = previewPages[index];
+  if (!page) return;
+  previewPage.value = String(index);
+  previewFrame.srcdoc = TemplateLivePreview.prepare(page.html);
+}
+
+previewPage.addEventListener('change', () => showPreviewPage(Number(previewPage.value)));
+window.addEventListener('message', event => {
+  if (!preview.open || event.source !== previewFrame.contentWindow || event.data?.type !== 'template-preview-page') return;
+  showPreviewPage(previewPages.findIndex(page => page.slug === event.data.slug));
+});
+preview.addEventListener('close', () => {
+  previewRequest?.abort();
+  previewFrame.removeAttribute('srcdoc');
+  previewPages = [];
+});
+
+async function openTemplatePreview(template) {
+  previewRequest?.abort();
+  const controller = new AbortController();
+  previewRequest = controller;
   preview.querySelector('h2').textContent = template.name;
   previewDescription.textContent = template.description || '';
   previewDescription.hidden = !template.description;
-  previewImage.hidden = !template.preview_url;
-  previewUnavailable.hidden = !!template.preview_url;
+  previewFrame.hidden = true;
+  previewFrame.removeAttribute('srcdoc');
+  previewImage.hidden = previewUnavailable.hidden = previewPageLabel.hidden = true;
+  previewPages = [];
+  previewStatus.hidden = false;
+  previewStatus.textContent = 'Loading interactive preview…';
+  if (!preview.open) preview.showModal();
+
+  try {
+    const pages = await TemplateLivePreview.load(template, controller.signal);
+    if (controller.signal.aborted) return;
+    previewPages = pages;
+    if (previewPages.length) {
+      previewPage.replaceChildren(...previewPages.map((page, index) => new Option(page.name || 'Page ' + (index + 1), index)));
+      previewPageLabel.hidden = previewPages.length < 2;
+      showPreviewPage(0);
+      previewFrame.hidden = false;
+      previewStatus.hidden = true;
+      return;
+    }
+  } catch (_) {
+    if (controller.signal.aborted) return;
+  }
+
+  previewStatus.textContent = 'Interactive preview is unavailable for this template.';
   if (template.preview_url) {
     previewImage.alt = 'Preview of ' + template.name;
+    previewImage.hidden = false;
     previewImage.src = template.preview_url;
   } else {
-    previewImage.removeAttribute('src');
+    previewUnavailable.hidden = false;
   }
-  if (!preview.open) preview.showModal();
 }
 if (phoneTemplates) {
-  document.querySelector('.page-sub').textContent = 'Browse published templates. Open More on a larger screen to start a canvas project.';
+  document.querySelector('.page-sub').textContent = 'Open a template to try it at phone size. Use a larger screen to start a canvas project.';
 }
 if (LOGGED_IN) {
   AP.renderSidebar('templates');

@@ -174,3 +174,47 @@
 .template-preview-hint {
   color: var(--text-secondary);
 }
+
+.template-preview-body iframe {
+  display: block;
+  width: 100%;
+  height: min(72dvh, 720px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: #fff;
+}
+
+.template-preview-body label {
+  font-size: 14px;
+}
+
+.template-preview-body select {
+  font: inherit;
+  min-height: 40px;
+  margin-inline-start: 6px;
+}
+
+@media (max-width: 700px) {
+  .template-preview {
+    width: 100%;
+    max-width: none;
+    max-height: 100dvh;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .template-preview-body {
+    padding-inline: 0;
+  }
+
+  .template-preview-body iframe {
+    height: calc(100dvh - 70px);
+    border: 0;
+    border-radius: 0;
+  }
+
+  .template-preview-body p,
+  .template-preview-body label {
+    margin-inline: 16px;
+  }
+}
