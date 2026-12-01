@@ -1504,7 +1504,7 @@
     commit();
   }
 
-  workbench = StudioWorkbench.mount({ document: /** Compute document. Returns doc. */ () => doc, page: currentPage, selection: /** Compute selection. Returns the value selected by the condition. */ () => currentPage() ? currentPage().blocks.filter(/** Check membership in selected. */ block => selected.includes(block.id)) : [], ids: /** Compute ids. Returns the result of selected.slice. */ () => selected.slice(), fileId: /** Compute file id. Returns file id. */ () => fileId, status, request, patch, commit, render, fit, save, stackSelection, panel: showPanel, replace: replaceDocument, saveCopy, recoverDraft, create: createFromWorkflow, zoom: /** Compute zoom. Returns zoom. */ () => zoom, setZoom,
+  workbench = StudioWorkbench.mount({ document: /** Compute document. Returns doc. */ () => doc, page: currentPage, selection: /** Compute selection. Returns the value selected by the condition. */ () => currentPage() ? currentPage().blocks.filter(/** Check membership in selected. */ block => selected.includes(block.id)) : [], ids: /** Compute ids. Returns the result of selected.slice. */ () => selected.slice(), fileId: /** Compute file id. Returns file id. */ () => fileId, status, request, patch, commit, render, fit, save, stackSelection, previewMarkup, flushActiveText, panel: showPanel, replace: replaceDocument, saveCopy, recoverDraft, create: createFromWorkflow, zoom: /** Compute zoom. Returns zoom. */ () => zoom, setZoom,
     select: /** Select ids and id. */ (ids, id) => { if (id) pageId = id; selected = ids; },
     reloadServer: /** Compute reload server. Returns the result of load. */ () => { rememberDraft(); return load(fileId, { serverOnly: true }); },
   });

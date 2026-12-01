@@ -505,6 +505,87 @@
       details.querySelectorAll('[data-studio-align]').forEach(/** Update button.onclick from details.querySelectorAll. */ button => button.onclick = /** Compute button.onclick. */ () => { if (F.align(app.page(), app.ids(), button.dataset.studioAlign, $('studio-align-reference').value)) app.commit(); });
       details.querySelectorAll('[data-distribute]').forEach(/** Update button.disabled, button.onclick from details.querySelectorAll. */ button => { button.disabled = selected().length < 3; button.onclick = /** Compute button.onclick. */ () => { if (F.distribute(app.page(), app.ids(), button.dataset.distribute)) app.commit(); }; });
     }
+    function previewAdaptation() {
+      app.flushActiveText();
+      const document = doc(), source = app.page();
+      if (!source) return;
+      const mode = $('studio-adapt-mode').value;
+      const adapted = F.adaptPage(source, Number($('resize-width').value), Number($('resize-height').value), mode);
+      adapted.name = source.name + ' · ' + adapted.width + '×' + adapted.height;
+      adapted.spreadRole = 'single';
+      delete adapted.campaignGroup;
+
+      const visible = () => StudioData.getEffectiveBlocks(adapted, document)
+        .filter(layer => !layer.layerHidden && layer.opacity !== 0 && !['group', 'adjustment'].includes(layer.type));
+      const name = layer => StudioLayers.layerDisplayName(layer, StudioData.blockLabel);
+      const issues = new Set();
+      const localLayers = new Map(adapted.blocks.map(layer => [layer.id, layer]));
+      for (const layer of visible()) {
+        if (!F.textTypes.has(layer.type)) continue;
+        const metrics = StudioEditor.measureTextFrame(layer, document, adapted);
+        if (!metrics) continue;
+        if (!layer.fromMaster && !StudioLayers.layerState(adapted, layer).locked &&
+            StudioEditor.canFitText(layer) && (mode === 'reflow' || layer.textHeightMode === 'auto')) {
+          localLayers.get(layer.id).height = metrics.height;
+          layer.height = metrics.height;
+        }
+        if (metrics.horizontal || metrics.height > layer.height + 1) {
+          issues.add(name(layer) + ': text may clip.');
+        }
+      }
+      StudioLayers.syncGroupBounds(adapted);
+
+      const boxes = visible().map(layer => ({ layer, ...F.bounds(layer) }));
+      const foreground = boxes.filter(box => {
+        const { x, y, width, height, layer } = box;
+        if (x < -1 || y < -1 || x + width > adapted.width + 1 || y + height > adapted.height + 1) {
+          issues.add(name(layer) + ': extends beyond the artboard.');
+        }
+        return !(['shape', 'image', 'divider'].includes(layer.type) && !layer.text &&
+          x <= 1 && y <= 1 && x + width >= adapted.width - 1 && y + height >= adapted.height - 1);
+      });
+      for (let i = 0; i < foreground.length && issues.size < 12; i += 1) {
+        const a = foreground[i];
+        for (let j = i + 1; j < foreground.length && issues.size < 12; j += 1) {
+          const b = foreground[j];
+          if (Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x) > 1 &&
+              Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y) > 1) {
+            issues.add(name(a.layer) + ' and ' + name(b.layer) + ' may overlap.');
+          }
+        }
+      }
+
+      dialog('Preview adapted artboard', `
+        <div class="studio-arrange-comparison">
+          <figure><figcaption>Original · ${source.width} × ${source.height}</figcaption><div class="studio-arrange-preview" data-original></div></figure>
+          <figure><figcaption>Adapted · ${adapted.width} × ${adapted.height}</figcaption><div class="studio-arrange-preview" data-adapted></div></figure>
+        </div>
+        ${issues.size ? '<details class="studio-adapt-checks" open><summary>Review clipping and overlaps</summary><ul>' +
+          [...issues].slice(0, 12).map(issue => '<li>' + esc(issue) + '</li>').join('') + '</ul></details>' :
+          '<p class="studio-adapt-checks">No clipping or overlaps detected.</p>'}
+        <div class="feature-dialog-actions"><button type="button" data-create-adapted>Create adapted copy</button></div>`, element => {
+        element.classList.add('studio-arrange-dialog');
+        const observer = new ResizeObserver(() => {
+          for (const [selector, page] of [['[data-original]', source], ['[data-adapted]', adapted]]) {
+            const host = element.querySelector(selector);
+            host.inert = true;
+            host.innerHTML = app.previewMarkup(page, document, host.clientWidth, host.clientHeight);
+          }
+        });
+        observer.observe(element.querySelector('[data-adapted]'));
+        element.addEventListener('close', () => observer.disconnect(), { once: true });
+        element.querySelector('[data-create-adapted]').onclick = () => {
+          if (doc() !== document || app.page() !== source) { element.close(); return; }
+          const copied = StudioData.clonePage(adapted);
+          document.pages.push(copied);
+          app.select([], copied.id);
+          element.close();
+          app.commit([]);
+          app.fit();
+        };
+      });
+    }
+
     /** Measure text. Returns found. */
     function measureText(document, allPages) {
       const found = [], pages = allPages ? document.pages : [app.page()].filter(Boolean);
@@ -687,7 +768,7 @@
     // Build secondary controls only in the panels where they are relevant.
     document.querySelector('[data-panel="text"]').insertAdjacentHTML('beforeend', '<div class="studio-extra-section"><h3>Text styles</h3><div id="studio-text-styles"></div><button id="studio-save-text-style">Save selection as a style</button><h3>Font previews</h3><div id="studio-font-previews"></div><button id="studio-upload-font">Upload a font</button><input id="studio-font-file" type="file" accept=".woff,.woff2,.ttf,.otf" hidden></div>');
     document.querySelector('[data-panel="elements"]').insertAdjacentHTML('beforeend', '<div class="studio-extra-section"><button id="studio-add-menu">Add menu / price rows</button><p class="panel-note">Editable items, descriptions, and aligned prices.</p></div>');
-    document.querySelector('[data-panel="resize"]').insertAdjacentHTML('beforeend', '<div class="studio-extra-section"><h3>Adapt this design</h3><label class="field">Layout<select id="studio-adapt-mode"><option value="fit">Fit artwork · keep proportions</option><option value="reflow">Reflow · fill target format</option></select></label><button id="studio-adapt-copy">Create adapted copy</button><p class="panel-note">Uses the width and height above. The original page is preserved. Check text after reflowing.</p></div>');
+    document.querySelector('[data-panel="resize"]').insertAdjacentHTML('beforeend', '<div class="studio-extra-section"><h3>Adapt this design</h3><label class="field">Layout<select id="studio-adapt-mode"><option value="fit">Fit artwork · keep proportions</option><option value="reflow">Reflow · fill target format</option></select></label><button type="button" id="studio-adapt-story">Story · 1080 × 1920</button><button id="studio-adapt-copy">Preview adaptation</button><p class="panel-note">Preview the width and height above before creating a separate artboard.</p></div>');
     document.querySelector('[data-panel="brand"]').insertAdjacentHTML('beforeend', '<div class="studio-extra-section"><h3>Brand assets</h3><img id="studio-brand-logo-preview" alt="Brand logo" hidden><button id="studio-upload-logo">Upload brand logo</button><button id="studio-place-logo">Place logo on canvas</button><input id="studio-logo-file" type="file" accept="image/*" hidden><label class="field">Contact details<input id="studio-brand-contact" placeholder="Phone, address, or email"></label><label class="field">Website<input id="studio-brand-website" placeholder="yourbrand.com"></label><button id="studio-place-contact">Place contact details</button><h3>Across your projects</h3><select id="studio-brand-kits" aria-label="Saved brand kits"><option value="">Choose a saved kit</option></select><button id="studio-save-kit">Save current brand kit</button><p id="studio-kit-status" class="property-status"></p></div>');
     document.querySelector('.studio-rail').insertAdjacentHTML('beforeend', '<button data-tab="history" aria-pressed="false" title="History"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 12a9 9 0 1 0 3-7M3 3v6h6M12 7v5l3 2"/></svg><span>History</span></button>');
     document.querySelector('.studio-sidebar').insertAdjacentHTML('beforeend', '<section data-panel="history" hidden><div class="panel-heading"><h2>History &amp; recovery</h2></div><div class="studio-extra-section"><label class="field">Version name<input id="studio-version-name" placeholder="Ready for review"></label><button id="studio-save-version">Save named version</button><button id="studio-refresh-versions">Refresh versions</button><div id="studio-versions-list"></div><h3>Local recovery</h3><button id="studio-recover-draft">Review local draft</button><button id="studio-download-backup">Download design backup</button><p class="panel-note">Unsaved edits stay in this browser. Named versions are saved to your account when supported by your plan.</p></div></section>');
@@ -713,9 +794,14 @@
       doc().savedTextStyles.push(Object.assign({ id: crypto.randomUUID(), name: name.trim().slice(0, 60) }, Object.fromEntries(styleKeys.map(/** Build a result tuple. */ key => [key, block()[key]])))); app.commit();
     };
     $('studio-add-menu').onclick = /** Compute $.onclick. Returns the result of add. */ () => add('table', { menuTable: true, tableHeader: false, tableData: [['Your item', 'A short description', '120'], ['Another item', 'Something worth trying', '180'], ['One more', 'Add your details', '90']], width: Math.min(600, app.page() ? app.page().width - 120 : 600), height: 204, menuRowHeight: 68, fontSize: 22, fontFamily: 'Arial, sans-serif', color: '#20211e' });
-    $('studio-adapt-copy').onclick = /** Compute $.onclick. */ () => {
-      if (!doc()) return;
-      try { const adapted = F.adaptPage(app.page(), Number($('resize-width').value), Number($('resize-height').value), $('studio-adapt-mode').value), copied = StudioData.clonePage(adapted); copied.name = app.page().name + ' · ' + copied.width + '×' + copied.height; doc().pages.push(copied); app.select([], copied.id); app.commit(); app.fit(); } catch (error) { notify(error); }
+    $('studio-adapt-copy').onclick = () => {
+      try { previewAdaptation(); } catch (error) { notify(error); }
+    };
+    $('studio-adapt-story').onclick = () => {
+      $('resize-width').value = 1080;
+      $('resize-height').value = 1920;
+      $('studio-adapt-mode').value = 'reflow';
+      $('studio-adapt-copy').click();
     };
     document.querySelector('[data-panel="resize"]').insertAdjacentHTML('beforeend','<div class="studio-extra-section"><h3>Campaign formats</h3><p class="panel-note">Create matching versions from the current page. Campaign templates use layouts designed for each format; other designs are fitted proportionally.</p>'+Object.entries(StudioCampaign.formats).map(/** Complete Object.entries.map; run includes. */ ([id,f])=>'<label class="studio-campaign-choice"><input type="checkbox" data-campaign-format="'+id+'"'+(['square','story','flyer'].includes(id)?' checked':'')+'> '+f.label+'</label>').join('')+'<button id="studio-create-campaign">Create matching formats</button></div>');
     $('studio-create-campaign').onclick=/** Compute $.onclick. */ ()=>{

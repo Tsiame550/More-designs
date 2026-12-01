@@ -119,6 +119,9 @@
     output.blocks.forEach(/** Update block.x, block.y, block.width from output.blocks. */ block => {
       const background = Math.abs(block.x) < 2 && Math.abs(block.y) < 2 && block.width >= page.width - 2 && block.height >= page.height - 2;
       block.x = block.x * xScale + ox; block.y = block.y * yScale + oy; block.width *= xScale; block.height *= yScale;
+      if (mode === 'reflow' && block.type === 'image' && !background) {
+        block.height *= xScale / yScale;
+      }
       if (background && ['shape','image','divider'].includes(block.type)) { block.x = 0; block.y = 0; block.width = width; block.height = height; }
       const typography = ['fontSize', 'letterSpacing'];
       const shape = ['strokeWidth', 'borderRadius'];

@@ -10,10 +10,12 @@ const files = new Map(), assets = new Map(), kits = [], versions = new Map();
 const initial = catalog.create('blank'); initial.pages[0].width = 600; initial.pages[0].height = 600;
 initial.pages[0].blocks = ['a','b','c'].map(/** Build a result with id, type, layerName, text, x, y. */ (id, index) => ({ id, type: 'headline', layerName: id.toUpperCase(), text: ['Alpha','Beta','Gamma'][index], x: [40,170,340][index], y: 60, width: 90, height: 42, fontSize: 20, fontWeight: 400, fontFamily: 'Arial, sans-serif', lineHeight: 1.2, color: '#20211e', zIndex: index + 1 }));
 if (process.env.STUDIO_STACK_ONLY) {
+  initial.pages[0].width = 1200;
   const [heading, body, photo] = initial.pages[0].blocks;
   heading.width = 150;
   Object.assign(body, { type: 'body', y: 140 });
   Object.assign(photo, { type: 'image', y: 220, src: 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg"/%3E' });
+  initial.pages[0].blocks.push({ ...heading, id: 'off-edge', layerName: 'Off-edge label', x: 1180, y: 400, zIndex: 4 });
 }
 if (process.env.STUDIO_CANVAS_ACTIONS_ONLY) {
   initial.pages[0].blocks[1].locked = true;
@@ -276,6 +278,36 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
       await page.reload();
       await stage.locator('[data-id="a"]').waitFor();
       assert.deepEqual(await geometry(), after);
+      const original = structuredClone(files.get('project').data.pages[0]);
+      await page.locator('[data-tab="resize"]').click();
+      await page.locator('#studio-adapt-story').click();
+      const adaptation = page.getByRole('dialog', { name: 'Preview adapted artboard' });
+      await adaptation.locator('[data-adapted] .block').first().waitFor();
+      assert.match(await adaptation.innerText(), /1080 × 1920/);
+      assert.match(await adaptation.innerText(), /Off-edge label: extends beyond the artboard/);
+      assert.equal(files.get('project').data.pages.length, 1);
+      await adaptation.getByRole('button', { name: 'Create adapted copy' }).click();
+      await waitSaved();
+      const [preserved, story] = files.get('project').data.pages;
+      const artboardContent = artboard => [artboard.id, artboard.width, artboard.height, artboard.blocks.map(({ id, x, y, width, height, text }) => ({ id, x, y, width, height, text }))];
+      assert.deepEqual(artboardContent(preserved), artboardContent(original));
+      assert.equal(story.width, 1080);
+      assert.equal(story.height, 1920);
+      const heading = story.blocks.find(layer => layer.type === 'headline');
+      const body = story.blocks.find(layer => layer.type === 'body');
+      const photo = story.blocks.find(layer => layer.type === 'image');
+      assert(Math.abs(photo.width / photo.height - 90 / 42) < 1e-9);
+      assert.equal(body.y - heading.y - heading.height, 40);
+      assert.equal(photo.y - body.y - body.height, 40);
+      await selectLayer(heading.id);
+      await page.locator('#prop-text').fill(headline.repeat(3));
+      await waitSaved();
+      const edited = files.get('project').data.pages[1];
+      assert(edited.blocks.find(layer => layer.id === body.id).y > body.y);
+      await page.locator('#btn-undo').click();
+      await page.locator('#btn-undo').click();
+      await waitSaved();
+      assert.equal(files.get('project').data.pages.length, 1);
       assert.deepEqual(errors, []);
       console.log('Studio vertical stack: drag and exact gap, live text reflow, focus, undo/redo and reopen passed');
       return;
@@ -1342,7 +1374,7 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
     const weaveRect=await page.locator('#page-stage .creative-mask-overlay').boundingBox();await page.mouse.move(weaveRect.x+weaveRect.width*.4,weaveRect.y+weaveRect.height*.3);await page.mouse.down();await page.mouse.move(weaveRect.x+weaveRect.width*.6,weaveRect.y+weaveRect.height*.6,{steps:4});await page.mouse.up();await maskDialog.locator('[data-mask-apply]').click();await waitSaved();const woven=files.get('project').data.pages[0],front=woven.blocks.find(/** Check b.layer name against Overlap foreground · reveal with mask. */ b=>b.layerName==='Overlap foreground · reveal with mask');assert.equal(woven.blocks.length,countBeforeWeave+1);assert.ok(front);assert.equal(front.src,subjectSource);assert.equal(front.layerMask.strokes.length,1);assert.equal(front.layerMask.strokes[0].reveal,true);assert.ok(woven.blocks.find(/** Match b.id to subject id. */ b=>b.id===subjectId).zIndex<woven.blocks.find(/** Check b.id against a. */ b=>b.id==='a').zIndex&&front.zIndex>woven.blocks.find(/** Check b.id against a. */ b=>b.id==='a').zIndex);
     await page.locator('#btn-undo').click();await page.locator('#btn-undo').click();await waitSaved();assert.equal(files.get('project').data.pages[0].blocks.length,countBeforeWeave);
     console.log('Campaign tools: real subject selection/refinement, replace photo, behind-text, product shadow, nondestructive matching and undo passed');
-    await page.locator('[data-tab="resize"]').click(); await page.locator('#resize-width').fill('900'); await page.locator('#resize-height').fill('1600'); await page.locator('#studio-adapt-mode').selectOption('reflow'); await page.locator('#studio-adapt-copy').click(); await waitSaved();
+    await page.locator('[data-tab="resize"]').click(); await page.locator('#resize-width').fill('900'); await page.locator('#resize-height').fill('1600'); await page.locator('#studio-adapt-mode').selectOption('reflow'); await page.locator('#studio-adapt-copy').click(); await page.locator('[data-create-adapted]').click(); await waitSaved();
     assert.equal(files.get('project').data.pages.length,2); assert.equal(files.get('project').data.pages[1].height,1600);
     console.log('Workbench: adapted format creates a copy and preserves the original');
     await page.locator('[data-tab="brand"]').click(); await page.locator('#brand-name').fill('Across Projects'); await page.locator('#brand-name').dispatchEvent('change');
