@@ -681,6 +681,76 @@
       config.onGeometryPreview?.();
     }
 
+    let cancelGapDrag;
+    function renderStackGap(ids) {
+      cancelGapDrag?.();
+      stageEl.querySelector('.studio-stack-gap')?.remove();
+      if (!config.onStackGap || ids.length !== 1) return;
+      const page = getPage(), group = getBlock(ids[0]);
+      if (group?.autoLayout !== 'vertical') return;
+      const children = page.blocks.filter(layer => layer.parentId === group.id)
+        .sort((a, b) => a.y - b.y || a.x - b.x);
+      if (!StudioLayers.canSpaceStack(page, group, children)) return;
+
+      const gap = Math.max(0, group.layoutGap ?? 24);
+      const first = children[0];
+      const handle = document.createElement('button');
+      handle.type = 'button';
+      handle.className = 'studio-stack-gap';
+      handle.style.left = first.x + first.width / 2 + 'px';
+      handle.style.setProperty('--gap-handle-scale', 1 / getZoom());
+      handle.title = 'Drag to adjust stack spacing. Use Up or Down for 1 px steps.';
+      const display = value => {
+        handle.style.top = first.y + first.height + value / 2 + 'px';
+        handle.textContent = value + ' px';
+        handle.setAttribute('aria-label', 'Stack gap: ' + value + ' pixels');
+      };
+      display(gap);
+      let gesture;
+      cancelGapDrag = () => finish(false);
+      handle.onmousedown = event => event.stopPropagation();
+      handle.onpointerdown = event => {
+        if (event.button !== 0 || gesture) return;
+        event.stopPropagation();
+        gesture = { id: event.pointerId, start: event.clientY, zoom: getZoom(), value: gap };
+        handle.setPointerCapture(event.pointerId);
+      };
+      handle.onpointermove = event => {
+        if (gesture?.id !== event.pointerId) return;
+        gesture.value = Math.max(0, Math.min(10000, Math.round(gap + (event.clientY - gesture.start) / gesture.zoom)));
+        children.forEach((layer, index) => {
+          const node = nodeById.get(layer.id);
+          if (node) node.style.top = layer.y + index * (gesture.value - gap) + 'px';
+        });
+        display(gesture.value);
+      };
+      function finish(apply) {
+        if (!gesture) return;
+        const { value, id } = gesture;
+        gesture = null;
+        if (handle.hasPointerCapture(id)) handle.releasePointerCapture(id);
+        children.forEach(syncBlockNode);
+        display(gap);
+        if (apply) config.onStackGap(group, value);
+      }
+      handle.onpointerup = event => { if (gesture?.id === event.pointerId) finish(true); };
+      handle.onpointercancel = handle.onlostpointercapture = () => finish(false);
+      handle.onkeydown = event => {
+        if (event.key === 'Escape' && gesture) {
+          event.stopPropagation();
+          event.preventDefault();
+          finish(false);
+        }
+        const direction = { ArrowUp: -1, ArrowDown: 1 }[event.key];
+        if (!direction || gesture) return;
+        event.preventDefault();
+        event.stopPropagation();
+        config.onStackGap(group, gap + direction * (event.shiftKey ? 10 : 1));
+        stageEl.querySelector('.studio-stack-gap')?.focus({ preventScroll: true });
+      };
+      stageEl.appendChild(handle);
+    }
+
     /** Synchronize selection chrome. */
     function syncSelectionChrome() {
       const ids = getSelectedIds();
@@ -696,6 +766,7 @@
           node.insertAdjacentHTML('beforeend', selectionHandlesHtml(getBlock(node.dataset.id),node.querySelector('img'),!lockedPage && !blockLocked));
         }
       });
+      renderStackGap(ids);
       if (targets.length < 2) return;
       const box = document.createElement('div');
       box.className = 'selection-transform-box';
@@ -1512,6 +1583,7 @@
 
       });
       if (config.multiTransform && getSelectedIds().length > 1) syncSelectionChrome();
+      else if (config.onStackGap) renderStackGap(getSelectedIds());
     }
 
     stageEl.addEventListener('mousedown', onStageMouseDown);
@@ -1525,6 +1597,7 @@
       },
       updateTextBlock,finishEditing:/** Compute finish editing. */ save=>{if(finishInline)finishInline(save);},
       destroy: /** Destroy the supplied value. */ function () {
+        cancelGapDrag?.();
         if(drag?.duplicateIntent)cancelCopyGesture({type:'blur'});
         cancelTransform({type:'blur'});
         removeCopyCancelHandlers();

@@ -278,6 +278,7 @@
       onDuplicateDragStart: beginDuplicateMove,
       onDuplicateDragCancel: transaction => finishDuplicateMove(transaction,true),
       onDuplicateDragFinish: transaction => finishDuplicateMove(transaction,false),
+      onStackGap: setStackGap,
       onHistoryPush: pushHistory,
       onGeometryPreview: updateStoryWarnings,
       onDragEnd: gesture => {
@@ -675,6 +676,7 @@
     const copyKind = styleKind(block);
     $('properties-title').textContent = isText ? 'Text properties' : block.type === 'image' ? 'Photo properties' : isShape ? 'Shape properties' : 'Group properties';
     $('props').innerHTML =
+      (block.autoLayout === 'vertical' ? '<label class="field">Stack gap (px)<input id="prop-stack-gap" type="number" min="0" max="10000" step="1" value="' + (Number.isFinite(block.layoutGap) ? block.layoutGap : 24) + '"></label>' : '') +
       (state.locked ? '<p class="property-status">Locked. Unlock this layer or its parent group to edit.</p>' : '') +
       (isText ? '<label class="field">Content<textarea id="prop-text">' + esc(block.text || '') + '</textarea></label>' + '<details class="property-section"><summary>Typography</summary>' + rangeField('Letter spacing', 'letterSpacing', block.letterSpacing || 0, -4, 30, .1) + rangeField('Line height', 'lineHeight', block.lineHeight || 1.2, .7, 2.5, .05) + '</details>' : '') +
       (copyKind ? '<div class="studio-style-actions"><button type="button" id="studio-copy-style">Copy style</button><button type="button" id="studio-apply-style">Apply style</button></div><p class="property-status" id="studio-style-feedback" role="status"></p>' : '') +
@@ -688,6 +690,14 @@
       '<details class="property-section"><summary>Layer details</summary>' + field('Layer name', 'layerName', StudioLayers.layerDisplayName(block, StudioData.blockLabel), 'text') + '<div class="property-actions"><button id="prop-duplicate">Duplicate</button><button id="prop-delete">Delete</button><button id="prop-lock">' + (block.locked ? 'Unlock' : 'Lock') + '</button></div></details>';
     $('props').querySelectorAll('details').forEach(/** Update section.open from $.querySelectorAll. */ section => { section.open = expandedPropertySections.has(section.querySelector('summary').textContent); });
     $('props').querySelectorAll('input,textarea').forEach(/** Update input.disabled from $.querySelectorAll. */ input => { input.disabled = state.locked; });
+    const gapField = $('prop-stack-gap');
+    if (gapField) {
+      gapField.disabled = !StudioLayers.canSpaceStack(page, block, page.blocks.filter(layer => layer.parentId === block.id));
+      gapField.onchange = () => {
+        setStackGap(block, gapField.valueAsNumber);
+        gapField.value = block.layoutGap ?? 24;
+      };
+    }
     const text = $('prop-text'); if (text) {
       text.dataset.blockId=block.id;let composing=false;
       text.addEventListener('input',/** Handle input for text; run previewText. */ event=>{if(!composing&&!event.isComposing)previewText(block,text.value);});
@@ -1453,6 +1463,16 @@
     const result=await(await request('/files',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:'studio',name:name||'Campaign',data})})).json();
     location.hash='file='+encodeURIComponent(result.file.id);await load(result.file.id,{serverOnly:true});return result.file.id;
   }
+  function setStackGap(group, gap) {
+    const page = currentPage();
+    if (!page?.blocks.includes(group) || !Number.isFinite(gap) ||
+        !StudioLayers.canSpaceStack(page, group, page.blocks.filter(layer => layer.parentId === group.id))) return;
+    const next = Math.max(0, Math.min(10000, Math.round(gap)));
+    if (next === (group.layoutGap ?? 24)) return;
+    group.layoutGap = next;
+    commit([]);
+  }
+
   function stackSelection() {
     flushActiveText();
     const page = currentPage();

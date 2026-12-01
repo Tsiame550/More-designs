@@ -226,9 +226,37 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
         Object.fromEntries(nodes.map(node => [node.dataset.id, {
           y: parseFloat(node.style.top), height: parseFloat(node.style.height),
         }])));
+      const initialGeometry = await geometry();
+      const handle = stage.locator('.studio-stack-gap');
+      assert.equal(await handle.innerText(), '24 px');
+      const box = await handle.boundingBox();
+      const scale = await stage.locator('[data-id="a"]').evaluate(node =>
+        node.getBoundingClientRect().height / parseFloat(node.style.height));
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + 16 * scale);
+      await handle.dispatchEvent('pointercancel');
+      await page.mouse.up();
+      assert.deepEqual(await geometry(), initialGeometry);
+      assert.equal(await handle.innerText(), '24 px');
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + 16 * scale, { steps: 5 });
+      assert.equal(await handle.innerText(), '40 px');
+      await page.mouse.up();
       const before = await geometry();
-      assert.equal(before.b.y - before.a.y - before.a.height, 24);
-      assert.equal(before.c.y - before.b.y - before.b.height, 24);
+      assert.equal(before.b.y - before.a.y - before.a.height, 40);
+      assert.equal(before.c.y - before.b.y - before.b.height, 40);
+      await page.locator('#btn-undo').click();
+      assert.deepEqual(await geometry(), initialGeometry);
+      await page.locator('#btn-redo').click();
+      assert.deepEqual(await geometry(), before);
+      const exactGap = page.getByRole('spinbutton', { name: 'Stack gap (px)' });
+      await exactGap.fill('32');
+      await exactGap.press('Tab');
+      assert.equal(await handle.innerText(), '32 px');
+      await page.locator('#btn-undo').click();
+      assert.deepEqual(await geometry(), before);
       await selectLayer('a');
       const field = page.locator('#prop-text');
       const headline = 'Alpha grows into a much longer headline and wraps over several lines';
@@ -236,8 +264,8 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
       await page.waitForFunction(y => parseFloat(document.querySelector('#page-stage [data-id="b"]').style.top) > y, before.b.y);
       assert(await field.evaluate(node => node === document.activeElement));
       const after = await geometry();
-      assert.equal(after.b.y - after.a.y - after.a.height, 24);
-      assert.equal(after.c.y - after.b.y - after.b.height, 24);
+      assert.equal(after.b.y - after.a.y - after.a.height, 40);
+      assert.equal(after.c.y - after.b.y - after.b.height, 40);
       await waitSaved();
       await page.locator('#btn-undo').click();
       assert.deepEqual(await geometry(), before);
@@ -249,7 +277,7 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
       await stage.locator('[data-id="a"]').waitFor();
       assert.deepEqual(await geometry(), after);
       assert.deepEqual(errors, []);
-      console.log('Studio vertical stack: live text reflow, spacing, focus, undo/redo and reopen passed');
+      console.log('Studio vertical stack: drag and exact gap, live text reflow, focus, undo/redo and reopen passed');
       return;
     }
     if (process.env.STUDIO_ARRANGE_ONLY) {
