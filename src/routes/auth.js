@@ -105,6 +105,7 @@ const bcrypt = require('bcryptjs');
 
 const VERIFICATION_MINUTES = 15;
 const VERIFICATION_ATTEMPTS = 5;
+const CODE_RESEND_SECONDS = 60;
 
 function verificationHash(userId, code, purpose = 'email-verification') {
   return crypto.createHmac('sha256', process.env.JWT_SECRET)
@@ -120,13 +121,13 @@ async function issueVerificationCode(userId, email, resetPassword = false) {
   const issued = await db.get(
     `INSERT INTO ${table} (user_id, code_hash, expires_at)
      SELECT id, ?, NOW() + (? * INTERVAL '1 minute')
-     FROM users WHERE id = ? AND email_verified = ? AND COALESCE(suspended, 0) = 0
+     FROM users WHERE id = ? AND (? OR email_verified = 0) AND COALESCE(suspended, 0) = 0
      FOR UPDATE
      ON CONFLICT (user_id) DO UPDATE
        SET code_hash = EXCLUDED.code_hash, issued_at = NOW(), expires_at = EXCLUDED.expires_at, attempts = 0
-       WHERE ${table}.issued_at <= NOW() - INTERVAL '1 minute'
+       WHERE ${table}.issued_at <= NOW() - (? * INTERVAL '1 second')
      RETURNING user_id`,
-    [hash, VERIFICATION_MINUTES, userId, resetPassword ? 1 : 0]
+    [hash, VERIFICATION_MINUTES, userId, resetPassword, CODE_RESEND_SECONDS]
   );
   if (!issued) return false;
   try {
@@ -134,7 +135,7 @@ async function issueVerificationCode(userId, email, resetPassword = false) {
     return true;
   } catch (err) {
     await db.run(`DELETE FROM ${table} WHERE user_id = ? AND code_hash = ?`, [userId, hash]);
-    console.error('[Auth] Verification email could not be sent:', err.code || 'MAIL_ERROR');
+    console.error('[Auth] %s email could not be sent:', purpose, err.code || 'MAIL_ERROR');
     return false;
   }
 }
@@ -303,11 +304,14 @@ router.post('/password/reset-request', magicRateLimit, async (req, res) => {
     return res.status(400).json({ error: 'Valid email required' });
   }
 
+  if (!process.env.SMTP_HOST) {
+    return res.status(503).json({ error: 'Email delivery is unavailable. Try again later.' });
+  }
   const normalised = email.toLowerCase().trim();
-  const user = await db.get('SELECT id FROM users WHERE email = ? AND email_verified = 1', [normalised]);
+  const user = await db.get('SELECT id FROM users WHERE email = ?', [normalised]);
   if (user) await issueVerificationCode(user.id, normalised, true);
 
-  res.json({ ok: true, message: 'If this account is eligible, we’ll email a reset code.' });
+  res.json({ ok: true, retry_after_seconds: CODE_RESEND_SECONDS });
 });
 
 router.post('/password/reset', async (req, res) => {
@@ -322,7 +326,7 @@ router.post('/password/reset', async (req, res) => {
   let reset = false;
   await db.transaction(async (tx) => {
     const user = await tx.get(
-      'SELECT id FROM users WHERE email = ? AND email_verified = 1 AND COALESCE(suspended, 0) = 0 FOR UPDATE',
+      'SELECT id FROM users WHERE email = ? AND COALESCE(suspended, 0) = 0 FOR UPDATE',
       [email.toLowerCase().trim()]
     );
     if (!user) return;
@@ -338,7 +342,8 @@ router.post('/password/reset', async (req, res) => {
       return;
     }
     const passwordHash = await bcrypt.hash(password, 12);
-    await tx.run('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?', [passwordHash, now(), user.id]);
+    await tx.run('UPDATE users SET password_hash = ?, email_verified = 1, updated_at = ? WHERE id = ?', [passwordHash, now(), user.id]);
+    await tx.run('DELETE FROM email_verification_codes WHERE user_id = ?', [user.id]);
     await tx.run('DELETE FROM password_reset_codes WHERE user_id = ?', [user.id]);
     await tx.run('DELETE FROM magic_tokens WHERE user_id = ? AND used = 0', [user.id]);
     await tx.run('DELETE FROM sessions WHERE user_id = ?', [user.id]);
