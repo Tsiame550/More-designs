@@ -342,6 +342,17 @@
         <div class="switch-link">Already have an account? <a href="#" onclick="setMode('signin');return false;">Sign in</a></div>
       </div>
 
+      <form id="panel-verify" hidden>
+        <label class="field-label" for="verification-code">Verification code</label>
+        <input class="field-input" id="verification-code" name="code" type="text"
+          inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
+        <button class="submit-btn" id="verify-submit" type="submit">
+          <span id="verify-btn-text">Verify email</span>
+        </button>
+        <div class="status" id="verify-status" role="status"></div>
+        <div class="switch-link"><a href="#" id="verify-resend">Resend code</a></div>
+      </form>
+
       <!-- Footer -->
       <div class="form-footer">
         By continuing, you agree to our
@@ -485,6 +496,7 @@ let _mode = 'signin';
 
 function setMode(mode){
   _mode = mode;
+  document.getElementById('panel-verify').hidden = true;
   document.getElementById('tab-signin').classList.toggle('active', mode==='signin');
   document.getElementById('tab-signin').setAttribute('aria-selected', mode==='signin');
   document.getElementById('tab-signup').classList.toggle('active', mode==='signup');
@@ -563,36 +575,9 @@ async function handleSignin(){
     }
     const d = await r.json().catch(() => ({}));
     if(r.ok){
-      if(!d.token){
-        setStatus('signin-status','Sign-in succeeded but no session was returned. Try again.','error');
-        return;
-      }
-      localStorage.setItem('more_api_token', d.token);
-      // Skip onboarding when the account already has a profile name
-      if (d.user && d.user.name) {
-        try { localStorage.setItem('more_onboarded', '1'); } catch (_) {}
-      }
-      const params = new URLSearchParams(window.location.search);
-      const needsOnboarding = !localStorage.getItem('more_onboarded') && !(d.user && d.user.name);
-      const dest = needsOnboarding
-        ? 'onboarding.html'
-        : (params.get('redirect') || 'dashboard.html');
-      setStatus('signin-status','Signed in — opening workspace…','success');
-      try { sessionStorage.setItem('more_preparing', '1'); } catch (e) {}
-      if (window.moreBoot) moreBoot.show();
-      navigating = true;
-      window.location.replace(dest);
-      return;
+      navigating = finishSignin(d, 'signin-status');
     } else if(d.code === 'EMAIL_UNVERIFIED'){
-      const el = document.getElementById('signin-status');
-      el.className = 'status error';
-      el.textContent = '';
-      const msg = document.createTextNode("✉️ Your email isn't verified yet. ");
-      const link = document.createElement('a');
-      link.href = '#';
-      link.textContent = 'Resend verification email';
-      link.onclick = (e) => { e.preventDefault(); resendVerification(email); };
-      el.append(msg, link);
+      showVerification(email, 'Enter your code or request a new one.');
     } else {
       setStatus('signin-status', d.error || 'Invalid email or password.', 'error');
     }
@@ -637,26 +622,14 @@ async function handleSignup(){
       signal: AbortSignal.timeout(10000),
     });
     const d = await r.json().catch(() => ({}));
-    if(r.ok || d.pending_verification){
-      const el = document.getElementById('signup-status');
-      el.className = 'status success';
-      el.textContent = '';
-      const msg = document.createTextNode('✉️ Check your inbox — we sent a verification link to ');
-      const strong = document.createElement('strong');
-      strong.textContent = document.getElementById('signup-email').value.trim();
-      const msg2 = document.createTextNode('. Click it to activate your account.');
-      el.append(msg, strong, msg2);
+    if(r.ok && d.pending_verification){
+      document.getElementById('signup-pw').value = '';
+      document.getElementById('signup-pw2').value = '';
+      showVerification(email, d.code_sent
+        ? 'We emailed you a six-digit code.'
+        : 'We couldn’t send the code. Select Resend code to try again.');
     } else if(d.code === 'UNVERIFIED'){
-      const el = document.getElementById('signup-status');
-      el.className = 'status error';
-      el.textContent = '';
-      const userEmail = document.getElementById('signup-email').value.trim();
-      const msg = document.createTextNode(d.error + ' ');
-      const link = document.createElement('a');
-      link.href = '#';
-      link.textContent = 'Resend email';
-      link.onclick = (e) => { e.preventDefault(); resendVerification(userEmail); };
-      el.append(msg, link);
+      showVerification(email, 'Enter your code or request a new one.');
     } else {
       setStatus('signup-status', d.error || 'Something went wrong. Please try again.', 'error');
     }
@@ -678,21 +651,91 @@ function signInWithGoogle(){
   window.location.href = `${API_BASE}/auth/google?return_to=${returnTo}`;
 }
 
-async function resendVerification(email) {
+function finishSignin(data, statusId){
+  if(!data.token){
+    setStatus(statusId, 'No session was returned. Try signing in again.', 'error');
+    return false;
+  }
+  localStorage.setItem('more_api_token', data.token);
+  const hasProfile = Boolean(data.user && data.user.name);
+  if(hasProfile) localStorage.setItem('more_onboarded', '1');
+  const needsOnboarding = !hasProfile && (statusId === 'verify-status' || !localStorage.getItem('more_onboarded'));
+  const params = new URLSearchParams(location.search);
+  const dest = needsOnboarding ? 'onboarding.html' : (params.get('redirect') || 'dashboard.html');
+  setStatus(statusId, 'Signed in. Opening workspace…', 'success');
+  try { sessionStorage.setItem('more_preparing', '1'); } catch (_) {}
+  if (window.moreBoot) moreBoot.show();
+  location.replace(dest);
+  return true;
+}
+
+const verifyForm = document.getElementById('panel-verify');
+const codeInput = document.getElementById('verification-code');
+const resendLink = document.getElementById('verify-resend');
+let verificationEmail = '';
+let resendingCode = false;
+
+function showVerification(email, message){
+  verificationEmail = email;
+  document.getElementById('panel-signin').style.display = 'none';
+  document.getElementById('panel-signup').style.display = 'none';
+  document.getElementById('form-title').textContent = 'Verify your email';
+  document.getElementById('form-sub').textContent = 'Enter the six-digit code for ' + email + '.';
+  setStatus('verify-status', message);
+  verifyForm.hidden = false;
+  codeInput.value = '';
+  codeInput.focus();
+}
+
+verifyForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const email = verificationEmail;
+  const submit = document.getElementById('verify-submit');
+  if(submit.disabled || resendingCode) return;
+  setLoading('verify-submit', 'verify-btn-text', true);
+  setStatus('verify-status', '');
+  let navigating = false;
   try {
-    const r = await fetch(`${API_BASE}/auth/resend-verification`, {
+    const response = await fetch(`${API_BASE}/auth/verify-email`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email }),
-      signal: AbortSignal.timeout(10000),
+      body: JSON.stringify({ email, code: codeInput.value }),
+      signal: AbortSignal.timeout(12000),
     });
-    const activePanel = document.getElementById('panel-signup').style.display !== 'none' ? 'signup-status' : 'signin-status';
-    setStatus(activePanel, '✉️ Verification email resent — check your inbox.', 'success');
+    const data = await response.json().catch(() => ({}));
+    if(response.ok) navigating = finishSignin(data, 'verify-status');
+    else setStatus('verify-status', data.error || 'Could not verify this code. Try again.', 'error');
   } catch {
-    const activePanel = document.getElementById('panel-signup').style.display !== 'none' ? 'signup-status' : 'signin-status';
-    setStatus(activePanel, 'Could not resend — check your connection.', 'error');
+    setStatus('verify-status', 'Could not verify this code. Check your connection.', 'error');
+  } finally {
+    if(!navigating) setLoading('verify-submit', 'verify-btn-text', false, 'Verify email');
   }
-}
+});
+
+resendLink.addEventListener('click', async (event) => {
+  event.preventDefault();
+  if(resendingCode || document.getElementById('verify-submit').disabled) return;
+  resendingCode = true;
+  setStatus('verify-status', 'Requesting a code…');
+  try {
+    const response = await fetch(`${API_BASE}/auth/resend-verification`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: verificationEmail }),
+      signal: AbortSignal.timeout(12000),
+    });
+    const data = await response.json().catch(() => ({}));
+    if(!response.ok) {
+      setStatus('verify-status', data.error || 'Could not resend the code. Try again.', 'error');
+      return;
+    }
+    setStatus('verify-status', data.message || 'Check your inbox for a code.', 'success');
+  } catch {
+    setStatus('verify-status', 'Could not resend the code. Check your connection.', 'error');
+  } finally {
+    resendingCode = false;
+  }
+});
 </script>
 
 <script src="/js/error-handler.js"></script>

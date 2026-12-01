@@ -45,7 +45,7 @@ async function verifyTransport() {
   }
 }
 
-async function _send({ to, subject, html, replyTo }) {
+async function _send({ to, subject, html, text, replyTo }) {
   const transport = _getTransport();
 
   if (!transport) {
@@ -64,6 +64,7 @@ async function _send({ to, subject, html, replyTo }) {
       replyTo: replyTo || undefined,
       subject,
       html,
+      text,
     });
     console.log(`[mailer] ✅ Email sent to ${to} — messageId: ${info.messageId}`);
   } catch (err) {
@@ -72,20 +73,22 @@ async function _send({ to, subject, html, replyTo }) {
   }
 }
 
-async function sendVerificationEmail(email, link) {
+async function sendVerificationEmail(email, code, expiresInMinutes) {
+  if (!_getTransport()) throw new Error('SMTP is required to send verification codes');
+  const instructions = `Enter this code in More to verify your email. It expires in ${expiresInMinutes} minutes.`;
   await _send({
     to: email,
-    subject: 'Verify your more account',
+    subject: 'Your More verification code',
+    text: `${code}\n\n${instructions}\n\nIf you did not create a More account, you can ignore this email.`,
     html: `
 <!DOCTYPE html>
 <html>
 <body style="font-family:system-ui,sans-serif;background:#f9fafb;padding:40px 0;margin:0">
   <div style="max-width:480px;margin:0 auto;background:#fff;border-radius:12px;padding:40px;border:1px solid #e5e7eb">
-    <h1 style="margin:0 0 8px;font-size:24px;color:#111827">Verify your email</h1>
-    <p style="color:#6b7280;margin:0 0 32px;font-size:15px">Thanks for creating a more account. Click the button below to verify your email address and activate your account. This link expires in 24 hours.</p>
-    <a href="${link}" style="display:inline-block;background:#1a56db;color:#fff;padding:14px 28px;border-radius:8px;text-decoration:none;font-weight:600;font-size:15px">Verify email address</a>
-    <p style="color:#9ca3af;font-size:13px;margin:32px 0 0">Or copy this link:<br><span style="color:#6b7280;word-break:break-all">${link}</span></p>
-    <p style="color:#d1d5db;font-size:12px;margin:24px 0 0">If you didn't create a more account, you can safely ignore this email.</p>
+    <h1 style="margin:0 0 12px;font-size:24px;color:#111827">Verify your email</h1>
+    <p style="color:#374151">${instructions}</p>
+    <p style="font-size:28px;font-weight:700;letter-spacing:4px;color:#111827">${code}</p>
+    <p style="color:#6b7280;font-size:13px">If you did not create a More account, you can ignore this email.</p>
   </div>
 </body>
 </html>`,

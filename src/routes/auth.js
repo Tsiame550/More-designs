@@ -69,17 +69,17 @@ async function upsertUser({ email, name, avatarUrl, country = null }) {
   }
   return { user, isNew };
 }
-async function createSession(userId) {
+async function createSession(userId, store = db) {
   if (!userId) throw new Error('createSession called with empty userId');
-  const userExists = await db.get(`SELECT id FROM users WHERE id = ?`, [userId]);
+  const userExists = await store.get(`SELECT id FROM users WHERE id = ?`, [userId]);
   if (!userExists) throw new Error(`createSession: user ${userId} not found in DB`);
   const { token, jti, expiresAt } = sign(userId);
   const ts = now();
-  await db.run(
+  await store.run(
   `INSERT INTO sessions (id, user_id, jwt_jti, expires_at, created_at) VALUES (?, ?, ?, ?, ?)`,
   [uuidv4(), userId, jti, expiresAt, ts]
   );
-  await db.run(`UPDATE users SET last_active_at = ? WHERE id = ?`, [ts, userId]);
+  await store.run(`UPDATE users SET last_active_at = ? WHERE id = ?`, [ts, userId]);
   return token;
 }
 
@@ -102,6 +102,39 @@ function safeUser(user) {
 // ── Password auth ─────────────────────────────────────────────────────────────
 
 const bcrypt = require('bcryptjs');
+
+const VERIFICATION_MINUTES = 15;
+const VERIFICATION_ATTEMPTS = 5;
+
+function verificationHash(userId, code) {
+  return crypto.createHmac('sha256', process.env.JWT_SECRET)
+    .update('email-verification:' + userId + ':' + code).digest('hex');
+}
+
+async function issueVerificationCode(userId, email) {
+  const code = String(crypto.randomInt(1000000)).padStart(6, '0');
+  const hash = verificationHash(userId, code);
+  const issued = await db.get(
+    `INSERT INTO email_verification_codes (user_id, code_hash, expires_at)
+     SELECT id, ?, NOW() + (? * INTERVAL '1 minute')
+     FROM users WHERE id = ? AND email_verified = 0 AND COALESCE(suspended, 0) = 0
+     FOR UPDATE
+     ON CONFLICT (user_id) DO UPDATE
+       SET code_hash = EXCLUDED.code_hash, issued_at = NOW(), expires_at = EXCLUDED.expires_at, attempts = 0
+       WHERE email_verification_codes.issued_at <= NOW() - INTERVAL '1 minute'
+     RETURNING user_id`,
+    [hash, VERIFICATION_MINUTES, userId]
+  );
+  if (!issued) return false;
+  try {
+    await sendVerificationEmail(email, code, VERIFICATION_MINUTES);
+    return true;
+  } catch (err) {
+    await db.run('DELETE FROM email_verification_codes WHERE user_id = ? AND code_hash = ?', [userId, hash]);
+    console.error('[Auth] Verification email could not be sent:', err.code || 'MAIL_ERROR');
+    return false;
+  }
+}
 
 // POST /auth/register
 // Body: { email, password, invite_code? }
@@ -146,88 +179,84 @@ router.post('/register', async (req, res) => {
 
   if (invite_code) await consumeInviteCode(invite_code);
 
-  // Create a verification token (reuse magic_tokens table, 24h TTL)
-  const raw     = crypto.randomBytes(32).toString('hex');
-  const hash2   = hashToken(raw);
-  const tokenId = uuidv4();
-  const expires = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().replace('T', ' ').replace('Z', '');
-  await db.run(
-    `INSERT INTO magic_tokens (id, user_id, token_hash, expires_at, created_at) VALUES (?, ?, ?, ?, ?)`,
-    [tokenId, id, hash2, expires, now()]
-  );
-
-  const base = (process.env.MAGIC_LINK_BASE_URL || 'http://localhost:3001').replace(/\/$/, '');
-  const link = `${base}/auth/verify-email?token=${raw}&id=${tokenId}`;
-
-  try {
-    await sendVerificationEmail(normalised, link);
-  } catch (err) {
-    console.error('[Auth] Failed to send verification email:', err.message);
-    // In dev (no SMTP), the link prints to console — don't block registration
-  }
-
-  res.status(201).json({
-    pending_verification: true,
-    message: 'Account created. Please check your email to verify your address before signing in.',
-  });
+  const codeSent = await issueVerificationCode(id, normalised);
+  res.status(201).json({ pending_verification: true, code_sent: codeSent });
 });
 
 // GET /auth/verify-email?token=<raw>&id=<tokenId>
 // Verifies the user's email, marks email_verified=1, issues a session, redirects to verify.html
 router.get('/verify-email', async (req, res) => {
   const { token: raw, id: tokenId } = req.query;
-  if (!raw || !tokenId) return res.status(400).json({ error: 'Missing token or id' });
-
-  const hash   = hashToken(raw);
-  const record = await db.get(
-    `SELECT * FROM magic_tokens WHERE id = ? AND token_hash = ? AND used = 0 AND (expires_at || 'Z')::timestamptz > NOW()`,
-    [tokenId, hash]
-  );
-
-  if (!record) {
-    const base = (process.env.MAGIC_LINK_BASE_URL || 'http://localhost:3001').replace(/\/$/, '');
-    return res.redirect(`${base}/error.html?code=401`);
+  if (typeof raw !== 'string' || typeof tokenId !== 'string') {
+    return res.status(400).json({ error: 'Missing token or id' });
   }
 
-  await db.run(`UPDATE magic_tokens SET used = 1 WHERE id = ?`, [tokenId]);
-  await db.run(`UPDATE users SET email_verified = 1, updated_at = ? WHERE id = ?`, [now(), record.user_id]);
-
-  const user  = await db.get(`SELECT * FROM users WHERE id = ?`, [record.user_id]);
-  const token = await createSession(user.id);
-
   const base = (process.env.MAGIC_LINK_BASE_URL || 'http://localhost:3001').replace(/\/$/, '');
+  let token;
+  await db.transaction(async (tx) => {
+    const record = await tx.get(
+      `SELECT mt.user_id FROM magic_tokens mt JOIN users u ON u.id = mt.user_id
+       WHERE mt.id = ? AND mt.token_hash = ? AND mt.used = 0
+       AND (mt.expires_at || 'Z')::timestamptz > NOW()
+       AND u.email_verified = 0 AND COALESCE(u.suspended, 0) = 0
+       FOR UPDATE OF u`,
+      [tokenId, hashToken(raw)]
+    );
+    if (!record) return;
+    const used = await tx.get('UPDATE magic_tokens SET used = 1 WHERE id = ? AND used = 0 RETURNING id', [tokenId]);
+    if (!used) return;
+    await tx.run('UPDATE users SET email_verified = 1, updated_at = ? WHERE id = ?', [now(), record.user_id]);
+    await tx.run('DELETE FROM email_verification_codes WHERE user_id = ?', [record.user_id]);
+    token = await createSession(record.user_id, tx);
+  });
+
+  if (!token) return res.redirect(`${base}/error.html?code=401`);
   return res.redirect(`${base}/verify.html?auth_token=${token}&new_user=1`);
 });
 
-// POST /auth/resend-verification
-// Body: { email } — resends the verification email for an unverified account
-router.post('/resend-verification', magicRateLimit, async (req, res) => {
-  const { email } = req.body || {};
-  if (!email) return res.status(400).json({ error: 'Email required' });
-
-  const normalised = email.toLowerCase().trim();
-  const user = await db.get(`SELECT * FROM users WHERE email = ?`, [normalised]);
-
-  // Always OK to prevent enumeration
-  if (!user || user.email_verified) {
-    return res.json({ ok: true, message: 'If that email has a pending account, a new link has been sent.' });
+router.post('/verify-email', async (req, res) => {
+  const { email, code } = req.body || {};
+  if (typeof email !== 'string' || typeof code !== 'string' || !/^\d{6}$/.test(code)) {
+    return res.status(400).json({ error: 'Enter your email address and six-digit code.' });
   }
 
-  await db.run(`DELETE FROM magic_tokens WHERE user_id = ? AND used = 0`, [user.id]);
-  const raw     = crypto.randomBytes(32).toString('hex');
-  const hash    = hashToken(raw);
-  const tokenId = uuidv4();
-  const expires = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().replace('T', ' ').replace('Z', '');
-  await db.run(
-    `INSERT INTO magic_tokens (id, user_id, token_hash, expires_at, created_at) VALUES (?, ?, ?, ?, ?)`,
-    [tokenId, user.id, hash, expires, now()]
-  );
+  let verified;
+  await db.transaction(async (tx) => {
+    const user = await tx.get(
+      `SELECT * FROM users WHERE email = ? AND email_verified = 0 AND COALESCE(suspended, 0) = 0 FOR UPDATE`,
+      [email.toLowerCase().trim()]
+    );
+    if (!user) return;
+    const challenge = await tx.get(
+      `SELECT code_hash FROM email_verification_codes
+       WHERE user_id = ? AND expires_at > NOW() AND attempts < ? FOR UPDATE`,
+      [user.id, VERIFICATION_ATTEMPTS]
+    );
+    if (!challenge) return;
+    const hash = verificationHash(user.id, code);
+    if (!crypto.timingSafeEqual(Buffer.from(challenge.code_hash, 'hex'), Buffer.from(hash, 'hex'))) {
+      await tx.run('UPDATE email_verification_codes SET attempts = attempts + 1 WHERE user_id = ?', [user.id]);
+      return;
+    }
+    await tx.run('UPDATE users SET email_verified = 1, updated_at = ? WHERE id = ?', [now(), user.id]);
+    await tx.run('DELETE FROM email_verification_codes WHERE user_id = ?', [user.id]);
+    const token = await createSession(user.id, tx);
+    verified = { token, user: safeUser(user), new_user: true };
+  });
 
-  const base = (process.env.MAGIC_LINK_BASE_URL || 'http://localhost:3001').replace(/\/$/, '');
-  const link = `${base}/auth/verify-email?token=${raw}&id=${tokenId}`;
-  await sendVerificationEmail(normalised, link);
+  if (!verified) return res.status(400).json({ error: 'This code could not be verified. Check it or request a new code.' });
+  res.json(verified);
+});
 
-  res.json({ ok: true, message: 'Verification email resent.' });
+router.post('/resend-verification', magicRateLimit, async (req, res) => {
+  const { email } = req.body || {};
+  if (typeof email !== 'string' || !email.trim()) return res.status(400).json({ error: 'Email required' });
+
+  const normalised = email.toLowerCase().trim();
+  const user = await db.get('SELECT id FROM users WHERE email = ? AND email_verified = 0', [normalised]);
+  if (user) await issueVerificationCode(user.id, normalised);
+
+  res.json({ ok: true, message: 'If a new code is available for this account, it will arrive by email.' });
 });
 
 // POST /auth/login
@@ -246,7 +275,7 @@ router.post('/login', async (req, res) => {
 
   if (!user.email_verified) {
     return res.status(403).json({
-      error: 'Please verify your email address before signing in. Check your inbox for the verification link.',
+      error: 'Please verify your email address before signing in. Enter the verification code from your email.',
       code: 'EMAIL_UNVERIFIED',
     });
   }
@@ -437,7 +466,7 @@ router.post('/verify', async (req, res) => {
   }
   if (!user.email_verified) {
     return res.status(403).json({
-      error: 'Email not verified. Check your inbox for the verification link.',
+      error: 'Email not verified. Enter the verification code from your email.',
       code: 'EMAIL_UNVERIFIED',
     });
   }
