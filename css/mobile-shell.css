@@ -193,3 +193,44 @@ body.more-phone .app-nav .nav-item[href="app.html"]{display:none !important}
 @media (max-width:360px){
   .more-phone.phone-dashboard .file-grid{grid-template-columns:1fr}
 }
+
+.more-phone.phone-dashboard .topbar {
+  padding-inline: 12px;
+  gap: 12px;
+}
+
+.more-phone.phone-dashboard .workspace-breadcrumb {
+  display: none;
+}
+
+.more-phone.phone-dashboard .topbar-brand {
+  width: auto;
+  padding: 0;
+}
+
+.more-phone.phone-dashboard .topbar-brand .more-logo,
+.more-phone.phone-dashboard .topbar-brand .more-logo-mark {
+  width: 96px;
+}
+
+.more-phone.phone-dashboard .topbar-right {
+  margin-inline-start: auto;
+  gap: 8px;
+  padding: 0;
+}
+
+.more-phone.phone-dashboard .topbar-right .btn-new,
+.more-phone.phone-dashboard #workspace-nav-toggle {
+  min-height: 44px;
+}
+
+.more-phone.phone-dashboard #workspace-nav-toggle {
+  width: 44px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.phone-dashboard #topbar-avatar {
+  border: 0;
+  padding: 0;
+}

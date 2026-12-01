@@ -31,7 +31,7 @@
     <span class="more-logo sv-logo" aria-label="More"><img class="more-logo-mark" src="/img/more-logo.svg?v=cube-1" alt="" draggable="false"></span>
   </a>
 
-<button type="button" id="workspace-nav-toggle" aria-label="Open workspace navigation" aria-controls="sidebar" aria-expanded="false"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 5h14M3 10h14M3 15h14"/></svg></button><div class="workspace-breadcrumb"><span>Workspace</span><span aria-hidden="true">/</span><strong>Home</strong></div>
+  <div class="workspace-breadcrumb"><span>Workspace</span><span aria-hidden="true">/</span><strong>Home</strong></div>
 
   <div class="topbar-right">
     <button class="icon-btn" type="button" data-quick-open aria-label="Quick Open" aria-keyshortcuts="Control+K Meta+K" title="Quick Open (Ctrl or Command + K)">
@@ -46,7 +46,7 @@
       Create
     </button>
     <div style="position:relative">
-      <div class="avatar" id="topbar-avatar" onclick="toggleAvatarMenu(event)" title="Account" style="cursor:pointer">?</div>
+      <button type="button" class="avatar" id="topbar-avatar" onclick="toggleAvatarMenu(event)" aria-label="Account">?</button>
       <div id="avatar-menu" style="display:none;position:absolute;right:0;top:calc(100% + 8px);background:var(--surface);border:1px solid var(--border-md);border-radius:var(--radius-md);box-shadow:var(--shadow-lg);padding:4px;min-width:180px;z-index:300">
         <div style="padding:10px 12px 8px;border-bottom:1px solid var(--border);margin-bottom:4px">
           <div style="font-size:13px;font-weight:500" id="avatar-menu-name">…</div>
@@ -71,6 +71,7 @@
         </button>
       </div>
     </div>
+    <button type="button" id="workspace-nav-toggle" aria-label="Open workspace navigation" aria-controls="sidebar" aria-expanded="false"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 5h14M3 10h14M3 15h14"/></svg></button>
   </div>
 </header>
 

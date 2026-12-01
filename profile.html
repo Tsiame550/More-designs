@@ -199,21 +199,17 @@ button{cursor:pointer;font-family:var(--font)}
 }
 </style>
 <link rel="stylesheet" href="/css/brand-logo.css">
+<script src="/js/more-api-base.js"></script>
+<link rel="stylesheet" href="/css/account-refresh.css">
 </head>
-<body>
+<body class="account-refresh">
 
 <!-- TOPBAR -->
 <header class="topbar">
-  <a href="dashboard.html" class="topbar-brand">
-    <svg width="17" height="17" viewBox="0 0 24 24" fill="none">
-      <path d="M3 21L12 3L21 12L12 21L10 16L5 14L3 21Z" fill="#18180F"/>
-    </svg>
-    <span class="topbar-brand-name">More</span>
+  <a class="topbar-brand" href="dashboard.html" aria-label="More dashboard">
+    <span class="more-logo sv-logo"><img class="more-logo-mark" src="/img/more-logo.svg?v=cube-1" alt="" draggable="false"></span>
   </a>
-  <div class="topbar-center">
-    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M5 2l4 5-4 5"/></svg>
-    <span>Profile &amp; Settings</span>
-  </div>
+  <div class="topbar-center">Profile &amp; Settings</div>
   <div class="topbar-right">
     <a href="dashboard.html" class="icon-btn" title="Back to dashboard">
       <svg width="15" height="15" viewBox="0 0 15 15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="2" y="2" width="4.5" height="4.5" rx="1"/><rect x="8.5" y="2" width="4.5" height="4.5" rx="1"/><rect x="2" y="8.5" width="4.5" height="4.5" rx="1"/><rect x="8.5" y="8.5" width="4.5" height="4.5" rx="1"/></svg>
@@ -279,6 +275,11 @@ button{cursor:pointer;font-family:var(--font)}
       <div class="page-header">
         <h1 class="page-title">Profile &amp; Settings</h1>
         <p class="page-sub">Manage your account, preferences, and billing.</p>
+      </div>
+
+      <div id="profile-load-error" hidden>
+        <p role="status">Couldn’t load your profile. Check your connection and try again.</p>
+        <button type="button" class="btn btn-secondary btn-sm" id="profile-retry">Try again</button>
       </div>
 
       <!-- ── PROFILE ── -->
@@ -547,15 +548,9 @@ button{cursor:pointer;font-family:var(--font)}
 
 <script>
 // ── CONFIG ────────────────────────────────────────────────────────────────────
-const API = (/** Initialize the profile.html module in its private scope. */ () => {
-  const s = localStorage.getItem('more_api_base');
-  if (s) return s;
-  const h = window.location.hostname;
-  if (h === 'localhost' || h === '127.0.0.1') return 'http://localhost:3001';
-  return 'http://localhost:3001';
-})();
+const API = moreApiBase();
 const TOKEN = localStorage.getItem('more_api_token');
-if (!TOKEN) window.location.href = 'index.html';
+if (!TOKEN) window.location.replace('login.html?mode=signin&redirect=profile.html');
 
 // ── STATE ─────────────────────────────────────────────────────────────────────
 let USER = {};
@@ -565,7 +560,11 @@ let avatarRemoved = false;
 let saving = false;
 
 // ── INIT ──────────────────────────────────────────────────────────────────────
-(/** Initialize the supplied value. */ async function init() {
+const profileError = document.getElementById('profile-load-error');
+async function loadProfile() {
+  const retry = document.getElementById('profile-retry');
+  retry.disabled = true;
+  profileError.hidden = true;
   try {
     const r = await api('/auth/me');
     USER = r.user;
@@ -573,9 +572,13 @@ let saving = false;
     loadUsage();
     detectBrowser();
   } catch(e) {
-    if (e.message !== 'Auth error') showToast('Failed to load profile. Please refresh.');
+    if (e.message !== 'Auth error') profileError.hidden = false;
+  } finally {
+    retry.disabled = false;
   }
-})();
+}
+document.getElementById('profile-retry').addEventListener('click', loadProfile);
+if (TOKEN) loadProfile();
 
 /** Compute populate ui. */
 function populateUI() {
@@ -815,10 +818,9 @@ async function revokeAllSessions() {
 // ── EXPORT ────────────────────────────────────────────────────────────────────
 /** Export data. Performs a network request. */
 function exportData() {
-  const apiBase = window._more_API_BASE || (window.location.hostname === 'localhost' ? 'http://localhost:3001' : window.location.origin);
   const token = localStorage.getItem('more_api_token');
   if (!token) { showToast('Sign in required'); return; }
-  fetch(apiBase + '/auth/export', { headers: { Authorization: 'Bearer ' + token } })
+  fetch(API + '/auth/export', { headers: { Authorization: 'Bearer ' + token } })
     .then(/** Compute blob. */ r => { if (!r.ok) throw new Error(); return r.blob(); })
     .then(/** Continue the export data workflow after completion. */ blob => {
       const a = document.createElement('a');
@@ -931,8 +933,6 @@ async function api(path, method = 'GET', body) {
       throw new Error('Auth error');
     }
     if (status === 429) { window.location.href = 'error.html?code=429'; throw new Error('Rate limited'); }
-    if (status === 500 || status === 502) { window.location.href = 'error.html?code=500'; throw new Error('Server error'); }
-    if (status === 503) { window.location.href = 'error.html?code=503'; throw new Error('Unavailable'); }
     throw new Error((data && data.error) || ('API ' + status));
   }
   return data;

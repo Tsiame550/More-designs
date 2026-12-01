@@ -100,12 +100,12 @@
       to   { opacity:1; transform: translateY(0); }
     }
     .error-code {
-      font-family: var(--serif); font-size: 64px; line-height: 1;
-      letter-spacing: -3px; color: var(--text-primary); opacity: 0.09;
+      font-size: 16px; font-weight: 600; line-height: 1.2;
+      letter-spacing: .03em; color: var(--text-secondary);
       user-select: none; margin-bottom: 10px;
     }
     .error-title {
-      font-family: var(--serif); font-size: 28px; font-weight: 300;
+      font-family: var(--font); font-size: 32px; font-weight: 650;
       letter-spacing: -0.4px; margin-bottom: 10px;
     }
     .error-desc {
@@ -648,22 +648,19 @@
     .test-bar { display: flex; gap: 8px; margin-top: 8px; }
 
     @media (max-width: 600px) {
-      .error-code  { font-size: 50px; }
-      .error-title { font-size: 22px; }
-      .anim-stage  { width: 240px; height: 190px; }
+      .error-title { font-size: 26px; }
+      .anim-stage  { width: min(240px, 100%); height: 170px; margin-bottom: 20px; }
       .admin-sheet { width: 100vw; }
     }
   </style>
 <link rel="stylesheet" href="/css/brand-logo.css">
+<script src="/js/more-api-base.js"></script>
 </head>
 <body>
 
 <nav class="error-nav">
-  <a class="error-logo" href="index.html">
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0">
-      <path d="M3 21L12 3L21 12L12 21L10 16L5 14L3 21Z" fill="#18180F"/>
-    </svg>
-    more
+  <a class="error-logo" href="index.html" aria-label="More home">
+    <span class="more-logo sv-logo"><img class="more-logo-mark" src="/img/more-logo.svg?v=cube-1" alt="" draggable="false"></span>
   </a>
 </nav>
 
@@ -675,7 +672,7 @@
 
   <div class="error-content">
     <div class="error-code" id="error-code">404</div>
-    <div class="error-title" id="error-title">Page not found</div>
+    <h1 class="error-title" id="error-title">Page not found</h1>
     <div class="error-desc" id="error-desc">The page you're looking for doesn't exist or has been moved.</div>
     <div class="error-actions">
       <a href="dashboard.html" class="btn btn-primary" id="action-primary">Go to dashboard</a>
@@ -861,9 +858,9 @@ const ERRORS = {
   },
   '503': {
     title: "Service unavailable",
-    desc:  "more is temporarily offline for maintenance or high traffic. Hang tight — we'll be back shortly.",
-    primary:   { label: 'Contact support', href: 'mailto:hello@more.app' },
-    secondary: { label: 'Refresh',      href: 'javascript:location.reload()' },
+    desc:  'More could not connect. Check your connection and try again.',
+    primary:   { label: 'Try again', action: 'retry' },
+    secondary: { label: 'Contact support', href: 'support.html' },
     animLabel: 'No signal bars',
     /** Build css. Returns d. */ buildCSS() {
       const d = document.createElement('div');
@@ -959,10 +956,17 @@ function renderError(code) {
   document.getElementById('error-title').textContent = def.title;
   document.getElementById('error-desc').textContent  = def.desc;
   document.title = `More ${code} ${def.title}`;
+  document.querySelector('.error-meta').hidden = code === '503';
 
   const pa = document.getElementById('action-primary');
   pa.textContent = def.primary.label;
-  pa.href = def.primary.href || '#';
+  pa.href = def.primary.href || 'dashboard.html';
+  if (def.primary.action === 'retry' && document.referrer) {
+    const previous = new URL(document.referrer);
+    if (previous.origin === location.origin && !['/error', '/error.html'].includes(previous.pathname)) {
+      pa.href = previous.href;
+    }
+  }
 
   const sa = document.getElementById('action-secondary');
   sa.textContent = def.secondary.label;
@@ -996,9 +1000,7 @@ function renderError(code) {
 async function checkAuth() {
   const token = localStorage.getItem('more_api_token');
   if (!token) return;
-  const API = window.location.hostname.match(/^(localhost|127\.0\.0\.1)$/)
-    ? 'http://localhost:3001'
-    : (document.querySelector('meta[name="more-api"]')?.content || 'http://localhost:3001');
+  const API = moreApiBase();
   try {
     const r = await fetch(`${API}/auth/me`, { headers: { Authorization: `Bearer ${token}` } });
     if (r.ok) document.getElementById('admin-toggle-btn').style.display = 'flex';
