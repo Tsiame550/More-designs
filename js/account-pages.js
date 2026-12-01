@@ -137,6 +137,7 @@ const AccountPages = (/** Initialize the account pages module in its private sco
   const NAV = [
     { section: 'Workspace' },
     { id: 'dashboard', label: 'Dashboard', href: 'dashboard.html', icon: 'layout' },
+    { id: 'courses', label: 'Courses', href: '/courses', icon: 'layout' },
     { id: 'community', label: 'Library', href: 'community.html', icon: 'spark' },
     { id: 'templates', label: 'Templates', href: 'templates.html', icon: 'grid' },
     { id: 'components', label: 'Components', href: 'library.html', icon: 'box' },

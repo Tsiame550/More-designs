@@ -5,21 +5,33 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Courses · More</title>
   <link rel="stylesheet" href="/css/courses.css">
+  <script src="/js/more-api-base.js"></script>
+  <script src="/js/auth-bypass.js"></script>
+  <script src="/js/account-pages.js"></script>
   <script type="module" src="/js/courses.js"></script>
 </head>
 <body class="courses-page">
   <header class="courses-header">
-    <a href="/dashboard.html"><img src="/img/more-logo.png" alt="More" width="28" height="28"> Dashboard</a>
-    <a href="/courses">Courses</a>
+    <a class="courses-brand" href="/dashboard.html" aria-label="More dashboard"><img src="/img/more-logo.svg" alt="" width="28" height="28"> More</a>
+    <nav aria-label="Learning">
+      <a href="/dashboard.html">Dashboard</a>
+      <a href="/courses" data-nav-catalog aria-current="page">Courses</a>
+      <a href="#my-learning" data-nav-learning>My learning</a>
+    </nav>
+    <a data-course-sign-in href="/login.html?redirect=%2Fcourses">Sign in</a>
+    <details class="courses-account" data-course-account hidden>
+      <summary><span class="courses-avatar" data-account-initial aria-hidden="true"></span><span data-account-name>Account</span></summary>
+      <div class="courses-account-links">
+        <a href="/profile.html">More profile</a>
+        <a href="/settings.html">Settings</a>
+        <button type="button" data-course-sign-out>Sign out</button>
+      </div>
+    </details>
   </header>
   <main class="courses-main" data-courses>
     <section data-catalog>
       <h1>Courses</h1>
       <p>Build skills through practical projects.</p>
-      <aside class="learning-resume" data-learning-resume hidden>
-        <div><h2>My learning</h2><p data-resume-status></p></div>
-        <a class="course-button" data-resume-link>Continue learning</a>
-      </aside>
       <div class="subject-filter" aria-label="Filter courses">
         <label for="course-subject">Subject</label>
         <select id="course-subject" data-subject>
@@ -54,6 +66,18 @@
           <p>Spreadsheets and Data Analysis</p>
           <p class="course-meta">Planned</p>
         </article>
+      </div>
+    </section>
+    <section data-learning hidden>
+      <h1>My learning</h1>
+      <p>Course progress is saved in this browser.</p>
+      <div class="learning-resume" data-learning-resume hidden>
+        <div><h2>Visual Design Fundamentals</h2><p data-resume-status></p></div>
+        <a class="course-button" data-resume-link>Continue learning</a>
+      </div>
+      <div data-learning-empty>
+        <p>Start a course and it will appear here.</p>
+        <a class="course-button" href="/courses">Explore courses</a>
       </div>
     </section>
     <section data-syllabus hidden>

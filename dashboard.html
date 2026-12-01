@@ -181,6 +181,7 @@
     <!-- DESIGN VIEW -->
     <div id="view-design">
       <nav class="phone-work-tools" aria-label="Workspaces">
+        <a href="/courses">Courses</a>
         <a href="#writer">Writer</a>
         <a href="#photolab">Photolab</a>
         <a href="trash.html">Trash</a>
@@ -443,7 +444,7 @@
 <!-- TOAST -->
 <div class="toast" id="toast"></div>
 
-<script type="module" src="/js/courses.js"></script>
+
 <script src="/js/dialogs.js"></script>
 <script src="/js/loading-ui.js"></script>
 <script src="/js/brand-logo.js"></script>
@@ -513,6 +514,7 @@ async function init(){
     const r=await fetchTimeout(`${API}/auth/me`,{headers:{Authorization:`Bearer ${TOKEN}`}},8000);
     if(!r.ok){ if(r.status===401||r.status===403){ clearAuth(); redirectError(String(r.status)); } else { redirectError('500'); } return; }
     USER=(await r.json()).user;
+    window.dispatchEvent(new CustomEvent('more:course-account', { detail: USER.id }));
     try {
       const savedPins=JSON.parse(localStorage.getItem(MoreProjects.pinKey(USER.id)));
       if(Array.isArray(savedPins)) workspacePins=new Set(savedPins);
@@ -1578,5 +1580,9 @@ if (TOKEN && !AUTH_FORWARDING) init();
   </section>
 </dialog>
 <script src="/js/dashboard-workspace.js"></script>
+<script type="module">
+  import { connectDashboardCourses } from '/js/courses.js';
+  connectDashboardCourses(USER?.id);
+</script>
 </body>
 </html>

@@ -37,9 +37,9 @@ function resumeLesson(saved) {
     || lessons.find(lesson => !saved.completed.includes(lesson.id));
 }
 
-function loadProgress() {
+function loadProgress(key) {
   try {
-    const saved = JSON.parse(localStorage.getItem(storageKey));
+    const saved = JSON.parse(localStorage.getItem(key));
     return {
       current: lessons.some(lesson => lesson.id === saved?.current) ? saved.current : null,
       completed: lessons.filter(lesson => saved?.completed?.includes?.(lesson.id)).map(lesson => lesson.id),
@@ -49,33 +49,72 @@ function loadProgress() {
   }
 }
 
-let progress = loadProgress();
-function saveProgress() {
+const accountProgressKey = id => storageKey + ':' + encodeURIComponent(id);
+function saveProgress(key, progress) {
   try {
-    localStorage.setItem(storageKey, JSON.stringify(progress));
+    localStorage.setItem(key, JSON.stringify(progress));
   } catch {
     // Keep the current session usable when persistent storage is unavailable.
   }
 }
 
-const card = document.querySelector('[data-course-card]');
-if (card) {
-  const updateCard = () => {
-    const saved = loadProgress();
+export function connectDashboardCourses(userId) {
+  const card = document.querySelector('[data-course-card]');
+  const updateCard = id => {
+    if (id == null) return;
+    const saved = loadProgress(accountProgressKey(id));
     if (!saved.current) return;
     const lesson = resumeLesson(saved);
-    const complete = saved.completed.length === lessons.length;
-    card.querySelector('[data-course-summary]').textContent = courseTitle + ' · ' + (complete ? 'Complete' : lesson.title);
+    card.querySelector('[data-course-summary]').textContent = courseTitle + ' · ' + (lesson ? lesson.title : 'Complete');
     const link = card.querySelector('[data-course-link]');
-    link.href = '/courses' + (complete ? courseHash : lessonHash(lesson));
-    link.textContent = complete ? 'Review course' : 'Continue learning';
+    link.href = '/courses' + (lesson ? lessonHash(lesson) : courseHash);
+    link.textContent = lesson ? 'Continue learning' : 'Review course';
   };
-  updateCard();
-  window.addEventListener('pageshow', updateCard);
+  window.addEventListener('more:course-account', event => {
+    userId = event.detail;
+    updateCard(userId);
+  });
+  window.addEventListener('pageshow', () => updateCard(userId));
+  updateCard(userId);
+}
+
+async function loadCourseAccount() {
+  const signIn = document.querySelector('[data-course-sign-in]');
+  function updateSignIn() {
+    signIn.href = '/login.html?mode=signin&redirect=' + encodeURIComponent(location.pathname + location.search + location.hash);
+  }
+  updateSignIn();
+  window.addEventListener('hashchange', updateSignIn);
+
+  const account = globalThis.AccountPages;
+  try {
+    if (!account.token()) return storageKey;
+    const { user } = await account.api('/auth/me');
+    if (user?.id == null) return null;
+    const name = user.name || 'Account';
+    const avatar = document.querySelector('[data-account-initial]');
+    avatar.textContent = name.charAt(0).toUpperCase();
+    if (user.avatar_url) {
+      const image = new Image();
+      image.alt = '';
+      image.addEventListener('load', () => avatar.replaceChildren(image), { once: true });
+      image.src = user.avatar_url;
+    }
+    document.querySelector('[data-account-name]').textContent = name;
+    document.querySelector('[data-course-account]').hidden = false;
+    document.querySelector('[data-course-sign-out]').addEventListener('click', account.signOut);
+    signIn.hidden = true;
+    return accountProgressKey(user.id);
+  } catch {
+    // Leave lessons usable without writing to another learner’s saved progress.
+    return null;
+  }
 }
 
 const page = document.querySelector('[data-courses]');
 if (page) {
+  const key = await loadCourseAccount();
+  const progress = key ? loadProgress(key) : { current: null, completed: [] };
   const get = name => page.querySelector('[data-' + name + ']');
   const form = get('exercise');
   let activeLesson;
@@ -131,7 +170,8 @@ if (page) {
     renderOutline(get('outline-list'));
     const resume = resumeLesson(progress);
     get('learning-resume').hidden = !progress.current;
-    get('resume-status').textContent = courseTitle + ' · ' + count;
+    get('learning-empty').hidden = Boolean(progress.current);
+    get('resume-status').textContent = count;
     const resumeLink = get('resume-link');
     resumeLink.href = resume ? lessonHash(resume) : courseHash;
     resumeLink.textContent = resume ? 'Continue learning' : 'Review course';
@@ -143,7 +183,12 @@ if (page) {
   function render() {
     const hash = location.hash;
     activeLesson = lessons.find(lesson => lessonHash(lesson) === hash);
-    get('catalog').hidden = Boolean(activeLesson) || hash === courseHash;
+    const learning = hash === '#my-learning';
+    const currentNav = document.querySelector(learning ? '[data-nav-learning]' : '[data-nav-catalog]');
+    document.querySelector('.courses-header [aria-current]')?.removeAttribute('aria-current');
+    currentNav.setAttribute('aria-current', 'page');
+    get('learning').hidden = !learning;
+    get('catalog').hidden = Boolean(activeLesson) || hash === courseHash || learning;
     get('syllabus').hidden = hash !== courseHash;
     get('lesson').hidden = !activeLesson;
     if (hash === courseHash) renderOutline(get('lesson-list'));
@@ -151,7 +196,7 @@ if (page) {
     if (!activeLesson) return;
 
     progress.current = activeLesson.id;
-    saveProgress();
+    if (key) saveProgress(key, progress);
     const index = lessons.indexOf(activeLesson);
     const complete = progress.completed.includes(activeLesson.id);
     get('position').textContent = 'Lesson ' + (index + 1) + ' of ' + lessons.length;
@@ -185,7 +230,7 @@ if (page) {
 
   function finish(message) {
     if (!progress.completed.includes(activeLesson.id)) progress.completed.push(activeLesson.id);
-    saveProgress();
+    if (key) saveProgress(key, progress);
     renderProgress();
     get('feedback').textContent = message;
     get('next').hidden = false;

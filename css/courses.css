@@ -43,3 +43,25 @@
 @media (max-width: 720px) {
   .courses-grid, .overview-layout, .lesson-layout { grid-template-columns: minmax(0, 1fr); }
 }
+
+.courses-header { flex-wrap: wrap; gap: 8px 24px; }
+.courses-header nav { display: flex; flex-wrap: wrap; gap: 4px; margin-right: auto; }
+.courses-header nav a { padding: 0 10px; border-radius: 8px; }
+.courses-header nav a[aria-current] { background: #eee9fb; color: #352762; }
+.courses-brand { font-weight: 750; }
+.courses-account { position: relative; }
+.courses-account summary { display: flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; }
+.courses-account summary::after { content: "⌄"; }
+.courses-avatar { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 50%; overflow: hidden; background: #eee9fb; color: #352762; }
+.courses-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.courses-account-links { position: absolute; z-index: 1; right: 0; min-width: 152px; display: grid; padding: 6px; background: white; border: 1px solid #e1dfd8; border-radius: 10px; }
+.courses-account-links :is(a, button) { text-align: left; padding: 0 10px; min-height: 44px; background: none; border: 0; font: inherit; color: inherit; cursor: pointer; }
+.courses-header :is(a, button, summary):focus-visible { outline: 2px solid #6744ad; outline-offset: 2px; }
+@media (max-width: 550px) {
+  .courses-header nav { order: 1; flex-basis: 100%; }
+  .courses-header > :is(details, a:last-of-type) { margin-left: auto; }
+}
+@media (max-width: 550px) {
+  .courses-account[open] { flex-basis: 100%; }
+  .courses-account[open] .courses-account-links { position: static; }
+}
