@@ -1,3 +1,3 @@
-// Publish reviewed course manifests here when their source content is supplied.
-// Each manifest is validated before it reaches the Courses interface.
-export const publishedCourses = [];
+import { java21 } from './java21-week01.js';
+
+export const publishedCourses = [java21];

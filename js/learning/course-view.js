@@ -9,6 +9,14 @@ function link(label, hash) {
 }
 
 const courseRoute = course => '#course/' + course.id;
+function masterySummary(lessons, progress) {
+  if (lessons.every(lesson => lesson.countsTowardMastery !== false)) {
+    return lessons.filter(lesson => progress.mastered(lesson)).length + ' of ' + lessons.length + ' lessons mastered';
+  }
+  const required = lessons.filter(lesson => lesson.countsTowardMastery !== false);
+  return required.filter(lesson => progress.mastered(lesson)).length + ' of ' + required.length + ' required screens mastered';
+}
+
 const lessonRoute = (course, lesson) => courseRoute(course) + '/' + lesson.id;
 
 export function connectLearningView(page, learner) {
@@ -53,13 +61,15 @@ export function connectLearningView(page, learner) {
 
   function overview(course, lessons, progress) {
     const panel = element('div');
+    panel.className = 'course-intro';
     panel.append(element('h1', course.title), element('p', course.description));
-    panel.append(element('p', lessons.filter(lesson => progress.mastered(lesson)).length + ' of ' + lessons.length + ' lessons mastered'));
+    panel.append(element('p', masterySummary(lessons, progress)));
     const last = lessons.find(lesson => lesson.id === progress.lastVisited());
     const resume = (last && !progress.mastered(last) && isAvailable(last, lessons, progress) ? last : null)
-      || lessons.find(lesson => !progress.mastered(lesson) && isAvailable(lesson, lessons, progress));
-    if (resume) {
-      const start = link(last ? 'Continue course' : 'Start course', lessonRoute(course, resume));
+      || lessons.find(lesson => lesson.countsTowardMastery !== false && !progress.mastered(lesson) && isAvailable(lesson, lessons, progress));
+    const destination = last ? resume : lessons.find(lesson => isAvailable(lesson, lessons, progress));
+    if (destination) {
+      const start = link(last ? 'Continue course' : 'Start course', lessonRoute(course, destination));
       start.className = 'course-button';
       panel.append(start);
     }
@@ -67,19 +77,25 @@ export function connectLearningView(page, learner) {
       panel.append(element('h2', volume.title));
       for (const week of volume.weeks) {
         panel.append(element('h3', week.title));
-        const list = element('ol');
-        for (const lesson of week.lessons) {
-          const item = element('li');
-          if (isAvailable(lesson, lessons, progress)) {
-            item.append(link(lesson.title + (progress.mastered(lesson) ? ' · Mastered' : ''), lessonRoute(course, lesson)));
-          } else {
-            item.textContent = lesson.title + ' · Requires ' + lesson.prerequisites
-              .filter(id => !progress.mastered(lessons.find(candidate => candidate.id === id)))
-              .map(id => lessons.find(candidate => candidate.id === id).title).join(', ');
+        const groups = week.groups || [{ screenIds: week.lessons.map(lesson => lesson.id) }];
+        for (const group of groups) {
+          if (group.title) panel.append(element('h4', group.title));
+          const list = element('ol');
+          list.className = 'lesson-list';
+          for (const id of group.screenIds) {
+            const lesson = week.lessons.find(item => item.id === id);
+            const item = element('li');
+            if (isAvailable(lesson, lessons, progress)) {
+              item.append(link(lesson.title + (progress.mastered(lesson) ? ' · Mastered' : ''), lessonRoute(course, lesson)));
+            } else {
+              item.textContent = lesson.title + ' · Requires ' + lesson.prerequisites
+                .filter(id => !progress.mastered(lessons.find(candidate => candidate.id === id)))
+                .map(id => lessons.find(candidate => candidate.id === id).title).join(', ');
+            }
+            list.append(item);
           }
-          list.append(item);
+          panel.append(list);
         }
-        panel.append(list);
       }
     }
     return panel;
@@ -126,7 +142,9 @@ export function connectLearningView(page, learner) {
       saveError.textContent = ok ? '' : 'Progress is still available here. Retry to save it in this browser.';
       retry.hidden = ok;
     }
-    const navigation = element('div');
+    const navigation = element('nav');
+    navigation.className = 'learning-controls';
+    navigation.setAttribute('aria-label', 'Course screens');
     function refreshNavigation() {
       const old = outline.querySelector('ol');
       const list = element('ol');
@@ -144,10 +162,16 @@ export function connectLearningView(page, learner) {
       if (old) old.replaceWith(list);
       else outline.append(list);
       navigation.replaceChildren();
-      if (progress.mastered(lesson)) {
-        const next = lessons.slice(lessons.indexOf(lesson) + 1).find(item => isAvailable(item, lessons, progress));
-        navigation.append(element('p', 'Lesson mastered.'), next ? link('Next lesson', lessonRoute(course, next)) : link('Back to course overview', courseRoute(course)));
+      const index = lessons.indexOf(lesson);
+      const previous = lessons.slice(0, index).reverse().find(item => isAvailable(item, lessons, progress));
+      const next = lessons.slice(index + 1).find(item => isAvailable(item, lessons, progress));
+      if (previous) navigation.append(link('Previous screen', lessonRoute(course, previous)));
+      if (progress.mastered(lesson) || course.openNavigation) {
+        navigation.append(next ? link(course.openNavigation ? 'Next screen' : 'Next lesson', lessonRoute(course, next)) : link('Back to course overview', courseRoute(course)));
       }
+      if (progress.mastered(lesson)) navigation.append(element('span', 'Lesson mastered.'));
+      for (const anchor of navigation.querySelectorAll('a')) anchor.className = 'course-button';
+
     }
     content.append(element('h1', lesson.title), saveError, retry);
     reportSave(progress.visit(lesson));
@@ -160,6 +184,11 @@ export function connectLearningView(page, learner) {
     for (const block of lesson.blocks) {
       content.append(renderBlock(block, {
         saved: progress.entry(lesson, block),
+        serverGrade(answers) {
+          if (!globalThis.AccountPages.token()) throw new Error('Sign in to submit this quiz.');
+          const endpoint = '/api/course-assessments/' + [course.id, course.contentVersion, block.id].map(encodeURIComponent).join('/');
+          return globalThis.AccountPages.api(endpoint, 'POST', { answers });
+        },
         update(patch, attempt) {
           const wasMastered = progress.mastered(lesson);
           reportSave(progress.update(lesson, block, patch, attempt));
@@ -167,7 +196,7 @@ export function connectLearningView(page, learner) {
         },
       }));
     }
-    if (!lesson.requiredActivityIds.length) {
+    if (!lesson.requiredActivityIds.length && lesson.countsTowardMastery !== false) {
       const review = element('button', 'Mark lesson reviewed');
       review.type = 'button';
       review.disabled = progress.mastered(lesson);
@@ -198,11 +227,11 @@ export function connectLearningView(page, learner) {
         const lessons = courseLessons(course);
         const latest = lessons.find(lesson => lesson.id === progress.lastVisited());
         const next = latest && !progress.mastered(latest) && isAvailable(latest, lessons, progress)
-          ? latest : lessons.find(lesson => !progress.mastered(lesson) && isAvailable(lesson, lessons, progress));
+          ? latest : lessons.find(lesson => lesson.countsTowardMastery !== false && !progress.mastered(lesson) && isAvailable(lesson, lessons, progress));
         const card = element('article');
         card.className = 'learning-resume';
         const details = element('div');
-        details.append(element('h2', course.title), element('p', lessons.filter(lesson => progress.mastered(lesson)).length + ' of ' + lessons.length + ' lessons mastered'));
+        details.append(element('h2', course.title), element('p', masterySummary(lessons, progress)));
         card.append(details, link(next ? 'Continue learning' : 'Review course', next ? lessonRoute(course, next) : courseRoute(course)));
         list.append(card);
       }

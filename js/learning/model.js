@@ -1,6 +1,6 @@
 const blockTypes = new Set(['prose', 'heading', 'code', 'figure', 'callout', 'table', 'interaction', 'practice', 'checkpoint']);
 const activityTypes = new Set(['interaction', 'practice', 'checkpoint']);
-const interactionTypes = new Set(['walkthrough', 'variables', 'array', 'loop']);
+const interactionTypes = new Set(['walkthrough', 'variables', 'array', 'loop', 'sequence', 'pipeline']);
 
 function requireField(condition, path, message) {
   if (!condition) throw new Error(path + ': ' + message);
@@ -32,6 +32,15 @@ export function validateCourse(course) {
     const vp = group(volume, 'weeks', course.id);
     for (const week of volume.weeks) {
       const wp = group(week, 'lessons', vp);
+      if (week.groups != null) {
+        requireField(list(week.groups), wp, 'invalid screen groups');
+        const grouped = week.groups.flatMap(group => {
+          requireField(id(group?.id) && text(group.title) && strings(group.screenIds) && group.screenIds.length, wp, 'invalid screen group');
+          return group.screenIds;
+        });
+        requireField(grouped.length === week.lessons.length
+          && grouped.every((screen, index) => screen === week.lessons[index]?.id), wp, 'screen groups must cover the week in order');
+      }
       for (const lesson of week.lessons) {
         const lp = group(lesson, 'blocks', wp);
         requireField(strings(lesson.prerequisites) && strings(lesson.requiredActivityIds), lp, 'requires prerequisite and required activity ID arrays');
@@ -75,6 +84,14 @@ function validateInteraction(block, path) {
   requireField(interactionTypes.has(block.componentType), path, 'unknown component type');
   requireField([block.title, block.instructions, block.goal, block.accessibilityText].every(text)
     && strings(block.actions) && block.actions.length && strings(block.acceptanceTests) && block.acceptanceTests.length, path, 'missing interaction contract fields');
+  if (['sequence', 'pipeline'].includes(block.componentType)) {
+    const choices = block.componentType === 'sequence' ? block.items : block.messages;
+    const expected = block.componentType === 'sequence' ? ['predict', 'step', 'reverse', 'reset'] : ['compile', 'run', 'edit', 'reset'];
+    requireField(strings(choices) && choices.length === 2 && new Set(choices).size === 2
+      && block.actions.length === expected.length && expected.every(action => block.actions.includes(action))
+      && (block.componentType === 'sequence' || text(block.code)), path, 'invalid simulation contract');
+    return;
+  }
   requireField(list(block.states) && block.states.length && Number.isInteger(block.initialState)
     && block.initialState >= 0 && block.initialState < block.states.length, path, 'invalid snapshots or initial state');
   requireField(block.states.every(state => text(state?.feedback)
@@ -82,7 +99,10 @@ function validateInteraction(block, path) {
     && (state.values == null || (list(state.values) && state.values.every(pair => strings(pair) && pair.length === 2)))
     && (state.condition == null || text(state.condition))
     && (state.output == null || typeof state.output === 'string')), path, 'invalid snapshot');
-  requireField(['review', 'last-state'].includes(block.completionCondition), path, 'invalid completion condition');
+  requireField(['review', 'last-state', 'prediction'].includes(block.completionCondition), path, 'invalid completion condition');
+  if (block.completionCondition === 'prediction') {
+    requireField(text(block.prediction?.answer) && text(block.prediction?.feedback), path, 'requires a prediction rule');
+  }
   const expected = block.componentType === 'array' ? ['select', 'reset'] : ['previous', 'next', 'reset'];
   requireField(expected.every(action => block.actions.includes(action)) && block.actions.length === expected.length, path, 'unsupported action set');
   if (block.componentType === 'array') {
@@ -92,9 +112,9 @@ function validateInteraction(block, path) {
 }
 
 function validateAssessment(block, path, objectives) {
-  requireField(text(block.title) && block.grading === 'formative', path, 'public content supports formative grading only');
+  requireField(text(block.title) && ['formative', 'server'].includes(block.grading), path, 'requires a grading mode');
   if (block.type === 'practice' && ['coding', 'rubric'].includes(block.componentType)) {
-    requireField(objectives.has(block.objectiveId) && text(block.prompt) && strings(block.rubric) && block.rubric.length,
+    requireField(block.grading === 'formative' && objectives.has(block.objectiveId) && text(block.prompt) && strings(block.rubric) && block.rubric.length,
       path, 'requires an objective, prompt and review criteria');
     if (block.componentType === 'coding') {
       requireField(text(block.language) && text(block.filename) && !/[\\/]/.test(block.filename)
@@ -110,9 +130,9 @@ function validateAssessment(block, path, objectives) {
     requireField(id(question?.id) && !questionIds.has(question.id) && objectives.has(question.objectiveId)
       && text(question.prompt) && Number.isFinite(question.points) && question.points > 0, qp, 'invalid question ID, objective, prompt or points');
     requireField(question.type === 'single-choice' && list(question.options) && question.options.length >= 2
-      && question.options.every(option => id(option?.id) && text(option.text) && text(option.feedback))
+      && question.options.every(option => id(option?.id) && text(option.text) && (block.grading === 'server' ? option.feedback == null : text(option.feedback)))
       && new Set(question.options.map(option => option.id)).size === question.options.length
-      && question.options.some(option => option.id === question.correctOptionId)
+      && (block.grading === 'server' ? question.correctOptionId == null : question.options.some(option => option.id === question.correctOptionId))
       && (question.hints == null || strings(question.hints)), qp, 'invalid choices, grading rule, hints or feedback');
     questionIds.add(question.id);
   }

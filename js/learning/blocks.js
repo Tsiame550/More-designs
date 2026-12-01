@@ -1,4 +1,5 @@
 import { gradeCheckpoint } from './model.js';
+import { renderSimulation } from './simulations.js';
 
 export function element(tag, text) {
   const node = document.createElement(tag);
@@ -63,6 +64,11 @@ function figure(block) {
 
 function interaction(block, context, node) {
   const { saved, update } = context;
+  if (['sequence', 'pipeline'].includes(block.componentType)) {
+    renderSimulation(block, context, node, { element, button, code });
+    return;
+  }
+  let predictionChecked = Boolean(saved.predictionChecked);
   let index = Number.isInteger(saved.step) && block.states[saved.step] ? saved.step : block.initialState;
   const codeView = element('pre');
   const condition = element('p');
@@ -88,7 +94,7 @@ function interaction(block, context, node) {
   function render() {
     const state = block.states[index];
     previous.disabled = index === 0;
-    next.disabled = index === block.states.length - 1;
+    next.disabled = index === block.states.length - 1 || Boolean(block.prediction && !predictionChecked);
     indices.forEach((control, i) => control.setAttribute('aria-pressed', String(i === index)));
     if (block.code) {
       const lines = block.code.split('\n');
@@ -112,6 +118,29 @@ function interaction(block, context, node) {
   node.append(element('p', block.instructions), element('p', block.goal), element('p', 'Teaching simulation'),
     element('p', block.accessibilityText));
   if (block.code) node.append(codeView);
+  if (block.prediction) {
+    const prediction = element('form');
+    const label = element('label', 'Predict the exact output');
+    const input = element('textarea');
+    input.name = 'prediction';
+    input.required = true;
+    input.rows = 3;
+    input.value = saved.prediction || '';
+    label.append(input);
+    const result = element('p');
+    result.setAttribute('role', 'status');
+    prediction.append(label, element('button', 'Check prediction'), result);
+    prediction.addEventListener('submit', event => {
+      event.preventDefault();
+      predictionChecked = true;
+      const correct = input.value.replace(/\n$/, '') === block.prediction.answer;
+      update({ predictionChecked, prediction: input.value, completedAt: correct ? new Date().toISOString() : undefined },
+        attempt({ passed: correct }));
+      result.textContent = correct ? 'Correct.' : block.prediction.feedback;
+      render();
+    });
+    node.append(prediction);
+  }
   node.append(controls, status, condition, trace, output);
   if (block.completionCondition === 'review' || block.states.length === 1) {
     node.append(button('Mark reviewed', () => {
@@ -126,7 +155,7 @@ function attempt(result) {
   return { id: Array.from(crypto.getRandomValues(new Uint32Array(4)), value => value.toString(16).padStart(8, '0')).join(''), at: new Date().toISOString(), ...result };
 }
 
-function assessment(block, { saved, update }, node) {
+function assessment(block, { saved, update, serverGrade }, node) {
   const form = element('form');
   const status = element('p');
   status.setAttribute('role', 'status');
@@ -162,19 +191,28 @@ function assessment(block, { saved, update }, node) {
   submit.type = 'submit';
   form.append(submit);
   const feedback = element('ol');
-  if (saved.answers) {
+  if (saved.answers && block.grading === 'formative') {
     feedback.replaceChildren(...block.questions.map(question => {
       const choice = question.options.find(option => option.id === saved.answers[question.id]);
       return element('li', choice?.feedback || '');
     }));
   }
-  form.addEventListener('submit', event => {
+  form.addEventListener('submit', async event => {
     event.preventDefault();
+    if (submit.disabled) return;
     const answers = Object.fromEntries(new FormData(form));
-    const { feedback: messages, ...score } = gradeCheckpoint(block, answers);
-    update({ answers, completedAt: score.passed ? new Date().toISOString() : undefined }, attempt(score));
-    status.textContent = score.earned + ' of ' + score.possible + ' points. ' + (score.passed ? 'Mastered.' : 'Review the feedback and try again.');
-    feedback.replaceChildren(...messages.map(message => element('li', message)));
+    submit.disabled = true;
+    try {
+      const { feedback: messages, ...score } = block.grading === 'server'
+        ? await serverGrade(answers) : gradeCheckpoint(block, answers);
+      update({ answers, completedAt: score.passed ? new Date().toISOString() : undefined }, attempt(score));
+      status.textContent = score.earned + ' of ' + score.possible + ' points. ' + (score.passed ? 'Mastered.' : 'Review the feedback and try again.');
+      feedback.replaceChildren(...messages.map(message => element('li', message)));
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      submit.disabled = false;
+    }
   });
   node.append(form, status, feedback);
 }
@@ -215,6 +253,19 @@ function practice(block, { saved, update }, node) {
     const label = element('label');
     label.append(input, criterion);
     criteria.append(label);
+  }
+  if (block.evidence) {
+    const label = element('label', 'Evidence or response (saved in this browser)');
+    const evidence = element('textarea');
+    evidence.rows = 4;
+    evidence.required = true;
+    evidence.value = saved.evidence || '';
+    evidence.addEventListener('input', () => {
+      evidence.setCustomValidity(evidence.value.trim() ? '' : 'Enter your response or evidence.');
+      update({ evidence: evidence.value });
+    });
+    label.append(evidence);
+    form.append(label);
   }
   form.append(criteria, element('button', 'Submit self-review'));
   form.addEventListener('submit', event => {
