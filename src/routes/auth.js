@@ -18,7 +18,7 @@ const { v4: uuidv4 } = require('uuid');
 const db              = require('../lib/db');
 const { detectCountry } = require('../lib/analytics');
 const { sign }        = require('../lib/jwt');
-const { sendMagicLink, sendVerificationEmail, sendShareLinkEmail } = require('../lib/mailer');
+const { sendMagicLink, sendVerificationEmail, sendPasswordResetCode, sendShareLinkEmail } = require('../lib/mailer');
 const { requireAuth } = require('../middleware/auth');
 const { isAuthDisabled, issueDevSession } = require('../lib/authBypass');
 const { deleteCanvas } = require('../lib/canvas');
@@ -106,31 +106,34 @@ const bcrypt = require('bcryptjs');
 const VERIFICATION_MINUTES = 15;
 const VERIFICATION_ATTEMPTS = 5;
 
-function verificationHash(userId, code) {
+function verificationHash(userId, code, purpose = 'email-verification') {
   return crypto.createHmac('sha256', process.env.JWT_SECRET)
-    .update('email-verification:' + userId + ':' + code).digest('hex');
+    .update(purpose + ':' + userId + ':' + code).digest('hex');
 }
 
-async function issueVerificationCode(userId, email) {
+async function issueVerificationCode(userId, email, resetPassword = false) {
+  const table = resetPassword ? 'password_reset_codes' : 'email_verification_codes';
+  const purpose = resetPassword ? 'password-reset' : 'email-verification';
+  const sendCode = resetPassword ? sendPasswordResetCode : sendVerificationEmail;
   const code = String(crypto.randomInt(1000000)).padStart(6, '0');
-  const hash = verificationHash(userId, code);
+  const hash = verificationHash(userId, code, purpose);
   const issued = await db.get(
-    `INSERT INTO email_verification_codes (user_id, code_hash, expires_at)
+    `INSERT INTO ${table} (user_id, code_hash, expires_at)
      SELECT id, ?, NOW() + (? * INTERVAL '1 minute')
-     FROM users WHERE id = ? AND email_verified = 0 AND COALESCE(suspended, 0) = 0
+     FROM users WHERE id = ? AND email_verified = ? AND COALESCE(suspended, 0) = 0
      FOR UPDATE
      ON CONFLICT (user_id) DO UPDATE
        SET code_hash = EXCLUDED.code_hash, issued_at = NOW(), expires_at = EXCLUDED.expires_at, attempts = 0
-       WHERE email_verification_codes.issued_at <= NOW() - INTERVAL '1 minute'
+       WHERE ${table}.issued_at <= NOW() - INTERVAL '1 minute'
      RETURNING user_id`,
-    [hash, VERIFICATION_MINUTES, userId]
+    [hash, VERIFICATION_MINUTES, userId, resetPassword ? 1 : 0]
   );
   if (!issued) return false;
   try {
-    await sendVerificationEmail(email, code, VERIFICATION_MINUTES);
+    await sendCode(email, code, VERIFICATION_MINUTES);
     return true;
   } catch (err) {
-    await db.run('DELETE FROM email_verification_codes WHERE user_id = ? AND code_hash = ?', [userId, hash]);
+    await db.run(`DELETE FROM ${table} WHERE user_id = ? AND code_hash = ?`, [userId, hash]);
     console.error('[Auth] Verification email could not be sent:', err.code || 'MAIL_ERROR');
     return false;
   }
@@ -294,38 +297,56 @@ router.post('/login', async (req, res) => {
 });
 
 // POST /auth/password/reset-request
-// Body: { email }
-// Sends a password-reset magic link to the user's email.
 router.post('/password/reset-request', magicRateLimit, async (req, res) => {
   const { email } = req.body || {};
-  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+  if (typeof email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
     return res.status(400).json({ error: 'Valid email required' });
   }
 
   const normalised = email.toLowerCase().trim();
-  const user = await db.get(`SELECT * FROM users WHERE email = ?`, [normalised]);
+  const user = await db.get('SELECT id FROM users WHERE email = ? AND email_verified = 1', [normalised]);
+  if (user) await issueVerificationCode(user.id, normalised, true);
 
-  // Always respond OK to prevent email enumeration
-  if (!user) {
-    return res.json({ ok: true, message: 'If that email is registered, a reset link has been sent.' });
+  res.json({ ok: true, message: 'If this account is eligible, we’ll email a reset code.' });
+});
+
+router.post('/password/reset', async (req, res) => {
+  const { email, code, password } = req.body || {};
+  if (typeof email !== 'string' || typeof code !== 'string' || !/^\d{6}$/.test(code)) {
+    return res.status(400).json({ error: 'Enter your email and six-digit reset code.' });
+  }
+  if (typeof password !== 'string' || password.length < 8 || Buffer.byteLength(password, 'utf8') > 72) {
+    return res.status(400).json({ error: 'Use a password of at least 8 characters and at most 72 bytes.' });
   }
 
-  const raw     = crypto.randomBytes(32).toString('hex');
-  const hash    = hashToken(raw);
-  const tokenId = uuidv4();
-  const expires = new Date(Date.now() + 15 * 60 * 1000).toISOString().replace('T', ' ').replace('Z', '');
+  let reset = false;
+  await db.transaction(async (tx) => {
+    const user = await tx.get(
+      'SELECT id FROM users WHERE email = ? AND email_verified = 1 AND COALESCE(suspended, 0) = 0 FOR UPDATE',
+      [email.toLowerCase().trim()]
+    );
+    if (!user) return;
+    const challenge = await tx.get(
+      `SELECT code_hash FROM password_reset_codes
+       WHERE user_id = ? AND expires_at > NOW() AND attempts < ? FOR UPDATE`,
+      [user.id, VERIFICATION_ATTEMPTS]
+    );
+    if (!challenge) return;
+    const hash = verificationHash(user.id, code, 'password-reset');
+    if (!crypto.timingSafeEqual(Buffer.from(challenge.code_hash, 'hex'), Buffer.from(hash, 'hex'))) {
+      await tx.run('UPDATE password_reset_codes SET attempts = attempts + 1 WHERE user_id = ?', [user.id]);
+      return;
+    }
+    const passwordHash = await bcrypt.hash(password, 12);
+    await tx.run('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?', [passwordHash, now(), user.id]);
+    await tx.run('DELETE FROM password_reset_codes WHERE user_id = ?', [user.id]);
+    await tx.run('DELETE FROM magic_tokens WHERE user_id = ? AND used = 0', [user.id]);
+    await tx.run('DELETE FROM sessions WHERE user_id = ?', [user.id]);
+    reset = true;
+  });
 
-  await db.run(`DELETE FROM magic_tokens WHERE user_id = ? AND used = 0`, [user.id]);
-  await db.run(
-    `INSERT INTO magic_tokens (id, user_id, token_hash, expires_at, created_at) VALUES (?, ?, ?, ?, ?)`,
-    [tokenId, user.id, hash, expires, now()]
-  );
-
-  const base = (process.env.MAGIC_LINK_BASE_URL || 'http://localhost:3001').replace(/\/$/, '');
-  const link = `${base}/reset-password.html?token=${raw}&id=${tokenId}`;
-
-  await sendMagicLink(normalised, link);
-  res.json({ ok: true, message: 'If that email is registered, a reset link has been sent.' });
+  if (!reset) return res.status(400).json({ error: 'This code could not be verified. Check it or request a new code.' });
+  res.json({ ok: true });
 });
 
 // PATCH /auth/me — also accept `password` field for password updates
