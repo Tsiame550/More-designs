@@ -41,6 +41,12 @@
       if (item.doc === doc && item.page === currentPage() && binding) {
         const metrics = measureAndFit(item.block);
         const node = binding.updateTextBlock(item.block);
+        const parent = item.page.blocks.find(layer => layer.id === item.block.parentId);
+        if (parent?.autoLayout === 'vertical') {
+          StudioLayers.syncGroupBounds(item.page);
+          binding.updateLayerPositions(item.page.blocks.filter(layer =>
+            layer.id === parent.id || layer.parentId === parent.id));
+        }
         if (metrics) StudioEditor.showTextClipped(node, metrics.horizontal || metrics.height > item.block.height);
       }
     }
@@ -1447,7 +1453,38 @@
     const result=await(await request('/files',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:'studio',name:name||'Campaign',data})})).json();
     location.hash='file='+encodeURIComponent(result.file.id);await load(result.file.id,{serverOnly:true});return result.file.id;
   }
-  workbench = StudioWorkbench.mount({ document: /** Compute document. Returns doc. */ () => doc, page: currentPage, selection: /** Compute selection. Returns the value selected by the condition. */ () => currentPage() ? currentPage().blocks.filter(/** Check membership in selected. */ block => selected.includes(block.id)) : [], ids: /** Compute ids. Returns the result of selected.slice. */ () => selected.slice(), fileId: /** Compute file id. Returns file id. */ () => fileId, status, request, patch, commit, render, fit, save, panel: showPanel, replace: replaceDocument, saveCopy, recoverDraft, create: createFromWorkflow, zoom: /** Compute zoom. Returns zoom. */ () => zoom, setZoom,
+  function stackSelection() {
+    flushActiveText();
+    const page = currentPage();
+    if (!page || page.editLocked) return;
+    const layers = page.blocks.filter(layer => selected.includes(layer.id));
+    const supported = layer => {
+      const state = StudioLayers.layerState(page, layer);
+      return !state.locked && !state.hidden && !layer.parentId && !layer.rotation &&
+        !layer.photoLink && !layer.spreadSpan && !layer.clipTo &&
+        !page.blocks.some(other => other.clipTo === layer.id) &&
+        (StudioEditor.canFitText(layer) || ['image', 'shape'].includes(layer.type));
+    };
+    if (layers.length < 2 || !layers.every(supported)) {
+      status('Select two or more ungrouped text, image, or shape layers to stack.');
+      return;
+    }
+    const group = StudioLayers.createGroupFromBlocks(page, selected, StudioData.createBlock);
+    if (!group) return;
+    group.layerName = 'Vertical stack';
+    group.autoLayout = 'vertical';
+    group.layoutGap = 24;
+    for (const layer of layers) {
+      if (StudioEditor.canFitText(layer)) {
+        layer.textHeightMode = 'auto';
+        measureAndFit(layer);
+      }
+    }
+    selected = [group.id];
+    commit();
+  }
+
+  workbench = StudioWorkbench.mount({ document: /** Compute document. Returns doc. */ () => doc, page: currentPage, selection: /** Compute selection. Returns the value selected by the condition. */ () => currentPage() ? currentPage().blocks.filter(/** Check membership in selected. */ block => selected.includes(block.id)) : [], ids: /** Compute ids. Returns the result of selected.slice. */ () => selected.slice(), fileId: /** Compute file id. Returns file id. */ () => fileId, status, request, patch, commit, render, fit, save, stackSelection, panel: showPanel, replace: replaceDocument, saveCopy, recoverDraft, create: createFromWorkflow, zoom: /** Compute zoom. Returns zoom. */ () => zoom, setZoom,
     select: /** Select ids and id. */ (ids, id) => { if (id) pageId = id; selected = ids; },
     reloadServer: /** Compute reload server. Returns the result of load. */ () => { rememberDraft(); return load(fileId, { serverOnly: true }); },
   });

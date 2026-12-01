@@ -1519,6 +1519,10 @@
     return {
       bindBlocks: bindBlocks,
       syncSelection: syncSelectionChrome,
+      updateLayerPositions(blocks) {
+        blocks.forEach(syncBlockNode);
+        syncSelectionChrome();
+      },
       updateTextBlock,finishEditing:/** Compute finish editing. */ save=>{if(finishInline)finishInline(save);},
       destroy: /** Destroy the supplied value. */ function () {
         if(drag?.duplicateIntent)cancelCopyGesture({type:'blur'});

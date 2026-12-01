@@ -9,6 +9,12 @@ const root = path.resolve(__dirname, '..');
 const files = new Map(), assets = new Map(), kits = [], versions = new Map();
 const initial = catalog.create('blank'); initial.pages[0].width = 600; initial.pages[0].height = 600;
 initial.pages[0].blocks = ['a','b','c'].map(/** Build a result with id, type, layerName, text, x, y. */ (id, index) => ({ id, type: 'headline', layerName: id.toUpperCase(), text: ['Alpha','Beta','Gamma'][index], x: [40,170,340][index], y: 60, width: 90, height: 42, fontSize: 20, fontWeight: 400, fontFamily: 'Arial, sans-serif', lineHeight: 1.2, color: '#20211e', zIndex: index + 1 }));
+if (process.env.STUDIO_STACK_ONLY) {
+  const [heading, body, photo] = initial.pages[0].blocks;
+  heading.width = 150;
+  Object.assign(body, { type: 'body', y: 140 });
+  Object.assign(photo, { type: 'image', y: 220, src: 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg"/%3E' });
+}
 if (process.env.STUDIO_CANVAS_ACTIONS_ONLY) {
   initial.pages[0].blocks[1].locked = true;
   initial.pages[0].blocks[2].layerHidden = true;
@@ -209,6 +215,43 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
     const waitSaved = /** Compute wait saved. Returns the result of page.waitForFunction. */ () => page.waitForFunction(/** Complete page.waitForFunction; check document.get element by id.text content against Saved. */ () => document.getElementById('save-status').textContent === 'Saved');
     const selectLayer = /** Select layer. */ async (id, additive) => { await page.locator('[data-tab="layers"]').click(); await page.locator('#layer-list [data-id="' + id + '"] .layer-label').click(additive ? { modifiers:['Control'] } : {}); };
     const x = /** Compute x. Returns the result of page.locator.evaluate. */ id => page.locator('#page-stage [data-id="' + id + '"]').evaluate(/** Complete page.locator.evaluate; parse float. */ node => parseFloat(node.style.left));
+    if (process.env.STUDIO_STACK_ONLY) {
+      await selectLayer('a');
+      await selectLayer('b', true);
+      await selectLayer('c', true);
+      await page.getByRole('button', { name: 'Stack vertically' }).click();
+      await waitSaved();
+      const stage = page.locator('#page-stage');
+      const geometry = () => stage.locator('.block[data-id]').evaluateAll(nodes =>
+        Object.fromEntries(nodes.map(node => [node.dataset.id, {
+          y: parseFloat(node.style.top), height: parseFloat(node.style.height),
+        }])));
+      const before = await geometry();
+      assert.equal(before.b.y - before.a.y - before.a.height, 24);
+      assert.equal(before.c.y - before.b.y - before.b.height, 24);
+      await selectLayer('a');
+      const field = page.locator('#prop-text');
+      const headline = 'Alpha grows into a much longer headline and wraps over several lines';
+      await field.fill(headline);
+      await page.waitForFunction(y => parseFloat(document.querySelector('#page-stage [data-id="b"]').style.top) > y, before.b.y);
+      assert(await field.evaluate(node => node === document.activeElement));
+      const after = await geometry();
+      assert.equal(after.b.y - after.a.y - after.a.height, 24);
+      assert.equal(after.c.y - after.b.y - after.b.height, 24);
+      await waitSaved();
+      await page.locator('#btn-undo').click();
+      assert.deepEqual(await geometry(), before);
+      assert.equal(await field.inputValue(), 'Alpha');
+      await page.locator('#btn-redo').click();
+      assert.deepEqual(await geometry(), after);
+      await waitSaved();
+      await page.reload();
+      await stage.locator('[data-id="a"]').waitFor();
+      assert.deepEqual(await geometry(), after);
+      assert.deepEqual(errors, []);
+      console.log('Studio vertical stack: live text reflow, spacing, focus, undo/redo and reopen passed');
+      return;
+    }
     if (process.env.STUDIO_ARRANGE_ONLY) {
       await selectLayer('a');
       await selectLayer('b', true);

@@ -310,6 +310,17 @@
       visiting.add(group.id);
       const children = page.blocks.filter(/** Match b.parent id to group.id. */ function (b) { return b.parentId === group.id; });
       children.filter(/** Check b.type against group. */ function (b) { return b.type === 'group'; }).forEach(/** Apply update to this entry. */ function (b) { update(b, visiting); });
+      if (group.autoLayout === 'vertical' && !page.editLocked &&
+          children.every(child => !layerState(page, child).locked &&
+            !child.layerHidden && !child.rotation && child.type !== 'group')) {
+        const ordered = [...children].sort((a, b) => a.y - b.y || a.x - b.x);
+        const gap = Number.isFinite(group.layoutGap) ? Math.max(0, group.layoutGap) : 24;
+        let y = ordered[0]?.y;
+        for (const child of ordered) {
+          child.y = y;
+          y += child.height + gap;
+        }
+      }
       if (children.length) Object.assign(group, boundsOfBlocks(children));
       visiting.delete(group.id);
       done.add(group.id);
