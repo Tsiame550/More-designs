@@ -224,7 +224,13 @@ async function until(check) { for (let i = 0; i < 200; i++) { if (check()) retur
       await tools.locator('summary').click();await page.locator('[data-workspace-view=preview]').click();await page.locator('#btn-run').click();await page.waitForFunction(/** Complete page.waitForFunction; check document.body.dataset.workspace view against split. */ ()=>document.body.dataset.workspaceView==='split');assert.equal(await page.locator('#dock').evaluate(/** Complete page.locator.evaluate; check whether. */ n=>n.classList.contains('is-collapsed')),false);
       assert.equal(await page.getByRole('button',{name:'Phone',exact:true}).count(),1);await page.getByRole('button',{name:'Phone',exact:true}).click();
       await page.setViewportSize({width:390,height:844});await tools.locator('summary').click();assert.equal(await page.locator('#btn-find').isVisible(),true);await page.keyboard.press('Escape');
-      await page.locator('#btn-template').click();const templateBounds=await page.locator('#template-modal').boundingBox();assert.ok(templateBounds.x>=0&&templateBounds.x+templateBounds.width<=390&&templateBounds.y+templateBounds.height<=844);await page.keyboard.press('Escape');
+      await page.locator('#btn-template').click();
+      const templateBounds = await page.locator('#template-modal').boundingBox();
+      assert.ok(templateBounds && templateBounds.x >= 0 && templateBounds.y >= 0 &&
+        templateBounds.x + templateBounds.width <= 390 && templateBounds.y + templateBounds.height <= 844,
+        'The mobile template picker fits inside the viewport');
+      await page.locator('#template-grid .template-card').first().click({ trial: true });
+      await page.keyboard.press('Escape');
       assert.ok(await page.evaluate(/** Complete page.evaluate. */ ()=>document.documentElement.scrollWidth<=innerWidth+1),JSON.stringify(await page.evaluate(/** Complete page.evaluate; transform the collection into result values. */ ()=>Array.from(document.querySelectorAll('body *')).filter(/** Complete Array.from.filter; run n.getBoundingClientRect. */ n=>{const r=n.getBoundingClientRect();return r.width&&r.right>innerWidth+1;}).slice(0,10).map(/** Build a result with id, class, right. */ n=>({id:n.id,class:n.className,right:n.getBoundingClientRect().right})))));
       assert.deepEqual(errors.filter(/** Exclude message.includes. */ message=>!message.includes('Preview test error')),[]);
       console.log('Codebridge simplicity: contextual tools, optional palettes, focus views, compact diagnostics, visible errors, menu keyboard access and mobile layout passed');return;

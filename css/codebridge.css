@@ -317,7 +317,19 @@ body{
 .template-tag{font-size:10px;color:var(--cb-text-3)}
 .template-menu .template-card:hover{text-decoration:none}
 .template-menu .template-card:hover .template-name,.template-menu .template-card:focus-visible .template-name{text-decoration:underline;text-underline-offset:4px}
-@media(max-width:700px){.template-menu{position:fixed;top:var(--cb-template-top,100px);left:12px;right:12px;width:auto;max-height:calc(100dvh - var(--cb-template-top,100px) - 12px)}}
+@media (max-width:700px) {
+  .template-menu {
+    position: fixed;
+    top: var(--cb-template-top, 100px);
+    left: 12px;
+    right: 12px;
+    width: auto;
+    max-height: calc(100dvh - var(--cb-template-top, 100px) - var(--phone-dock-h, 0px) - var(--phone-safe-b, 0px) - 12px);
+    border: 1px solid var(--cb-border);
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 12%);
+  }
+}
 
 /* ── Narrow windows: keep every top-bar action reachable ────────────────── */
 @media (max-width:1080px){
@@ -443,7 +455,7 @@ body[data-workspace-view="preview"] .editor-col,body[data-workspace-view="previe
   .codebridge-page .toggle{min-height:40px;padding:0 4px}
   .codebridge-page .toggle span{display:inline}
   .codebridge-page .btn,.codebridge-page .icon-btn{min-height:40px}
-  .codebridge-page .menu{top:100%;min-width:185px;max-width:calc(100vw - 16px)}
+  .codebridge-page #export-menu{top:100%;min-width:185px;max-width:calc(100vw - 16px)}
   .codebridge-page .menu button{min-height:40px}
   .workspace-jump{display:flex;flex-wrap:wrap;gap:8px;padding:6px 8px;background:var(--cb-surface-2)}
   .codebridge-page .main{display:block;height:auto}
