@@ -15,7 +15,7 @@ function failureResponse(error, stage, controller,workTrace) {
 }
 router.get('/status', (_req, res) => {
   const cfg = service.config();
-  res.json({ connected: !!(cfg.token && cfg.model),vision:cfg.vision });
+  res.json({ connected: !!((cfg.token || cfg.ollama) && cfg.model),vision:cfg.vision });
 });
 router.post('/messages', async (req, res) => {
   const body = req.body || {};
