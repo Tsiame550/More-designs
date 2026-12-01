@@ -191,8 +191,7 @@ async function start() {
   app.get('/pricing.html', serveMarketingPage('pricing'));
   app.get('/release-notes', serveMarketingPage('release-notes'));
   app.get('/release-notes.html', serveMarketingPage('release-notes'));
-  app.get('/docs', serveMarketingPage('docs'));
-  app.get('/docs.html', serveMarketingPage('docs'));
+  app.get(['/docs', '/docs.html'], (_req, res) => res.redirect(301, '/community.html'));
   app.get('/templates.html', serveMarketingPage('templates'));
   app.get('/login', serveMarketingPage('login'));
   app.get('/login.html', serveMarketingPage('login'));

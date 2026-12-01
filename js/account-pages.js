@@ -139,7 +139,6 @@ const AccountPages = (() => {
     { id: 'profile', label: 'Profile', href: 'profile.html', icon: 'user' },
     { id: 'settings', label: 'Settings', href: 'settings.html', icon: 'settings' },
     { section: 'Help' },
-    { id: 'docs', label: 'Documentation', href: 'docs.html', icon: 'book' },
     { id: 'support', label: 'Support', href: 'support.html', icon: 'book' },
   ];
 

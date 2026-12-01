@@ -1,16 +1,10 @@
-/* ═══════════════════════════════════════════════════════════════
-   library.css — more Library (creative community)
+/* Community Library layout and surfaces. */
 
-   Design stance: light, editorial, restrained.
-   · Background stays white; surfaces stay white.
-   · Colour is earned — brand accent (shell --accent = purple) only on primary
-     CTAs and focus. Tabs, filters, and chips stay ink + paper.
-   · Hierarchy from type scale and whitespace, not coloured chrome.
-
-   Loaded after account-pages.css, which owns the shell tokens.
-   ═══════════════════════════════════════════════════════════════ */
-
-:root{
+.community-page{
+  --topbar-h:64px;
+  --bg:#f7f8fa;
+  --border:rgba(22,28,38,.12);
+  --border-md:rgba(22,28,38,.19);
   --lib-max:1340px;
   --lib-gutter:32px;
   --lib-ink-soft:rgba(24,24,15,.06);
@@ -18,13 +12,18 @@
   --lib-shadow-hover:0 12px 32px -12px rgba(24,24,15,.22), 0 2px 6px rgba(24,24,15,.05);
 }
 
-.community-inner{max-width:var(--lib-max);margin:0 auto;padding:40px var(--lib-gutter) 96px}
+.community-page .topbar-brand{width:var(--sidebar-w);padding-inline:24px}
+.community-page .topbar-right{margin-left:auto}
+.community-page .topbar-right .btn{min-height:40px;padding-inline:14px}
+.community-page .sidebar{padding-top:8px}
+.community-page .sb-item.active{font-weight:600}
+.community-inner{max-width:var(--lib-max);margin:0 auto;padding:36px var(--lib-gutter) 96px}
 
 /* ── Masthead ──────────────────────────────────────────────────── */
 
 .community-feed .page-title{
-  font-family:var(--serif);font-weight:300;letter-spacing:-.02em;line-height:1.08;
-  font-size:clamp(30px,4.2vw,44px);margin-bottom:8px;
+  font-family:var(--font);font-weight:700;letter-spacing:-.055em;line-height:1.05;
+  font-size:clamp(32px,4.4vw,56px);margin-bottom:12px;
 }
 .community-detail .page-title{
   font-family:var(--font);font-weight:600;letter-spacing:-.02em;line-height:1.2;
@@ -32,10 +31,11 @@
 }
 .community-masthead{
   display:flex;align-items:flex-end;justify-content:space-between;gap:24px;
-  padding-bottom:22px;margin-bottom:26px;border-bottom:1px solid var(--border-md);
+  padding:clamp(20px,4vw,42px);margin-bottom:24px;border:1px solid var(--border);
+  border-radius:20px;background:linear-gradient(125deg,#fff 30%,#edf1f7 100%);
 }
 .community-masthead .page-sub{
-  font-size:14px;color:var(--text-secondary);max-width:56ch;margin-bottom:0;
+  font-size:15px;color:var(--text-secondary);max-width:56ch;margin-bottom:0;
 }
 .community-masthead .btn{flex-shrink:0}
 
@@ -43,7 +43,7 @@
 
 .community-toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:20px}
 .community-search{
-  flex:1;min-width:200px;height:42px;padding:0 14px;
+  flex:1 1 180px;min-width:0;height:46px;padding:0 14px;
   border:1px solid var(--border-md);border-radius:var(--radius-md);
   font:inherit;font-size:14px;background:var(--surface);color:var(--text-primary);
   transition:border-color var(--transition),box-shadow var(--transition);
@@ -51,7 +51,7 @@
 .community-search::placeholder{color:var(--text-tertiary)}
 .community-search:hover{border-color:var(--border-strong)}
 .community-search:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-dim)}
-select.community-search{cursor:pointer;padding-right:8px}
+select.community-search{flex:0 0 auto;min-width:116px;cursor:pointer;padding-right:8px}
 
 /* ── Tabs: ink underline, no coloured pills ────────────────────── */
 
@@ -76,7 +76,7 @@ select.community-search{cursor:pointer;padding-right:8px}
   display:flex;gap:7px;flex-wrap:wrap;margin-bottom:26px;
 }
 .community-feed .docs-nav .docs-pill{
-  height:30px;display:inline-flex;align-items:center;padding:0 13px;border-radius:999px;
+  min-height:36px;display:inline-flex;align-items:center;padding:0 13px;border-radius:999px;
   font-size:12px;font-weight:500;color:var(--text-secondary);
   background:var(--surface);border:1px solid var(--border-md);
   transition:border-color var(--transition),color var(--transition),background var(--transition);
@@ -337,9 +337,19 @@ select.community-search{cursor:pointer;padding-right:8px}
   .community-detail-layout{grid-template-columns:1fr;gap:28px}
 }
 @media(max-width:768px){
-  :root{--lib-gutter:20px}
+  .community-page{--lib-gutter:16px}
+  .community-page .topbar-brand{width:auto;padding-inline:16px}
+  .community-page .topbar-right{padding-inline:12px}
+  .community-page .topbar-right .btn{min-height:44px}
+  .community-search{font-size:16px;flex-basis:130px}
+  .community-tabs .docs-pill{min-height:44px}
+  .community-feed .docs-nav{flex-wrap:nowrap;overflow:auto;padding:3px;margin-inline:-3px}
+  .community-feed .docs-nav .docs-pill{flex-shrink:0;min-height:40px}
+  .community-feed .empty-state{padding:36px 20px}
   .community-inner{padding:28px var(--lib-gutter) 72px}
-  .community-grid{grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:20px 14px}
+  .community-grid,.community-feed .sv-skel-tmpl-grid{
+    grid-template-columns:repeat(auto-fill,minmax(min(100%,166px),1fr));gap:16px 12px;
+  }
   .community-body{padding:12px 13px 14px}
   .community-title{font-size:14px}
   .community-masthead{flex-direction:column;align-items:flex-start;gap:14px}

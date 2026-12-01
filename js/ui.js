@@ -926,7 +926,7 @@ const UI = (function () {
         else if (typeof AI !== 'undefined') AI.toggleAssistant();
         else showToast('AI not available');
       }},
-      { label: 'Documentation',      shortcut: '',             action: () => window.open('/docs.html', '_blank') },
+      { label: 'Support',            shortcut: '',             action: () => window.open('/support.html', '_blank') },
       { sep: true },
       { label: 'Release notes',      shortcut: '',             action: () => window.open('/release-notes.html', '_blank') },
       { label: 'Report a bug',       shortcut: '',             action: () => window.open('mailto:support@more.design', '_blank') },

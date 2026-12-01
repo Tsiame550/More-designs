@@ -5,23 +5,22 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Library — More</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Fraunces:opsz,wght@9..144,300&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,300&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/account-pages.css" />
   <link rel="stylesheet" href="/css/mobile-shell.css" />
   <script src="/js/more-api-base.js"></script>
   <script src="/js/mobile-shell.js"></script>
+  <link rel="stylesheet" href="/css/brand-logo.css" />
   <link rel="stylesheet" href="/css/library.css" />
 </head>
-<body>
+<body class="community-page">
 <header class="topbar">
-  <a class="topbar-brand" href="dashboard.html">
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M3 21L12 3L21 12L12 21L10 16L5 14L3 21Z" fill="#18180F"/></svg>
-    <span class="topbar-brand-name">More</span>
+  <a class="topbar-brand" href="dashboard.html" aria-label="More dashboard">
+    <span class="more-logo"><img class="more-logo-mark" src="/img/more-logo.png" alt="" draggable="false"></span>
   </a>
-  <div class="topbar-center">Workspace / <strong>Library</strong></div>
+  <div class="topbar-center">Library</div>
   <div class="topbar-right">
     <a class="btn btn-sm" href="library.html">Components</a>
-    <a class="btn btn-sm btn-primary" href="app.html">Open Design</a>
   </div>
 </header>
 
@@ -33,25 +32,25 @@
       <div id="view-feed" class="community-feed">
         <div class="community-masthead">
           <div>
-            <h1 class="page-title">Library</h1>
-            <p class="page-sub">Work made in more by the people who ship it — open a piece, then use or remix it in your own editor.</p>
+            <h1 class="page-title">Community Library</h1>
+            <p class="page-sub">Explore projects, templates, and portfolios shared by the More community.</p>
           </div>
           <a class="btn btn-primary" href="app.html" id="c-publish-cta">Publish your work</a>
         </div>
 
         <div class="community-toolbar">
-          <input class="community-search" id="c-search" type="search" placeholder="Search creations, creators…" />
-          <select class="community-search" id="c-sort" style="flex:0;min-width:130px">
+          <input class="community-search" id="c-search" type="search" placeholder="Search Library" aria-label="Search projects and creators" />
+          <select class="community-search" id="c-sort" aria-label="Sort projects">
             <option value="recent">Recent</option>
             <option value="trending">Trending</option>
           </select>
         </div>
 
-        <div class="community-tabs" id="c-tabs">
-          <button type="button" class="docs-pill active" data-tab="all">All</button>
-          <button type="button" class="docs-pill" data-tab="following">Following</button>
-          <button type="button" class="docs-pill" data-tab="saved">Saved</button>
-          <button type="button" class="docs-pill" data-tab="me">My Library</button>
+        <div class="community-tabs" id="c-tabs" role="group" aria-label="Library collection">
+          <button type="button" class="docs-pill active" data-tab="all" aria-pressed="true">Explore</button>
+          <button type="button" class="docs-pill" data-tab="following" aria-pressed="false">Following</button>
+          <button type="button" class="docs-pill" data-tab="saved" aria-pressed="false">Saved</button>
+          <button type="button" class="docs-pill" data-tab="me" aria-pressed="false">My Library</button>
         </div>
 
         <div id="c-creators" class="community-creators" hidden>
@@ -178,7 +177,9 @@
   function setTab(tab, syncHash) {
     state.tab = tab || 'all';
     qs('#c-tabs').querySelectorAll('.docs-pill').forEach(function (b) {
-      b.classList.toggle('active', b.getAttribute('data-tab') === state.tab);
+      const active = b.dataset.tab === state.tab;
+      b.classList.toggle('active', active);
+      b.setAttribute('aria-pressed', String(active));
     });
     if (syncHash && state.tab === 'me' && location.hash.replace(/^#/, '') !== 'me') {
       history.replaceState(null, '', '#me');

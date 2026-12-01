@@ -32,6 +32,7 @@ assert(robots.includes('Disallow: /admin'), 'robots admin disallow');
 
 const sitemap = buildSitemapXml();
 assert(sitemap.includes('<urlset'), 'sitemap xml');
+assert(!sitemap.includes('/docs</loc>'), 'retired Docs URL excluded from sitemap');
 assert(sitemap.includes(MARKETING_PAGES.landing.path), 'landing in sitemap');
 assert(!sitemap.includes(MARKETING_PAGES.login.path), 'login excluded from sitemap');
 
@@ -51,10 +52,10 @@ const jsonBundle = canvasFromTemplateCode(saas.code);
 assert(jsonBundle.moreTemplate === 2, 'json bundle passthrough');
 
 const dupOg = '<!DOCTYPE html><html><head><title>T</title><meta name="description" content="Old"><meta property="og:title" content="Old OG"><meta name="twitter:title" content="Old TW"></head><body></body></html>';
-const dupOut = injectMarketingHtml(dupOg, 'docs');
+const dupOut = injectMarketingHtml(dupOg, 'landing');
 assert((dupOut.match(/name="description"/g) || []).length === 1, 'strip duplicate description');
 assert((dupOut.match(/property="og:title"/g) || []).length === 1, 'strip duplicate og:title');
-assert(dupOut.includes(MARKETING_PAGES.docs.title), 'registry title in og');
+assert(dupOut.includes(MARKETING_PAGES.landing.title), 'registry title in og');
 
 assert(MARKETING_PAGES.verify, 'verify page registered');
 assert(MARKETING_PAGES.billing && MARKETING_PAGES.billing.noindex, 'billing noindex');

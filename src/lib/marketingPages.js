@@ -22,15 +22,6 @@ const MARKETING_PAGES = {
     index: true,
     priority: 0.9,
   },
-  docs: {
-    file: 'docs.html',
-    path: '/docs',
-    title: 'more — Documentation',
-    description: 'Learn more: canvas tools, components, responsive design, export, deploy, and collaboration.',
-    ogType: 'article',
-    index: true,
-    priority: 0.8,
-  },
   templates: {
     file: 'templates.html',
     path: '/templates.html',
