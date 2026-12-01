@@ -68,7 +68,9 @@ body.more-phone-has-dock{
 }
 
 /* ── Banner ── */
-.more-phone-banner{
+#phone-canvas-note{display:none}
+.more-phone #phone-canvas-note{
+  display:block;
   margin:0 0 16px;
   padding:12px 14px;
   border-radius:12px;
@@ -219,13 +221,13 @@ body.more-phone .app-nav .nav-item[href="app.html"]{display:none !important}
   padding: 0;
 }
 
-.more-phone.phone-dashboard .topbar-right .btn-new,
-.more-phone.phone-dashboard #workspace-nav-toggle {
-  min-height: 44px;
+.more-phone.phone-dashboard .topbar-right [data-workspace-create] {
+  display: none;
 }
 
 .more-phone.phone-dashboard #workspace-nav-toggle {
   width: 44px;
+  min-height: 44px;
   border: 1px solid var(--border);
   border-radius: 8px;
 }

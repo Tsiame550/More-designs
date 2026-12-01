@@ -185,6 +185,11 @@
         <a href="trash.html">Trash</a>
       </nav>
 
+      <p id="phone-canvas-note">
+        <strong>Some canvases need a larger screen.</strong>
+        Open More on a larger screen to use Webworks, Studio, Form Builder, or presentation canvases.
+      </p>
+
       <section class="workspace-welcome" aria-labelledby="workspace-title">
         <div><p class="workspace-eyebrow">YOUR CREATIVE WORKSPACE</p><h1 id="workspace-title">A little more possibility.</h1><p class="workspace-intro">Design, write, and build. All your ideas, together in one place.</p><button class="workspace-primary" type="button" data-workspace-create>+ Create something new</button></div>
         <div class="workspace-art" aria-hidden="true"><div class="art-paper art-paper-back"></div><div class="art-paper art-paper-front"><span class="art-sun"></span><span class="art-line"></span><span class="art-line art-line-short"></span></div><svg class="art-cursor" width="40" height="48" viewBox="0 0 40 48" aria-hidden="true"><path d="M5 3v32l9-9 8 17 7-3-8-17h13z" fill="currentColor" stroke="white" stroke-width="2"/></svg><span class="art-caption">Room for your next idea.</span></div>
@@ -1458,11 +1463,9 @@ if(phoneDashboard){
 
   const canvas=new URLSearchParams(location.search).get('canvas');
   if(canvas){
-    const notice=document.createElement('p');
-    notice.className='more-phone-banner';
+    const notice=document.getElementById('phone-canvas-note');
     notice.setAttribute('role','status');
-    notice.textContent='Open this canvas on a larger screen to edit it.';
-    document.getElementById('view-design').prepend(notice);
+    notice.querySelector('strong').textContent='This canvas needs a larger screen.';
   }
 }
 
