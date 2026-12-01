@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Courses · More</title>
+  <link rel="stylesheet" href="/css/courses.css">
+  <script type="module" src="/js/courses.js"></script>
+</head>
+<body class="courses-page">
+  <header class="courses-header">
+    <a href="/dashboard.html"><img src="/img/more-logo.png" alt="More" width="28" height="28"> Dashboard</a>
+    <a href="/courses">Courses</a>
+  </header>
+  <main class="courses-main" data-courses>
+    <section data-catalog>
+      <h1>Courses</h1>
+      <p>Build skills through practical projects.</p>
+      <aside class="learning-resume" data-learning-resume hidden>
+        <div><h2>My learning</h2><p data-resume-status></p></div>
+        <a class="course-button" data-resume-link>Continue learning</a>
+      </aside>
+      <div class="subject-filter" aria-label="Filter courses">
+        <label for="course-subject">Subject</label>
+        <select id="course-subject" data-subject>
+          <option value="">All subjects</option>
+          <option>Design</option><option>Coding</option><option>Writing</option><option>Data</option>
+        </select>
+      </div>
+      <div class="courses-grid">
+        <article class="course-tile" data-subject-tile="Design">
+          <div class="course-art" aria-hidden="true">
+            <div class="art-poster"><span>OPEN AIR</span><strong>FILM<br>NIGHT</strong><span>FRIDAY · 7 PM</span></div>
+          </div>
+          <div class="course-content">
+            <p class="course-meta">Design · Beginner</p>
+            <h2>Visual Design Fundamentals</h2>
+            <p>Redesign a film-night poster so people can find the details at a glance.</p>
+            <a class="course-button" href="/courses#visual-design" data-course-link>View syllabus</a>
+          </div>
+        </article>
+        <article class="course-tile course-content" data-subject-tile="Coding">
+          <h2>Coding</h2>
+          <p>JavaScript Fundamentals</p>
+          <p class="course-meta">Planned</p>
+        </article>
+        <article class="course-tile course-content" data-subject-tile="Writing">
+          <h2>Writing</h2>
+          <p>Writing for the Web</p>
+          <p class="course-meta">Planned</p>
+        </article>
+        <article class="course-tile course-content" data-subject-tile="Data">
+          <h2>Data</h2>
+          <p>Spreadsheets and Data Analysis</p>
+          <p class="course-meta">Planned</p>
+        </article>
+      </div>
+    </section>
+    <section data-syllabus hidden>
+      <a href="/courses">← All courses</a>
+      <h1>Visual Design Fundamentals</h1>
+      <p>Practice visual hierarchy, contrast, and spacing. Then apply all three to a poster of your own.</p>
+      <div class="overview-layout">
+        <div><h2>Syllabus</h2><ol class="lesson-list" data-lesson-list></ol></div>
+        <aside class="overview-card">
+          <h2>Course progress</h2><p data-progress></p>
+          <a class="course-button" data-start>Start course</a>
+          <h2>Final project</h2>
+          <p>Redesign a poster and test whether readers can find the event, time, and location in five seconds.</p>
+        </aside>
+      </div>
+    </section>
+    <section data-lesson hidden>
+      <a href="#visual-design">← Course overview</a>
+      <div class="lesson-layout">
+        <details class="lesson-nav" data-outline open>
+          <summary>Course outline</summary>
+          <p data-outline-progress></p>
+          <ol class="lesson-list" data-outline-list></ol>
+        </details>
+        <div class="lesson-content">
+          <p class="course-meta" data-position></p>
+          <h1 data-title></h1>
+          <p data-brief></p>
+          <div class="visual-demo" data-demo hidden>
+            <h2>See it in action</h2>
+            <figure>
+              <img data-visual-image alt="" width="440" height="210">
+              <figcaption data-demo-caption aria-live="polite"></figcaption>
+            </figure>
+            <button class="course-button" type="button" data-demo-toggle>Play animation</button>
+          </div>
+          <div class="practice-panel">
+          <h2 data-practice-title>Try it</h2>
+          <form data-exercise>
+            <fieldset><legend data-question></legend><div data-options></div></fieldset>
+            <button class="course-button" type="submit">Check answer</button>
+          </form>
+          <p data-feedback role="status"></p>
+          <div data-project hidden>
+            <h2>Review your poster</h2>
+            <p>Make a poster in any tool, or sketch it on paper. Ask someone to look for five seconds, then tell you the event, time, and location. Revise anything they missed and repeat the test.</p>
+            <button class="course-button" type="button" data-finish>Mark project complete</button>
+          </div>
+          <a class="course-button" data-next hidden>Next lesson</a>
+          </div>
+          <details class="lesson-resource"><summary>Lesson takeaway</summary><p data-takeaway></p></details>
+        </div>
+      </div>
+    </section>
+    <noscript><p>Enable JavaScript to open lessons and save your progress.</p></noscript>
+  </main>
+</body>
+</html>

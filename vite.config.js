@@ -53,6 +53,15 @@ export default defineConfig(/** Complete defineConfig; build a result with root,
 
   plugins: [
     legacyConcatPlugin(EDITOR_JS_FILES),
+    {
+      name: 'more-courses-route',
+      configureServer(server) {
+        server.middlewares.use((req, res, next) => {
+          if (req.url?.split('?')[0] === '/courses') req.url = req.url.replace('/courses', '/courses.html');
+          next();
+        });
+      },
+    },
     legacy({
       targets: ['defaults', 'not IE 11'],
       modernPolyfills: mode === 'production',

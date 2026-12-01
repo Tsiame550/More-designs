@@ -102,6 +102,7 @@
       <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="5" cy="5" r="2"/><circle cx="10" cy="4" r="1.5"/><path d="M1 12c0-2 1.8-3.5 4-3.5s4 1.5 4 3.5"/><path d="M10 6.5c1.2 0 2 .8 2 2v1.5"/></svg>
       Shared with me
     </button>
+    <a class="sb-item" href="/courses">Courses</a>
     <a class="sb-item" href="team.html">
       <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="5" cy="4" r="2.5"/><circle cx="10" cy="4" r="1.8"/><path d="M1 12c0-2.2 1.8-4 4-4s4 1.8 4 4"/><path d="M10 7.5c1.5.3 3 1.4 3 3.5"/></svg>
       Team
@@ -208,6 +209,13 @@
         <button type="button" data-create-kind="writer"><span class="workspace-action-icon">¶</span><span><strong>A written piece</strong><small>Compose with Writer</small></span><svg class="action-arrow" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 12l8-8M4 4h8v8"/></svg></button>
         <button type="button" data-create-kind="codebridge"><span class="workspace-action-icon">⌘</span><span><strong>Something interactive</strong><small>Build with Codebridge</small></span><svg class="action-arrow" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 12l8-8M4 4h8v8"/></svg></button>
       </div></section>
+      <div class="workspace-resume" data-course-card>
+        <div class="workspace-resume-details">
+          <div class="file-meta">Courses</div>
+          <div class="file-name" data-course-summary>Learn coding, design, and more.</div>
+        </div>
+        <a class="workspace-text-link" data-course-link href="/courses">Explore courses</a>
+      </div>
       <div class="workspace-resume" id="workspace-resume" hidden>
         <div class="workspace-resume-details">
           <div class="file-meta">Your latest project</div>
@@ -435,6 +443,7 @@
 <!-- TOAST -->
 <div class="toast" id="toast"></div>
 
+<script type="module" src="/js/courses.js"></script>
 <script src="/js/dialogs.js"></script>
 <script src="/js/loading-ui.js"></script>
 <script src="/js/brand-logo.js"></script>
