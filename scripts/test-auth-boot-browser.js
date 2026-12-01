@@ -25,10 +25,10 @@ const server=http.createServer(/** Complete http.createServer; run URL and res.s
   await page.goto(origin+'/login.html?mode=signin');await page.locator('#signin-email').fill('creative@example.test');await page.locator('#signin-pw').fill('example-password');
   await page.locator('#signin-submit').click();await page.waitForURL('**/dashboard.html');await authSeen;
   const splash=page.locator('#sv-boot-splash');assert.ok(await splash.isVisible(),'loader persists while the session is checked');
-  assert.equal(await page.locator('.more-boot-pendulum').evaluate(/** Complete page.locator.evaluate; select get computed style.animation name. */ n=>getComputedStyle(n).animationName),'more-boot-swing');
-  assert.equal(await page.locator('.more-boot-pendulum').evaluate(/** Complete page.locator.evaluate; select get computed style.animation iteration count. */ n=>getComputedStyle(n).animationIterationCount),'infinite');
-  const first=await page.locator('.more-boot-pendulum').evaluate(/** Complete page.locator.evaluate; select get computed style.transform. */ n=>getComputedStyle(n).transform);
-  await page.waitForFunction(/** Complete page.waitForFunction; exclude matching get computed style.transform and t. */ t=>getComputedStyle(document.querySelector('.more-boot-pendulum')).transform!==t,first);
+  const face = page.locator('.more-boot-cube .more-cube-left');
+  assert.equal(await face.evaluate(node => getComputedStyle(node).animationName), 'more-cube-assemble');
+  assert.equal(await face.evaluate(node => getComputedStyle(node).animationIterationCount), '1');
+  assert.equal(await face.evaluate(node => getComputedStyle(node).animationFillMode), 'both');
   releaseAuth();await filesSeen;assert.ok(await splash.isVisible(),'loader remains while workspace files are pending');releaseFiles();
   await splash.waitFor({state:'hidden'});assert.equal(await page.evaluate(/** Complete page.evaluate; read item. */ ()=>sessionStorage.getItem('more_preparing')),null);
   await page.clock.install();await page.evaluate(/** Complete page.evaluate; show the supplied value. */ ()=>moreBoot.show());await page.clock.fastForward(20000);
@@ -37,7 +37,7 @@ const server=http.createServer(/** Complete http.createServer; run URL and res.s
   assert.ok(await splash.isVisible(),'an earlier fade cannot hide a new load');
   await page.evaluate(/** Complete page.evaluate; hide the supplied value. */ ()=>moreBoot.hide());await page.clock.fastForward(300);assert.equal(await splash.isVisible(),false);
   await page.emulateMedia({reducedMotion:'reduce'});await page.evaluate(/** Complete page.evaluate; show the supplied value. */ ()=>moreBoot.show());
-  assert.equal(await page.locator('.more-boot-pendulum').evaluate(/** Complete page.locator.evaluate; select get computed style.animation name. */ n=>getComputedStyle(n).animationName),'none');
+  assert.equal(await face.evaluate(/** Complete page.locator.evaluate; select get computed style.animation name. */ n=>getComputedStyle(n).animationName),'none');
   assert.equal(await splash.getAttribute('aria-busy'),'true');await page.evaluate(/** Complete page.evaluate; hide the supplied value. */ ()=>moreBoot.hide());await page.clock.fastForward(1);assert.equal(await splash.isVisible(),false);
   assert.deepEqual(errors,[]);console.log('Auth loader: successful sign-in, animated cube, session/files readiness, no fixed cutoff, safe repeated show/hide and reduced-motion accessibility passed');
  }finally{releaseAuth();releaseFiles();if(browser)await browser.close();server.closeAllConnections();await new Promise(/** Connect completion and rejection for the test auth boot browser promise. */ r=>server.close(r));}

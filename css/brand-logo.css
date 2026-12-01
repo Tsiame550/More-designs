@@ -70,7 +70,7 @@ html.sv-skip-boot #sv-boot-splash,
   border: 0;
 }
 
-/* A continuous pendulum follows real post-sign-in readiness, not a countdown. */
+/* Branded workspace loading state. */
 .more-boot-content {
   display: flex;
   flex-direction: column;
@@ -78,27 +78,50 @@ html.sv-skip-boot #sv-boot-splash,
   gap: 30px;
   padding: 40px;
 }
-.more-boot-pendulum {
-  display: block;
-  width: 56px;
-  height: 56px;
-  transform-origin: 50% -28px;
-  animation: more-boot-swing 1.4s ease-in-out infinite;
-  will-change: transform;
-}
-.more-boot-pendulum img { display: block; width: 56px; height: 56px; }
+.more-boot-cube { display: block; flex: none; }
 .more-boot-caption {
   color: #8a8293;
   font: 12px/1.5 Arial, Helvetica, sans-serif;
   text-align: center;
 }
-@keyframes more-boot-swing {
-  0%, 100% { transform: rotate(-18deg); }
-  50% { transform: rotate(18deg); }
+/* Small illustrations reinforce the actions already described in text. */
+.more-illustration { display: block; flex: none; max-width: 100%; }
+.more-illustration[hidden] { display: none; }
+.more-illustration-email { margin: 0 auto 14px; }
+.more-illustration-reset { margin: 0 0 14px; }
+.more-illustration-canvas { width: 64px; height: auto; }
+#template-preview-loading { text-align: center; padding-block: 12px; }
+#template-preview-loading[hidden] { display: none; }
+#template-preview-loading .more-illustration { margin: 0 auto 8px; }
+.more-illustration-reset.is-unlocked .more-lock-shackle { transform: translate(5px, -6px) rotate(19deg); transform-origin: 69px 46px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .more-code-card { animation: more-code-arrive 550ms cubic-bezier(.2,.75,.25,1) both; }
+  .more-screen-content { animation: more-screen-expand 600ms 65ms cubic-bezier(.2,.75,.25,1) both; transform-origin: 55px 53px; }
+  .more-preview-tile { animation: more-preview-stack 480ms 80ms ease-out both; transform-origin: 42px 53px; }
+  .more-preview-tile-last { animation-delay: 160ms; }
+  .more-illustration-reset.is-unlocked .more-lock-shackle { animation: more-lock-open 430ms ease-out both; }
+  .more-boot-cube path { animation: more-cube-assemble 590ms var(--cube-delay, 0ms) cubic-bezier(.2,.75,.25,1) both; }
+  .more-cube-top { --cube-y: -12px; }
+  .more-cube-left { --cube-x: -12px; --cube-y: 7px; --cube-delay: 70ms; }
+  .more-cube-right { --cube-x: 12px; --cube-y: 7px; --cube-delay: 140ms; }
 }
-.sv-boot-splash[hidden] .more-boot-pendulum,
-.sv-boot-splash.is-done .more-boot-pendulum { animation-play-state: paused; }
+
+@keyframes more-code-arrive {
+  from { transform: translateY(15px); opacity: .4; }
+}
+@keyframes more-screen-expand {
+  from { transform: scale(.38); opacity: .4; }
+}
+@keyframes more-preview-stack {
+  from { transform: translate(12px, -6px) scaleX(.65); opacity: .4; }
+}
+@keyframes more-lock-open {
+  from { transform: none; }
+}
+@keyframes more-cube-assemble {
+  from { transform: translate(var(--cube-x, 0), var(--cube-y, 0)); opacity: .45; }
+}
 @media (prefers-reduced-motion: reduce) {
-  .more-boot-pendulum { animation: none; transform: none; will-change: auto; }
   .sv-boot-splash { transition: none; }
 }

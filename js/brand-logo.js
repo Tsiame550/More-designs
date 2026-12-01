@@ -19,7 +19,7 @@
 
   var splashHtml =
     '<div class="more-boot-content">' +
-      '<span class="more-boot-pendulum" aria-hidden="true"><img src="/img/more-favicon.svg?v=cube-1" width="56" height="56" alt="" draggable="false"></span>' +
+      '<svg class="more-boot-cube" viewBox="0 0 64 64" width="56" height="56" aria-hidden="true" focusable="false"><path class="more-cube-top" fill="#fb493d" d="M32 3 58 17 32 32 6 17z"/><path class="more-cube-left" fill="#2769f0" d="M6 17 32 32v29L6 46z"/><path class="more-cube-right" fill="#ffc72c" d="M32 32 58 17v29L32 61z"/></svg>' +
       '<span class="more-boot-caption">Opening your workspace…</span>' +
     '</div>';
 

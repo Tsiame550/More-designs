@@ -342,6 +342,11 @@
         <div class="switch-link">Already have an account? <a href="#" onclick="setMode('signin');return false;">Sign in</a></div>
       </div>
 
+      <svg class="more-illustration more-illustration-email" viewBox="0 0 120 96" width="120" height="96" aria-hidden="true" focusable="false" id="verify-illustration" hidden><rect x="15" y="14" width="90" height="72" rx="23" fill="#efebff"/>
+          <path d="M28 53l32-25 32 25v23a5 5 0 0 1-5 5H33a5 5 0 0 1-5-5z" fill="#c9bcfa" stroke="#353053" stroke-width="2"/>
+          <g class="more-code-card"><rect x="37" y="22" width="46" height="38" rx="7" fill="#fff" stroke="#353053" stroke-width="2"/>
+          <path d="M43 39h34" stroke="#7260ba" stroke-width="4" stroke-dasharray="2 4.4" stroke-linecap="round"/></g>
+          <path d="m28 53 32 16 32-16v23a5 5 0 0 1-5 5H33a5 5 0 0 1-5-5z" fill="#ddd4ff" stroke="#353053" stroke-width="2" stroke-linejoin="round"/></svg>
       <form id="panel-verify" hidden>
         <label class="field-label" for="verification-code">Verification code</label>
         <input class="field-input" id="verification-code" name="code" type="text"
@@ -507,6 +512,7 @@ let _mode = 'signin';
 function setMode(mode){
   _mode = mode;
   document.getElementById('panel-verify').hidden = true;
+  document.getElementById('verify-illustration').setAttribute('hidden', '');
   document.getElementById('tab-signin').classList.toggle('active', mode==='signin');
   document.getElementById('tab-signin').setAttribute('aria-selected', mode==='signin');
   document.getElementById('tab-signup').classList.toggle('active', mode==='signup');
@@ -696,6 +702,7 @@ function showVerification(email, message){
   document.getElementById('form-title').textContent = 'Verify your email';
   document.getElementById('form-sub').textContent = 'Enter the six-digit code for ' + email + '.';
   setStatus('verify-status', message);
+  document.getElementById('verify-illustration').removeAttribute('hidden');
   verifyForm.hidden = false;
   codeInput.value = '';
   codeInput.focus();
