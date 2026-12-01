@@ -1,4 +1,5 @@
 'use strict';
+const timing = require('../../js/webworks-assistant-timing');
 const plans = require('../../js/webworks-assistant-plan');
 const visuals = require('./webworksAssistantVisual');
 const retryPolicy = require('./webworksAssistantRetry');
@@ -219,7 +220,7 @@ async function complete(input, signal, options = {}) {
     messages: [{ role: 'system', content: instructions }, ...input.history, { role: 'user', content: encode({ request: input.message, context }) }],
   };
   let scopeIssue = false,correcting=false;
-  const budget=workBudgets.create(signal,{onProgress:options.onProgress});
+  const budget=workBudgets.create(signal,{onProgress:options.onProgress, ...(cfg.ollama ? {modelMs:timing.ollama.generation} : {})});
   const repair={used:false};
   const read=()=>jsonReplies.request(()=>budget.run(correcting?'design-correction':repair.used?'format-repair':input.revisionFeedback?'refinement':toolResults.length?'tool-followup':'design-generation',stepSignal=>requestPlan(cfg,payload,stepSignal,budget.transport)),'conversation',repair,feedback=>{
     const data={history:input.history,request:input.message,context,tool_results:toolResults,response_format_feedback:feedback};
