@@ -1,6 +1,6 @@
-const blockTypes = new Set(['prose', 'heading', 'code', 'figure', 'callout', 'table', 'interaction', 'practice', 'checkpoint']);
+const blockTypes = new Set(['prose', 'heading', 'code', 'figure', 'callout', 'table', 'resource', 'interaction', 'practice', 'checkpoint']);
 const activityTypes = new Set(['interaction', 'practice', 'checkpoint']);
-const interactionTypes = new Set(['walkthrough', 'variables', 'array', 'loop', 'sequence', 'pipeline']);
+const interactionTypes = new Set(['walkthrough', 'variables', 'array', 'loop', 'sequence', 'pipeline', 'java-semantics']);
 
 function requireField(condition, path, message) {
   if (!condition) throw new Error(path + ': ' + message);
@@ -65,6 +65,7 @@ export function validateCourse(course) {
             requireField(block.animation == null || asset(block.animation), bp, 'invalid animation asset');
           }
           if (block.type === 'table') validateTable(block, bp);
+          if (block.type === 'resource') requireField(asset(block.href) && text(block.text), bp, 'requires a same-site resource and label');
           if (block.type === 'interaction') validateInteraction(block, bp);
           if (block.type === 'checkpoint' || block.type === 'practice') validateAssessment(block, bp, objectives);
         }
@@ -84,6 +85,10 @@ function validateInteraction(block, path) {
   requireField(interactionTypes.has(block.componentType), path, 'unknown component type');
   requireField([block.title, block.instructions, block.goal, block.accessibilityText].every(text)
     && strings(block.actions) && block.actions.length && strings(block.acceptanceTests) && block.acceptanceTests.length, path, 'missing interaction contract fields');
+  if (block.componentType === 'java-semantics') {
+    requireField(/^i0[1-8]$/.test(block.simulation), path, 'unknown Java teaching simulation');
+    return;
+  }
   if (['sequence', 'pipeline'].includes(block.componentType)) {
     const choices = block.componentType === 'sequence' ? block.items : block.messages;
     const expected = block.componentType === 'sequence' ? ['predict', 'step', 'reverse', 'reset'] : ['compile', 'run', 'edit', 'reset'];

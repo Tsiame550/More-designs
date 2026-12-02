@@ -1,3 +1,9 @@
 import { java21 } from './java21-week01.js';
+import { java21Week02 } from './java21-week02.js';
 
-export const publishedCourses = [java21];
+export const publishedCourses = [{
+  ...java21,
+  volumes: java21.volumes.map((volume, index) => index === 0
+    ? { ...volume, weeks: [...volume.weeks, java21Week02] }
+    : volume),
+}];

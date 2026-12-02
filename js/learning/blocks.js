@@ -1,4 +1,5 @@
 import { gradeCheckpoint } from './model.js';
+import { renderJavaSemantics } from './java-semantics.js';
 import { renderSimulation } from './simulations.js';
 
 export function element(tag, text) {
@@ -64,6 +65,10 @@ function figure(block) {
 
 function interaction(block, context, node) {
   const { saved, update } = context;
+  if (block.componentType === 'java-semantics') {
+    renderJavaSemantics(block, context, node, { element, button, code });
+    return;
+  }
   if (['sequence', 'pipeline'].includes(block.componentType)) {
     renderSimulation(block, context, node, { element, button, code });
     return;
@@ -503,6 +508,14 @@ function practice(block, { saved, update, serverPractice }, node) {
 export function renderBlock(block, context) {
   if (block.type === 'figure') return figure(block);
   if (block.type === 'table') return table(block.caption, block.headers, block.rows);
+  if (block.type === 'resource') {
+    const anchor = element('a', block.text);
+    anchor.href = block.href;
+    anchor.download = '';
+    const paragraph = element('p');
+    paragraph.append(anchor);
+    return paragraph;
+  }
   if (block.type === 'code') return code(block.text);
   if (block.type === 'heading') return element('h2', block.text);
   if (block.type === 'prose' || block.type === 'callout') {
