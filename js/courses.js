@@ -91,7 +91,7 @@ async function loadCourseAccount() {
   const account = globalThis.AccountPages;
   try {
     if (!account.token()) return { key: storageKey };
-    const { user, coursePreview } = await account.api('/auth/me');
+    const { user } = await account.api('/auth/me');
     if (user?.id == null) return {};
     const name = user.name || 'Account';
     const avatar = document.querySelector('[data-account-initial]');
@@ -106,16 +106,26 @@ async function loadCourseAccount() {
     document.querySelector('[data-course-account]').hidden = false;
     document.querySelector('[data-course-sign-out]').addEventListener('click', account.signOut);
     signIn.hidden = true;
-    return { key: accountProgressKey(user.id), preview: coursePreview === true };
+    return { key: accountProgressKey(user.id) };
   } catch {
     // Leave lessons usable without writing to another learner’s saved progress.
     return {};
   }
 }
 
+async function loadCoursePreview() {
+  try {
+    const base = globalThis.AccountPages.apiBase();
+    const response = await fetch(base + '/api/course-preview', { cache: 'no-store', signal: AbortSignal.timeout(5000) });
+    return response.ok && (await response.json()).enabled === true;
+  } catch {
+    return false;
+  }
+}
+
 const page = document.querySelector('[data-courses]');
 if (page) {
-  const { key, preview } = await loadCourseAccount();
+  const [{ key }, preview] = await Promise.all([loadCourseAccount(), loadCoursePreview()]);
   const learningView = connectLearningView(page, key, preview);
   const progress = key ? loadProgress(key) : { current: null, completed: [] };
   const get = name => page.querySelector('[data-' + name + ']');

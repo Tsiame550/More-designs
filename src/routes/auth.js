@@ -576,13 +576,7 @@ router.post('/dev-session', /** Handle POST /dev-session requests. Writes the HT
 
 // GET /auth/me
 router.get('/me', requireAuth, /** Handle GET /me requests. Writes the HTTP response. */ async (req, res) => {
-  res.set('Cache-Control', 'no-store');
-  res.json({
-    user: safeUser(req.user),
-    authDisabled: !!req.authBypass || isAuthDisabled(),
-    coursePreview: req.user.course_preview === true && ['owner', 'admin'].includes(req.user.role)
-      && !req.isImpersonating && !req.authBypass,
-  });
+  res.json({ user: safeUser(req.user), authDisabled: !!req.authBypass || isAuthDisabled() });
 });
 
 // DELETE /auth/me — self-serve permanent account deletion

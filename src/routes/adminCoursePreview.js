@@ -1,11 +1,20 @@
 const express = require('express');
-const db = require('../lib/db');
+const { getSetting, setSetting } = require('../lib/platformSettings');
 
 const router = express.Router();
+const setting = 'course_preview_all_students';
 
-// Mounted behind the admin security chain. API keys cannot change a human's preview state.
-router.use((req, res, next) => {
+async function readPreview(_req, res, next) {
   res.set('Cache-Control', 'no-store');
+  try {
+    res.json({ enabled: await getSetting(setting, '0') === '1' });
+  } catch (error) {
+    next(error);
+  }
+}
+
+// Mounted behind the admin security chain. Only an interactive administrator can change the setting.
+router.use((req, res, next) => {
   if (req.sessionKind !== 'admin' || !['owner', 'admin'].includes(req.user?.role)
       || req.isImpersonating || req.authBypass) {
     return res.status(403).json({ error: 'Sign in to the admin console to change course preview.' });
@@ -13,20 +22,18 @@ router.use((req, res, next) => {
   next();
 });
 
-router.get('/', (req, res) => res.json({ enabled: req.user.course_preview === true }));
+router.get('/', readPreview);
 
 router.patch('/', async (req, res, next) => {
+  res.set('Cache-Control', 'no-store');
   const enabled = req.body?.enabled;
   if (typeof enabled !== 'boolean') return res.status(400).json({ error: 'Choose whether to enable preview.' });
   try {
-    const saved = await db.get(
-      "UPDATE users SET course_preview = ? WHERE id = ? AND role IN ('owner', 'admin') RETURNING course_preview",
-      [enabled, req.user.id]);
-    if (!saved) return res.status(403).json({ error: 'Admin access required.' });
-    return res.json({ enabled: saved.course_preview });
+    await setSetting(setting, enabled ? '1' : '0');
+    return res.json({ enabled });
   } catch (error) {
     next(error);
   }
 });
 
-module.exports = router;
+module.exports = { router, readPreview };

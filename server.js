@@ -58,6 +58,7 @@ const adminTeamsRoutes = require('./src/routes/adminTeams');
 const adminContentRoutes = require('./src/routes/adminContent');
 const adminDeployRoutes = require('./src/routes/adminDeploy');
 const adminSecurityRoutes = require('./src/routes/adminSecurity');
+const { router: adminCoursePreview, readPreview: readCoursePreview } = require('./src/routes/adminCoursePreview');
 const researchRoutes = require('./src/routes/research');
 const webworksAssistantRoutes = require('./src/routes/webworks-assistant');
   const formsRoutes = require('./src/routes/forms');
@@ -261,6 +262,7 @@ async function start() {
   app.get('/dashboard', serveMarketingPage('dashboard'));
   app.get('/dashboard.html', serveMarketingPage('dashboard'));
   app.use('/api/course-assessments', require('./src/routes/courseAssessments'));
+  app.get('/api/course-preview', readCoursePreview);
   app.get('/courses', (req, res) => res.sendFile(path.join(FRONTEND_DIR, 'courses.html')));
   app.get('/team', serveMarketingPage('team'));
   app.get('/team.html', serveMarketingPage('team'));
@@ -513,7 +515,7 @@ async function start() {
   app.use('/admin/templates', templatesAdminRouter);
   app.use('/admin/studio-templates', studioTemplatesAdminRouter);
   app.use('/admin/security', adminSecurityRoutes);
-  app.use('/admin/course-preview', require('./src/routes/adminCoursePreview'));
+  app.use('/admin/course-preview', adminCoursePreview);
   app.use(billingPublicRouter);
   app.use('/billing', billingAuthedRouter);
   app.use('/deploy', deployRoutes);

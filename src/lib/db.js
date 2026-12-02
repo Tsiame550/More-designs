@@ -142,8 +142,6 @@ async function bootstrap() {
       updated_at     TEXT NOT NULL DEFAULT to_char(NOW() AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"')
     );
 
-    ALTER TABLE users ADD COLUMN IF NOT EXISTS course_preview BOOLEAN NOT NULL DEFAULT FALSE;
-
     CREATE TABLE IF NOT EXISTS course_quiz_attempts (
       user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       course_id TEXT NOT NULL,

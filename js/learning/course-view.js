@@ -117,7 +117,7 @@ export function connectLearningView(page, learner, preview = false) {
     const course = courses.get(id);
     host.replaceChildren(link('← All courses', ''));
     if (preview) {
-      const notice = element('p', 'Admin preview · Lesson locks are open for this account.');
+      const notice = element('p', 'Course testing mode · All lessons are open.');
       notice.className = 'learning-callout';
       host.append(notice);
     }

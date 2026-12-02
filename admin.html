@@ -466,8 +466,8 @@ body{font-family:var(--font);background:var(--bg);color:var(--text-primary);font
         <section class="card" style="margin-bottom:16px">
           <div class="card-header"><h2 class="card-title">Course testing</h2></div>
           <div class="card-body">
-            <p style="margin:0 0 12px">Preview locked lessons from your own More account.</p>
-            <button class="btn btn-accent" type="button" id="course-preview-toggle" disabled>Unlock all lessons</button>
+            <p style="margin:0 0 12px">Temporarily open all lessons for all students.</p>
+            <button class="btn btn-accent" type="button" id="course-preview-toggle" disabled>Unlock lessons for all students</button>
             <a class="btn btn-subtle" href="/courses#course/java21/java21-w02-intro" target="_blank" rel="noopener">Open Java Week 2</a>
             <p id="course-preview-status" role="status" style="margin:12px 0 0">Loading preview setting…</p>
           </div>
@@ -1634,11 +1634,11 @@ async function loadCoursePreview() {
 function renderCoursePreview(enabled) {
   const button = document.getElementById('course-preview-toggle');
   const status = document.getElementById('course-preview-status');
-  button.textContent = enabled ? 'Restore lesson locks' : 'Unlock all lessons';
+  button.textContent = enabled ? 'Restore lesson locks' : 'Unlock lessons for all students';
   button.disabled = false;
   status.textContent = enabled
-    ? 'Preview is on for your account. Refresh an open Courses tab to apply it.'
-    : 'Normal lesson locks are active for your account.';
+    ? 'All lessons are open for all students. Refresh any open Courses tabs to apply the change.'
+    : 'Normal lesson locks apply to all students. Refresh any open Courses tabs to apply the change.';
   button.onclick = async () => {
     button.disabled = true;
     try {
