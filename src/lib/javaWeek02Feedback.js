@@ -72,6 +72,11 @@ function addendumKey(read) {
       answerRevision: data.answerRevision,
     });
   }
+  for (let number = 1; number <= 8; number++) {
+    const id = prefix + 'i0' + number;
+    const item = supplied.get(id);
+    if (item) entries.set(id, { ...item, increment: item.incrementTrace?.join(',') });
+  }
   return entries;
 }
 

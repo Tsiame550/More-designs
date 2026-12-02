@@ -1,0 +1,90 @@
+import './java-week02-lab.js';
+
+export function renderWeek02Lab(block, { update, serverPractice }) {
+  const lab = document.createElement('java-week02-lab');
+  lab.setAttribute('component', Number(block.simulation.slice(1)));
+  lab.setAttribute('instance', block.id);
+
+  const status = document.createElement('p');
+  status.setAttribute('role', 'status');
+  const retry = document.createElement('button');
+  retry.type = 'button';
+  retry.textContent = 'Retry saving';
+  retry.hidden = true;
+
+  let revision = 0;
+  let pending;
+  let busy = false;
+  let focus;
+  const signedIn = Boolean(globalThis.AccountPages.token());
+
+  function accept(result) {
+    revision = result.revision;
+    lab.restore(result.snapshot);
+    if (result.masteredAt) update({ completedAt: result.masteredAt });
+    const grade = result.snapshot?.feedback;
+    status.textContent = [
+      grade && (grade.ok ? 'Correct. ' : 'Incorrect. ') + grade.why,
+      result.masteredAt ? 'Activity mastered. Your progress is saved.' : 'Experiment saved.',
+    ].filter(Boolean).join(' ');
+  }
+
+  async function save() {
+    if (busy || !pending) return;
+    busy = true;
+    lab.inert = true;
+    retry.hidden = true;
+    try {
+      accept(await serverPractice('POST', pending));
+      pending = null;
+    } catch (error) {
+      status.textContent = error.message;
+      if (error.message.includes('another tab') || error.message.includes('unavailable in the current experiment')) {
+        pending = null;
+        retry.textContent = 'Reload saved experiment';
+      }
+      retry.hidden = false;
+      retry.focus({ preventScroll: true });
+    } finally {
+      busy = false;
+      if (retry.hidden) {
+        lab.inert = false;
+        (lab.shadowRoot.querySelector(focus + ':not(:disabled)') || lab.shadowRoot.querySelector('[data-action="check"]'))
+          ?.focus({ preventScroll: true });
+      }
+    }
+  }
+
+  lab.addEventListener('learning-experiment-state', ({ detail }) => {
+    if (!signedIn || busy || pending) return;
+    focus = detail.action.startsWith('field:')
+      ? '[data-field="' + detail.action.slice(6) + '"]'
+      : '[data-action="' + detail.action + '"]';
+    retry.textContent = 'Retry saving';
+    pending = { ...detail, revision, submissionId: crypto.randomUUID().replaceAll('-', '') };
+    void save();
+  });
+  retry.addEventListener('click', () => pending ? save() : load());
+
+  async function load() {
+    try {
+      accept(await serverPractice('GET'));
+      lab.inert = false;
+      retry.hidden = true;
+    } catch (error) {
+      status.textContent = error.message;
+      retry.hidden = false;
+    }
+  }
+
+  const wrapper = document.createElement('div');
+  wrapper.className = 'week01-retrofit';
+  wrapper.append(lab, status, retry);
+  if (signedIn) {
+    lab.inert = true;
+    queueMicrotask(load);
+  } else {
+    status.textContent = 'Sign in to save your experiment and earn mastery.';
+  }
+  return wrapper;
+}

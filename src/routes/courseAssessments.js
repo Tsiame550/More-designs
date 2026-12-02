@@ -4,6 +4,7 @@ const week01 = require('../lib/javaWeek01Feedback');
 const week02 = require('../lib/javaWeek02Feedback');
 const week03 = require('../lib/javaWeek03Feedback');
 const week04 = require('../lib/javaWeek04Feedback');
+const week02Experiments = require('./week02Experiments');
 const week01Labs = require('../lib/javaWeek01Labs');
 const week05 = require('../lib/javaWeek05Feedback');
 const { gradePractice } = week01;
@@ -114,6 +115,9 @@ const practiceFields = `submission_id AS id, submitted_at AS at, response, sourc
   CASE WHEN instructor_review IS NULL THEN feedback ELSE feedback || (instructor_review - 'reviewerId') END AS feedback`;
 
 router.get(practice, requireAuth, async (req, res, next) => {
+  if (week02Experiments.isExperiment(req.params.activityId)) {
+    try { return await week02Experiments.read(req, res); } catch (error) { return next(error); }
+  }
   if (!practiceWeek(req.params.activityId)) return res.sendStatus(404);
   try {
     const submission = await db.get(
@@ -138,6 +142,9 @@ router.get(practice, requireAuth, async (req, res, next) => {
 });
 
 router.post(practice, requireAuth, blockImpersonateWrites, async (req, res, next) => {
+  if (week02Experiments.isExperiment(req.params.activityId)) {
+    try { return await week02Experiments.save(req, res); } catch (error) { return next(error); }
+  }
   const week = practiceWeek(req.params.activityId);
   if (!week) return res.sendStatus(404);
   const { submissionId, response, source = null } = req.body || {};

@@ -1,6 +1,6 @@
 const blockTypes = new Set(['prose', 'heading', 'code', 'figure', 'callout', 'table', 'resource', 'interaction', 'practice', 'checkpoint']);
 const activityTypes = new Set(['interaction', 'practice', 'checkpoint']);
-const interactionTypes = new Set(['walkthrough', 'variables', 'array', 'loop', 'sequence', 'pipeline', 'java-semantics', 'control-flow', 'methods-strings', 'java-collections', 'week01-lab']);
+const interactionTypes = new Set(['walkthrough', 'variables', 'array', 'loop', 'sequence', 'pipeline', 'java-semantics', 'control-flow', 'methods-strings', 'java-collections', 'week01-lab', 'week02-lab']);
 
 function requireField(condition, path, message) {
   if (!condition) throw new Error(path + ': ' + message);
@@ -97,7 +97,7 @@ function validateInteraction(block, path) {
     requireField(/^i0[1-8]$/.test(block.simulation), path, 'unknown Java simulation');
     return;
   }
-  if (block.componentType === 'java-semantics') {
+  if (['java-semantics', 'week02-lab'].includes(block.componentType)) {
     requireField(/^i0[1-8]$/.test(block.simulation), path, 'unknown Java teaching simulation');
     return;
   }
