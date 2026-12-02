@@ -1,3 +1,4 @@
+import { connectCodeEditors } from './learning/code-editors.js';
 import { connectLearningView } from './learning/course-view.js';
 import { connectStudentCard } from './learning/student-card.js';
 
@@ -128,6 +129,7 @@ const page = document.querySelector('[data-courses]');
 if (page) {
   const [{ key, user }, preview] = await Promise.all([loadCourseAccount(), loadCoursePreview()]);
   const studentCard = user && connectStudentCard(globalThis.AccountPages, user);
+  const renderCodeEditor = connectCodeEditors(key);
   const learningView = connectLearningView(page, key, preview, () => studentCard?.startLesson());
   const progress = key ? loadProgress(key) : { current: null, completed: [] };
   const get = name => page.querySelector('[data-' + name + ']');
@@ -217,12 +219,13 @@ if (page) {
     const hash = location.hash;
     const engineActive = learningView.render(hash);
     activeLesson = lessons.find(lesson => lessonHash(lesson) === hash);
+    const editing = renderCodeEditor(hash);
     const learning = hash === '#my-learning';
-    const currentNav = document.querySelector(learning ? '[data-nav-learning]' : '[data-nav-catalog]');
-    document.querySelector('.courses-header [aria-current]')?.removeAttribute('aria-current');
+    const currentNav = document.querySelector(editing ? '[data-nav-code]' : learning ? '[data-nav-learning]' : '[data-nav-catalog]');
+    document.querySelector('.courses-header nav > a[aria-current], [data-nav-code][aria-current]')?.removeAttribute('aria-current');
     currentNav.setAttribute('aria-current', 'page');
     get('learning').hidden = !learning;
-    get('catalog').hidden = Boolean(activeLesson) || hash === courseHash || learning || engineActive;
+    get('catalog').hidden = Boolean(activeLesson) || hash === courseHash || learning || engineActive || editing;
     get('syllabus').hidden = hash !== courseHash;
     get('lesson').hidden = !activeLesson;
     if (hash === courseHash) renderOutline(get('lesson-list'));
@@ -286,6 +289,7 @@ if (page) {
   window.addEventListener('hashchange', () => {
     render();
     const heading = page.querySelector('section:not([hidden]) h1');
+    if (!heading) return;
     heading.tabIndex = -1;
     heading.focus();
   });

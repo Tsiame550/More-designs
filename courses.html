@@ -20,6 +20,20 @@
       <a href="/dashboard.html">Dashboard</a>
       <a href="/courses" data-nav-catalog aria-current="page">Courses</a>
       <a href="#my-learning" data-nav-learning>My learning</a>
+      <div class="course-tools" data-course-tools>
+        <a href="#code/java" data-nav-code>Code editors</a>
+        <button type="button" aria-label="Choose a code editor" aria-expanded="false" aria-controls="course-tool-links" data-tools-toggle>▾</button>
+        <ul id="course-tool-links" hidden>
+          <li><a href="#code/java">Java</a></li>
+          <li><a href="#code/python">Python</a></li>
+          <li><a href="#code/html">HTML</a></li>
+          <li><a href="#code/css">CSS</a></li>
+          <li><a href="#code/cpp">C++</a></li>
+          <li><a href="#code/csharp">C#</a></li>
+          <li><a href="#code/c">C</a></li>
+          <li><a href="#code/javascript">JavaScript</a></li>
+        </ul>
+      </div>
     </nav>
     <a data-course-sign-in href="/login.html?redirect=%2Fcourses">Sign in</a>
     <details class="courses-account" data-course-account hidden>
@@ -168,6 +182,17 @@
           <details class="lesson-resource"><summary>Lesson takeaway</summary><p data-takeaway></p></details>
         </div>
       </div>
+    </section>
+    <section data-code-editor hidden>
+      <h1 data-editor-title>Code editor</h1>
+      <label for="course-source" data-editor-filename>Source code</label>
+      <textarea id="course-source" rows="16" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+      <div class="course-editor-actions">
+        <button type="button" class="course-button" data-download-source>Download source</button>
+        <button type="button" class="course-button" data-preview-source>Preview page</button>
+      </div>
+      <p data-editor-status role="status"></p>
+      <iframe class="course-editor-preview" title="HTML and CSS preview" sandbox="" hidden></iframe>
     </section>
     <section data-learning-engine hidden></section>
     <noscript><p>Enable JavaScript to open lessons and save your progress.</p></noscript>
