@@ -19,7 +19,7 @@ function masterySummary(lessons, progress) {
 
 const lessonRoute = (course, lesson) => courseRoute(course) + '/' + lesson.id;
 
-export function connectLearningView(page, learner) {
+export function connectLearningView(page, learner, preview = false) {
   const courses = new Map();
   const authorshipErrors = new Map();
   for (const manifest of publishedCourses) {
@@ -56,7 +56,7 @@ export function connectLearningView(page, learner) {
   }
 
   function isAvailable(course, lesson, lessons, progress) {
-    return unmetPrerequisites(course, lesson, lessons, progress).length === 0;
+    return preview || unmetPrerequisites(course, lesson, lessons, progress).length === 0;
   }
 
   function overview(course, lessons, progress) {
@@ -116,6 +116,11 @@ export function connectLearningView(page, learner) {
     const [, id, lessonId, extra] = hash.split('/');
     const course = courses.get(id);
     host.replaceChildren(link('← All courses', ''));
+    if (preview) {
+      const notice = element('p', 'Admin preview · Lesson locks are open for this account.');
+      notice.className = 'learning-callout';
+      host.append(notice);
+    }
     if (!course || extra !== undefined) {
       host.append(element('h1', 'Course unavailable'), element('p', 'This course is unavailable. Return to the catalog.'));
       if (authorshipErrors.has(id)) console.error(authorshipErrors.get(id));
@@ -208,9 +213,9 @@ export function connectLearningView(page, learner) {
       if (total) {
         const score = earned + ' / ' + total + ' required checks complete';
         masteryStatus.textContent = earned === total ? score + '. Lesson mastered.'
-          : score + '. Complete the remaining checks to unlock the next screen.';
+          : score + (preview ? '.' : '. Complete the remaining checks to unlock the next screen.');
       }
-      const mayContinue = progress.mastered(lesson) || lesson.countsTowardMastery === false || course.openNavigation;
+      const mayContinue = preview || progress.mastered(lesson) || lesson.countsTowardMastery === false || course.openNavigation;
       if (mayContinue && (!next || isAvailable(course, next, lessons, progress))) {
         navigation.append(next ? link(course.sequentialMastery || course.openNavigation ? 'Next screen' : 'Next lesson', lessonRoute(course, next)) : link('Back to course overview', courseRoute(course)));
       } else if (course.sequentialMastery && next) {

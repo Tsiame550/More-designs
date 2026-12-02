@@ -90,9 +90,9 @@ async function loadCourseAccount() {
 
   const account = globalThis.AccountPages;
   try {
-    if (!account.token()) return storageKey;
-    const { user } = await account.api('/auth/me');
-    if (user?.id == null) return null;
+    if (!account.token()) return { key: storageKey };
+    const { user, coursePreview } = await account.api('/auth/me');
+    if (user?.id == null) return {};
     const name = user.name || 'Account';
     const avatar = document.querySelector('[data-account-initial]');
     avatar.textContent = name.charAt(0).toUpperCase();
@@ -106,17 +106,17 @@ async function loadCourseAccount() {
     document.querySelector('[data-course-account]').hidden = false;
     document.querySelector('[data-course-sign-out]').addEventListener('click', account.signOut);
     signIn.hidden = true;
-    return accountProgressKey(user.id);
+    return { key: accountProgressKey(user.id), preview: coursePreview === true };
   } catch {
     // Leave lessons usable without writing to another learner’s saved progress.
-    return null;
+    return {};
   }
 }
 
 const page = document.querySelector('[data-courses]');
 if (page) {
-  const key = await loadCourseAccount();
-  const learningView = connectLearningView(page, key);
+  const { key, preview } = await loadCourseAccount();
+  const learningView = connectLearningView(page, key, preview);
   const progress = key ? loadProgress(key) : { current: null, completed: [] };
   const get = name => page.querySelector('[data-' + name + ']');
   const form = get('exercise');

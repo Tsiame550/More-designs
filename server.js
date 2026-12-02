@@ -513,6 +513,7 @@ async function start() {
   app.use('/admin/templates', templatesAdminRouter);
   app.use('/admin/studio-templates', studioTemplatesAdminRouter);
   app.use('/admin/security', adminSecurityRoutes);
+  app.use('/admin/course-preview', require('./src/routes/adminCoursePreview'));
   app.use(billingPublicRouter);
   app.use('/billing', billingAuthedRouter);
   app.use('/deploy', deployRoutes);

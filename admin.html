@@ -463,6 +463,15 @@ body{font-family:var(--font);background:var(--bg);color:var(--text-primary);font
 
       <!-- ── DASHBOARD ── -->
       <div class="page active" id="page-dashboard">
+        <section class="card" style="margin-bottom:16px">
+          <div class="card-header"><h2 class="card-title">Course testing</h2></div>
+          <div class="card-body">
+            <p style="margin:0 0 12px">Preview locked lessons from your own More account.</p>
+            <button class="btn btn-accent" type="button" id="course-preview-toggle" disabled>Unlock all lessons</button>
+            <a class="btn btn-subtle" href="/courses#course/java21/java21-w02-intro" target="_blank" rel="noopener">Open Java Week 2</a>
+            <p id="course-preview-status" role="status" style="margin:12px 0 0">Loading preview setting…</p>
+          </div>
+        </section>
         <div class="dash-toolbar">
           <div>
             <div class="page-title" style="margin-bottom:2px">Dashboard</div>
@@ -1610,6 +1619,38 @@ async function api(method, path, body){
   return d;
 }
 
+async function loadCoursePreview() {
+  const button = document.getElementById('course-preview-toggle');
+  const status = document.getElementById('course-preview-status');
+  button.disabled = true;
+  try {
+    const { enabled } = await api('GET', '/admin/course-preview');
+    renderCoursePreview(enabled);
+  } catch (error) {
+    status.textContent = error.message;
+  }
+}
+
+function renderCoursePreview(enabled) {
+  const button = document.getElementById('course-preview-toggle');
+  const status = document.getElementById('course-preview-status');
+  button.textContent = enabled ? 'Restore lesson locks' : 'Unlock all lessons';
+  button.disabled = false;
+  status.textContent = enabled
+    ? 'Preview is on for your account. Refresh an open Courses tab to apply it.'
+    : 'Normal lesson locks are active for your account.';
+  button.onclick = async () => {
+    button.disabled = true;
+    try {
+      const result = await api('PATCH', '/admin/course-preview', { enabled: !enabled });
+      renderCoursePreview(result.enabled);
+    } catch (error) {
+      status.textContent = error.message;
+      button.disabled = false;
+    }
+  };
+}
+
 /** Handle session expired. Updates browser storage. */
 function handleSessionExpired(){
   _token='';
@@ -1761,7 +1802,7 @@ tryRestoreSession();
 // ── LOAD ALL ──
 /** Load all. */
 async function loadAll(){
-  await Promise.allSettled([loadAnnouncements(),loadAds(),loadTemplates(),loadStudioTemplates(),loadUsers(),loadTeams(),loadCrossTeamFiles(),loadContentFiles(),loadAnalytics()]);
+  await Promise.allSettled([loadAnnouncements(),loadAds(),loadTemplates(),loadStudioTemplates(),loadUsers(),loadTeams(),loadCrossTeamFiles(),loadContentFiles(),loadAnalytics(),loadCoursePreview()]);
   initDashDatePickers();
   renderRoadmap();
 }
@@ -1981,7 +2022,7 @@ function switchPage(name, el){
   if(name==='teams') { loadTeams(); loadCrossTeamFiles(); applyRoleUi(); }
   if(name==='content') { loadContentFiles(); applyRoleUi(); }
   if(name==='deploy') { loadDeployHistory(); applyRoleUi(); }
-  if(name==='dashboard') loadAnalytics();
+  if(name==='dashboard') { loadAnalytics(); loadCoursePreview(); }
   if(name==='security') loadSecurityPage();
   if(name==='roadmap') renderRoadmap();
 }
