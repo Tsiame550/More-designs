@@ -517,6 +517,7 @@ async function start() {
   app.use('/admin/studio-templates', studioTemplatesAdminRouter);
   app.use('/admin/security', adminSecurityRoutes);
   app.use('/admin/course-preview', adminCoursePreview);
+  app.use('/admin/course-reviews', require('./src/routes/adminCourseReviews'));
   app.use(billingPublicRouter);
   app.use('/billing', billingAuthedRouter);
   app.use('/deploy', deployRoutes);

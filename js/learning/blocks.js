@@ -1,3 +1,4 @@
+import { renderJavaCollections } from './java-collections.js';
 import { renderMethodsStrings } from './java-methods-strings.js';
 import { renderControlFlow } from './java-control-flow.js';
 import { gradeCheckpoint } from './model.js';
@@ -67,6 +68,10 @@ function figure(block) {
 
 function interaction(block, context, node) {
   const { saved, update } = context;
+  if (block.componentType === 'java-collections') {
+    renderJavaCollections(block, context, node, { element, button, code });
+    return;
+  }
   if (block.componentType === 'methods-strings') {
     renderMethodsStrings(block, context, node, { element, button, code });
     return;
@@ -256,6 +261,48 @@ function assessment(block, { saved, update, serverGrade, serverHistory }, node) 
   historyStatus.setAttribute('role', 'status');
   history.append(element('summary', 'Saved attempts'), rows, historyStatus, showMore);
 
+  const timed = Boolean(block.durationMinutes);
+  const timer = element('p');
+  let examStartedAt = saved.examStartedAt;
+  let activeExam = timed && Boolean(examStartedAt);
+  let timerHandle;
+  function syncExam() {
+    form.hidden = timed && !activeExam;
+    history.hidden = activeExam;
+    feedback.hidden = activeExam;
+    startExam.hidden = !timed || activeExam;
+    timer.hidden = !activeExam;
+    clearTimeout(timerHandle);
+    if (activeExam) tick();
+  }
+
+  function tick() {
+    const remaining = Math.max(0, Math.ceil((examStartedAt + block.durationMinutes * 60000 - Date.now()) / 1000));
+    timer.textContent = remaining
+      ? 'Time remaining: ' + Math.floor(remaining / 60) + ':' + String(remaining % 60).padStart(2, '0')
+      : 'Suggested time has elapsed. You can still finish and submit.';
+    if (remaining) timerHandle = setTimeout(() => { if (node.isConnected) tick(); }, 1000);
+  }
+
+  const startExam = button('Start exam', () => {
+    activeExam = true;
+    examStartedAt = Date.now();
+    form.reset();
+    for (const input of form.querySelectorAll('input[type=radio]')) input.checked = false;
+    feedback.replaceChildren();
+    status.textContent = '';
+    update({ examStartedAt, examDraft: {} });
+    syncExam();
+    form.querySelector('input')?.focus();
+  });
+
+  if (timed) {
+    form.addEventListener('change', () => update({ examDraft: Object.fromEntries(new FormData(form)) }));
+    for (const input of form.querySelectorAll('input[type=radio]')) {
+      input.checked = (pending?.answers || saved.examDraft)?.[input.name] === input.value;
+    }
+  }
+
   function showResult(score) {
     status.textContent = score.earned + ' of ' + score.possible + ' points. ' + (score.passed ? 'Mastered.' : 'Review the feedback and try again.');
     feedback.replaceChildren(...feedbackRows(score));
@@ -284,7 +331,7 @@ function assessment(block, { saved, update, serverGrade, serverHistory }, node) 
       const result = await serverHistory(offset);
       if (offset === 0) {
         rows.replaceChildren();
-        if (result.attempts.length && !pending) {
+        if (result.attempts.length && !pending && !activeExam) {
           const latest = result.attempts[0];
           showResult(latest);
           for (const input of form.querySelectorAll('input[type=radio]')) {
@@ -318,7 +365,7 @@ function assessment(block, { saved, update, serverGrade, serverHistory }, node) 
 
   form.addEventListener('submit', async event => {
     event.preventDefault();
-    if (individual || submit.disabled) return;
+    if (individual || submit.disabled || (timed && !activeExam)) return;
     const answers = Object.fromEntries(new FormData(form));
     submit.disabled = true;
     try {
@@ -329,7 +376,14 @@ function assessment(block, { saved, update, serverGrade, serverHistory }, node) 
         }
         const score = await serverGrade(answers, pending.id);
         pending = null;
-        update({ pendingQuiz: null });
+        if (timed) {
+          activeExam = false;
+          startExam.textContent = 'Retry exam';
+          update({ pendingQuiz: null, examStartedAt: null, examDraft: null });
+          syncExam();
+        } else {
+          update({ pendingQuiz: null });
+        }
         showResult(score);
         await loadHistory(0);
       } else {
@@ -344,6 +398,10 @@ function assessment(block, { saved, update, serverGrade, serverHistory }, node) 
       submit.disabled = false;
     }
   });
+  if (timed) {
+    node.append(startExam, timer);
+    syncExam();
+  }
   node.append(form, status, feedback);
   if (server) {
     node.append(history);
@@ -437,7 +495,7 @@ function practice(block, { saved, update, serverPractice }, node) {
       for (const result of results) {
         feedback.append(element('p', result.label + ': ' + (result.correct ? 'Satisfied' : 'Needs review')));
       }
-    } else if (record.feedback.status === 'Pending review' && record.feedback.criteria.length) {
+    } else if (record.feedback.status === 'Pending review' && record.feedback.criteria.length && !block.reviewRequired) {
       const rubric = element('fieldset');
       rubric.append(element('legend', 'Score your submission against the rubric'));
       const score = element('p');
@@ -471,6 +529,8 @@ function practice(block, { saved, update, serverPractice }, node) {
       }), score);
       feedback.append(element('p', 'Compare your work with the model and mark the criteria it meets. This score is your own review.'), rubric);
     }
+    if (record.feedback.reviewedAt) feedback.append(element('p', 'Instructor score: ' + record.feedback.earned + ' / ' + record.feedback.maxPoints),
+      element('p', record.feedback.reviewNote));
     responseFeedback.replaceChildren(feedback);
     responseFeedback.hidden = false;
   }

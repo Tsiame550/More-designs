@@ -1,0 +1,66 @@
+const express = require('express');
+const db = require('../lib/db');
+const week = require('../lib/javaWeek05Feedback');
+
+const router = express.Router();
+const pending = `course_id = 'java21' AND content_version = '1.0' AND activity_id LIKE 'java21-w05-%'
+  AND feedback->>'status' = 'Pending review' AND instructor_review IS NULL`;
+
+router.use((req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  if (req.sessionKind !== 'admin' || !['owner', 'admin'].includes(req.user?.role)
+      || req.isImpersonating || req.authBypass) {
+    return res.status(403).json({ error: 'Sign in to the admin console to review submissions.' });
+  }
+  next();
+});
+
+router.get('/', async (_req, res, next) => {
+  try {
+    const submissions = await db.all(
+      `SELECT user_id, activity_id, submission_id, response, source, feedback
+       FROM course_practice_submissions WHERE ${pending}
+       ORDER BY submitted_at, submission_id LIMIT 20`);
+    res.json({ submissions });
+  } catch (error) {
+    next(error);
+  }
+});
+
+router.post('/', async (req, res, next) => {
+  const { userId, activityId, submissionId, checks, note = '' } = req.body || {};
+  if (typeof userId !== 'string' || !week.isPractice(activityId) || typeof submissionId !== 'string'
+      || !/^[a-f0-9]{32}$/.test(submissionId) || !Array.isArray(checks)
+      || !checks.every(check => typeof check === 'boolean') || typeof note !== 'string' || note.length > 4000) {
+    return res.status(400).json({ error: 'Enter a valid submission review.' });
+  }
+  const identity = [userId, activityId, submissionId];
+  const target = pending + ' AND user_id = ? AND activity_id = ? AND submission_id = ?';
+  try {
+    const submission = await db.get(
+      `SELECT feedback FROM course_practice_submissions WHERE ${target}`, identity);
+    if (!submission) return res.status(409).json({ error: 'This submission is no longer awaiting review.' });
+    const { feedback } = submission;
+    if (checks.length !== feedback.criteria.length) {
+      return res.status(400).json({ error: 'Score each criterion in the submission rubric.' });
+    }
+    const weights = feedback.criterionWeights || feedback.criteria.map(() => 1);
+    const maxPoints = weights.reduce((sum, weight) => sum + weight, 0);
+    const earned = weights.reduce((sum, weight, index) => sum + (checks[index] ? weight : 0), 0);
+    const passed = earned >= Math.ceil(maxPoints * (feedback.masteryThreshold ?? 1));
+    const review = {
+      status: passed ? 'Correct' : earned ? 'Partially correct' : 'Incorrect',
+      earned, maxPoints, reviewNote: note.trim(), reviewedAt: new Date().toISOString(),
+      reviewerId: req.user.id, checks,
+    };
+    const saved = await db.get(
+      `UPDATE course_practice_submissions SET instructor_review = ?::jsonb
+       WHERE ${target} RETURNING submission_id`, [JSON.stringify(review), ...identity]);
+    if (!saved) return res.status(409).json({ error: 'This submission has already been reviewed.' });
+    res.json({ reviewed: true });
+  } catch (error) {
+    next(error);
+  }
+});
+
+module.exports = router;

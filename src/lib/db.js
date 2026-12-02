@@ -171,6 +171,8 @@ async function bootstrap() {
 
     ALTER TABLE course_practice_submissions ADD COLUMN IF NOT EXISTS feedback JSONB;
 
+    ALTER TABLE course_practice_submissions ADD COLUMN IF NOT EXISTS instructor_review JSONB;
+
     CREATE INDEX IF NOT EXISTS course_practice_submissions_history_idx
       ON course_practice_submissions (user_id, course_id, content_version, activity_id, submitted_at DESC, submission_id DESC);
 

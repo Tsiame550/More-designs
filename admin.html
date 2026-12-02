@@ -472,6 +472,14 @@ body{font-family:var(--font);background:var(--bg);color:var(--text-primary);font
             <p id="course-preview-status" role="status" style="margin:12px 0 0">Loading preview setting…</p>
           </div>
         </section>
+        <section class="card" style="margin-bottom:16px">
+          <div class="card-header"><h2 class="card-title">Java Week 5 reviews</h2></div>
+          <div class="card-body">
+            <button class="btn btn-subtle" type="button" id="course-reviews-load">Load pending reviews</button>
+            <p id="course-reviews-status" role="status"></p>
+            <div id="course-reviews-list"></div>
+          </div>
+        </section>
         <div class="dash-toolbar">
           <div>
             <div class="page-title" style="margin-bottom:2px">Dashboard</div>
@@ -1649,6 +1657,74 @@ function renderCoursePreview(enabled) {
       button.disabled = false;
     }
   };
+}
+
+document.getElementById('course-reviews-load').addEventListener('click', loadCourseReviews);
+async function loadCourseReviews() {
+  const button = document.getElementById('course-reviews-load');
+  const status = document.getElementById('course-reviews-status');
+  const list = document.getElementById('course-reviews-list');
+  button.disabled = true;
+  list.replaceChildren();
+  status.textContent = 'Loading reviews…';
+  const make = (tag, text) => {
+    const node = document.createElement(tag);
+    if (text != null) node.textContent = text;
+    return node;
+  };
+  try {
+    const { submissions } = await api('GET', '/admin/course-reviews');
+    status.textContent = submissions.length ? 'Showing ' + submissions.length + ' pending reviews.' : 'No submissions awaiting review.';
+    for (const submission of submissions) {
+      const details = make('details');
+      const form = make('form');
+      const rubric = make('fieldset');
+      rubric.append(make('legend', 'Criteria met'));
+      const checks = submission.feedback.criteria.map(criterion => {
+        const label = make('label');
+        const check = make('input');
+        check.type = 'checkbox';
+        label.append(check, ' ', criterion);
+        const row = make('div');
+        row.append(label);
+        rubric.append(row);
+        return check;
+      });
+      const note = make('textarea');
+      note.maxLength = 4000;
+      const label = make('label', 'Feedback for the student ');
+      label.append(note);
+      const save = make('button', 'Save review');
+      save.type = 'submit';
+      save.className = 'btn btn-accent';
+      const message = make('p');
+      message.setAttribute('role', 'status');
+      form.append(rubric, label, save, message);
+      const response = make('pre', [submission.response, submission.source].filter(Boolean).join('\n\n'));
+      response.style.whiteSpace = 'pre-wrap';
+      response.style.overflowWrap = 'anywhere';
+      details.append(make('summary', submission.activity_id + ' · ' + submission.submission_id.slice(0, 8)), response, form);
+      form.addEventListener('submit', async event => {
+        event.preventDefault();
+        save.disabled = true;
+        try {
+          await api('POST', '/admin/course-reviews', {
+            userId: submission.user_id, activityId: submission.activity_id, submissionId: submission.submission_id,
+            checks: checks.map(check => check.checked), note: note.value,
+          });
+          await loadCourseReviews();
+        } catch (error) {
+          message.textContent = error.message;
+          save.disabled = false;
+        }
+      });
+      list.append(details);
+    }
+  } catch (error) {
+    status.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
 }
 
 /** Handle session expired. Updates browser storage. */
