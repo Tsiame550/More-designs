@@ -46,6 +46,25 @@ function answerKey() {
         answerRevision: '1.0',
       });
     }
+    const readPredictions = [
+      answer => answer.split('; ').map(field => field.split(': ')[1]),
+      answer => answer.split('; ').map(field => field.split(': ')[1]),
+      answer => [answer],
+      answer => answer.split('; '),
+      answer => /^(.+); stop at (\d+)$/.exec(answer)?.slice(1),
+      answer => answer.split('; ').map(field => field.split(': ')[1]),
+      answer => /^(\d+) visits; triangle row 3 has (\d+) stars$/.exec(answer)?.slice(1),
+      answer => [answer],
+      answer => /^Actual (\d+); repaired (\d+)$/.exec(answer)?.slice(1),
+    ];
+    for (const [index, parse] of readPredictions.entries()) {
+      const id = prefix + 'i0' + (index + 1);
+      const item = supplied.get(id);
+      if (typeof item?.modelAnswer !== 'string' || typeof item.feedback !== 'string') return null;
+      const expected = parse(item.modelAnswer);
+      if (!expected?.length || !expected.every(Boolean)) return null;
+      entries.set(id, { expected, feedback: item.feedback });
+    }
     cachedRoot = root;
     cached = entries;
     return entries;

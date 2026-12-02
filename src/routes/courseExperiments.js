@@ -1,7 +1,8 @@
 const db = require('../lib/db');
-const { answerKey } = require('../lib/javaWeek02Feedback');
+const week02 = require('../lib/javaWeek02Feedback');
+const week03 = require('../lib/javaWeek03Feedback');
 
-const isExperiment = id => /^java21-w02-i0[1-8]$/.test(id);
+const isExperiment = id => /^java21-w(?:02-i0[1-8]|03-i0[1-9])$/.test(id);
 const scoped = "user_id = ? AND course_id = 'java21' AND content_version = '1.0' AND activity_id = ?";
 const columns = 'revision, action, value, snapshot, mastered_at';
 const scope = req => [req.user.id, req.params.activityId];
@@ -19,7 +20,7 @@ async function save(req, res) {
   const { submissionId, revision, action, value } = req.body || {};
   if (!/^[a-f0-9]{32}$/.test(submissionId ?? '') || !Number.isInteger(revision)
       || revision < 0 || revision >= 2147483647 || typeof action !== 'string'
-      || action.length > 24 || typeof value !== 'string' || value.length > 200) {
+      || action.length > 24 || typeof value !== 'string' || value.length > 500) {
     return res.status(400).json({ error: 'Invalid experiment action.' });
   }
   const findEvent = () => db.get(
@@ -35,9 +36,11 @@ async function save(req, res) {
   const row = await current(req);
   if ((row?.revision || 0) !== revision) return res.status(409).json({ error: 'Experiment changed in another tab. Reload to continue.' });
 
-  const key = answerKey()?.get(req.params.activityId);
-  if (!key) return res.status(503).json({ error: 'Week 2 grading is awaiting instructor setup.' });
-  const { Experiment } = await import('../../js/learning/java-week02-model.mjs');
+  const isWeek03 = req.params.activityId.startsWith('java21-w03-');
+  const key = (isWeek03 ? week03 : week02).answerKey()?.get(req.params.activityId);
+  if (!key) return res.status(503).json({ error: 'Experiment grading is awaiting instructor setup.' });
+  const { Experiment } = isWeek03 ? await import('../../js/learning/java-week03-model.mjs')
+    : await import('../../js/learning/java-week02-model.mjs');
   const model = new Experiment(Number(req.params.activityId.at(-1)) - 1, key, row?.snapshot);
   if (!model.apply(action, value)) return res.status(400).json({ error: 'That action is unavailable in the current experiment.' });
 

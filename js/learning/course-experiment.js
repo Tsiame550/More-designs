@@ -1,7 +1,8 @@
 import './java-week02-lab.js';
+import './java-week03-lab.js';
 
-export function renderWeek02Lab(block, { update, serverPractice }) {
-  const lab = document.createElement('java-week02-lab');
+export function renderCourseExperiment(block, { update, serverPractice }) {
+  const lab = document.createElement(block.componentType === 'week03-lab' ? 'java-week03-lab' : 'java-week02-lab');
   lab.setAttribute('component', Number(block.simulation.slice(1)));
   lab.setAttribute('instance', block.id);
 
@@ -24,7 +25,7 @@ export function renderWeek02Lab(block, { update, serverPractice }) {
     if (result.masteredAt) update({ completedAt: result.masteredAt });
     const grade = result.snapshot?.feedback;
     status.textContent = [
-      grade && (grade.ok ? 'Correct. ' : 'Incorrect. ') + grade.why,
+      grade && (grade.ok ? 'Correct. ' : grade.earned ? 'Partially correct. ' : 'Incorrect. ') + grade.why,
       result.masteredAt ? 'Activity mastered. Your progress is saved.' : 'Experiment saved.',
     ].filter(Boolean).join(' ');
   }
@@ -83,6 +84,9 @@ export function renderWeek02Lab(block, { update, serverPractice }) {
   if (signedIn) {
     lab.inert = true;
     queueMicrotask(load);
+  } else if (block.componentType === 'week03-lab') {
+    lab.inert = true;
+    status.textContent = 'Sign in to submit predictions and unlock the trace.';
   } else {
     status.textContent = 'Sign in to save your experiment and earn mastery.';
   }
