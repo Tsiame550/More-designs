@@ -101,6 +101,17 @@ export function connectLearningView(page, learner) {
     return panel;
   }
 
+  const assessmentToken = globalThis.AccountPages.token();
+
+  function assessmentApi(course, block, method = 'GET', body, offset = 0) {
+    const account = globalThis.AccountPages;
+    if (!assessmentToken) throw new Error('Sign in to submit answers and view saved submissions.');
+    if (account.token() !== assessmentToken) throw new Error('Your sign-in changed. Reload this page and try again.');
+    const path = '/api/course-assessments/' + [course.id, course.contentVersion, block.id].map(encodeURIComponent).join('/')
+      + (block.evidence ? '/responses' : '');
+    return account.api(method === 'GET' ? path + '?offset=' + offset : path, method, body);
+  }
+
   const host = page.querySelector('[data-learning-engine]');
   function renderCourse(hash) {
     const [, id, lessonId, extra] = hash.split('/');
@@ -115,7 +126,17 @@ export function connectLearningView(page, learner) {
     const lessons = courseLessons(course);
     const lesson = lessons.find(item => item.id === lessonId);
     if (!lessonId) {
-      host.append(overview(course, lessons, progress));
+      const panel = overview(course, lessons, progress);
+      host.append(panel);
+      if (assessmentToken) {
+        const quizzes = lessons.flatMap(item => item.blocks.filter(block => block.grading === 'server'));
+        Promise.allSettled(quizzes.map(async block => {
+          const history = await assessmentApi(course, block);
+          progress.setServerMastery(block, history.masteredAt);
+        })).then(() => {
+          if (panel.isConnected) panel.replaceWith(overview(course, lessons, progress));
+        });
+      }
       return;
     }
     host.append(document.createTextNode(' · '), link('Course overview', courseRoute(course)));
@@ -184,10 +205,22 @@ export function connectLearningView(page, learner) {
     for (const block of lesson.blocks) {
       content.append(renderBlock(block, {
         saved: progress.entry(lesson, block),
-        serverGrade(answers) {
-          if (!globalThis.AccountPages.token()) throw new Error('Sign in to submit this quiz.');
-          const endpoint = '/api/course-assessments/' + [course.id, course.contentVersion, block.id].map(encodeURIComponent).join('/');
-          return globalThis.AccountPages.api(endpoint, 'POST', { answers });
+        async serverPractice(method, body) {
+          if (method === 'GET' && !globalThis.AccountPages.token()) return { submission: null };
+          return assessmentApi(course, block, method, body);
+        },
+        async serverGrade(answers, submissionId) {
+          const attempt = await assessmentApi(course, block, 'POST', { answers, submissionId });
+          if (attempt.passed) progress.setServerMastery(block, attempt.at);
+          if (layout.isConnected) refreshNavigation();
+          return attempt;
+        },
+        async serverHistory(offset) {
+          if (!globalThis.AccountPages.token()) return { attempts: [], nextOffset: null };
+          const history = await assessmentApi(course, block, 'GET', undefined, offset);
+          progress.setServerMastery(block, history.masteredAt);
+          if (layout.isConnected) refreshNavigation();
+          return history;
         },
         update(patch, attempt) {
           const wasMastered = progress.mastered(lesson);

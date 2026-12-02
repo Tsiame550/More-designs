@@ -142,6 +142,36 @@ async function bootstrap() {
       updated_at     TEXT NOT NULL DEFAULT to_char(NOW() AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"')
     );
 
+    CREATE TABLE IF NOT EXISTS course_quiz_attempts (
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      course_id TEXT NOT NULL,
+      content_version TEXT NOT NULL,
+      activity_id TEXT NOT NULL,
+      submission_id TEXT NOT NULL,
+      answers JSONB NOT NULL,
+      result JSONB NOT NULL,
+      submitted_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      PRIMARY KEY (user_id, course_id, content_version, activity_id, submission_id)
+    );
+
+    CREATE INDEX IF NOT EXISTS course_quiz_attempts_history_idx
+      ON course_quiz_attempts (user_id, course_id, content_version, activity_id, submitted_at DESC, submission_id DESC);
+
+    CREATE TABLE IF NOT EXISTS course_practice_submissions (
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      course_id TEXT NOT NULL,
+      content_version TEXT NOT NULL,
+      activity_id TEXT NOT NULL,
+      submission_id TEXT NOT NULL,
+      response TEXT NOT NULL,
+      source TEXT,
+      submitted_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+      PRIMARY KEY (user_id, course_id, content_version, activity_id, submission_id)
+    );
+
+    CREATE INDEX IF NOT EXISTS course_practice_submissions_history_idx
+      ON course_practice_submissions (user_id, course_id, content_version, activity_id, submitted_at DESC, submission_id DESC);
+
     CREATE TABLE IF NOT EXISTS magic_tokens (
       id         TEXT PRIMARY KEY,
       user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,

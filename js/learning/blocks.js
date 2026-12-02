@@ -155,11 +155,13 @@ function attempt(result) {
   return { id: Array.from(crypto.getRandomValues(new Uint32Array(4)), value => value.toString(16).padStart(8, '0')).join(''), at: new Date().toISOString(), ...result };
 }
 
-function assessment(block, { saved, update, serverGrade }, node) {
+function assessment(block, { saved, update, serverGrade, serverHistory }, node) {
+  const server = block.grading === 'server';
+  let pending = saved.pendingQuiz;
   const form = element('form');
   const status = element('p');
   status.setAttribute('role', 'status');
-  const restored = saved.attempts?.at(-1);
+  const restored = server ? null : saved.attempts?.at(-1);
   if (restored) status.textContent = restored.earned + ' of ' + restored.possible + ' points. ' + (restored.passed ? 'Mastered.' : 'Try again.');
   for (const question of block.questions) {
     const group = element('fieldset');
@@ -171,7 +173,7 @@ function assessment(block, { saved, update, serverGrade }, node) {
       input.required = true;
       input.name = question.id;
       input.value = option.id;
-      input.checked = saved.answers?.[question.id] === option.id;
+      input.checked = (server ? pending?.answers : saved.answers)?.[question.id] === option.id;
       label.append(input, option.text);
       group.append(label);
     }
@@ -197,17 +199,82 @@ function assessment(block, { saved, update, serverGrade }, node) {
       return element('li', choice?.feedback || '');
     }));
   }
+  const history = element('details');
+  const rows = element('ol');
+  let nextOffset = 0;
+  const showMore = button('Load attempts', () => loadHistory(nextOffset));
+  const historyStatus = element('p');
+  historyStatus.setAttribute('role', 'status');
+  history.append(element('summary', 'Saved attempts'), rows, historyStatus, showMore);
+
+  function showResult(score) {
+    status.textContent = score.earned + ' of ' + score.possible + ' points. ' + (score.passed ? 'Mastered.' : 'Review the feedback and try again.');
+    feedback.replaceChildren(...score.feedback.map(message => element('li', message)));
+  }
+
+  async function loadHistory(offset) {
+    showMore.disabled = true;
+    try {
+      const result = await serverHistory(offset);
+      if (offset === 0) {
+        rows.replaceChildren();
+        if (result.attempts.length && !pending) {
+          const latest = result.attempts[0];
+          showResult(latest);
+          for (const input of form.querySelectorAll('input[type=radio]')) {
+            input.checked = latest.answers[input.name] === input.value;
+          }
+        }
+      }
+      for (const item of result.attempts) {
+        const row = element('li');
+        const details = element('details');
+        const score = item.earned + ' of ' + item.possible + ' points';
+        details.append(element('summary', score + ' · ' + new Date(item.at).toLocaleString()));
+        const answers = element('ol');
+        for (const [index, question] of block.questions.entries()) {
+          const option = question.options.find(option => option.id === item.answers[question.id]);
+          answers.append(element('li', (option?.text || 'Unavailable option') + ' · ' + item.feedback[index]));
+        }
+        details.append(answers);
+        row.append(details);
+        rows.append(row);
+      }
+      historyStatus.textContent = rows.children.length ? '' : 'No saved attempts.';
+      nextOffset = result.nextOffset;
+      showMore.hidden = nextOffset == null;
+      showMore.textContent = 'Load older attempts';
+    } catch (error) {
+      historyStatus.textContent = error.message;
+      showMore.hidden = false;
+      showMore.textContent = 'Retry loading attempts';
+    } finally {
+      showMore.disabled = false;
+    }
+  }
+
   form.addEventListener('submit', async event => {
     event.preventDefault();
     if (submit.disabled) return;
     const answers = Object.fromEntries(new FormData(form));
     submit.disabled = true;
     try {
-      const { feedback: messages, ...score } = block.grading === 'server'
-        ? await serverGrade(answers) : gradeCheckpoint(block, answers);
-      update({ answers, completedAt: score.passed ? new Date().toISOString() : undefined }, attempt(score));
-      status.textContent = score.earned + ' of ' + score.possible + ' points. ' + (score.passed ? 'Mastered.' : 'Review the feedback and try again.');
-      feedback.replaceChildren(...messages.map(message => element('li', message)));
+      if (server) {
+        if (!pending || block.questions.some(question => pending.answers[question.id] !== answers[question.id])) {
+          pending = { id: attempt({}).id, answers };
+          update({ pendingQuiz: pending });
+        }
+        const score = await serverGrade(answers, pending.id);
+        pending = null;
+        update({ pendingQuiz: null });
+        showResult(score);
+        await loadHistory(0);
+      } else {
+        const score = gradeCheckpoint(block, answers);
+        const { feedback: _messages, ...record } = score;
+        update({ answers, completedAt: score.passed ? new Date().toISOString() : undefined }, attempt(record));
+        showResult(score);
+      }
     } catch (error) {
       status.textContent = error.message;
     } finally {
@@ -215,14 +282,21 @@ function assessment(block, { saved, update, serverGrade }, node) {
     }
   });
   node.append(form, status, feedback);
+  if (server) {
+    node.append(history);
+    submit.disabled = true;
+    loadHistory(0).finally(() => { submit.disabled = false; });
+  }
 }
 
-function practice(block, { saved, update }, node) {
+function practice(block, { saved, update, serverPractice }, node) {
+  let editor, evidence;
+  let pending = saved.pendingPractice;
   const coding = block.componentType === 'coding';
   node.append(element('p', block.prompt));
   if (coding) {
     const label = element('label', block.language + ' source');
-    const editor = element('textarea');
+    editor = element('textarea');
     editor.rows = 10;
     editor.spellcheck = false;
     editor.value = saved.draft ?? block.starter;
@@ -255,8 +329,9 @@ function practice(block, { saved, update }, node) {
     criteria.append(label);
   }
   if (block.evidence) {
-    const label = element('label', 'Evidence or response (saved in this browser)');
-    const evidence = element('textarea');
+    const label = element('label', 'Evidence or response');
+    evidence = element('textarea');
+    evidence.maxLength = 20000;
     evidence.rows = 4;
     evidence.required = true;
     evidence.value = saved.evidence || '';
@@ -265,15 +340,60 @@ function practice(block, { saved, update }, node) {
       update({ evidence: evidence.value });
     });
     label.append(evidence);
-    form.append(label);
+    form.append(label, element('p', 'Drafts stay in this browser. Submitting saves a copy to your More account.'));
   }
-  form.append(criteria, element('button', 'Submit self-review'));
-  form.addEventListener('submit', event => {
+  const submit = element('button', block.evidence ? 'Submit response and self-review' : 'Submit self-review');
+  const previous = element('details');
+  previous.hidden = true;
+  previous.append(element('summary', 'Last submitted response'));
+  function showSubmission(record) {
+    previous.hidden = false;
+    previous.replaceChildren(element('summary', 'Last submitted response'), code(record.response));
+    if (record.source != null) previous.append(element('h3', 'Submitted source'), code(record.source));
+  }
+  form.append(criteria, submit);
+  form.addEventListener('submit', async event => {
     event.preventDefault();
-    update({ completedAt: new Date().toISOString() }, attempt({ passed: true, method: 'self-review' }));
-    status.textContent = 'Self-review complete.';
+    if (submit.disabled) return;
+    submit.disabled = true;
+    try {
+      if (block.evidence) {
+        const response = evidence.value;
+        const source = editor?.value ?? null;
+        if (!pending || pending.response !== response || pending.source !== source) {
+          pending = { submissionId: attempt({}).id, response, source };
+          update({ pendingPractice: pending });
+        }
+        const { submission } = await serverPractice('POST', pending);
+        pending = null;
+        update({ pendingPractice: null, completedAt: submission.at }, { id: submission.id, at: submission.at, passed: true, method: 'self-review' });
+        showSubmission(submission);
+        status.textContent = 'Submitted. Self-review complete.';
+      } else {
+        update({ completedAt: new Date().toISOString() }, attempt({ passed: true, method: 'self-review' }));
+        status.textContent = 'Self-review complete.';
+      }
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      submit.disabled = false;
+    }
   });
   node.append(form, status);
+  if (block.evidence) {
+    node.append(previous);
+    submit.disabled = true;
+    serverPractice('GET').then(({ submission }) => {
+      if (!submission) return;
+      showSubmission(submission);
+      if (!saved.completedAt) {
+        update({ completedAt: submission.at }, { id: submission.id, at: submission.at, passed: true, method: 'self-review' });
+        for (const input of criteria.querySelectorAll('input')) input.checked = true;
+      }
+    }).catch(error => {
+      status.textContent = error.message;
+    }).finally(() => { submit.disabled = false; });
+  }
 }
 
 export function renderBlock(block, context) {

@@ -171,6 +171,7 @@ export function createProgress(course, learner, storage) {
   }
   state = read() || state;
   const activityKey = (lesson, block) => JSON.stringify([lesson.id, lesson.contentVersion, block.id, block.contentVersion]);
+  const serverMastery = new Map();
   const entry = (lesson, block) => state.activities[activityKey(lesson, block)] || {};
 
   function retry() {
@@ -196,6 +197,9 @@ export function createProgress(course, learner, storage) {
 
   return {
     entry,
+    setServerMastery(block, date) {
+      if (date && !serverMastery.has(block.id)) serverMastery.set(block.id, date);
+    },
     lastVisited: () => state.lastVisited,
     visit: lesson => save(data => { data.lastVisited = lesson.id; }),
     retry,
@@ -212,7 +216,10 @@ export function createProgress(course, learner, storage) {
     },
     mastered(lesson) {
       return lesson.requiredActivityIds.length
-        ? lesson.requiredActivityIds.every(key => entry(lesson, lesson.blocks.find(block => block.id === key)).completedAt)
+        ? lesson.requiredActivityIds.every(key => {
+          const block = lesson.blocks.find(item => item.id === key);
+          return block.grading === 'server' ? serverMastery.has(key) : entry(lesson, block).completedAt;
+        })
         : Boolean(state.activities[activityKey(lesson, lesson)]?.completedAt);
     },
   };
