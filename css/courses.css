@@ -315,3 +315,9 @@
 [data-code-editor] .cm-scroller { min-height: 290px; max-height: 65vh; }
 [data-java-console] textarea { display: block; width: 100%; margin-block: 6px 10px; font: inherit; }
 [data-java-output] { padding: 14px; border-radius: 8px; background: #151f32; color: #d4f6dd; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.inline-java { margin-block: 12px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; }
+.inline-java summary { cursor: pointer; font-weight: 650; }
+.inline-java textarea { display: block; width: 100%; font: .9rem/1.6 ui-monospace, monospace; }
+.inline-java .cm-editor { border: 1px solid var(--line); border-radius: 8px; }
+.inline-java .cm-scroller { min-height: 180px; max-height: 55vh; }

@@ -21,7 +21,7 @@ export function connectCodeEditors(learnerKey, user) {
   const preview = panel.querySelector('[data-preview-source]');
   const frame = panel.querySelector('iframe');
   const drafts = new Map();
-  let active, editor, loadedExample, runVersion = 0, editorVersion = 0;
+  let active, editor, runVersion = 0, editorVersion = 0;
   const java = panel.querySelector('[data-java-console]');
   const run = java.querySelector('button');
   const input = java.querySelector('textarea');
@@ -31,13 +31,6 @@ export function connectCodeEditors(learnerKey, user) {
   const account = globalThis.AccountPages;
   const availability = user ? account.api('/api/course-java').catch(() => ({ enabled: false })) : Promise.resolve({ enabled: false });
 
-  document.addEventListener('click', event => {
-    const example = event.target.closest('[data-open-java-example]');
-    if (!example) return;
-    loadedExample = example.dataset.openJavaExample;
-    if (location.hash === '#code/java/week01-main') render(location.hash);
-    else location.hash = '#code/java/week01-main';
-  });
 
   function setMenu(open) {
     links.hidden = !open;
@@ -142,7 +135,7 @@ export function connectCodeEditors(learnerKey, user) {
   });
 
   function readExample(id) {
-    const starter = loadedExample || editors.get('java')[2];
+    const starter = editors.get('java')[2];
     try { return learnerKey ? localStorage.getItem(key(id)) ?? starter : starter; }
     catch { return starter; }
   }

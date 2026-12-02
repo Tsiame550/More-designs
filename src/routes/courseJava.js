@@ -12,10 +12,13 @@ const program = 'cd /work && head -c "$1" > Main.java && cat > input.txt && ' +
 router.get('/', (_req, res) => res.json({ enabled: Boolean(image()) }));
 router.post('/', requireAuth, blockImpersonateWrites, (req, res) => {
   if (!image()) return res.status(503).json({ error: 'The Java runner is unavailable.' });
-  const { source, input = '' } = req.body || {};
+  const { source, input = '', exercise } = req.body || {};
   if (typeof source !== 'string' || !source.trim() || typeof input !== 'string'
       || Buffer.byteLength(source) > 24000 || Buffer.byteLength(input) > 4000) {
     return res.status(400).json({ error: 'Enter Java source up to 24 KB and console input up to 4 KB.' });
+  }
+  if (exercise !== undefined && exercise !== 'week01-main') {
+    return res.status(400).json({ error: 'Unknown Java practice exercise.' });
   }
   const user = req.user.id;
   if (active.has(user) || active.size >= 2) return res.status(429).json({ error: 'The runner is busy. Try again shortly.' });
@@ -30,6 +33,7 @@ router.post('/', requireAuth, blockImpersonateWrites, (req, res) => {
     'course-java', String(Buffer.byteLength(source))], { stdio: ['pipe', 'pipe', 'pipe'] });
 
   let output = '';
+  let stdout = '';
   let bytes = 0;
   let reason;
   function stop(message) {
@@ -42,12 +46,15 @@ router.post('/', requireAuth, blockImpersonateWrites, (req, res) => {
   const timer = setTimeout(() => stop('Run timed out.'), 14000);
   res.on('close', () => { if (!res.writableEnded) stop('Run cancelled.'); });
   child.stdin.on('error', () => {});
-  child.stdin.end(source + input);
+  child.stdin.end(source + (exercise ? '' : input));
   for (const stream of [child.stdout, child.stderr]) {
     stream.setEncoding('utf8');
     stream.on('data', chunk => {
       bytes += Buffer.byteLength(chunk);
-      if (bytes <= 16000) output += chunk;
+      if (bytes <= 16000) {
+        output += chunk;
+        if (stream === child.stdout) stdout += chunk;
+      }
       else stop('Output limit reached.');
     });
   }
@@ -57,7 +64,16 @@ router.post('/', requireAuth, blockImpersonateWrites, (req, res) => {
     active.delete(user);
     if (!res.destroyed) {
       if (code === 125 || code === null && !reason) return res.status(503).json({ error: 'The Java runner is unavailable.' });
-      res.json({ output, status: reason || (code === 0 ? 'Finished.' : code === 124 || code === 137
+      const succeeded = code === 0 && !reason;
+      const expected = 'Hello, Java!';
+      const passed = succeeded && stdout.replace(/\r\n/g, '\n').replace(/\n$/, '') === expected;
+      const check = exercise && {
+        passed, expected,
+        hint: passed ? 'Your program printed the expected greeting.'
+          : succeeded ? 'Compare the spelling, capitalization, space, and punctuation. Print the greeting once with System.out.println.'
+            : 'Read the console message, fix the reported problem, and check again.',
+      };
+      res.json({ output, check, status: reason || (code === 0 ? 'Finished.' : code === 124 || code === 137
         ? 'Run timed out or exceeded its resource limit.' : 'Run failed.') });
     }
   });

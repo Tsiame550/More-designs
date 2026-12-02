@@ -261,6 +261,7 @@ export function connectLearningView(page, learner, preview = false, onLessonOpen
     content.append(element('h2', 'Objectives'), objectives);
     for (const block of lesson.blocks) {
       content.append(renderBlock(block, {
+        learner,
         saved: progress.entry(lesson, block),
         async serverPractice(method, body) {
           if (method === 'GET' && !globalThis.AccountPages.token()) return { submission: null };

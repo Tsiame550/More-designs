@@ -1,3 +1,4 @@
+import { renderInlineJava } from './inline-java.js';
 import { renderCourseExperiment } from './course-experiment.js';
 import { renderWeek01Lab } from './week01-retrofit.js';
 import { renderMethodsStrings } from './java-methods-strings.js';
@@ -594,11 +595,7 @@ export function renderBlock(block, context) {
   if (block.type === 'code') {
     if (block.id === 'java21-w01-p-62') {
       const snippet = element('div');
-      const open = element('a', 'Open in editor');
-      open.href = '#code/java/week01-main';
-      open.className = 'course-button';
-      open.dataset.openJavaExample = block.text;
-      snippet.append(code(block.text), open);
+      snippet.append(code(block.text), renderInlineJava(block.text, context.learner, element, button));
       return snippet;
     }
     if (block.language !== 'Java') return code(block.text);
