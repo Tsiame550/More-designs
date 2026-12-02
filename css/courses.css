@@ -155,7 +155,7 @@
   grid-template-columns: minmax(0, 1fr);
 }
 .courses-layout:has(.course-student:not([hidden])) {
-  grid-template-columns: minmax(0, 1fr) 148px;
+  grid-template-columns: minmax(0, 1fr) 220px;
   padding-right: clamp(16px, 3vw, 36px);
 }
 .courses-layout > .courses-main { grid-column: 1; grid-row: 1; width: 100%; min-width: 0; }
@@ -169,11 +169,11 @@
 }
 .student-badge {
   position: relative;
-  border: 1px solid #c2d7ce;
+  border: 1px solid #d7e0ec;
   border-radius: 12px;
   background: white;
-  box-shadow: 0 7px 16px #183a2d16;
-  text-align: center;
+  box-shadow: 0 7px 16px #102a5026;
+  color: #102a50;
   transform-origin: center -35px;
 }
 .student-badge::before {
@@ -184,36 +184,51 @@
   width: 10px;
   height: 44px;
   border-radius: 0 0 4px 4px;
-  background: linear-gradient(to bottom, #17674f 82%, #acbab4 82%);
+  background: linear-gradient(to bottom, #0b2e69 82%, #aab8ca 82%);
   z-index: 1;
 }
-.student-badge p { margin: 0; }
-.student-badge-brand {
-  display: grid;
-  place-items: center;
-  padding: 10px 6px 6px;
+.student-badge-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 11px;
   border-radius: 11px 11px 0 0;
-  border-bottom: 1px solid #dbe8e1;
-  background: #f6faf8;
+  background: #0b2e69;
+  color: white;
+  font-size: .625rem;
+  font-weight: 700;
+  letter-spacing: .14em;
+  text-transform: uppercase;
 }
-.student-badge-brand img { display: block; object-fit: contain; }
-.student-badge-profile { display: grid; gap: 7px; justify-items: center; padding: 10px 8px 7px; }
+.student-badge-header img { display: block; }
+.student-badge-profile {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr) 18px;
+  align-items: start;
+  gap: 10px;
+  padding: 11px;
+}
 .student-badge-photo {
   display: grid;
   place-items: center;
   width: 46px;
-  height: 50px;
-  border-radius: 7px;
+  height: 56px;
+  border-radius: 6px;
   overflow: hidden;
-  color: #145941;
-  background: #e9f3ee;
+  background: #e1e5eb;
   font-weight: 700;
 }
 .student-badge-photo img { width: 100%; height: 100%; object-fit: cover; }
-.student-badge-name { font-size: .82rem; font-weight: 700; overflow-wrap: anywhere; }
-.student-badge-role, .student-badge-id dt { color: var(--secondary); font-size: .7rem; }
-.student-badge-id { margin: 0 9px 9px; border-top: 1px solid #dbe8e1; padding: 5px 0 0; }
-.student-badge-id dd { margin: 0; font: 600 .75rem/1.5 ui-monospace, monospace; overflow-wrap: anywhere; }
+.student-badge-details { margin: 0; font-size: .75rem; line-height: 1.3; }
+.student-badge-details dt { font-weight: 700; }
+.student-badge-details dd { margin: 0; overflow-wrap: anywhere; }
+.student-badge-details dd + dt { margin-top: 5px; }
+.student-badge-details [data-student-id] { font-family: ui-monospace, monospace; }
+.student-badge-stripes {
+  height: 56px;
+  background: repeating-linear-gradient(to bottom, #101b2d 0 2px, transparent 2px 3px, #101b2d 3px 4px, transparent 4px 6px, #101b2d 6px 9px, transparent 9px 11px);
+}
 .student-card-status { font-size: .78rem; color: var(--secondary); margin: 6px 0 0; }
 .student-card-status:empty { display: none; }
 @media (prefers-reduced-motion: no-preference) {
@@ -236,6 +251,4 @@
   }
   .course-student:not([hidden]) + .courses-main { grid-row: 2; }
   .student-badge::before { top: -19px; height: 24px; }
-  .student-badge-profile { grid-template-columns: auto minmax(0, 1fr); align-items: center; justify-items: start; text-align: left; }
-  .student-badge-photo { width: 34px; height: 36px; }
 }

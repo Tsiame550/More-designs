@@ -34,18 +34,20 @@
   <div class="courses-layout">
   <aside class="course-student" aria-label="More student card" data-course-student hidden>
     <div class="student-badge" data-student-badge hidden>
-      <div class="student-badge-brand"><img src="/img/more-courses-logo.svg" alt="More Courses" width="43" height="44"></div>
+      <div class="student-badge-header">
+        <img src="/img/more-courses-card-logo.svg" alt="More Courses" width="58" height="20">
+        <span>Student ID</span>
+      </div>
       <div class="student-badge-profile">
         <span class="student-badge-photo" data-student-photo aria-hidden="true"></span>
-        <div>
-          <p class="student-badge-name" data-student-name></p>
-          <p class="student-badge-role">Student</p>
-        </div>
+        <dl class="student-badge-details">
+          <dt>Student name</dt>
+          <dd data-student-name></dd>
+          <dt>Student ID</dt>
+          <dd data-student-id></dd>
+        </dl>
+        <span class="student-badge-stripes" aria-hidden="true"></span>
       </div>
-      <dl class="student-badge-id">
-        <dt>Student ID</dt>
-        <dd data-student-id></dd>
-      </dl>
     </div>
     <button type="button" class="course-button" data-student-join hidden>Join Courses</button>
     <p class="student-card-status" data-student-status role="status"></p>
