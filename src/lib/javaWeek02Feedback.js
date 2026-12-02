@@ -125,4 +125,4 @@ function answerKey() {
   }
 }
 
-module.exports = { answerKey, isPractice };
+module.exports = { answerKey, isPractice, privateReader };

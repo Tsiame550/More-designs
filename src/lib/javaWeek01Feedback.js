@@ -43,7 +43,11 @@ function gradePractice(item, response) {
   const normalizeOutput = value => value.replace(/\r\n/g, '\n').replace(/\n$/, '');
   let results = null;
 
-  if (item.mode === 'exact_output') {
+  if (item.mode === 'week03-output') {
+    const normalize = value => value.replace(/\r\n/g, '\n').trim().split(/ *[,\n] */).join('\n');
+    const actual = normalize(response);
+    results = [{ label: 'Expected output', correct: Boolean(actual) && actual === normalize(item.modelAnswer) }];
+  } else if (item.mode === 'exact_output') {
     const actual = normalizeOutput(response);
     results = [{ label: 'Exact output', correct: actual.length > 0 && actual === normalizeOutput(item.modelAnswer) }];
   } else if (item.mode === 'numeric_tuple') {
@@ -66,7 +70,7 @@ function gradePractice(item, response) {
 
   const status = !results ? 'Pending review' : results.every(result => result.correct) ? 'Correct'
     : results.some(result => result.correct) ? 'Partially correct' : 'Incorrect';
-  return { status, modelAnswer: item.modelAnswer, modelSource: item.modelSource, explanation: item.feedback, criteria: item.criteria, results, answerRevision: item.answerRevision };
+  return { status, modelAnswer: item.modelAnswer, modelSource: item.modelSource, explanation: item.feedback, criteria: item.criteria, criterionWeights: item.criterionWeights, masteryThreshold: item.masteryThreshold, results, answerRevision: item.answerRevision };
 }
 
 module.exports = { answerKey, practiceKey, gradePractice };

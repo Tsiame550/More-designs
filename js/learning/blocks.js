@@ -1,3 +1,4 @@
+import { renderControlFlow } from './java-control-flow.js';
 import { gradeCheckpoint } from './model.js';
 import { renderJavaSemantics } from './java-semantics.js';
 import { renderSimulation } from './simulations.js';
@@ -65,6 +66,10 @@ function figure(block) {
 
 function interaction(block, context, node) {
   const { saved, update } = context;
+  if (block.componentType === 'control-flow') {
+    renderControlFlow(block, context, node, { element, button, code });
+    return;
+  }
   if (block.componentType === 'java-semantics') {
     renderJavaSemantics(block, context, node, { element, button, code });
     return;
@@ -442,16 +447,19 @@ function practice(block, { saved, update, serverPractice }, node) {
         rubric.append(label);
         return input;
       });
+      const weights = record.feedback.criterionWeights || checks.map(() => 1);
+      const possible = weights.reduce((sum, points) => sum + points, 0);
+      const required = Math.ceil(possible * (record.feedback.masteryThreshold ?? 1));
       if (prior) showSelfReview(prior.earned);
       function showSelfReview(earned) {
-        score.textContent = 'Self-review score: ' + earned + ' / ' + checks.length
-          + (earned === checks.length ? '. Complete.' : '. Revise your answer or review the remaining criteria.');
+        score.textContent = 'Self-review score: ' + earned + ' / ' + possible
+          + (earned >= required ? '. Complete.' : '. Reach ' + required + ' to complete this self-review.');
       }
       rubric.append(button('Save self-review score', () => {
         const selected = checks.map(input => input.checked);
-        const earned = selected.filter(Boolean).length;
-        const complete = earned === checks.length;
-        const selfReview = { submissionId: record.id, checks: selected, earned, possible: checks.length };
+        const earned = weights.reduce((sum, points, index) => sum + (selected[index] ? points : 0), 0);
+        const complete = earned >= required;
+        const selfReview = { submissionId: record.id, checks: selected, earned, possible };
         update({ selfReview, completedAt: complete ? new Date().toISOString() : undefined },
           attempt({ ...selfReview, passed: complete, method: 'self-review' }));
         showSelfReview(earned);

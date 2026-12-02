@@ -2,14 +2,15 @@ const express = require('express');
 const db = require('../lib/db');
 const week01 = require('../lib/javaWeek01Feedback');
 const week02 = require('../lib/javaWeek02Feedback');
+const week03 = require('../lib/javaWeek03Feedback');
 const { gradePractice } = week01;
 const { requireAuth, blockImpersonateWrites } = require('../middleware/auth');
 
 const router = express.Router();
 const quiz = '/java21/1.0/:activityId';
-const quizWeek = id => /^java21-w(01|02)-weekly-quiz$/.exec(id)?.[1];
-const practiceWeek = id => week01.practiceKey(id) ? '01' : week02.isPractice(id) ? '02' : null;
-const answerKey = week => week === '01' ? week01.answerKey() : week02.answerKey();
+const quizWeek = id => /^java21-w(01|02|03)-weekly-quiz$/.exec(id)?.[1];
+const practiceWeek = id => week01.practiceKey(id) ? '01' : week02.isPractice(id) ? '02' : week03.isPractice(id) ? '03' : null;
+const answerKey = week => ({ '01': week01, '02': week02, '03': week03 })[week].answerKey();
 const ids = Array.from({ length: 10 }, (_, index) => 'q' + String(index + 1).padStart(2, '0'));
 const scope = req => [req.user.id, 'java21', '1.0', req.params.activityId];
 const predicate = 'user_id = ? AND course_id = ? AND content_version = ? AND activity_id = ?';
@@ -52,7 +53,7 @@ router.post(quiz, requireAuth, blockImpersonateWrites, async (req, res, next) =>
   if (typeof submissionId !== 'string' || !/^[a-f0-9]{32}$/.test(submissionId)) {
     return res.status(400).json({ error: 'Invalid submission ID.' });
   }
-  if (!answers || Object.keys(answers).length !== ids.length || ids.some(id => !['a', 'b', 'c'].includes(answers[id]))) {
+  if (!answers || Object.keys(answers).length !== ids.length || ids.some(id => !(week === '03' ? ['a', 'b', 'c', 'd'] : ['a', 'b', 'c']).includes(answers[id]))) {
     return res.status(400).json({ error: 'Choose one answer for each question.' });
   }
   const key = [...scope(req), submissionId];
@@ -88,7 +89,7 @@ router.post(quiz, requireAuth, blockImpersonateWrites, async (req, res, next) =>
       passed: earned >= 8,
       feedback: questionResults.map(question => question.explanation),
       questionResults,
-      answerRevision: week === '01' ? '1.1' : keyData.get('java21-w02-q01').answerRevision || '1.0',
+      answerRevision: week === '01' ? '1.1' : keyData.get('java21-w' + week + '-q01').answerRevision || '1.0',
     };
     const inserted = await db.get(
       `INSERT INTO course_quiz_attempts
@@ -124,7 +125,7 @@ router.post(practice, requireAuth, blockImpersonateWrites, async (req, res, next
   if (typeof submissionId !== 'string' || !/^[a-f0-9]{32}$/.test(submissionId)) {
     return res.status(400).json({ error: 'Invalid submission ID.' });
   }
-  const coding = /^java21-w(?:01-lab-\d+|02-(?:lab-[ab]|assignment-evidence|review-program))$/.test(req.params.activityId);
+  const coding = week03.isCoding(req.params.activityId) || /^java21-w(?:01-lab-\d+|02-(?:lab-[ab]|assignment-evidence|review-program))$/.test(req.params.activityId);
   if (typeof response !== 'string' || !response.trim() || response.length > 20000
       || (coding ? typeof source !== 'string' || source.length > 100000 : source !== null)) {
     return res.status(400).json({ error: 'Enter a response of at most 20,000 characters and, for a lab, source of at most 100,000 characters.' });

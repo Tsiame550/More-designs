@@ -1,6 +1,6 @@
 const blockTypes = new Set(['prose', 'heading', 'code', 'figure', 'callout', 'table', 'resource', 'interaction', 'practice', 'checkpoint']);
 const activityTypes = new Set(['interaction', 'practice', 'checkpoint']);
-const interactionTypes = new Set(['walkthrough', 'variables', 'array', 'loop', 'sequence', 'pipeline', 'java-semantics']);
+const interactionTypes = new Set(['walkthrough', 'variables', 'array', 'loop', 'sequence', 'pipeline', 'java-semantics', 'control-flow']);
 
 function requireField(condition, path, message) {
   if (!condition) throw new Error(path + ': ' + message);
@@ -85,6 +85,10 @@ function validateInteraction(block, path) {
   requireField(interactionTypes.has(block.componentType), path, 'unknown component type');
   requireField([block.title, block.instructions, block.goal, block.accessibilityText].every(text)
     && strings(block.actions) && block.actions.length && strings(block.acceptanceTests) && block.acceptanceTests.length, path, 'missing interaction contract fields');
+  if (block.componentType === 'control-flow') {
+    requireField(/^i0[1-9]$/.test(block.simulation), path, 'unknown control-flow simulation');
+    return;
+  }
   if (block.componentType === 'java-semantics') {
     requireField(/^i0[1-8]$/.test(block.simulation), path, 'unknown Java teaching simulation');
     return;
