@@ -43,7 +43,18 @@ function gradePractice(item, response) {
   const normalizeOutput = value => value.replace(/\r\n/g, '\n').replace(/\n$/, '');
   let results = null;
 
-  if (item.mode === 'week03-output') {
+  if (item.mode === 'week04-output' || item.mode === 'yes-no') {
+    const normalize = value => value.replace(/\r\n/g, '\n').trim();
+    const canonical = value => {
+      const result = normalize(value);
+      if (item.mode === 'yes-no') return ({ no: 'false', yes: 'true' })[result.toLowerCase()] || result.toLowerCase();
+      if (['Yes', 'No'].includes(item.modelAnswer)) return result.toLowerCase().replace(/[.!]$/, '');
+      if (item.modelAnswer.includes(',')) return result.split(',').map(part => part.trim()).join(',');
+      return result;
+    };
+    const actual = canonical(response);
+    results = [{ label: 'Expected result', correct: Boolean(actual) && actual === canonical(item.modelAnswer) }];
+  } else if (item.mode === 'week03-output') {
     const normalize = value => value.replace(/\r\n/g, '\n').trim().split(/ *[,\n] */).join('\n');
     const actual = normalize(response);
     results = [{ label: 'Expected output', correct: Boolean(actual) && actual === normalize(item.modelAnswer) }];

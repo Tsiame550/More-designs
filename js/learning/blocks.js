@@ -1,3 +1,4 @@
+import { renderMethodsStrings } from './java-methods-strings.js';
 import { renderControlFlow } from './java-control-flow.js';
 import { gradeCheckpoint } from './model.js';
 import { renderJavaSemantics } from './java-semantics.js';
@@ -66,6 +67,10 @@ function figure(block) {
 
 function interaction(block, context, node) {
   const { saved, update } = context;
+  if (block.componentType === 'methods-strings') {
+    renderMethodsStrings(block, context, node, { element, button, code });
+    return;
+  }
   if (block.componentType === 'control-flow') {
     renderControlFlow(block, context, node, { element, button, code });
     return;
