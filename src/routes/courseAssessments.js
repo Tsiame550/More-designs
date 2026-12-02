@@ -129,12 +129,6 @@ router.get(practice, requireAuth, async (req, res, next) => {
          AND feedback @> '{"mastered":true}'::jsonb`, scope(req));
       return res.json({ submission, masteredAt: mastery.mastered_at });
     }
-    if (week05.isInteraction(req.params.activityId)) {
-      const mastery = await db.get(
-        `SELECT MIN(submitted_at) AS mastered_at FROM course_practice_submissions WHERE ${predicate}
-         AND feedback->>'status' = 'Correct'`, scope(req));
-      return res.json({ submission, masteredAt: mastery.mastered_at });
-    }
     return res.json({ submission });
   } catch (error) {
     next(error);
@@ -168,9 +162,6 @@ router.post(practice, requireAuth, blockImpersonateWrites, async (req, res, next
         feedback = week01Labs.gradeLab(req.params.activityId, response);
         if (feedback?.unavailable) return res.status(503).json({ error: 'Grading is awaiting instructor setup.' });
         if (!feedback) return res.status(400).json({ error: 'This experiment contains an invalid action or prediction.' });
-      } else if (week05.isInteraction(req.params.activityId)) {
-        feedback = await week05.gradePrediction(req.params.activityId, response);
-        if (!feedback) return res.status(400).json({ error: 'Enter a prediction for a valid scenario.' });
       } else {
         const item = answerKey(week)?.get(keyId);
         if (!item) return res.status(503).json({ error: 'Feedback is awaiting instructor setup. Your draft is still available.' });

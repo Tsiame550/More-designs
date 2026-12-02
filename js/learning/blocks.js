@@ -1,6 +1,5 @@
 import { renderCourseExperiment } from './course-experiment.js';
 import { renderWeek01Lab } from './week01-retrofit.js';
-import { renderJavaCollections } from './java-collections.js';
 import { renderMethodsStrings } from './java-methods-strings.js';
 import { renderControlFlow } from './java-control-flow.js';
 import { gradeCheckpoint } from './model.js';
@@ -70,10 +69,6 @@ function figure(block) {
 
 function interaction(block, context, node) {
   const { saved, update } = context;
-  if (block.componentType === 'java-collections') {
-    renderJavaCollections(block, context, node, { element, button, code });
-    return;
-  }
   if (block.componentType === 'methods-strings') {
     renderMethodsStrings(block, context, node, { element, button, code });
     return;
@@ -584,7 +579,7 @@ function practice(block, { saved, update, serverPractice }, node) {
 }
 
 export function renderBlock(block, context) {
-  if (['week02-lab', 'week03-lab', 'week04-lab'].includes(block.componentType)) return renderCourseExperiment(block, context);
+  if (['week02-lab', 'week03-lab', 'week04-lab', 'week05-lab'].includes(block.componentType)) return renderCourseExperiment(block, context);
   if (block.componentType === 'week01-lab') return renderWeek01Lab(block, context);
   if (block.type === 'figure') return figure(block);
   if (block.type === 'table') return table(block.caption, block.headers, block.rows);

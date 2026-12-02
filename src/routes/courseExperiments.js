@@ -3,14 +3,16 @@ const week02 = require('../lib/javaWeek02Feedback');
 const week03 = require('../lib/javaWeek03Feedback');
 
 const week04 = require('../lib/javaWeek04Feedback');
-const weeks = { '02': week02, '03': week03, '04': week04 };
+const week05 = require('../lib/javaWeek05Feedback');
+const weeks = { '02': week02, '03': week03, '04': week04, '05': week05 };
 const models = {
   '02': () => import('../../js/learning/java-week02-model.mjs'),
   '03': () => import('../../js/learning/java-week03-model.mjs'),
   '04': () => import('../../js/learning/java-week04-model.mjs'),
+  '05': () => import('../../js/learning/java-week05-model.mjs'),
 };
 
-const isExperiment = id => /^java21-w(?:02-i0[1-8]|03-i0[1-9]|04-i0[1-8])$/.test(id);
+const isExperiment = id => /^java21-w(?:02-i0[1-8]|03-i0[1-9]|04-i0[1-8]|05-i0[1-8])$/.test(id);
 const scoped = "user_id = ? AND course_id = 'java21' AND content_version = '1.0' AND activity_id = ?";
 const columns = 'revision, action, value, snapshot, mastered_at';
 const scope = req => [req.user.id, req.params.activityId];
@@ -20,8 +22,19 @@ const publicState = row => ({
   revision: row?.revision || 0, snapshot: row?.snapshot || null, masteredAt: row?.mastered_at || null,
 });
 
+async function legacyMastery(req) {
+  if (!req.params.activityId.startsWith('java21-w05-')) return null;
+  const result = await db.get(
+    `SELECT MIN(submitted_at) AS mastered_at FROM course_practice_submissions
+     WHERE ${scoped} AND feedback->>'status' = 'Correct'`, scope(req));
+  return result.mastered_at;
+}
+
 async function read(req, res) {
-  return res.json(publicState(await current(req)));
+  const row = await current(req);
+  const result = publicState(row);
+  if (!row) result.masteredAt = await legacyMastery(req);
+  return res.json(result);
 }
 
 async function save(req, res) {
@@ -52,7 +65,7 @@ async function save(req, res) {
   if (!model.apply(action, value)) return res.status(400).json({ error: 'That action is unavailable in the current experiment.' });
 
   const snapshot = { state: model.s, passed: model.passed, feedback: model.feedback };
-  const masteredAt = row?.mastered_at || (model.complete() ? new Date().toISOString() : null);
+  const masteredAt = row?.mastered_at || (!row && await legacyMastery(req)) || (model.complete() ? new Date().toISOString() : null);
   const saved = await db.get(
     `INSERT INTO course_experiment_events
       (user_id, course_id, content_version, activity_id, revision, event_id, action, value, snapshot, mastered_at)

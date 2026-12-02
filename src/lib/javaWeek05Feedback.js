@@ -10,21 +10,7 @@ const records = new Map([
   [prefix + 'assignment', 'A01'], [prefix + 'teachback', 'T01'],
 ]);
 const referenceFiles = { LAB01: 'GradeStats.java', LAB02: 'MatrixAdd.java', LAB03: 'Board.java', A01: 'ContactBook.java' };
-const isInteraction = id => /^java21-w05-i0[1-8]$/.test(id);
-const isPractice = id => records.has(id) || isInteraction(id);
-async function gradePrediction(id, response) {
-  const { models, normalizePrediction } = await import('../../js/learning/java-collections-models.mjs');
-  const model = models[id.slice(-3)];
-  let answer;
-  try { answer = JSON.parse(response); } catch { return null; }
-  if (typeof answer?.prediction !== 'string' || !answer.prediction.trim()
-      || !Array.isArray(answer.values) || answer.values.length !== model.fields.length
-      || !model.fields.every(({ options }, index) => options.some(([key]) => key === answer.values[index]))) return null;
-  const scenario = model.run(answer.values);
-  const correct = normalizePrediction(answer.prediction) === normalizePrediction(scenario.answer);
-  return { status: correct ? 'Correct' : 'Incorrect', earned: Number(correct), maxPoints: 1,
-    submittedAnswer: answer.prediction, modelAnswer: scenario.answer, explanation: scenario.states.at(-1), answerRevision: '1.0' };
-}
+const isPractice = id => records.has(id);
 const isCoding = id => /^java21-w05-(?:lab0[1-3]|assignment|p0[234789])$/.test(id);
 
 let cachedRoot, cached;
@@ -61,6 +47,11 @@ function answerKey() {
         answerRevision: '1.0',
       });
     }
+    for (let number = 1; number <= 8; number++) {
+      const item = supplied.get('I0' + number);
+      if (typeof item?.answer !== 'string' || typeof item.explanation !== 'string') return null;
+      entries.set(prefix + 'i0' + number, { answer: item.answer, feedback: item.explanation });
+    }
     cachedRoot = root;
     cached = entries;
     return entries;
@@ -79,4 +70,4 @@ function gradeExact(item, response) {
   return [{ label: 'Expected result', correct }];
 }
 
-module.exports = { answerKey, isPractice, isCoding, isInteraction, gradePrediction, gradeExact };
+module.exports = { answerKey, isPractice, isCoding, gradeExact };
