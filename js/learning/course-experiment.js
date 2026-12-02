@@ -1,8 +1,9 @@
 import './java-week02-lab.js';
 import './java-week03-lab.js';
+import './java-week04-lab.js';
 
 export function renderCourseExperiment(block, { update, serverPractice }) {
-  const lab = document.createElement(block.componentType === 'week03-lab' ? 'java-week03-lab' : 'java-week02-lab');
+  const lab = document.createElement('java-' + block.componentType);
   lab.setAttribute('component', Number(block.simulation.slice(1)));
   lab.setAttribute('instance', block.id);
 
@@ -50,7 +51,9 @@ export function renderCourseExperiment(block, { update, serverPractice }) {
       busy = false;
       if (retry.hidden) {
         lab.inert = false;
-        (lab.shadowRoot.querySelector(focus + ':not(:disabled)') || lab.shadowRoot.querySelector('[data-action="check"]'))
+        (lab.shadowRoot.querySelector(focus + ':not(:disabled)')
+          || lab.shadowRoot.querySelector('[data-action="next"]:not(:disabled)')
+          || lab.shadowRoot.querySelector('[data-action="retry"]:not(:disabled), [data-action="check"]:not(:disabled)'))
           ?.focus({ preventScroll: true });
       }
     }
@@ -84,7 +87,7 @@ export function renderCourseExperiment(block, { update, serverPractice }) {
   if (signedIn) {
     lab.inert = true;
     queueMicrotask(load);
-  } else if (block.componentType === 'week03-lab') {
+  } else if (block.componentType !== 'week02-lab') {
     lab.inert = true;
     status.textContent = 'Sign in to submit predictions and unlock the trace.';
   } else {

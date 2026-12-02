@@ -55,6 +55,11 @@ function answerKey() {
         answerRevision: '1.0',
       });
     }
+    for (let number = 1; number <= 8; number++) {
+      const item = supplied.get('I0' + number);
+      if (typeof item?.answer !== 'string' || typeof item.explanation !== 'string') return null;
+      entries.set(prefix + 'i0' + number, { answer: item.answer, feedback: item.explanation });
+    }
     cachedRoot = root;
     cached = entries;
     return entries;

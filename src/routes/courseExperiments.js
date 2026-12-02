@@ -2,7 +2,15 @@ const db = require('../lib/db');
 const week02 = require('../lib/javaWeek02Feedback');
 const week03 = require('../lib/javaWeek03Feedback');
 
-const isExperiment = id => /^java21-w(?:02-i0[1-8]|03-i0[1-9])$/.test(id);
+const week04 = require('../lib/javaWeek04Feedback');
+const weeks = { '02': week02, '03': week03, '04': week04 };
+const models = {
+  '02': () => import('../../js/learning/java-week02-model.mjs'),
+  '03': () => import('../../js/learning/java-week03-model.mjs'),
+  '04': () => import('../../js/learning/java-week04-model.mjs'),
+};
+
+const isExperiment = id => /^java21-w(?:02-i0[1-8]|03-i0[1-9]|04-i0[1-8])$/.test(id);
 const scoped = "user_id = ? AND course_id = 'java21' AND content_version = '1.0' AND activity_id = ?";
 const columns = 'revision, action, value, snapshot, mastered_at';
 const scope = req => [req.user.id, req.params.activityId];
@@ -36,11 +44,10 @@ async function save(req, res) {
   const row = await current(req);
   if ((row?.revision || 0) !== revision) return res.status(409).json({ error: 'Experiment changed in another tab. Reload to continue.' });
 
-  const isWeek03 = req.params.activityId.startsWith('java21-w03-');
-  const key = (isWeek03 ? week03 : week02).answerKey()?.get(req.params.activityId);
+  const week = req.params.activityId.slice(8, 10);
+  const key = weeks[week].answerKey()?.get(req.params.activityId);
   if (!key) return res.status(503).json({ error: 'Experiment grading is awaiting instructor setup.' });
-  const { Experiment } = isWeek03 ? await import('../../js/learning/java-week03-model.mjs')
-    : await import('../../js/learning/java-week02-model.mjs');
+  const { Experiment } = await models[week]();
   const model = new Experiment(Number(req.params.activityId.at(-1)) - 1, key, row?.snapshot);
   if (!model.apply(action, value)) return res.status(400).json({ error: 'That action is unavailable in the current experiment.' });
 
