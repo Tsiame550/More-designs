@@ -195,6 +195,19 @@ export function createProgress(course, learner, storage) {
     return retry();
   }
 
+  function masteryScore(lesson) {
+    const required = lesson.requiredActivityIds;
+    if (!required.length) {
+      const completed = Boolean(state.activities[activityKey(lesson, lesson)]?.completedAt);
+      return { earned: Number(completed), total: lesson.countsTowardMastery === false ? 0 : 1 };
+    }
+    const earned = required.filter(key => {
+      const block = lesson.blocks.find(item => item.id === key);
+      return block.grading === 'server' ? serverMastery.has(key) : entry(lesson, block).completedAt;
+    }).length;
+    return { earned, total: required.length };
+  }
+
   return {
     entry,
     setServerMastery(block, date) {
@@ -214,17 +227,19 @@ export function createProgress(course, learner, storage) {
         data.activities[key] = next;
       });
     },
-    hasSubmittedEvidence: lesson => lesson.requiredActivityIds.length > 0 && lesson.requiredActivityIds.every(key => {
-      const block = lesson.blocks.find(item => item.id === key);
-      return block.evidence && Boolean(entry(lesson, block).submittedAt);
-    }),
+    masteryScore,
     mastered(lesson) {
-      return lesson.requiredActivityIds.length
-        ? lesson.requiredActivityIds.every(key => {
-          const block = lesson.blocks.find(item => item.id === key);
-          return block.grading === 'server' ? serverMastery.has(key) : entry(lesson, block).completedAt;
-        })
-        : Boolean(state.activities[activityKey(lesson, lesson)]?.completedAt);
+      const { earned, total } = masteryScore(lesson);
+      return total > 0 && earned === total;
     },
   };
+}
+
+export function unmetPrerequisites(course, lesson, lessons, progress) {
+  const index = lessons.indexOf(lesson);
+  const explicit = lesson.prerequisites.map(id => lessons.find(item => item.id === id));
+  const earlier = course.sequentialMastery
+    ? lessons.slice(0, index).filter(item => item.countsTowardMastery !== false)
+    : [];
+  return [...new Set([...earlier, ...explicit])].filter(item => !progress.mastered(item));
 }

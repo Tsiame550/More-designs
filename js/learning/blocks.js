@@ -413,8 +413,42 @@ function practice(block, { saved, update, serverPractice }, node) {
     const criteria = element('ul');
     criteria.append(...record.feedback.criteria.map(item => element('li', item)));
     feedback.append(element('h3', 'Review criteria'), criteria);
-    for (const result of record.feedback.results || []) {
-      feedback.append(element('p', result.label + ': ' + (result.correct ? 'Satisfied' : 'Needs review')));
+    const { results } = record.feedback;
+    if (results?.length) {
+      feedback.append(element('p', results.filter(result => result.correct).length + ' / ' + results.length + ' checks correct'));
+      for (const result of results) {
+        feedback.append(element('p', result.label + ': ' + (result.correct ? 'Satisfied' : 'Needs review')));
+      }
+    } else if (record.feedback.status === 'Pending review' && record.feedback.criteria.length) {
+      const rubric = element('fieldset');
+      rubric.append(element('legend', 'Score your submission against the rubric'));
+      const score = element('p');
+      score.setAttribute('role', 'status');
+      const prior = (saved.selfReview?.submissionId === record.id ? saved.selfReview : null);
+      const checks = record.feedback.criteria.map((criterion, index) => {
+        const label = element('label');
+        const input = element('input');
+        input.type = 'checkbox';
+        input.checked = Boolean(prior?.checks[index]);
+        label.append(input, criterion);
+        rubric.append(label);
+        return input;
+      });
+      if (prior) showSelfReview(prior.earned);
+      function showSelfReview(earned) {
+        score.textContent = 'Self-review score: ' + earned + ' / ' + checks.length
+          + (earned === checks.length ? '. Complete.' : '. Revise your answer or review the remaining criteria.');
+      }
+      rubric.append(button('Save self-review score', () => {
+        const selected = checks.map(input => input.checked);
+        const earned = selected.filter(Boolean).length;
+        const complete = earned === checks.length;
+        const selfReview = { submissionId: record.id, checks: selected, earned, possible: checks.length };
+        update({ selfReview, completedAt: complete ? new Date().toISOString() : undefined },
+          attempt({ ...selfReview, passed: complete, method: 'self-review' }));
+        showSelfReview(earned);
+      }), score);
+      feedback.append(element('p', 'Compare your work with the model and mark the criteria it meets. This score is your own review.'), rubric);
     }
     responseFeedback.replaceChildren(feedback);
     responseFeedback.hidden = false;

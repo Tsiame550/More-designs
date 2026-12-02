@@ -3,7 +3,7 @@ export const java21 = {
   "contentVersion": "1.0",
   "title": "Java 21",
   "subject": "Coding",
-  "openNavigation": true,
+  "sequentialMastery": true,
   "description": "Welcome to programming. This week you will turn ordinary instructions into a working Java program, learn how the computer runs it, and develop the habit of investigating mistakes rather than guessing. No previous coding experience is required.",
   "volumes": [
     {
@@ -1286,7 +1286,6 @@ export const java21 = {
               "id": "java21-w01-lab",
               "contentVersion": "1.0",
               "title": "Build three console programs",
-              "acceptSubmittedPrerequisite": true,
               "prerequisites": [
                 "java21-w01-l02-s01"
               ],
@@ -1595,8 +1594,11 @@ export const java21 = {
                   "text": "Work independently. If stuck, revisit the matching lesson before asking for a hint. An open-ended task is assessed against its stated criteria, not an exact-text match."
                 }
               ],
-              "requiredActivityIds": [],
-              "countsTowardMastery": false
+              "requiredActivityIds": [
+                "java21-w01-practice-182",
+                "java21-w01-practice-184",
+                "java21-w01-practice-186"
+              ]
             },
             {
               "id": "java21-w01-quiz",

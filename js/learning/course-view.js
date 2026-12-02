@@ -1,5 +1,5 @@
 import { publishedCourses } from './catalog.js';
-import { courseLessons, createProgress, validateCourse } from './model.js';
+import { courseLessons, createProgress, unmetPrerequisites, validateCourse } from './model.js';
 import { element, renderBlock } from './blocks.js';
 
 function link(label, hash) {
@@ -55,11 +55,8 @@ export function connectLearningView(page, learner) {
     }
   }
 
-  function isAvailable(lesson, lessons, progress) {
-    return lesson.prerequisites.every(id => {
-      const prerequisite = lessons.find(item => item.id === id);
-      return progress.mastered(prerequisite) || (lesson.acceptSubmittedPrerequisite && progress.hasSubmittedEvidence(prerequisite));
-    });
+  function isAvailable(course, lesson, lessons, progress) {
+    return unmetPrerequisites(course, lesson, lessons, progress).length === 0;
   }
 
   function overview(course, lessons, progress) {
@@ -68,9 +65,9 @@ export function connectLearningView(page, learner) {
     panel.append(element('h1', course.title), element('p', course.description));
     panel.append(element('p', masterySummary(lessons, progress)));
     const last = lessons.find(lesson => lesson.id === progress.lastVisited());
-    const resume = (last && !progress.mastered(last) && isAvailable(last, lessons, progress) ? last : null)
-      || lessons.find(lesson => lesson.countsTowardMastery !== false && !progress.mastered(lesson) && isAvailable(lesson, lessons, progress));
-    const destination = last ? resume : lessons.find(lesson => isAvailable(lesson, lessons, progress));
+    const resume = (last && last.countsTowardMastery !== false && !progress.mastered(last) && isAvailable(course, last, lessons, progress) ? last : null)
+      || lessons.find(lesson => lesson.countsTowardMastery !== false && !progress.mastered(lesson) && isAvailable(course, lesson, lessons, progress));
+    const destination = last ? resume : lessons.find(lesson => isAvailable(course, lesson, lessons, progress));
     if (destination) {
       const start = link(last ? 'Continue course' : 'Start course', lessonRoute(course, destination));
       start.className = 'course-button';
@@ -88,12 +85,11 @@ export function connectLearningView(page, learner) {
           for (const id of group.screenIds) {
             const lesson = week.lessons.find(item => item.id === id);
             const item = element('li');
-            if (isAvailable(lesson, lessons, progress)) {
+            if (isAvailable(course, lesson, lessons, progress)) {
               item.append(link(lesson.title + (progress.mastered(lesson) ? ' · Mastered' : ''), lessonRoute(course, lesson)));
             } else {
-              item.textContent = lesson.title + ' · Requires ' + lesson.prerequisites
-                .filter(id => !progress.mastered(lessons.find(candidate => candidate.id === id)))
-                .map(id => lessons.find(candidate => candidate.id === id).title).join(', ');
+              const [first] = unmetPrerequisites(course, lesson, lessons, progress);
+              item.textContent = lesson.title + ' · Locked until ' + first.title + ' is complete';
             }
             list.append(item);
           }
@@ -143,8 +139,23 @@ export function connectLearningView(page, learner) {
       return;
     }
     host.append(document.createTextNode(' · '), link('Course overview', courseRoute(course)));
-    if (!lesson || !isAvailable(lesson, lessons, progress)) {
-      host.append(element('h1', 'Lesson unavailable'), element('p', 'Check the course overview for prerequisite lessons.'));
+    if (!lesson || !isAvailable(course, lesson, lessons, progress)) {
+      const [first] = lesson ? unmetPrerequisites(course, lesson, lessons, progress) : [];
+      host.append(element('h1', first ? 'Lesson locked' : 'Lesson unavailable'));
+      if (first) {
+        host.append(element('p', 'Complete the required checks in “' + first.title + '” to continue.'),
+          link('Go to required lesson', lessonRoute(course, first)));
+        if (assessmentToken) {
+          const missing = unmetPrerequisites(course, lesson, lessons, progress);
+          const quizzes = missing.flatMap(item => item.blocks.filter(block => block.grading === 'server'));
+          Promise.allSettled(quizzes.map(async block => {
+            const history = await assessmentApi(course, block);
+            progress.setServerMastery(block, history.masteredAt);
+          })).then(() => {
+            if (quizzes.length && location.hash === hash && isAvailable(course, lesson, lessons, progress)) renderCourse(hash);
+          });
+        }
+      }
       return;
     }
     const layout = element('div');
@@ -169,12 +180,14 @@ export function connectLearningView(page, learner) {
     const navigation = element('nav');
     navigation.className = 'learning-controls';
     navigation.setAttribute('aria-label', 'Course screens');
+    const masteryStatus = element('p');
+    masteryStatus.setAttribute('role', 'status');
     function refreshNavigation() {
       const old = outline.querySelector('ol');
       const list = element('ol');
       for (const item of lessons) {
         const row = element('li');
-        if (isAvailable(item, lessons, progress)) {
+        if (isAvailable(course, item, lessons, progress)) {
           const anchor = link(item.title + (progress.mastered(item) ? ' · Mastered' : ''), lessonRoute(course, item));
           if (item === lesson) anchor.setAttribute('aria-current', 'step');
           row.append(anchor);
@@ -187,13 +200,25 @@ export function connectLearningView(page, learner) {
       else outline.append(list);
       navigation.replaceChildren();
       const index = lessons.indexOf(lesson);
-      const previous = lessons.slice(0, index).reverse().find(item => isAvailable(item, lessons, progress));
-      const next = lessons.slice(index + 1).find(item => isAvailable(item, lessons, progress));
+      const previous = lessons.slice(0, index).reverse().find(item => isAvailable(course, item, lessons, progress));
+      const next = course.sequentialMastery ? lessons[index + 1]
+        : lessons.slice(index + 1).find(item => isAvailable(course, item, lessons, progress));
       if (previous) navigation.append(link('Previous screen', lessonRoute(course, previous)));
-      if (progress.mastered(lesson) || course.openNavigation) {
-        navigation.append(next ? link(course.openNavigation ? 'Next screen' : 'Next lesson', lessonRoute(course, next)) : link('Back to course overview', courseRoute(course)));
+      const { earned, total } = progress.masteryScore(lesson);
+      if (total) {
+        const score = earned + ' / ' + total + ' required checks complete';
+        masteryStatus.textContent = earned === total ? score + '. Lesson mastered.'
+          : score + '. Complete the remaining checks to unlock the next screen.';
       }
-      if (progress.mastered(lesson)) navigation.append(element('span', 'Lesson mastered.'));
+      const mayContinue = progress.mastered(lesson) || lesson.countsTowardMastery === false || course.openNavigation;
+      if (mayContinue && (!next || isAvailable(course, next, lessons, progress))) {
+        navigation.append(next ? link(course.sequentialMastery || course.openNavigation ? 'Next screen' : 'Next lesson', lessonRoute(course, next)) : link('Back to course overview', courseRoute(course)));
+      } else if (course.sequentialMastery && next) {
+        const locked = element('button', 'Next screen locked');
+        locked.type = 'button';
+        locked.disabled = true;
+        navigation.append(locked);
+      }
       for (const anchor of navigation.querySelectorAll('a')) anchor.className = 'course-button';
 
     }
@@ -228,7 +253,7 @@ export function connectLearningView(page, learner) {
         update(patch, attempt) {
           const wasMastered = progress.mastered(lesson);
           reportSave(progress.update(lesson, block, patch, attempt));
-          if (patch.submittedAt || wasMastered !== progress.mastered(lesson)) refreshNavigation();
+          if (patch.completedAt || wasMastered !== progress.mastered(lesson)) refreshNavigation();
         },
       }));
     }
@@ -244,7 +269,7 @@ export function connectLearningView(page, learner) {
       });
       content.append(review);
     }
-    content.append(navigation);
+    content.append(masteryStatus, navigation);
     refreshNavigation();
   }
   return {
@@ -262,8 +287,8 @@ export function connectLearningView(page, learner) {
         if (!progress.lastVisited()) continue;
         const lessons = courseLessons(course);
         const latest = lessons.find(lesson => lesson.id === progress.lastVisited());
-        const next = latest && !progress.mastered(latest) && isAvailable(latest, lessons, progress)
-          ? latest : lessons.find(lesson => lesson.countsTowardMastery !== false && !progress.mastered(lesson) && isAvailable(lesson, lessons, progress));
+        const next = latest && latest.countsTowardMastery !== false && !progress.mastered(latest) && isAvailable(course, latest, lessons, progress)
+          ? latest : lessons.find(lesson => lesson.countsTowardMastery !== false && !progress.mastered(lesson) && isAvailable(course, lesson, lessons, progress));
         const card = element('article');
         card.className = 'learning-resume';
         const details = element('div');
