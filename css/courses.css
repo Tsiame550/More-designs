@@ -133,3 +133,17 @@
 .course-week-lessons > :is(h3, p):first-child { margin-top: 0; }
 .course-week-lessons .lesson-list { margin: 0 0 8px; }
 .course-week-lessons .lesson-list li { margin: 4px 0; overflow-wrap: anywhere; }
+
+.factorial-visual { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 12px; align-items: start; margin-block: 16px; }
+[data-learning-engine] .factorial-visual pre { margin: 0; }
+.factorial-visual pre span { display: block; white-space: pre; }
+.factorial-visual [aria-current="step"] { background: #dfe5ff; font-weight: 650; }
+.factorial-stack { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; }
+.factorial-frame { opacity: 0; transition: opacity 140ms ease; }
+.factorial-frame.is-present { opacity: 1; }
+@media (max-width: 950px) {
+  .factorial-visual { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .factorial-frame { transition: none; }
+}

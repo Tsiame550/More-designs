@@ -1,16 +1,30 @@
+import { mountFactorialVisual } from './factorial-visual.js';
+
 // Bounded examples for teaching Java semantics. The browser never executes learner source.
 function factorialTrace(n) {
   const steps = ['main prepares factorial(' + n + ')'];
+  const snapshots = [];
+  let frames = [];
+  function capture(line, returnValue, finalResult) {
+    snapshots.push({ n, frames: [...frames], line, returnValue, finalResult });
+  }
+  capture();
   for (let frame = n; frame >= 0; frame--) {
+    frames.push(frame);
+    capture(frame === 0 ? 1 : 4);
     steps.push(frame === 0 ? 'Push factorial(0) · base case returns 1'
       : 'Push factorial(' + frame + ') · waiting for ' + frame + ' × factorial(' + (frame - 1) + ')');
   }
   let result = 1;
   for (let frame = 0; frame <= n; frame++) {
+    const child = result;
     if (frame) result *= frame;
+    frames.pop();
+    capture(frame === 0 ? 2 : 4, frame ? frame + ' × ' + child + ' = ' + result : '1',
+      frame === n ? 'factorial(' + n + ') = ' + result : undefined);
     steps.push('Pop factorial(' + frame + ') · return ' + result);
   }
-  return { expected: String(result), steps, explanation: 'The base case returns 1. Each waiting frame multiplies by its own n.' };
+  return { expected: String(result), steps, snapshots, explanation: 'The base case returns 1. Each waiting frame multiplies by its own n.' };
 }
 
 function fibonacciTrace() {
@@ -100,6 +114,7 @@ export function renderMethodsStrings(block, { saved, update }, node, { element, 
   const options = element('div');
   options.className = 'learning-controls';
   const output = code('');
+  const visual = block.simulation === 'i03' ? mountFactorialVisual(element) : null;
   const status = element('p');
   status.setAttribute('role', 'status');
   const form = element('form');
@@ -125,6 +140,7 @@ export function renderMethodsStrings(block, { saved, update }, node, { element, 
     previous.disabled = state.index === 0;
     next.disabled = !state.passed || state.index >= trace.steps.length - 1;
     output.firstChild.textContent = trace.steps[state.index];
+    if (visual) visual.render(trace.snapshots[state.index]);
     status.textContent = feedback || 'Step ' + state.index + ' of ' + (trace.steps.length - 1) + '. ' + trace.steps[state.index];
   }
   function resetTrace(values) {
@@ -171,7 +187,7 @@ export function renderMethodsStrings(block, { saved, update }, node, { element, 
       (passed ? 'Correct.' : 'Incorrect.') + ' You entered ' + selected + '. Expected: ' + trace.expected + '. '
       + trace.explanation + ' Score: ' + Number(passed) + ' / 1.', passed);
   });
-  node.append(element('p', block.instructions), element('p', 'Teaching simulation'), options, form, output,
+  node.append(element('p', block.instructions), element('p', 'Teaching simulation'), options, form, ...(visual ? [visual.root] : []), output,
     previous, next, button('Reset', () => {
       fields.forEach((field, index) => { field.value = initial[index]; });
       resetTrace(initial);
