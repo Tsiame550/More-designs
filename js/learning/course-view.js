@@ -59,7 +59,64 @@ export function connectLearningView(page, learner, preview = false) {
     return preview || unmetPrerequisites(course, lesson, lessons, progress).length === 0;
   }
 
-  function overview(course, lessons, progress) {
+  function renderWeeks(course, lessons, progress, current, openWeeks, inOutline = false) {
+    const syllabus = element('div');
+    syllabus.className = 'course-weeks';
+    let weekNumber = 0;
+    for (const volume of course.volumes) {
+      if (!inOutline) syllabus.append(element('h2', volume.title));
+      for (const week of volume.weeks) {
+        const weekPanel = element('details');
+        weekPanel.className = 'course-week';
+        weekPanel.dataset.weekId = week.id;
+        weekPanel.open = openWeeks ? openWeeks.has(week.id) : week.lessons.includes(current);
+        weekPanel.append(element('summary', 'Week ' + (++weekNumber) + ' · ' + week.title));
+        const body = element('div');
+        body.className = 'course-week-lessons';
+        const groups = week.groups || [{ screenIds: week.lessons.map(lesson => lesson.id) }];
+        for (const group of groups) {
+          if (group.title) body.append(element(inOutline ? 'p' : 'h3', group.title));
+          const list = element('ol');
+          list.className = 'lesson-list';
+          for (const id of group.screenIds) {
+            const lesson = week.lessons.find(item => item.id === id);
+            const item = element('li');
+            if (isAvailable(course, lesson, lessons, progress)) {
+              const anchor = link(lesson.title + (progress.mastered(lesson) ? ' · Mastered' : ''), lessonRoute(course, lesson));
+              if (inOutline && lesson === current) anchor.setAttribute('aria-current', 'step');
+              item.append(anchor);
+            } else {
+              const [first] = unmetPrerequisites(course, lesson, lessons, progress);
+              item.textContent = inOutline ? lesson.title + ' · Locked'
+                : lesson.title + ' · Locked until ' + first.title + ' is complete';
+            }
+            list.append(item);
+          }
+          body.append(list);
+        }
+        weekPanel.append(body);
+        syllabus.append(weekPanel);
+      }
+    }
+    return syllabus;
+  }
+
+  function openedWeeks(container) {
+    return new Set([...container.querySelectorAll('.course-week[open]')].map(week => week.dataset.weekId));
+  }
+
+  function replacePreservingFocus(current, replacement) {
+    const focus = document.activeElement;
+    const weekId = focus?.closest('.course-week')?.dataset.weekId;
+    const href = focus?.getAttribute('href');
+    current.replaceWith(replacement);
+    if (!weekId || focus.isConnected) return;
+    const week = [...replacement.querySelectorAll('.course-week')].find(item => item.dataset.weekId === weekId);
+    const matchingLink = href && [...(week?.querySelectorAll('a') || [])].find(anchor => anchor.getAttribute('href') === href);
+    (matchingLink || week?.querySelector('summary'))?.focus({ preventScroll: true });
+  }
+
+  function overview(course, lessons, progress, openWeeks) {
     const panel = element('div');
     panel.className = 'course-intro';
     panel.append(element('h1', course.title), element('p', course.description));
@@ -73,30 +130,7 @@ export function connectLearningView(page, learner, preview = false) {
       start.className = 'course-button';
       panel.append(start);
     }
-    for (const volume of course.volumes) {
-      panel.append(element('h2', volume.title));
-      for (const week of volume.weeks) {
-        panel.append(element('h3', week.title));
-        const groups = week.groups || [{ screenIds: week.lessons.map(lesson => lesson.id) }];
-        for (const group of groups) {
-          if (group.title) panel.append(element('h4', group.title));
-          const list = element('ol');
-          list.className = 'lesson-list';
-          for (const id of group.screenIds) {
-            const lesson = week.lessons.find(item => item.id === id);
-            const item = element('li');
-            if (isAvailable(course, lesson, lessons, progress)) {
-              item.append(link(lesson.title + (progress.mastered(lesson) ? ' · Mastered' : ''), lessonRoute(course, lesson)));
-            } else {
-              const [first] = unmetPrerequisites(course, lesson, lessons, progress);
-              item.textContent = lesson.title + ' · Locked until ' + first.title + ' is complete';
-            }
-            list.append(item);
-          }
-          panel.append(list);
-        }
-      }
-    }
+    panel.append(renderWeeks(course, lessons, progress, destination, openWeeks));
     return panel;
   }
 
@@ -138,7 +172,7 @@ export function connectLearningView(page, learner, preview = false) {
           const history = await assessmentApi(course, block);
           progress.setServerMastery(block, history.masteredAt);
         })).then(() => {
-          if (panel.isConnected) panel.replaceWith(overview(course, lessons, progress));
+          if (panel.isConnected) replacePreservingFocus(panel, overview(course, lessons, progress, openedWeeks(panel)));
         });
       }
       return;
@@ -188,21 +222,10 @@ export function connectLearningView(page, learner, preview = false) {
     const masteryStatus = element('p');
     masteryStatus.setAttribute('role', 'status');
     function refreshNavigation() {
-      const old = outline.querySelector('ol');
-      const list = element('ol');
-      for (const item of lessons) {
-        const row = element('li');
-        if (isAvailable(course, item, lessons, progress)) {
-          const anchor = link(item.title + (progress.mastered(item) ? ' · Mastered' : ''), lessonRoute(course, item));
-          if (item === lesson) anchor.setAttribute('aria-current', 'step');
-          row.append(anchor);
-        } else {
-          row.textContent = item.title + ' · Locked';
-        }
-        list.append(row);
-      }
-      if (old) old.replaceWith(list);
-      else outline.append(list);
+      const old = outline.querySelector('.course-weeks');
+      const updated = renderWeeks(course, lessons, progress, lesson, old && openedWeeks(old), true);
+      if (old) replacePreservingFocus(old, updated);
+      else outline.append(updated);
       navigation.replaceChildren();
       const index = lessons.indexOf(lesson);
       const previous = lessons.slice(0, index).reverse().find(item => isAvailable(course, item, lessons, progress));
