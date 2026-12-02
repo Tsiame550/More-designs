@@ -129,14 +129,24 @@ function interaction(block, context, node) {
     label.append(input);
     const result = element('p');
     result.setAttribute('role', 'status');
-    prediction.append(label, element('button', 'Check prediction'), result);
+    const comparison = element('div');
+    comparison.hidden = true;
+    prediction.append(label, element('button', 'Check prediction'), result, comparison);
+    if (predictionChecked && block.prediction.review) node.append(element('p', block.prediction.review));
     prediction.addEventListener('submit', event => {
       event.preventDefault();
       predictionChecked = true;
-      const correct = input.value.replace(/\n$/, '') === block.prediction.answer;
+      const normalized = input.value.replace(/\r\n/g, '\n').replace(/\n$/, '');
+      const correct = normalized !== '' && normalized === block.prediction.answer.replace(/\n$/, '');
       update({ predictionChecked, prediction: input.value, completedAt: correct ? new Date().toISOString() : undefined },
         attempt({ passed: correct }));
-      result.textContent = correct ? 'Correct.' : block.prediction.feedback;
+      result.textContent = correct ? 'Correct.' : 'Incorrect.';
+      comparison.replaceChildren(
+        element('p', 'Your prediction'), code(input.value),
+        element('p', 'Expected output'), code(block.prediction.answer),
+        element('p', block.prediction.feedback));
+      if (block.prediction.review) comparison.append(element('p', block.prediction.review));
+      comparison.hidden = false;
       render();
     });
     node.append(prediction);
@@ -157,6 +167,8 @@ function attempt(result) {
 
 function assessment(block, { saved, update, serverGrade, serverHistory }, node) {
   const server = block.grading === 'server';
+  const individual = !server && block.feedbackPerQuestion;
+  const questionPasses = new Set(saved.questionPasses || []);
   let pending = saved.pendingQuiz;
   const form = element('form');
   const status = element('p');
@@ -187,11 +199,33 @@ function assessment(block, { saved, update, serverGrade, serverHistory }, node) 
       });
       group.append(reveal, hint);
     }
+    if (individual) {
+      const feedback = element('div');
+      feedback.setAttribute('role', 'status');
+      group.append(button('Check this answer', () => {
+        const selected = group.querySelector('input:checked');
+        if (!selected) {
+          feedback.textContent = 'Choose an answer first.';
+          return;
+        }
+        const chosen = question.options.find(option => option.id === selected.value);
+        const correct = question.options.find(option => option.id === question.correctOptionId);
+        const passed = chosen === correct;
+        if (passed) questionPasses.add(question.id);
+        feedback.replaceChildren(element('strong', passed ? 'Correct' : 'Incorrect'),
+          element('p', 'Your answer: ' + chosen.text),
+          element('p', 'Correct answer: ' + correct.text),
+          element('p', correct.feedback));
+        const mastered = questionPasses.size === block.questions.length;
+        update({ questionPasses: [...questionPasses], completedAt: mastered ? new Date().toISOString() : undefined },
+          attempt({ questionId: question.id, selectedOptionId: chosen.id, passed }));
+      }), feedback);
+    }
     form.append(group);
   }
   const submit = element('button', 'Check answers');
   submit.type = 'submit';
-  form.append(submit);
+  if (!individual) form.append(submit);
   const feedback = element('ol');
   if (saved.answers && block.grading === 'formative') {
     feedback.replaceChildren(...block.questions.map(question => {
@@ -209,7 +243,24 @@ function assessment(block, { saved, update, serverGrade, serverHistory }, node) 
 
   function showResult(score) {
     status.textContent = score.earned + ' of ' + score.possible + ' points. ' + (score.passed ? 'Mastered.' : 'Review the feedback and try again.');
-    feedback.replaceChildren(...score.feedback.map(message => element('li', message)));
+    feedback.replaceChildren(...feedbackRows(score));
+  }
+
+  function feedbackRows(score) {
+    return block.questions.map((question, index) => {
+      const result = score.questionResults?.[index];
+      const submitted = question.options.find(option => option.id === (result?.submittedOptionId || score.answers?.[question.id]));
+      const correct = question.options.find(option => option.id === (result?.correctOptionId || question.correctOptionId));
+      const explanation = score.feedback?.[index] || '';
+      const row = element('li');
+      if (submitted && correct) {
+        row.append(element('strong', submitted.id === correct.id ? 'Correct' : 'Incorrect'),
+          element('p', 'Your answer: ' + submitted.text),
+          element('p', 'Correct answer: ' + correct.text));
+      }
+      row.append(element('p', explanation));
+      return row;
+    });
   }
 
   async function loadHistory(offset) {
@@ -232,10 +283,7 @@ function assessment(block, { saved, update, serverGrade, serverHistory }, node) 
         const score = item.earned + ' of ' + item.possible + ' points';
         details.append(element('summary', score + ' · ' + new Date(item.at).toLocaleString()));
         const answers = element('ol');
-        for (const [index, question] of block.questions.entries()) {
-          const option = question.options.find(option => option.id === item.answers[question.id]);
-          answers.append(element('li', (option?.text || 'Unavailable option') + ' · ' + item.feedback[index]));
-        }
+        answers.append(...feedbackRows(item));
         details.append(answers);
         row.append(details);
         rows.append(row);
@@ -255,7 +303,7 @@ function assessment(block, { saved, update, serverGrade, serverHistory }, node) 
 
   form.addEventListener('submit', async event => {
     event.preventDefault();
-    if (submit.disabled) return;
+    if (individual || submit.disabled) return;
     const answers = Object.fromEntries(new FormData(form));
     submit.disabled = true;
     try {
@@ -273,7 +321,7 @@ function assessment(block, { saved, update, serverGrade, serverHistory }, node) 
         const score = gradeCheckpoint(block, answers);
         const { feedback: _messages, ...record } = score;
         update({ answers, completedAt: score.passed ? new Date().toISOString() : undefined }, attempt(record));
-        showResult(score);
+        showResult({ ...score, answers });
       }
     } catch (error) {
       status.textContent = error.message;
@@ -342,7 +390,9 @@ function practice(block, { saved, update, serverPractice }, node) {
     label.append(evidence);
     form.append(label, element('p', 'Drafts stay in this browser. Submitting saves a copy to your More account.'));
   }
-  const submit = element('button', block.evidence ? 'Submit response and self-review' : 'Submit self-review');
+  const submit = element('button', block.evidence ? 'Submit response' : 'Submit self-review');
+  const responseFeedback = element('div');
+  responseFeedback.hidden = true;
   const previous = element('details');
   previous.hidden = true;
   previous.append(element('summary', 'Last submitted response'));
@@ -350,8 +400,27 @@ function practice(block, { saved, update, serverPractice }, node) {
     previous.hidden = false;
     previous.replaceChildren(element('summary', 'Last submitted response'), code(record.response));
     if (record.source != null) previous.append(element('h3', 'Submitted source'), code(record.source));
+    if (!record.feedback) return;
+    status.textContent = record.feedback.status;
+    const feedback = element('section');
+    feedback.setAttribute('aria-label', 'Response feedback');
+    const model = record.feedback.modelAnswer;
+    const example = Array.isArray(model) ? model.join('\n')
+      : typeof model === 'object' ? Object.entries(model).map(([label, value]) =>
+        label + ': ' + (Array.isArray(value) ? value.join(', ') : value)).join('\n') : model;
+    feedback.append(element('h3', record.feedback.status), element('h3', 'Your response'), code(record.response),
+      element('p', record.feedback.explanation), element('h3', 'Model answer'), code(example));
+    const criteria = element('ul');
+    criteria.append(...record.feedback.criteria.map(item => element('li', item)));
+    feedback.append(element('h3', 'Review criteria'), criteria);
+    for (const result of record.feedback.results || []) {
+      feedback.append(element('p', result.label + ': ' + (result.correct ? 'Satisfied' : 'Needs review')));
+    }
+    responseFeedback.replaceChildren(feedback);
+    responseFeedback.hidden = false;
   }
-  form.append(criteria, submit);
+  if (!block.evidence) form.append(criteria);
+  form.append(submit);
   form.addEventListener('submit', async event => {
     event.preventDefault();
     if (submit.disabled) return;
@@ -366,9 +435,11 @@ function practice(block, { saved, update, serverPractice }, node) {
         }
         const { submission } = await serverPractice('POST', pending);
         pending = null;
-        update({ pendingPractice: null, completedAt: submission.at }, { id: submission.id, at: submission.at, passed: true, method: 'self-review' });
+        const grade = submission.feedback?.status;
+        update({ pendingPractice: null, submittedAt: submission.at, completedAt: grade === 'Correct' ? submission.at : undefined },
+          { id: submission.id, at: submission.at, passed: grade === 'Correct', status: grade });
         showSubmission(submission);
-        status.textContent = 'Submitted. Self-review complete.';
+        if (!submission.feedback) status.textContent = 'Response submitted.';
       } else {
         update({ completedAt: new Date().toISOString() }, attempt({ passed: true, method: 'self-review' }));
         status.textContent = 'Self-review complete.';
@@ -381,14 +452,13 @@ function practice(block, { saved, update, serverPractice }, node) {
   });
   node.append(form, status);
   if (block.evidence) {
-    node.append(previous);
+    node.append(responseFeedback, previous);
     submit.disabled = true;
     serverPractice('GET').then(({ submission }) => {
       if (!submission) return;
       showSubmission(submission);
-      if (!saved.completedAt) {
-        update({ completedAt: submission.at }, { id: submission.id, at: submission.at, passed: true, method: 'self-review' });
-        for (const input of criteria.querySelectorAll('input')) input.checked = true;
+      if (!saved.submittedAt || (!saved.completedAt && submission.feedback?.status === 'Correct')) {
+        update({ submittedAt: submission.at, completedAt: submission.feedback?.status === 'Correct' ? submission.at : undefined });
       }
     }).catch(error => {
       status.textContent = error.message;

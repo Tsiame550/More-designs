@@ -858,7 +858,8 @@ export const java21 = {
                   "code": "System.out.print(\"A\");\nSystem.out.println(\"B\");\nSystem.out.print(\"C\");\nSystem.out.println(\"D\");",
                   "prediction": {
                     "answer": "AB\nCD",
-                    "feedback": "print leaves the current line open; println ends it."
+                    "feedback": "print leaves the current line open; println ends it.",
+                    "review": "Predict the exact lines before revealing the result. Then advance the output visualizer one instruction at a time. The first two calls create AB on the first line; the remaining two create CD on the second line."
                   },
                   "states": [
                     {
@@ -886,12 +887,6 @@ export const java21 = {
                       "line": 4
                     }
                   ]
-                },
-                {
-                  "id": "java21-w01-p-112",
-                  "contentVersion": "1.0",
-                  "type": "prose",
-                  "text": "Predict the exact lines before revealing the result. Then advance the output visualizer one instruction at a time. The first two calls create AB on the first line; the remaining two create CD on the second line."
                 },
                 {
                   "id": "java21-w01-p-113",
@@ -1185,6 +1180,7 @@ export const java21 = {
                   "contentVersion": "1.0",
                   "type": "checkpoint",
                   "title": "Error classifier",
+                  "feedbackPerQuestion": true,
                   "grading": "formative",
                   "questions": [
                     {
@@ -1290,6 +1286,7 @@ export const java21 = {
               "id": "java21-w01-lab",
               "contentVersion": "1.0",
               "title": "Build three console programs",
+              "acceptSubmittedPrerequisite": true,
               "prerequisites": [
                 "java21-w01-l02-s01"
               ],
@@ -1433,10 +1430,18 @@ export const java21 = {
                   "evidence": true
                 },
                 {
-                  "id": "java21-w01-p-175",
+                  "id": "java21-w01-lab-evidence",
                   "contentVersion": "1.0",
-                  "type": "prose",
-                  "text": "Evidence: submit the three .java files, recorded outputs, version command results and a brief note describing one error or deliberate change you tested. Assess exact shape, line order, successful compilation and the student’s explanation. Solutions are separate."
+                  "type": "practice",
+                  "title": "Lab evidence",
+                  "componentType": "rubric",
+                  "grading": "formative",
+                  "objectiveId": "objective",
+                  "prompt": "Evidence: submit the three .java files, recorded outputs, version command results and a brief note describing one error or deliberate change you tested. Assess exact shape, line order, successful compilation and the student’s explanation. Solutions are separate.",
+                  "rubric": [
+                    "Review the evidence against the supplied criteria."
+                  ],
+                  "evidence": true
                 }
               ],
               "requiredActivityIds": [
@@ -1549,7 +1554,7 @@ export const java21 = {
                   "componentType": "rubric",
                   "grading": "formative",
                   "objectiveId": "objective",
-                  "prompt": "Write two calls displaying Java 21 on one line, then Ready on the next. Use both print and println.",
+                  "prompt": "Using print and println, display Java 21 and Ready on separate lines.",
                   "rubric": [
                     "I checked my response against the problem constraints."
                   ],
@@ -1940,10 +1945,18 @@ export const java21 = {
                   "text": "Teach it back"
                 },
                 {
-                  "id": "java21-w01-p-228",
+                  "id": "java21-w01-teach-back",
                   "contentVersion": "1.0",
-                  "type": "prose",
-                  "text": "Without looking at the lesson, explain to another learner how Main.java becomes output on a screen. Then write a small program from memory, compile it and run it. If you cannot explain a step, review that screen and try again. Revisit these questions after one day and again before Week 2."
+                  "type": "practice",
+                  "title": "Teach-back response",
+                  "componentType": "rubric",
+                  "grading": "formative",
+                  "objectiveId": "objective",
+                  "prompt": "Without looking at the lesson, explain to another learner how Main.java becomes output on a screen. Then write a small program from memory, compile it and run it. If you cannot explain a step, review that screen and try again. Revisit these questions after one day and again before Week 2.",
+                  "rubric": [
+                    "Review the evidence against the supplied criteria."
+                  ],
+                  "evidence": true
                 },
                 {
                   "id": "java21-w01-p-229",

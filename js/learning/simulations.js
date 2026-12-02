@@ -34,7 +34,7 @@ export function renderSimulation(block, { saved, update }, node, ui) {
       prediction.append(button(item, () => {
         const correct = item === order()[0];
         change({ predicted: correct ? unique(state.predicted, state.reversed) : state.predicted },
-          correct ? 'Correct. The first instruction runs first.' : 'Look at the first instruction and try again.');
+          (correct ? 'Correct.' : 'Incorrect.') + ' You chose ' + item + '. Expected: ' + order()[0] + '. The first instruction runs first.');
       }));
     }
     node.append(prediction);
@@ -56,6 +56,19 @@ export function renderSimulation(block, { saved, update }, node, ui) {
     });
     edit = button('Edit message', () => change({ edited: !state.edited },
       state.compiled === null ? 'Source updated. Compile to create bytecode.' : 'Source updated. The compiled artifact is unchanged.'));
+    const prediction = element('fieldset');
+    prediction.append(element('legend', 'Predict what the compiled program will print'));
+    for (const item of block.messages) {
+      prediction.append(button(item, () => {
+        if (state.compiled === null) {
+          change({}, 'Compile first so there is an artifact to run.');
+          return;
+        }
+        change({}, (item === state.compiled ? 'Correct.' : 'Incorrect.') + ' You chose ' + item
+          + ' Expected: ' + state.compiled + ' Editing source does not change existing bytecode. Recompilation updates it.');
+      }));
+    }
+    node.append(prediction);
     controls.append(compile, run, edit);
   }
   controls.append(button('Reset', () => change(initial, 'Simulation reset.')));

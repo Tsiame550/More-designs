@@ -1,0 +1,64 @@
+// The instructor package is supplied through server configuration.
+const prefix = 'java21-w01-';
+const checkpointKeys = ['l01-a', 'l01-b', 'l02-a', 'l02-b', 'l03-a', 'l03-b', 'l03-c', 'l04'];
+const activityKeys = new Map([
+  ...[31, 43, 57, 86, 101, 118, 131, 159].map((number, index) => ['check-' + number, checkpointKeys[index]]),
+  ...Array.from({ length: 9 }, (_, index) => ['practice-' + (180 + index * 2), 'p0' + (index + 1)]),
+  ...[167, 171, 174].map((number, index) => ['lab-' + number, 'lab-0' + (index + 1)]),
+  ['assignment-evidence', 'assignment'],
+  ['lab-evidence', 'lab-evidence'],
+  ['teach-back', 'teach-back'],
+]);
+
+let previousConfig, cached;
+function answerKey() {
+  const config = process.env.JAVA21_WEEK01_FEEDBACK_BASE64 || '';
+  if (config === previousConfig) return cached;
+  previousConfig = config;
+  cached = null;
+  if (!config) return null;
+  try {
+    const { courseId, weekId, contentVersion, answerRevision, activities } = JSON.parse(Buffer.from(config, 'base64').toString('utf8'));
+    if (courseId !== 'java21' || weekId !== 'java21-w01' || contentVersion !== '1.0' || answerRevision !== '1.1') return null;
+    const entries = new Map(activities.map(item => [item.id, item]));
+    const required = [...activityKeys.values(), ...Array.from({ length: 10 }, (_, i) => 'q' + String(i + 1).padStart(2, '0'))];
+    if (entries.size !== activities.length || required.some(id => {
+      const item = entries.get(prefix + id);
+      return !item || item.modelAnswer == null || typeof item.feedback !== 'string'
+        || !Array.isArray(item.criteria) || !item.criteria.every(criterion => typeof criterion === 'string')
+        || (id.startsWith('q') && (item.mode !== 'single_choice' || !/^[abc]$/i.test(item.modelAnswer.optionId)));
+    })) return null;
+    cached = entries;
+  } catch {
+    // Treat malformed configuration as unavailable without logging instructor material.
+  }
+  return cached;
+}
+
+function practiceKey(activityId) {
+  return activityId.startsWith(prefix) && activityKeys.get(activityId.slice(prefix.length));
+}
+
+function gradePractice(item, response) {
+  const normalizeOutput = value => value.replace(/\r\n/g, '\n').replace(/\n$/, '');
+  let results = null;
+
+  if (item.mode === 'exact_output') {
+    const actual = normalizeOutput(response);
+    results = [{ label: 'Exact output', correct: actual.length > 0 && actual === normalizeOutput(item.modelAnswer) }];
+  } else if (item.mode === 'commands' || item.mode === 'sequence') {
+    const actual = response.split(item.mode === 'commands' ? /[;\n]/ : /[→,\n]/).map(part => part.trim()).filter(Boolean);
+    results = item.modelAnswer.map((expected, index) => ({
+      label: (item.mode === 'commands' ? 'Command ' : 'Position ') + (index + 1),
+      correct: (item.mode === 'sequence' ? actual[index]?.toLowerCase() : actual[index])
+        === (item.mode === 'sequence' ? expected.toLowerCase() : expected),
+    }));
+    if (actual.length > results.length) results.push({ label: 'No extra entries', correct: false });
+  }
+
+  const status = !results ? 'Pending review' : results.every(result => result.correct) ? 'Correct'
+    : results.some(result => result.correct) ? 'Partially correct' : 'Incorrect';
+  return { status, modelAnswer: item.modelAnswer, explanation: item.feedback, criteria: item.criteria, results };
+}
+
+module.exports = { answerKey, practiceKey, gradePractice };

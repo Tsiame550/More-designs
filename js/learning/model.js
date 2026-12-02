@@ -214,6 +214,10 @@ export function createProgress(course, learner, storage) {
         data.activities[key] = next;
       });
     },
+    hasSubmittedEvidence: lesson => lesson.requiredActivityIds.length > 0 && lesson.requiredActivityIds.every(key => {
+      const block = lesson.blocks.find(item => item.id === key);
+      return block.evidence && Boolean(entry(lesson, block).submittedAt);
+    }),
     mastered(lesson) {
       return lesson.requiredActivityIds.length
         ? lesson.requiredActivityIds.every(key => {

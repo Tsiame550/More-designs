@@ -1,16 +1,11 @@
 const express = require('express');
 const db = require('../lib/db');
+const { answerKey, practiceKey, gradePractice } = require('../lib/javaWeek01Feedback');
 const { requireAuth, blockImpersonateWrites } = require('../middleware/auth');
 
 const router = express.Router();
 const quiz = '/java21/1.0/java21-w01-weekly-quiz';
 const ids = Array.from({ length: 10 }, (_, index) => 'q' + String(index + 1).padStart(2, '0'));
-const reviewTopics = [
-  'Source code and bytecode', 'Compilation and launch commands', 'The role of the JVM',
-  'Tools and runtime in a JDK', 'Class names and filenames', 'The Java entry point',
-  'Line endings in console output', 'Comment syntax', 'When syntax is checked',
-  'Expected and actual output',
-];
 const scope = req => [req.user.id, 'java21', '1.0', 'java21-w01-weekly-quiz'];
 const predicate = 'user_id = ? AND course_id = ? AND content_version = ? AND activity_id = ?';
 const fields = 'submission_id AS id, submitted_at AS at, answers, result';
@@ -65,17 +60,27 @@ router.post(quiz, requireAuth, blockImpersonateWrites, async (req, res, next) =>
     const existing = await readAttempt();
     if (existing) return sendAttempt(existing);
 
-    // Instructor-only grading material belongs in deployment configuration.
-    const answerKey = (process.env.JAVA21_WEEK01_QUIZ_KEY || '').trim().toLowerCase();
-    if (!/^[abc]{10}$/.test(answerKey)) {
-      return res.status(503).json({ error: 'This quiz is awaiting instructor setup.' });
-    }
-    const earned = ids.filter((id, index) => answers[id] === answerKey[index]).length;
+    const keyData = answerKey();
+    if (!keyData) return res.status(503).json({ error: 'This quiz is awaiting instructor setup.' });
+    const questionResults = ids.map(id => {
+      const item = keyData.get('java21-w01-' + id);
+      const correctOptionId = item.modelAnswer.optionId.toLowerCase();
+      return {
+        id,
+        submittedOptionId: answers[id],
+        correctOptionId,
+        correct: answers[id] === correctOptionId,
+        explanation: item.feedback,
+      };
+    });
+    const earned = questionResults.filter(question => question.correct).length;
     const result = {
       earned,
       possible: ids.length,
       passed: earned >= 8,
-      feedback: ids.map((id, index) => answers[id] === answerKey[index] ? 'Correct.' : 'Review ' + reviewTopics[index] + '.'),
+      feedback: questionResults.map(question => question.explanation),
+      questionResults,
+      answerRevision: '1.1',
     };
     const inserted = await db.get(
       `INSERT INTO course_quiz_attempts
@@ -90,12 +95,11 @@ router.post(quiz, requireAuth, blockImpersonateWrites, async (req, res, next) =>
 });
 
 const practice = '/java21/1.0/:activityId/responses';
-const practiceIds = /^java21-w01-(?:check-(?:31|43|57|86|101|118|131|159)|lab-(?:167|171|174)|practice-(?:180|182|184|186|188|190|192|194|196)|assignment-evidence)$/;
-const practiceFields = 'submission_id AS id, submitted_at AS at, response, source';
+const practiceFields = 'submission_id AS id, submitted_at AS at, response, source, feedback';
 const practiceScope = req => [req.user.id, 'java21', '1.0', req.params.activityId];
 
 router.get(practice, requireAuth, async (req, res, next) => {
-  if (!practiceIds.test(req.params.activityId)) return res.sendStatus(404);
+  if (!practiceKey(req.params.activityId)) return res.sendStatus(404);
   try {
     const submission = await db.get(
       `SELECT ${practiceFields} FROM course_practice_submissions WHERE ${predicate}
@@ -107,7 +111,7 @@ router.get(practice, requireAuth, async (req, res, next) => {
 });
 
 router.post(practice, requireAuth, blockImpersonateWrites, async (req, res, next) => {
-  if (!practiceIds.test(req.params.activityId)) return res.sendStatus(404);
+  if (!practiceKey(req.params.activityId)) return res.sendStatus(404);
   const { submissionId, response, source = null } = req.body || {};
   if (typeof submissionId !== 'string' || !/^[a-f0-9]{32}$/.test(submissionId)) {
     return res.status(400).json({ error: 'Invalid submission ID.' });
@@ -119,12 +123,19 @@ router.post(practice, requireAuth, blockImpersonateWrites, async (req, res, next
   }
   const key = [...practiceScope(req), submissionId];
   try {
-    const inserted = await db.get(
-      `INSERT INTO course_practice_submissions
-       (user_id, course_id, content_version, activity_id, submission_id, response, source)
-       VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING RETURNING ${practiceFields}`, [...key, response, source]);
-    const saved = inserted || await db.get(
+    const readSubmission = () => db.get(
       `SELECT ${practiceFields} FROM course_practice_submissions WHERE ${predicate} AND submission_id = ?`, key);
+    let saved = await readSubmission();
+    if (!saved) {
+      const item = answerKey()?.get('java21-w01-' + practiceKey(req.params.activityId));
+      if (!item) return res.status(503).json({ error: 'Feedback is awaiting instructor setup. Your draft is still available.' });
+      const feedback = gradePractice(item, response);
+      saved = await db.get(
+        `INSERT INTO course_practice_submissions
+         (user_id, course_id, content_version, activity_id, submission_id, response, source, feedback)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?::jsonb) ON CONFLICT DO NOTHING RETURNING ${practiceFields}`,
+        [...key, response, source, JSON.stringify(feedback)]) || await readSubmission();
+    }
     if (saved.response !== response || saved.source !== source) {
       return res.status(409).json({ error: 'This submission ID is already used for a different response.' });
     }

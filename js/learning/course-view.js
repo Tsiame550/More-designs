@@ -56,7 +56,10 @@ export function connectLearningView(page, learner) {
   }
 
   function isAvailable(lesson, lessons, progress) {
-    return lesson.prerequisites.every(id => progress.mastered(lessons.find(item => item.id === id)));
+    return lesson.prerequisites.every(id => {
+      const prerequisite = lessons.find(item => item.id === id);
+      return progress.mastered(prerequisite) || (lesson.acceptSubmittedPrerequisite && progress.hasSubmittedEvidence(prerequisite));
+    });
   }
 
   function overview(course, lessons, progress) {
@@ -225,7 +228,7 @@ export function connectLearningView(page, learner) {
         update(patch, attempt) {
           const wasMastered = progress.mastered(lesson);
           reportSave(progress.update(lesson, block, patch, attempt));
-          if (wasMastered !== progress.mastered(lesson)) refreshNavigation();
+          if (patch.submittedAt || wasMastered !== progress.mastered(lesson)) refreshNavigation();
         },
       }));
     }
