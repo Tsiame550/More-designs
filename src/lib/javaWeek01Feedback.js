@@ -46,6 +46,14 @@ function gradePractice(item, response) {
   if (item.mode === 'exact_output') {
     const actual = normalizeOutput(response);
     results = [{ label: 'Exact output', correct: actual.length > 0 && actual === normalizeOutput(item.modelAnswer) }];
+  } else if (item.mode === 'numeric_tuple') {
+    const actual = response.trim().split(/[,\s]+/);
+    const numeric = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;
+    results = item.modelAnswer.map((expected, index) => ({
+      label: 'Prediction ' + (index + 1),
+      correct: numeric.test(actual[index] ?? '') && Number(actual[index]) === expected,
+    }));
+    if (actual.length > results.length) results.push({ label: 'No extra entries', correct: false });
   } else if (item.mode === 'commands' || item.mode === 'sequence') {
     const actual = response.split(item.mode === 'commands' ? /[;\n]/ : /[→,\n]/).map(part => part.trim()).filter(Boolean);
     results = item.modelAnswer.map((expected, index) => ({
@@ -58,7 +66,7 @@ function gradePractice(item, response) {
 
   const status = !results ? 'Pending review' : results.every(result => result.correct) ? 'Correct'
     : results.some(result => result.correct) ? 'Partially correct' : 'Incorrect';
-  return { status, modelAnswer: item.modelAnswer, explanation: item.feedback, criteria: item.criteria, results };
+  return { status, modelAnswer: item.modelAnswer, modelSource: item.modelSource, explanation: item.feedback, criteria: item.criteria, results, answerRevision: item.answerRevision };
 }
 
 module.exports = { answerKey, practiceKey, gradePractice };

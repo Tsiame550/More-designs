@@ -415,6 +415,9 @@ function practice(block, { saved, update, serverPractice }, node) {
         label + ': ' + (Array.isArray(value) ? value.join(', ') : value)).join('\n') : model;
     feedback.append(element('h3', record.feedback.status), element('h3', 'Your response'), code(record.response),
       element('p', record.feedback.explanation), element('h3', 'Model answer'), code(example));
+    if (record.feedback.modelSource) {
+      feedback.append(element('h3', 'Reference implementation'), code(record.feedback.modelSource));
+    }
     const criteria = element('ul');
     criteria.append(...record.feedback.criteria.map(item => element('li', item)));
     feedback.append(element('h3', 'Review criteria'), criteria);

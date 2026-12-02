@@ -177,10 +177,18 @@ export const java21Week02 = {
           "completionCondition": "review"
         },
         {
-          "id": "java21-w02-l01-s01-b7-prompt",
+          "id": "java21-w02-l01-s01-checkpoint",
           "contentVersion": "1.0",
-          "type": "prose",
-          "text": "Checkpoint: distinguish declaration, initialization and later assignment; write a variable and a final constant."
+          "type": "practice",
+          "title": "Written checkpoint",
+          "componentType": "rubric",
+          "grading": "formative",
+          "objectiveId": "objective",
+          "prompt": "Checkpoint: distinguish declaration, initialization and later assignment; write a variable and a final constant.",
+          "rubric": [
+            "Compare your response with the review criteria after submission."
+          ],
+          "evidence": true
         },
         {
           "id": "java21-w02-l01-s01-check",
@@ -337,10 +345,18 @@ export const java21Week02 = {
           "completionCondition": "review"
         },
         {
-          "id": "java21-w02-l01-s02-b6-prompt",
+          "id": "java21-w02-l01-s02-checkpoint",
           "contentVersion": "1.0",
-          "type": "prose",
-          "text": "Checkpoint: explain why 128 does not fit in byte and choose suitable types for population, grade and availability."
+          "type": "practice",
+          "title": "Written checkpoint",
+          "componentType": "rubric",
+          "grading": "formative",
+          "objectiveId": "objective",
+          "prompt": "Checkpoint: explain why 128 does not fit in byte and choose suitable types for population, grade and availability.",
+          "rubric": [
+            "Compare your response with the review criteria after submission."
+          ],
+          "evidence": true
         },
         {
           "id": "java21-w02-l01-s02-check",
@@ -444,10 +460,18 @@ export const java21Week02 = {
           "completionCondition": "review"
         },
         {
-          "id": "java21-w02-l01-s03-b6-prompt",
+          "id": "java21-w02-l01-s03-checkpoint",
           "contentVersion": "1.0",
-          "type": "prose",
-          "text": "Checkpoint: predict max + 1 and explain why the long destination example needs an L suffix."
+          "type": "practice",
+          "title": "Written checkpoint",
+          "componentType": "rubric",
+          "grading": "formative",
+          "objectiveId": "objective",
+          "prompt": "Checkpoint: predict max + 1 and explain why the long destination example needs an L suffix.",
+          "rubric": [
+            "Compare your response with the review criteria after submission."
+          ],
+          "evidence": true
         },
         {
           "id": "java21-w02-l01-s03-check",
@@ -557,10 +581,18 @@ export const java21Week02 = {
           "completionCondition": "review"
         },
         {
-          "id": "java21-w02-l02-s01-b7-prompt",
+          "id": "java21-w02-l02-s01-checkpoint",
           "contentVersion": "1.0",
-          "type": "prose",
-          "text": "Checkpoint: predict 18 - 6 / 3 + 2 and explain the order."
+          "type": "practice",
+          "title": "Written checkpoint",
+          "componentType": "rubric",
+          "grading": "formative",
+          "objectiveId": "objective",
+          "prompt": "Checkpoint: predict 18 - 6 / 3 + 2 and explain the order.",
+          "rubric": [
+            "Compare your response with the review criteria after submission."
+          ],
+          "evidence": true
         },
         {
           "id": "java21-w02-l02-s01-check",
@@ -704,10 +736,18 @@ export const java21Week02 = {
           "completionCondition": "review"
         },
         {
-          "id": "java21-w02-l02-s02-b7-prompt",
+          "id": "java21-w02-l02-s02-checkpoint",
           "contentVersion": "1.0",
-          "type": "prose",
-          "text": "Checkpoint: explain the difference between x++ and ++x, and rewrite the chained comparison as two comparisons joined by &&."
+          "type": "practice",
+          "title": "Written checkpoint",
+          "componentType": "rubric",
+          "grading": "formative",
+          "objectiveId": "objective",
+          "prompt": "Checkpoint: explain the difference between x++ and ++x, and rewrite the chained comparison as two comparisons joined by &&.",
+          "rubric": [
+            "Compare your response with the review criteria after submission."
+          ],
+          "evidence": true
         },
         {
           "id": "java21-w02-l02-s02-check",
@@ -799,10 +839,18 @@ export const java21Week02 = {
           "completionCondition": "review"
         },
         {
-          "id": "java21-w02-l02-s03-b4-prompt",
+          "id": "java21-w02-l02-s03-checkpoint",
           "contentVersion": "1.0",
-          "type": "prose",
-          "text": "Checkpoint: calculate 6 & 3 and 6 ^ 3."
+          "type": "practice",
+          "title": "Written checkpoint",
+          "componentType": "rubric",
+          "grading": "formative",
+          "objectiveId": "objective",
+          "prompt": "Checkpoint: calculate 6 & 3 and 6 ^ 3.",
+          "rubric": [
+            "Compare your response with the review criteria after submission."
+          ],
+          "evidence": true
         },
         {
           "id": "java21-w02-l02-s03-b6",
@@ -912,10 +960,18 @@ export const java21Week02 = {
           "completionCondition": "review"
         },
         {
-          "id": "java21-w02-l03-s01-b6-prompt",
+          "id": "java21-w02-l03-s01-checkpoint",
           "contentVersion": "1.0",
-          "type": "prose",
-          "text": "Checkpoint: explain why an int division stored in double does not preserve the fraction."
+          "type": "practice",
+          "title": "Written checkpoint",
+          "componentType": "rubric",
+          "grading": "formative",
+          "objectiveId": "objective",
+          "prompt": "Checkpoint: explain why an int division stored in double does not preserve the fraction.",
+          "rubric": [
+            "Compare your response with the review criteria after submission."
+          ],
+          "evidence": true
         },
         {
           "id": "java21-w02-l03-s01-check",
@@ -985,10 +1041,18 @@ export const java21Week02 = {
           "text": "Typical Java output with a dot-decimal locale: 0.30000000000000004, false, 0.30. printf prints formatted text: %.2f displays two decimal places, %n creates a platform-appropriate newline. It changes display, not the stored value. To compare approximate results, a tolerance is an allowed difference. `Math.abs(a - b) < 1e-9` works for small values on a suitable scale, but one fixed tolerance is not appropriate for every magnitude or for NaN/infinity. For exact money calculations, store integer minor units where appropriate or use BigDecimal with explicit rounding rules, taught as an optional later extension. This week's financial exercises are educational approximations, not banking software."
         },
         {
-          "id": "java21-w02-l03-s02-b4",
+          "id": "java21-w02-l03-s02-checkpoint",
           "contentVersion": "1.0",
-          "type": "prose",
-          "text": "Predict: does 0.30 on screen prove the stored number is exactly three tenths? Explain why not. Checkpoint: distinguish display rounding from changing a stored value."
+          "type": "practice",
+          "title": "Written checkpoint",
+          "componentType": "rubric",
+          "grading": "formative",
+          "objectiveId": "objective",
+          "prompt": "Predict: does 0.30 on screen prove the stored number is exactly three tenths? Explain why not. Checkpoint: distinguish display rounding from changing a stored value.",
+          "rubric": [
+            "Compare your response with the review criteria after submission."
+          ],
+          "evidence": true
         },
         {
           "id": "java21-w02-l03-s02-check",
@@ -1103,10 +1167,18 @@ export const java21Week02 = {
           "completionCondition": "review"
         },
         {
-          "id": "java21-w02-l04-s01-b8-prompt",
+          "id": "java21-w02-l04-s01-checkpoint",
           "contentVersion": "1.0",
-          "type": "prose",
-          "text": "Checkpoint: explain why nextInt followed by nextLine can yield an empty name."
+          "type": "practice",
+          "title": "Written checkpoint",
+          "componentType": "rubric",
+          "grading": "formative",
+          "objectiveId": "objective",
+          "prompt": "Checkpoint: explain why nextInt followed by nextLine can yield an empty name.",
+          "rubric": [
+            "Compare your response with the review criteria after submission."
+          ],
+          "evidence": true
         },
         {
           "id": "java21-w02-l04-s01-check",
@@ -1188,10 +1260,18 @@ export const java21Week02 = {
           "text": "Formatted output helps a person read a result. `System.out.printf(java.util.Locale.US, \"Quantity: %d, price: %.2f%n\", 3, 12.5);` prints Quantity: 3, price: 12.50. %d expects an integer, %.2f a floating-point number, %s text, %n a newline. The format string is a template. Incorrect argument types can cause runtime formatting errors."
         },
         {
-          "id": "java21-w02-l04-s02-b6",
+          "id": "java21-w02-l04-s02-checkpoint",
           "contentVersion": "1.0",
-          "type": "prose",
-          "text": "Checkpoint: choose a method to parse \"120\", calculate a square root and display a decimal to two places. Explain why parsing \"abc\" fails."
+          "type": "practice",
+          "title": "Written checkpoint",
+          "componentType": "rubric",
+          "grading": "formative",
+          "objectiveId": "objective",
+          "prompt": "Checkpoint: choose a method to parse \"120\", calculate a square root and display a decimal to two places. Explain why parsing \"abc\" fails.",
+          "rubric": [
+            "Compare your response with the review criteria after submission."
+          ],
+          "evidence": true
         },
         {
           "id": "java21-w02-l04-s02-check",
@@ -1246,6 +1326,20 @@ export const java21Week02 = {
           "contentVersion": "1.0",
           "type": "prose",
           "text": "Time: 120 minutes. Work locally in Java 21 or in an approved isolated real runner. A simulation is not execution evidence. Use fictional amounts. Save each program in a file matching its public class name."
+        },
+        {
+          "id": "java21-w02-lab-a-prediction",
+          "contentVersion": "1.0",
+          "type": "practice",
+          "title": "Predict the lab output",
+          "componentType": "rubric",
+          "grading": "formative",
+          "objectiveId": "objective",
+          "prompt": "Before running the converter, predict the miles for 0 km and 1.609344 km, in that order. Enter two numbers separated by a comma or a new line.",
+          "rubric": [
+            "Compare your response with the review criteria after submission."
+          ],
+          "evidence": true
         },
         {
           "id": "java21-w02-lab-a",
@@ -1767,10 +1861,42 @@ export const java21Week02 = {
           "text": "A variable holds a typed value; a declaration introduces it, initialization provides its first value and assignment can change it. A final variable cannot be reassigned. Java has eight primitive types and also reference types. Fixed-width integers wrap when arithmetic exceeds their range; floating-point values approximate many fractions. Expressions have grouping rules; parentheses improve clarity. Integer division discards the fractional part. Widening may lose precision; narrowing may discard information. Scanner reads tokens or lines, String holds immutable text, Math provides calculations and wrapper classes bridge primitive values and objects."
         },
         {
+          "id": "java21-w02-teach-back",
+          "contentVersion": "1.0",
+          "type": "practice",
+          "title": "Teach-back",
+          "componentType": "rubric",
+          "grading": "formative",
+          "objectiveId": "objective",
+          "prompt": "Teach-back: explain to a friend why `double answer = 5 / 2;` produces 2.0, why a byte cannot hold 200, and why formatting 0.1+0.2 to two places does not change its stored value.",
+          "rubric": [
+            "Compare your response with the review criteria after submission."
+          ],
+          "evidence": true
+        },
+        {
+          "id": "java21-w02-review-program",
+          "contentVersion": "1.0",
+          "type": "practice",
+          "title": "Review program",
+          "componentType": "coding",
+          "grading": "formative",
+          "objectiveId": "objective",
+          "prompt": "Write a new program that asks for a length and width and prints area, perimeter and whether the area exceeds 100. You can compute a boolean without using a decision statement.",
+          "rubric": [
+            "Compare your response with the review criteria after submission."
+          ],
+          "evidence": true,
+          "language": "Java 21",
+          "filename": "RectangleReview.java",
+          "starter": "",
+          "runInstructions": "Compile and run this program locally in Java 21. Record your observed output."
+        },
+        {
           "id": "java21-w02-review-b2",
           "contentVersion": "1.0",
           "type": "prose",
-          "text": "Teach-back: explain to a friend why `double answer = 5 / 2;` produces 2.0, why a byte cannot hold 200, and why formatting 0.1+0.2 to two places does not change its stored value. Write a new program that asks for a length and width and prints area, perimeter and whether the area exceeds 100. You can compute a boolean without using a decision statement. Next week you will use those boolean values to decide which instructions run."
+          "text": "Next week you will use those boolean values to decide which instructions run."
         }
       ],
       "requiredActivityIds": [],

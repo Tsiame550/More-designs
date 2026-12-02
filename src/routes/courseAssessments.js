@@ -88,7 +88,7 @@ router.post(quiz, requireAuth, blockImpersonateWrites, async (req, res, next) =>
       passed: earned >= 8,
       feedback: questionResults.map(question => question.explanation),
       questionResults,
-      answerRevision: week === '01' ? '1.1' : '1.0',
+      answerRevision: week === '01' ? '1.1' : keyData.get('java21-w02-q01').answerRevision || '1.0',
     };
     const inserted = await db.get(
       `INSERT INTO course_quiz_attempts
@@ -124,7 +124,7 @@ router.post(practice, requireAuth, blockImpersonateWrites, async (req, res, next
   if (typeof submissionId !== 'string' || !/^[a-f0-9]{32}$/.test(submissionId)) {
     return res.status(400).json({ error: 'Invalid submission ID.' });
   }
-  const coding = /^java21-w(?:01-lab-\d+|02-(?:lab-[ab]|assignment-evidence))$/.test(req.params.activityId);
+  const coding = /^java21-w(?:01-lab-\d+|02-(?:lab-[ab]|assignment-evidence|review-program))$/.test(req.params.activityId);
   if (typeof response !== 'string' || !response.trim() || response.length > 20000
       || (coding ? typeof source !== 'string' || source.length > 100000 : source !== null)) {
     return res.status(400).json({ error: 'Enter a response of at most 20,000 characters and, for a lab, source of at most 100,000 characters.' });

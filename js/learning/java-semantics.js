@@ -30,7 +30,7 @@ const traces = {
 
 export function renderJavaSemantics(block, { saved, update }, node, { element, button, code }) {
   const kind = block.simulation;
-  const initial = { variant: 0, step: 0, bits: 5, signed: false, a: false, b: false, operator: '&&', left: 5, right: 3, wide: false, bitOperator: '&', shiftOperator: '~', distance: 0, passed: [], revealed: [] };
+  const initial = { variant: 0, step: 0, bits: 5, signed: false, a: false, b: false, operator: '&&', left: 5, right: 3, wide: false, bitOperator: '&', shiftOperator: '~', distance: 0, passed: [], revealed: [], activePrediction: null };
   let state = { ...initial, ...saved.simulation };
   const controls = element('div');
   const display = code('');
@@ -52,7 +52,7 @@ export function renderJavaSemantics(block, { saved, update }, node, { element, b
   }
   function predict(answer, expected, key, explanation, extra = []) {
     const passed = answer === expected;
-    change({ passed: passed ? [...new Set([...state.passed, key, ...extra])] : state.passed },
+    change({ activePrediction: passed ? key : null, passed: passed ? [...new Set([...state.passed, key, ...extra])] : state.passed },
       (passed ? 'Correct.' : 'Incorrect.') + ' Expected: ' + expected + '. ' + explanation,
       { selected: answer, passed });
   }
@@ -95,7 +95,7 @@ export function renderJavaSemantics(block, { saved, update }, node, { element, b
       const variants = traces[kind];
       const trace = variants[state.variant];
       if (variants.length > 1) select('Example', variants.map(item => item.label), trace.label,
-        value => change({ variant: variants.findIndex(item => item.label === value), step: 0 }));
+        value => change({ variant: variants.findIndex(item => item.label === value), step: 0, activePrediction: null }));
       choices(trace.prompt, trace.choices, value => predict(value, trace.choices[trace.answer], state.variant, trace.explanation));
       const previous = button('Previous', () => change({ step: state.step - 1 }));
       previous.disabled = state.step === 0;
@@ -104,7 +104,7 @@ export function renderJavaSemantics(block, { saved, update }, node, { element, b
         change({ step, revealed: step === trace.steps.length - 1 ? [...new Set([...state.revealed, state.variant])] : state.revealed });
       });
       const revealAt = kind === 'i03' ? 2 : trace.steps.length - 1;
-      next.disabled = state.step === trace.steps.length - 1 || (state.step + 1 >= revealAt && !state.passed.includes(state.variant));
+      next.disabled = state.step === trace.steps.length - 1 || (state.step + 1 >= revealAt && state.activePrediction !== state.variant && !(state.activePrediction === null && state.step >= revealAt));
       controls.append(previous, next);
       if (kind === 'i01' && state.step === 5) controls.append(button('Recalculate total', () => change({ recalculated: true })));
       output = 'Step ' + state.step + '\n' + trace.steps[state.step]
