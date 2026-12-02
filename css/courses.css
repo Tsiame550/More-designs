@@ -188,17 +188,15 @@
   z-index: 1;
 }
 .student-badge p { margin: 0; }
-.student-badge .student-badge-brand {
+.student-badge-brand {
+  display: grid;
+  place-items: center;
   padding: 10px 6px 6px;
   border-radius: 11px 11px 0 0;
-  border-bottom: 3px solid #115842;
-  background: #147458;
-  color: white;
-  font-size: .65rem;
-  font-weight: 700;
-  letter-spacing: .1em;
-  text-transform: uppercase;
+  border-bottom: 1px solid #dbe8e1;
+  background: #f6faf8;
 }
+.student-badge-brand img { display: block; object-fit: contain; }
 .student-badge-profile { display: grid; gap: 7px; justify-items: center; padding: 10px 8px 7px; }
 .student-badge-photo {
   display: grid;
