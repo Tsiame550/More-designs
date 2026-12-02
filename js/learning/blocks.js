@@ -580,7 +580,7 @@ function practice(block, { saved, update, serverPractice }, node) {
 }
 
 export function renderBlock(block, context) {
-  if (['week02-lab', 'week03-lab', 'week04-lab', 'week05-lab', 'week06-lab'].includes(block.componentType)) return renderCourseExperiment(block, context);
+  if (['week02-lab', 'week03-lab', 'week04-lab', 'week05-lab', 'week06-lab', 'week07-lab'].includes(block.componentType)) return renderCourseExperiment(block, context);
   if (block.componentType === 'week01-lab') return renderWeek01Lab(block, context);
   if (block.type === 'figure') return figure(block);
   if (block.type === 'table') return table(block.caption, block.headers, block.rows);

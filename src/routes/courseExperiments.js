@@ -5,16 +5,18 @@ const week03 = require('../lib/javaWeek03Feedback');
 const week04 = require('../lib/javaWeek04Feedback');
 const week05 = require('../lib/javaWeek05Feedback');
 const week06 = require('../lib/javaWeek06Feedback');
-const weeks = { '02': week02, '03': week03, '04': week04, '05': week05, '06': week06 };
+const week07 = require('../lib/javaWeek07Feedback');
+const weeks = { '02': week02, '03': week03, '04': week04, '05': week05, '06': week06, '07': week07 };
 const models = {
   '02': () => import('../../js/learning/java-week02-model.mjs'),
   '03': () => import('../../js/learning/java-week03-model.mjs'),
   '04': () => import('../../js/learning/java-week04-model.mjs'),
+  '07': () => import('../private/learning/java-week07-model.mjs'),
   '06': () => import('../private/learning/java-week06-model.mjs'),
   '05': () => import('../../js/learning/java-week05-model.mjs'),
 };
 
-const isExperiment = id => /^java21-w(?:02-i0[1-8]|03-i0[1-9]|04-i0[1-8]|05-i0[1-8]|06-i0[1-8])$/.test(id);
+const isExperiment = id => /^java21-w(?:02-i0[1-8]|03-i0[1-9]|04-i0[1-8]|05-i0[1-8]|06-i0[1-8]|07-i0[1-8])$/.test(id);
 const scoped = "user_id = ? AND course_id = 'java21' AND content_version = '1.0' AND activity_id = ?";
 const columns = 'revision, action, value, snapshot, mastered_at';
 const scope = req => [req.user.id, req.params.activityId];
@@ -34,8 +36,9 @@ async function legacyMastery(req) {
 
 async function experimentState(req, row) {
   const result = publicState(row);
-  if (!req.params.activityId.startsWith('java21-w06-')) return result;
-  const { labs } = await models['06']();
+  const week = req.params.activityId.slice(8, 10);
+  if (!['06', '07'].includes(week)) return result;
+  const { labs } = await models[week]();
   const snapshot = result.snapshot || { state: { scenario: 0, step: 0 }, passed: false, feedback: null };
   const { scenario, step } = snapshot.state;
   const model = labs[Number(req.params.activityId.at(-1)) - 1].build(scenario);
