@@ -579,7 +579,7 @@ function practice(block, { saved, update, serverPractice }, node) {
 }
 
 export function renderBlock(block, context) {
-  if (['week02-lab', 'week03-lab', 'week04-lab', 'week05-lab'].includes(block.componentType)) return renderCourseExperiment(block, context);
+  if (['week02-lab', 'week03-lab', 'week04-lab', 'week05-lab', 'week06-lab'].includes(block.componentType)) return renderCourseExperiment(block, context);
   if (block.componentType === 'week01-lab') return renderWeek01Lab(block, context);
   if (block.type === 'figure') return figure(block);
   if (block.type === 'table') return table(block.caption, block.headers, block.rows);
@@ -591,7 +591,21 @@ export function renderBlock(block, context) {
     paragraph.append(anchor);
     return paragraph;
   }
-  if (block.type === 'code') return code(block.text);
+  if (block.type === 'code') {
+    if (block.language !== 'Java') return code(block.text);
+    const snippet = element('div');
+    const status = element('span');
+    status.setAttribute('role', 'status');
+    snippet.append(code(block.text), button('Copy Java code', async () => {
+      try {
+        await navigator.clipboard.writeText(block.text);
+        status.textContent = ' Copied.';
+      } catch {
+        status.textContent = ' Clipboard unavailable. Select and copy the code.';
+      }
+    }), status);
+    return snippet;
+  }
   if (block.type === 'heading') return element('h2', block.text);
   if (block.type === 'prose' || block.type === 'callout') {
     const node = element(block.type === 'callout' ? 'aside' : 'p', block.text);

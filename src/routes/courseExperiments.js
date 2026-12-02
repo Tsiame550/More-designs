@@ -4,15 +4,17 @@ const week03 = require('../lib/javaWeek03Feedback');
 
 const week04 = require('../lib/javaWeek04Feedback');
 const week05 = require('../lib/javaWeek05Feedback');
-const weeks = { '02': week02, '03': week03, '04': week04, '05': week05 };
+const week06 = require('../lib/javaWeek06Feedback');
+const weeks = { '02': week02, '03': week03, '04': week04, '05': week05, '06': week06 };
 const models = {
   '02': () => import('../../js/learning/java-week02-model.mjs'),
   '03': () => import('../../js/learning/java-week03-model.mjs'),
   '04': () => import('../../js/learning/java-week04-model.mjs'),
+  '06': () => import('../private/learning/java-week06-model.mjs'),
   '05': () => import('../../js/learning/java-week05-model.mjs'),
 };
 
-const isExperiment = id => /^java21-w(?:02-i0[1-8]|03-i0[1-9]|04-i0[1-8]|05-i0[1-8])$/.test(id);
+const isExperiment = id => /^java21-w(?:02-i0[1-8]|03-i0[1-9]|04-i0[1-8]|05-i0[1-8]|06-i0[1-8])$/.test(id);
 const scoped = "user_id = ? AND course_id = 'java21' AND content_version = '1.0' AND activity_id = ?";
 const columns = 'revision, action, value, snapshot, mastered_at';
 const scope = req => [req.user.id, req.params.activityId];
@@ -30,9 +32,20 @@ async function legacyMastery(req) {
   return result.mastered_at;
 }
 
+async function experimentState(req, row) {
+  const result = publicState(row);
+  if (!req.params.activityId.startsWith('java21-w06-')) return result;
+  const { labs } = await models['06']();
+  const snapshot = result.snapshot || { state: { scenario: 0, step: 0 }, passed: false, feedback: null };
+  const { scenario, step } = snapshot.state;
+  const model = labs[Number(req.params.activityId.at(-1)) - 1].build(scenario);
+  const lastStep = model.steps.length - 1;
+  return { ...result, snapshot: { ...snapshot, view: { code: model.code, frame: model.steps[Math.min(step, lastStep)], lastStep } } };
+}
+
 async function read(req, res) {
   const row = await current(req);
-  const result = publicState(row);
+  const result = await experimentState(req, row);
   if (!row) result.masteredAt = await legacyMastery(req);
   return res.json(result);
 }
@@ -46,11 +59,11 @@ async function save(req, res) {
   }
   const findEvent = () => db.get(
     `SELECT ${columns} FROM course_experiment_events WHERE ${scoped} AND event_id = ?`, [...scope(req), submissionId]);
-  function repeat(row) {
+  async function repeat(row) {
     if (row.action !== action || row.value !== value || row.revision !== revision + 1) {
       return res.status(409).json({ error: 'This action ID is already in use.' });
     }
-    return res.json(publicState(row));
+    return res.json(await experimentState(req, row));
   }
   const existing = await findEvent();
   if (existing) return repeat(existing);
@@ -72,7 +85,7 @@ async function save(req, res) {
      VALUES (?, 'java21', '1.0', ?, ?, ?, ?, ?, ?::jsonb, ?)
      ON CONFLICT DO NOTHING RETURNING ${columns}`,
     [...scope(req), revision + 1, submissionId, action, value, JSON.stringify(snapshot), masteredAt]);
-  if (saved) return res.json(publicState(saved));
+  if (saved) return res.json(await experimentState(req, saved));
   const retried = await findEvent();
   if (retried) return repeat(retried);
   return res.status(409).json({ error: 'Experiment changed in another tab. Reload to continue.' });

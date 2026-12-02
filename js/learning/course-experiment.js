@@ -2,6 +2,7 @@ import './java-week02-lab.js';
 import './java-week03-lab.js';
 import './java-week04-lab.js';
 import './java-week05-lab.js';
+import './java-week06-lab.js';
 
 export function renderCourseExperiment(block, { update, serverPractice }) {
   const lab = document.createElement('java-' + block.componentType);
