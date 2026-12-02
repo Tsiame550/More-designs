@@ -129,7 +129,7 @@ const page = document.querySelector('[data-courses]');
 if (page) {
   const [{ key, user }, preview] = await Promise.all([loadCourseAccount(), loadCoursePreview()]);
   const studentCard = user && connectStudentCard(globalThis.AccountPages, user);
-  const renderCodeEditor = connectCodeEditors(key);
+  const renderCodeEditor = connectCodeEditors(key, user);
   const learningView = connectLearningView(page, key, preview, () => studentCard?.startLesson());
   const progress = key ? loadProgress(key) : { current: null, completed: [] };
   const get = name => page.querySelector('[data-' + name + ']');

@@ -592,6 +592,15 @@ export function renderBlock(block, context) {
     return paragraph;
   }
   if (block.type === 'code') {
+    if (block.id === 'java21-w01-p-62') {
+      const snippet = element('div');
+      const open = element('a', 'Open in editor');
+      open.href = '#code/java/week01-main';
+      open.className = 'course-button';
+      open.dataset.openJavaExample = block.text;
+      snippet.append(code(block.text), open);
+      return snippet;
+    }
     if (block.language !== 'Java') return code(block.text);
     const snippet = element('div');
     const status = element('span');

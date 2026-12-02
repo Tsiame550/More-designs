@@ -191,6 +191,14 @@
         <button type="button" class="course-button" data-download-source>Download source</button>
         <button type="button" class="course-button" data-preview-source>Preview page</button>
       </div>
+      <div data-java-console hidden>
+        <label for="java-console-input">Console input</label>
+        <textarea id="java-console-input" rows="3"></textarea>
+        <button type="button" class="course-button" data-run-java>Run Java</button>
+        <p data-java-status role="status"></p>
+        <pre data-java-output aria-label="Java console output" tabindex="0" hidden></pre>
+        <div data-java-diagnostics></div>
+      </div>
       <p data-editor-status role="status"></p>
       <iframe class="course-editor-preview" title="HTML and CSS preview" sandbox="" hidden></iframe>
     </section>

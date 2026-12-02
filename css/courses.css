@@ -310,3 +310,8 @@
 }
 .course-editor-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 10px; }
 .course-editor-preview { width: 100%; min-height: 280px; border: 1px solid var(--line); border-radius: 10px; background: white; }
+
+[data-code-editor] .cm-editor { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+[data-code-editor] .cm-scroller { min-height: 290px; max-height: 65vh; }
+[data-java-console] textarea { display: block; width: 100%; margin-block: 6px 10px; font: inherit; }
+[data-java-output] { padding: 14px; border-radius: 8px; background: #151f32; color: #d4f6dd; white-space: pre-wrap; overflow-wrap: anywhere; }
