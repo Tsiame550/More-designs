@@ -252,3 +252,20 @@
   .course-student:not([hidden]) + .courses-main { grid-row: 2; }
   .student-badge::before { top: -19px; height: 24px; }
 }
+
+.week01-retrofit {
+  --learning-panel: var(--panel);
+  --learning-text: var(--ink);
+  --learning-border: var(--line);
+  --learning-muted: var(--secondary);
+}
+.week01-retrofit > [role="status"] { white-space: pre-wrap; }
+.week01-retrofit > [role="status"]:empty { display: none; }
+.week01-lab-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}

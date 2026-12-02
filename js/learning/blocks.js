@@ -1,3 +1,4 @@
+import { renderWeek01Lab } from './week01-retrofit.js';
 import { renderJavaCollections } from './java-collections.js';
 import { renderMethodsStrings } from './java-methods-strings.js';
 import { renderControlFlow } from './java-control-flow.js';
@@ -582,6 +583,7 @@ function practice(block, { saved, update, serverPractice }, node) {
 }
 
 export function renderBlock(block, context) {
+  if (block.componentType === 'week01-lab') return renderWeek01Lab(block, context);
   if (block.type === 'figure') return figure(block);
   if (block.type === 'table') return table(block.caption, block.headers, block.rows);
   if (block.type === 'resource') {

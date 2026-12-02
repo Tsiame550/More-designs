@@ -184,24 +184,20 @@ export const java21 = {
                   "contentVersion": "1.0",
                   "type": "interaction",
                   "title": "Sequence explorer",
-                  "componentType": "sequence",
-                  "instructions": "Predict the first line, then step through both orders.",
-                  "goal": "Predict the first line, then step through both orders.",
-                  "accessibilityText": "Read each state and its explanation as text. Use Tab and Enter to operate the controls.",
-                  "acceptanceTests": [
-                    "Reset restores the initial state."
-                  ],
+                  "componentType": "week01-lab",
+                  "simulation": "i01",
+                  "assessmentId": "java21-w01-i01-predict",
+                  "variant": "prose",
+                  "evidence": true,
+                  "instructions": "Try the simulation.",
+                  "goal": "Observe and explain the result.",
+                  "accessibilityText": "Use the labeled controls and read the live status.",
                   "actions": [
-                    "predict",
-                    "step",
-                    "reverse",
+                    "check",
                     "reset"
                   ],
-                  "initialState": 0,
-                  "completionCondition": "review",
-                  "items": [
-                    "Welcome",
-                    "Java learner"
+                  "acceptanceTests": [
+                    "Reset restores the initial view."
                   ]
                 },
                 {
@@ -271,6 +267,27 @@ export const java21 = {
                   "caption": "Figure 2. javac translates the source file into bytecode; the JVM executes the bytecode. This diagram omits internal loading and verification steps."
                 },
                 {
+                  "id": "java21-w01-pipeline-overview",
+                  "contentVersion": "1.0",
+                  "type": "interaction",
+                  "title": "Compilation pipeline",
+                  "componentType": "week01-lab",
+                  "simulation": "i02",
+                  "assessmentId": "java21-w01-i02-predict",
+                  "variant": "default",
+                  "evidence": true,
+                  "instructions": "Try the simulation.",
+                  "goal": "Observe and explain the result.",
+                  "accessibilityText": "Use the labeled controls and read the live status.",
+                  "actions": [
+                    "check",
+                    "reset"
+                  ],
+                  "acceptanceTests": [
+                    "Reset restores the initial view."
+                  ]
+                },
+                {
                   "id": "java21-w01-p-39",
                   "contentVersion": "1.0",
                   "type": "prose",
@@ -290,32 +307,6 @@ export const java21 = {
                   "contentVersion": "1.0",
                   "type": "prose",
                   "text": "Write once, run anywhere means compatible bytecode can run on different operating systems with a suitable Java runtime. An operating system is software such as Windows or Linux that manages the computer. Compatibility still depends on the Java version, libraries and platform-specific features."
-                },
-                {
-                  "id": "java21-w01-pipeline-overview",
-                  "contentVersion": "1.0",
-                  "type": "interaction",
-                  "title": "Compilation pipeline",
-                  "componentType": "pipeline",
-                  "instructions": "Compile and run the source. Edit the message and compare stale output with recompiled output.",
-                  "goal": "Compile and run the source. Edit the message and compare stale output with recompiled output.",
-                  "accessibilityText": "Read each state and its explanation as text. Use Tab and Enter to operate the controls.",
-                  "acceptanceTests": [
-                    "Reset restores the initial state."
-                  ],
-                  "actions": [
-                    "compile",
-                    "run",
-                    "edit",
-                    "reset"
-                  ],
-                  "initialState": 0,
-                  "completionCondition": "review",
-                  "messages": [
-                    "Hello, Java!",
-                    "Welcome to my course"
-                  ],
-                  "code": "public class Main {\n    public static void main(String[] args) {\n        System.out.println(\"Hello, Java!\");\n    }\n}"
                 },
                 {
                   "id": "java21-w01-check-43",
@@ -494,32 +485,6 @@ export const java21 = {
                   "caption": "Figure 4. The edit–compile–run cycle. Return to editing when output differs from your intention."
                 },
                 {
-                  "id": "java21-w01-pipeline-compile",
-                  "contentVersion": "1.0",
-                  "type": "interaction",
-                  "title": "Compilation pipeline",
-                  "componentType": "pipeline",
-                  "instructions": "Compile and run the source. Edit the message and compare stale output with recompiled output.",
-                  "goal": "Compile and run the source. Edit the message and compare stale output with recompiled output.",
-                  "accessibilityText": "Read each state and its explanation as text. Use Tab and Enter to operate the controls.",
-                  "acceptanceTests": [
-                    "Reset restores the initial state."
-                  ],
-                  "actions": [
-                    "compile",
-                    "run",
-                    "edit",
-                    "reset"
-                  ],
-                  "initialState": 0,
-                  "completionCondition": "review",
-                  "messages": [
-                    "Hello, Java!",
-                    "Welcome to my course"
-                  ],
-                  "code": "public class Main {\n    public static void main(String[] args) {\n        System.out.println(\"Hello, Java!\");\n    }\n}"
-                },
-                {
                   "id": "java21-w01-p-70",
                   "contentVersion": "1.0",
                   "type": "heading",
@@ -530,6 +495,27 @@ export const java21 = {
                   "contentVersion": "1.0",
                   "type": "prose",
                   "text": "Replace Hello, Java! with Welcome to my course. Save the file. Predict what happens if you run before recompiling, then compile and run. Compare the two outputs. This is why successful compilation is part of the edit cycle."
+                },
+                {
+                  "id": "java21-w01-pipeline-compile",
+                  "contentVersion": "1.0",
+                  "type": "interaction",
+                  "title": "Compilation pipeline",
+                  "componentType": "week01-lab",
+                  "simulation": "i02",
+                  "assessmentId": "java21-w01-i02-predict",
+                  "variant": "default",
+                  "evidence": true,
+                  "instructions": "Try the simulation.",
+                  "goal": "Observe and explain the result.",
+                  "accessibilityText": "Use the labeled controls and read the live status.",
+                  "actions": [
+                    "check",
+                    "reset"
+                  ],
+                  "acceptanceTests": [
+                    "Reset restores the initial view."
+                  ]
                 }
               ],
               "requiredActivityIds": [
@@ -714,52 +700,20 @@ export const java21 = {
                   "contentVersion": "1.0",
                   "type": "interaction",
                   "title": "Code anatomy",
-                  "componentType": "array",
-                  "instructions": "Select part of the program to see what it does.",
-                  "goal": "Select part of the program to see what it does.",
-                  "accessibilityText": "Read each state and its explanation as text. Use Tab and Enter to operate the controls.",
-                  "acceptanceTests": [
-                    "Reset restores the initial state."
-                  ],
+                  "componentType": "week01-lab",
+                  "simulation": "i03",
+                  "assessmentId": "java21-w01-i03-recognition",
+                  "variant": "default",
+                  "evidence": true,
+                  "instructions": "Try the simulation.",
+                  "goal": "Observe and explain the result.",
+                  "accessibilityText": "Use the labeled controls and read the live status.",
                   "actions": [
-                    "select",
+                    "check",
                     "reset"
                   ],
-                  "initialState": 0,
-                  "completionCondition": "review",
-                  "code": "public class Main {\n    public static void main(String[] args) {\n        System.out.println(\"Hello, Java!\");\n    }\n}",
-                  "indices": [
-                    "Overview",
-                    "Class",
-                    "main method",
-                    "Print statement",
-                    "Braces",
-                    "Semicolon"
-                  ],
-                  "states": [
-                    {
-                      "feedback": "Select a part of the source."
-                    },
-                    {
-                      "line": 1,
-                      "feedback": "public class Main: declares a class named Main. public means it is accessible from other code; class is a reserved Java word; Main is our chosen name. The public class name and filename must agree exactly, including capital letters."
-                    },
-                    {
-                      "line": 2,
-                      "feedback": "public static void main(String[] args): declares the starting method. public makes it accessible; static allows it to run without first creating an object (an instance of a class, studied in Week 6); void means it returns no value to its caller. main is the conventional entry name."
-                    },
-                    {
-                      "line": 3,
-                      "feedback": "System.out.println is a call (a request to run a method). System provides access to standard output; out is the output stream, a destination for text; println writes the text and ends the line. The parentheses contain the information passed to the method. The double quotes mark the boundaries of the text; they are not printed."
-                    },
-                    {
-                      "line": 4,
-                      "feedback": "Curly braces { and } mark the boundaries of the class and method. A statement is an instruction such as the printing line. A semicolon ; terminates that statement. Indentation (spaces at the start of a line) helps humans see the nesting."
-                    },
-                    {
-                      "line": 3,
-                      "feedback": "Curly braces { and } mark the boundaries of the class and method. A statement is an instruction such as the printing line. A semicolon ; terminates that statement. Indentation (spaces at the start of a line) helps humans see the nesting."
-                    }
+                  "acceptanceTests": [
+                    "Reset restores the initial view."
                   ]
                 },
                 {
@@ -779,6 +733,7 @@ export const java21 = {
                 }
               ],
               "requiredActivityIds": [
+                "java21-w01-anatomy",
                 "java21-w01-check-101"
               ]
             },
@@ -841,52 +796,22 @@ export const java21 = {
                   "contentVersion": "1.0",
                   "type": "interaction",
                   "title": "Output walkthrough",
-                  "componentType": "walkthrough",
-                  "instructions": "Predict the exact output before stepping.",
-                  "goal": "Predict the exact output before stepping.",
-                  "accessibilityText": "Read each state and its explanation as text. Use Tab and Enter to operate the controls.",
-                  "acceptanceTests": [
-                    "Reset restores the initial state."
-                  ],
+                  "componentType": "week01-lab",
+                  "simulation": "i04",
+                  "assessmentId": "java21-w01-i04-predict",
+                  "variant": "default",
+                  "evidence": true,
+                  "instructions": "Try the simulation.",
+                  "goal": "Observe and explain the result.",
+                  "accessibilityText": "Use the labeled controls and read the live status.",
                   "actions": [
-                    "previous",
-                    "next",
+                    "check",
                     "reset"
                   ],
-                  "initialState": 0,
-                  "completionCondition": "prediction",
-                  "code": "System.out.print(\"A\");\nSystem.out.println(\"B\");\nSystem.out.print(\"C\");\nSystem.out.println(\"D\");",
-                  "prediction": {
-                    "answer": "AB\nCD",
-                    "feedback": "print leaves the current line open; println ends it.",
-                    "review": "Predict the exact lines before revealing the result. Then advance the output visualizer one instruction at a time. The first two calls create AB on the first line; the remaining two create CD on the second line."
-                  },
-                  "states": [
-                    {
-                      "feedback": "No output yet.",
-                      "output": ""
-                    },
-                    {
-                      "feedback": "Cursor after A.",
-                      "output": "A",
-                      "line": 1
-                    },
-                    {
-                      "feedback": "Cursor at the start of line two.",
-                      "output": "AB\n",
-                      "line": 2
-                    },
-                    {
-                      "feedback": "Cursor after C.",
-                      "output": "AB\nC",
-                      "line": 3
-                    },
-                    {
-                      "feedback": "Cursor at the start of line three.",
-                      "output": "AB\nCD\n",
-                      "line": 4
-                    }
-                  ]
+                  "acceptanceTests": [
+                    "Reset restores the initial view."
+                  ],
+                  "revealedExplanation": "Predict the exact lines before revealing the result. Then advance the output visualizer one instruction at a time. The first two calls create AB on the first line; the remaining two create CD on the second line."
                 },
                 {
                   "id": "java21-w01-p-113",
@@ -1178,88 +1103,23 @@ export const java21 = {
                 {
                   "id": "java21-w01-error-classifier",
                   "contentVersion": "1.0",
-                  "type": "checkpoint",
+                  "type": "interaction",
                   "title": "Error classifier",
-                  "feedbackPerQuestion": true,
-                  "grading": "formative",
-                  "questions": [
-                    {
-                      "id": "category-compilation",
-                      "objectiveId": "objective",
-                      "type": "single-choice",
-                      "prompt": "A print statement is missing its semicolon.",
-                      "points": 1,
-                      "options": [
-                        {
-                          "id": "compilation",
-                          "text": "Compilation",
-                          "feedback": "The compiler rejects a missing delimiter before launch. Add the semicolon."
-                        },
-                        {
-                          "id": "runtime",
-                          "text": "Runtime",
-                          "feedback": "Review when the issue becomes visible, then try again."
-                        },
-                        {
-                          "id": "logic",
-                          "text": "Logic",
-                          "feedback": "Review when the issue becomes visible, then try again."
-                        }
-                      ],
-                      "correctOptionId": "compilation"
-                    },
-                    {
-                      "id": "category-runtime",
-                      "objectiveId": "objective",
-                      "type": "single-choice",
-                      "prompt": "Integer.parseInt(\"abc\") fails.",
-                      "points": 1,
-                      "options": [
-                        {
-                          "id": "compilation",
-                          "text": "Compilation",
-                          "feedback": "Review when the issue becomes visible, then try again."
-                        },
-                        {
-                          "id": "runtime",
-                          "text": "Runtime",
-                          "feedback": "The conversion fails during execution. Try valid input such as \"12\"."
-                        },
-                        {
-                          "id": "logic",
-                          "text": "Logic",
-                          "feedback": "Review when the issue becomes visible, then try again."
-                        }
-                      ],
-                      "correctOptionId": "runtime"
-                    },
-                    {
-                      "id": "category-logic",
-                      "objectiveId": "objective",
-                      "type": "single-choice",
-                      "prompt": "A notice prints Close before Open.",
-                      "points": 1,
-                      "options": [
-                        {
-                          "id": "compilation",
-                          "text": "Compilation",
-                          "feedback": "Review when the issue becomes visible, then try again."
-                        },
-                        {
-                          "id": "runtime",
-                          "text": "Runtime",
-                          "feedback": "Review when the issue becomes visible, then try again."
-                        },
-                        {
-                          "id": "logic",
-                          "text": "Logic",
-                          "feedback": "The program runs but violates the intended order. Swap the statements."
-                        }
-                      ],
-                      "correctOptionId": "logic"
-                    }
+                  "componentType": "week01-lab",
+                  "simulation": "i05",
+                  "assessmentId": "java21-w01-i05-classify",
+                  "variant": "default",
+                  "evidence": true,
+                  "instructions": "Try the simulation.",
+                  "goal": "Observe and explain the result.",
+                  "accessibilityText": "Use the labeled controls and read the live status.",
+                  "actions": [
+                    "check",
+                    "reset"
                   ],
-                  "threshold": 1
+                  "acceptanceTests": [
+                    "Reset restores the initial view."
+                  ]
                 },
                 {
                   "id": "java21-w01-check-159",

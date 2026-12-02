@@ -140,7 +140,7 @@ export function connectLearningView(page, learner, preview = false, onLessonOpen
     const account = globalThis.AccountPages;
     if (!assessmentToken) throw new Error('Sign in to submit answers and view saved submissions.');
     if (account.token() !== assessmentToken) throw new Error('Your sign-in changed. Reload this page and try again.');
-    const path = '/api/course-assessments/' + [course.id, course.contentVersion, block.id].map(encodeURIComponent).join('/')
+    const path = '/api/course-assessments/' + [course.id, course.contentVersion, block.assessmentId || block.id].map(encodeURIComponent).join('/')
       + (block.evidence ? '/responses' : '');
     return account.api(method === 'GET' ? path + '?offset=' + offset : path, method, body);
   }

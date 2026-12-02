@@ -1,6 +1,6 @@
 const blockTypes = new Set(['prose', 'heading', 'code', 'figure', 'callout', 'table', 'resource', 'interaction', 'practice', 'checkpoint']);
 const activityTypes = new Set(['interaction', 'practice', 'checkpoint']);
-const interactionTypes = new Set(['walkthrough', 'variables', 'array', 'loop', 'sequence', 'pipeline', 'java-semantics', 'control-flow', 'methods-strings', 'java-collections']);
+const interactionTypes = new Set(['walkthrough', 'variables', 'array', 'loop', 'sequence', 'pipeline', 'java-semantics', 'control-flow', 'methods-strings', 'java-collections', 'week01-lab']);
 
 function requireField(condition, path, message) {
   if (!condition) throw new Error(path + ': ' + message);
@@ -85,6 +85,10 @@ function validateInteraction(block, path) {
   requireField(interactionTypes.has(block.componentType), path, 'unknown component type');
   requireField([block.title, block.instructions, block.goal, block.accessibilityText].every(text)
     && strings(block.actions) && block.actions.length && strings(block.acceptanceTests) && block.acceptanceTests.length, path, 'missing interaction contract fields');
+  if (block.componentType === 'week01-lab') {
+    requireField(/^i0[1-5]$/.test(block.simulation) && /^java21-w01-i0[1-5]-[a-z]+$/.test(block.assessmentId), path, 'invalid Week 1 lab');
+    return;
+  }
   if (block.componentType === 'control-flow') {
     requireField(/^i0[1-9]$/.test(block.simulation), path, 'unknown control-flow simulation');
     return;
@@ -183,9 +187,18 @@ export function createProgress(course, learner, storage) {
     }
   }
   state = read() || state;
-  const activityKey = (lesson, block) => JSON.stringify([lesson.id, lesson.contentVersion, block.id, block.contentVersion]);
+  const activityKey = (lesson, block) => JSON.stringify(block.assessmentId ? [block.assessmentId, block.contentVersion] : [lesson.id, lesson.contentVersion, block.id, block.contentVersion]);
   const serverMastery = new Map();
-  const entry = (lesson, block) => state.activities[activityKey(lesson, block)] || {};
+  const legacyEntry = (lesson, block) => state.activities[JSON.stringify([lesson.id, lesson.contentVersion, block.id, block.contentVersion])] || {};
+  const entry = (lesson, block) => {
+    const current = state.activities[activityKey(lesson, block)] || {};
+    if (!block.assessmentId) return current;
+    const legacy = legacyEntry(lesson, block);
+    const anatomyCheckpoint = block.simulation === 'i03' && legacyEntry(lesson, {
+      id: 'java21-w01-check-101', contentVersion: block.contentVersion,
+    });
+    return { ...current, completedAt: current.completedAt || legacy.completedAt || anatomyCheckpoint?.completedAt };
+  };
 
   function retry() {
     if (!writes.length) return true;

@@ -4,6 +4,7 @@ const week01 = require('../lib/javaWeek01Feedback');
 const week02 = require('../lib/javaWeek02Feedback');
 const week03 = require('../lib/javaWeek03Feedback');
 const week04 = require('../lib/javaWeek04Feedback');
+const week01Labs = require('../lib/javaWeek01Labs');
 const week05 = require('../lib/javaWeek05Feedback');
 const { gradePractice } = week01;
 const { requireAuth, blockImpersonateWrites } = require('../middleware/auth');
@@ -12,7 +13,7 @@ const router = express.Router();
 const quiz = '/java21/1.0/:activityId';
 const isExam = id => id === 'java21-w05-exam-assessment';
 const quizWeek = id => isExam(id) ? '05' : /^java21-w(01|02|03|04|05)-weekly-quiz$/.exec(id)?.[1];
-const practiceWeek = id => week01.practiceKey(id) ? '01' : week02.isPractice(id) ? '02' : week03.isPractice(id) ? '03' : week04.isPractice(id) ? '04' : week05.isPractice(id) ? '05' : null;
+const practiceWeek = id => (week01Labs.isLab(id) || week01.practiceKey(id)) ? '01' : week02.isPractice(id) ? '02' : week03.isPractice(id) ? '03' : week04.isPractice(id) ? '04' : week05.isPractice(id) ? '05' : null;
 const answerKey = week => ({ '01': week01, '02': week02, '03': week03, '04': week04, '05': week05 })[week].answerKey();
 const questionIds = exam => Array.from({ length: exam ? 30 : 10 }, (_, index) =>
   (exam ? 'e' : 'q') + String(index + 1).padStart(2, '0'));
@@ -118,6 +119,12 @@ router.get(practice, requireAuth, async (req, res, next) => {
     const submission = await db.get(
       `SELECT ${practiceFields} FROM course_practice_submissions WHERE ${predicate}
        ORDER BY submitted_at DESC, submission_id DESC LIMIT 1`, scope(req));
+    if (week01Labs.isLab(req.params.activityId)) {
+      const mastery = await db.get(
+        `SELECT MIN(submitted_at) AS mastered_at FROM course_practice_submissions WHERE ${predicate}
+         AND feedback @> '{"mastered":true}'::jsonb`, scope(req));
+      return res.json({ submission, masteredAt: mastery.mastered_at });
+    }
     if (week05.isInteraction(req.params.activityId)) {
       const mastery = await db.get(
         `SELECT MIN(submitted_at) AS mastered_at FROM course_practice_submissions WHERE ${predicate}
@@ -150,7 +157,11 @@ router.post(practice, requireAuth, blockImpersonateWrites, async (req, res, next
     if (!saved) {
       const keyId = week === '01' ? 'java21-w01-' + week01.practiceKey(req.params.activityId) : req.params.activityId;
       let feedback;
-      if (week05.isInteraction(req.params.activityId)) {
+      if (week01Labs.isLab(req.params.activityId)) {
+        feedback = week01Labs.gradeLab(req.params.activityId, response);
+        if (feedback?.unavailable) return res.status(503).json({ error: 'Grading is awaiting instructor setup.' });
+        if (!feedback) return res.status(400).json({ error: 'This experiment contains an invalid action or prediction.' });
+      } else if (week05.isInteraction(req.params.activityId)) {
         feedback = await week05.gradePrediction(req.params.activityId, response);
         if (!feedback) return res.status(400).json({ error: 'Enter a prediction for a valid scenario.' });
       } else {
