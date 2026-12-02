@@ -147,3 +147,97 @@
 @media (prefers-reduced-motion: reduce) {
   .factorial-frame { transition: none; }
 }
+
+.courses-layout {
+  display: grid;
+  max-width: 1340px;
+  margin-inline: auto;
+  grid-template-columns: minmax(0, 1fr);
+}
+.courses-layout:has(.course-student:not([hidden])) {
+  grid-template-columns: minmax(0, 1fr) 148px;
+  padding-right: clamp(16px, 3vw, 36px);
+}
+.courses-layout > .courses-main { grid-column: 1; grid-row: 1; width: 100%; min-width: 0; }
+.course-student {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: start;
+  position: sticky;
+  top: 0;
+  padding-top: 38px;
+}
+.student-badge {
+  position: relative;
+  border: 1px solid #c2d7ce;
+  border-radius: 12px;
+  background: white;
+  box-shadow: 0 7px 16px #183a2d16;
+  text-align: center;
+  transform-origin: center -35px;
+}
+.student-badge::before {
+  content: "";
+  position: absolute;
+  left: calc(50% - 5px);
+  top: -39px;
+  width: 10px;
+  height: 44px;
+  border-radius: 0 0 4px 4px;
+  background: linear-gradient(to bottom, #17674f 82%, #acbab4 82%);
+  z-index: 1;
+}
+.student-badge p { margin: 0; }
+.student-badge .student-badge-brand {
+  padding: 10px 6px 6px;
+  border-radius: 11px 11px 0 0;
+  border-bottom: 3px solid #115842;
+  background: #147458;
+  color: white;
+  font-size: .65rem;
+  font-weight: 700;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+.student-badge-profile { display: grid; gap: 7px; justify-items: center; padding: 10px 8px 7px; }
+.student-badge-photo {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 50px;
+  border-radius: 7px;
+  overflow: hidden;
+  color: #145941;
+  background: #e9f3ee;
+  font-weight: 700;
+}
+.student-badge-photo img { width: 100%; height: 100%; object-fit: cover; }
+.student-badge-name { font-size: .82rem; font-weight: 700; overflow-wrap: anywhere; }
+.student-badge-role, .student-badge-id dt { color: var(--secondary); font-size: .7rem; }
+.student-badge-id { margin: 0 9px 9px; border-top: 1px solid #dbe8e1; padding: 5px 0 0; }
+.student-badge-id dd { margin: 0; font: 600 .75rem/1.5 ui-monospace, monospace; overflow-wrap: anywhere; }
+.student-card-status { font-size: .78rem; color: var(--secondary); margin: 6px 0 0; }
+.student-card-status:empty { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .student-badge { animation: student-card-settle .85s ease-out; }
+  @keyframes student-card-settle {
+    0% { transform: rotate(-4deg); }
+    45% { transform: rotate(3deg); }
+    75% { transform: rotate(-1deg); }
+  }
+}
+@media (max-width: 920px) {
+  .courses-layout:has(.course-student:not([hidden])) { grid-template-columns: minmax(0, 1fr); padding-right: 0; }
+  .course-student {
+    grid-column: 1;
+    justify-self: end;
+    width: min(220px, 100%);
+    margin-inline: clamp(16px, 4vw, 40px);
+    position: relative;
+    padding-top: 18px;
+  }
+  .course-student:not([hidden]) + .courses-main { grid-row: 2; }
+  .student-badge::before { top: -19px; height: 24px; }
+  .student-badge-profile { grid-template-columns: auto minmax(0, 1fr); align-items: center; justify-items: start; text-align: left; }
+  .student-badge-photo { width: 34px; height: 36px; }
+}

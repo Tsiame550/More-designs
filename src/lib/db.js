@@ -174,6 +174,21 @@ async function bootstrap() {
     CREATE INDEX IF NOT EXISTS course_practice_submissions_history_idx
       ON course_practice_submissions (user_id, course_id, content_version, activity_id, submitted_at DESC, submission_id DESC);
 
+    CREATE TABLE IF NOT EXISTS course_students (
+      user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      student_number BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE NOT NULL
+    );
+
+    INSERT INTO course_students (user_id)
+    SELECT learners.user_id
+    FROM (
+      SELECT user_id FROM course_quiz_attempts
+      UNION
+      SELECT user_id FROM course_practice_submissions
+    ) AS learners
+    WHERE NOT EXISTS (SELECT 1 FROM course_students WHERE user_id = learners.user_id)
+    ON CONFLICT (user_id) DO NOTHING;
+
     CREATE TABLE IF NOT EXISTS magic_tokens (
       id         TEXT PRIMARY KEY,
       user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,

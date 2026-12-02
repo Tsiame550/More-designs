@@ -19,7 +19,7 @@ function masterySummary(lessons, progress) {
 
 const lessonRoute = (course, lesson) => courseRoute(course) + '/' + lesson.id;
 
-export function connectLearningView(page, learner, preview = false) {
+export function connectLearningView(page, learner, preview = false, onLessonOpen) {
   const courses = new Map();
   const authorshipErrors = new Map();
   for (const manifest of publishedCourses) {
@@ -197,6 +197,7 @@ export function connectLearningView(page, learner, preview = false) {
       }
       return;
     }
+    onLessonOpen?.();
     const layout = element('div');
     layout.className = 'lesson-layout';
     const outline = element('details');

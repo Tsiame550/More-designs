@@ -31,6 +31,25 @@
       </div>
     </details>
   </header>
+  <div class="courses-layout">
+  <aside class="course-student" aria-label="More student card" data-course-student hidden>
+    <div class="student-badge" data-student-badge hidden>
+      <p class="student-badge-brand">More Courses</p>
+      <div class="student-badge-profile">
+        <span class="student-badge-photo" data-student-photo aria-hidden="true"></span>
+        <div>
+          <p class="student-badge-name" data-student-name></p>
+          <p class="student-badge-role">Student</p>
+        </div>
+      </div>
+      <dl class="student-badge-id">
+        <dt>Student ID</dt>
+        <dd data-student-id></dd>
+      </dl>
+    </div>
+    <button type="button" class="course-button" data-student-join hidden>Join Courses</button>
+    <p class="student-card-status" data-student-status role="status"></p>
+  </aside>
   <main class="courses-main" data-courses>
     <section data-catalog>
       <h1>Courses</h1>
@@ -151,5 +170,6 @@
     <section data-learning-engine hidden></section>
     <noscript><p>Enable JavaScript to open lessons and save your progress.</p></noscript>
   </main>
+  </div>
 </body>
 </html>

@@ -261,6 +261,7 @@ async function start() {
   app.get('/checkout-cancel.html', serveMarketingPage('checkout-cancel'));
   app.get('/dashboard', serveMarketingPage('dashboard'));
   app.get('/dashboard.html', serveMarketingPage('dashboard'));
+  app.use('/api/course-student', require('./src/routes/courseStudent'));
   app.use('/api/course-assessments', require('./src/routes/courseAssessments'));
   app.get('/api/course-preview', readCoursePreview);
   app.get('/courses', (req, res) => res.sendFile(path.join(FRONTEND_DIR, 'courses.html')));

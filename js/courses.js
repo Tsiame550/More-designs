@@ -1,4 +1,5 @@
 import { connectLearningView } from './learning/course-view.js';
+import { connectStudentCard } from './learning/student-card.js';
 
 const courseTitle = 'Visual Design Fundamentals';
 const courseHash = '#visual-design';
@@ -106,7 +107,7 @@ async function loadCourseAccount() {
     document.querySelector('[data-course-account]').hidden = false;
     document.querySelector('[data-course-sign-out]').addEventListener('click', account.signOut);
     signIn.hidden = true;
-    return { key: accountProgressKey(user.id) };
+    return { key: accountProgressKey(user.id), user };
   } catch {
     // Leave lessons usable without writing to another learner’s saved progress.
     return {};
@@ -125,8 +126,9 @@ async function loadCoursePreview() {
 
 const page = document.querySelector('[data-courses]');
 if (page) {
-  const [{ key }, preview] = await Promise.all([loadCourseAccount(), loadCoursePreview()]);
-  const learningView = connectLearningView(page, key, preview);
+  const [{ key, user }, preview] = await Promise.all([loadCourseAccount(), loadCoursePreview()]);
+  const studentCard = user && connectStudentCard(globalThis.AccountPages, user);
+  const learningView = connectLearningView(page, key, preview, () => studentCard?.startLesson());
   const progress = key ? loadProgress(key) : { current: null, completed: [] };
   const get = name => page.querySelector('[data-' + name + ']');
   const form = get('exercise');
@@ -227,6 +229,7 @@ if (page) {
     renderProgress();
     if (!activeLesson) return;
 
+    studentCard?.startLesson();
     progress.current = activeLesson.id;
     if (key) saveProgress(key, progress);
     const index = lessons.indexOf(activeLesson);
