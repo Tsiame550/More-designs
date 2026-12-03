@@ -32,19 +32,19 @@ export const java21 = {
                   "id": "java21-w01-p-2",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "Student lessons and developer handoff  •  Java 21 LTS  •  content version 1.0"
+                  "text": "Java 21 LTS"
                 },
                 {
                   "id": "java21-w01-p-3",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "Welcome to programming. This week you will turn ordinary instructions into a working Java program, learn how the computer runs it, and develop the habit of investigating mistakes rather than guessing. No previous coding experience is required."
+                  "text": "What would it take to make a computer show a welcome message? This week, you will write the instructions in Java, run them, and check what appears. You will also learn what to do when the result is different from what you expected. You can start with no coding experience."
                 },
                 {
                   "id": "java21-w01-p-4",
                   "contentVersion": "1.0",
                   "type": "heading",
-                  "text": "Learning route"
+                  "text": "Your plan for the week"
                 },
                 {
                   "id": "java21-w01-p-5",
@@ -74,7 +74,7 @@ export const java21 = {
                   "id": "java21-w01-p-9",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "Guided lab — 120 min; independent practice — 120 min; quiz — 30 min; assignment — 90 min. Total: 9 hours."
+                  "text": "Plan 2 hours for the guided lab, 2 hours for practice, 30 minutes for the quiz, and 90 minutes for the assignment. The lessons and activities take about 9 hours altogether."
                 },
                 {
                   "id": "java21-w01-p-10",
@@ -86,7 +86,7 @@ export const java21 = {
                   "id": "java21-w01-p-11",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "You should be able to create a folder, save a text file and open an application. Use a Windows, macOS or Linux computer; 8 GB RAM is recommended in the syllabus. Internet access is needed for downloads and the assignment. A browser-only learner can complete the conceptual activities first, then arrange access to a Java 21 environment for the lab."
+                  "text": "Before you begin, check that you can create a folder, save a text file, and open an app. Use a Windows, macOS, or Linux computer. The course recommends 8 GB of RAM, which is the memory your computer uses while apps run.\n\nYou need internet access for downloads and the assignment. If you only have a browser, start with the explanations and simulations. Arrange access to Java 21 before the local lab."
                 },
                 {
                   "id": "java21-w01-p-12",
@@ -110,13 +110,13 @@ export const java21 = {
                   "id": "java21-w01-p-15",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "Explain the structure of a class and main method; print text and use comments."
+                  "text": "Find the class and main method in a Java file. Display text and write comments that help someone read your code."
                 },
                 {
                   "id": "java21-w01-p-16",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "Distinguish compilation, runtime and logic errors and repair simple examples."
+                  "text": "Tell whether a problem happens while translating the code, while the program runs, or because the instructions produce the wrong result. Fix an example of each."
                 },
                 {
                   "id": "java21-w01-p-17",
@@ -144,19 +144,19 @@ export const java21 = {
                   "id": "java21-w01-p-22",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "Imagine a receptionist who must display a welcome message every morning. You could ask someone to type the message every day, or you could give a computer instructions that it can repeat. A computer does not infer what you intended; it follows the instructions represented by the program."
+                  "text": "Imagine a receptionist who displays a welcome message each morning. Instead of typing the message every day, they could give a computer instructions to repeat. The computer follows the instructions it receives. If a step is missing, the computer cannot guess what the receptionist meant."
                 },
                 {
                   "id": "java21-w01-p-23",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "Programming is the activity of designing and expressing instructions that a computer can carry out. A program is a collection of instructions that performs a task. A programming language is a defined way of expressing those instructions. Java is one such language. It has rules about how instructions are written; these rules are called syntax."
+                  "text": "A program is a set of instructions for a task. Programming means planning and writing those instructions. Java is a programming language, a way to write instructions a computer can work with. The rules for writing those instructions are called syntax. For example, Java uses quotation marks to show where text begins and ends."
                 },
                 {
                   "id": "java21-w01-p-24",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "Before writing Java, try describing the task in everyday language: display Welcome; display Java learner; stop. The order matters. If the second instruction comes first, the messages appear in the opposite order. This idea of carrying out instructions in order is called sequential execution. Later, you will learn how programs choose and repeat instructions."
+                  "text": "Start with three steps. Display Welcome, display Java learner, then stop. If you swap the first two steps, the messages swap places too. Following steps in order is called sequential execution. Later, you will learn how a program chooses between steps or repeats them."
                 },
                 {
                   "id": "java21-w01-figure-25",
@@ -177,7 +177,7 @@ export const java21 = {
                   "id": "java21-w01-p-28",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "Suppose the program is told to display Ready, then display Start. Which word appears first? Write your prediction, then use the sequence demonstration. Reverse the two instructions and predict again."
+                  "text": "In the Sequence Explorer, read the two Display instructions. Predict which message will appear first. Submit your prediction and step through the instructions. Then reverse the order and predict again. Check whether the output changes as you expected."
                 },
                 {
                   "id": "java21-w01-sequence",
@@ -189,7 +189,7 @@ export const java21 = {
                   "assessmentId": "java21-w01-i01-predict",
                   "variant": "prose",
                   "evidence": true,
-                  "instructions": "Try the simulation.",
+                  "instructions": "Predict the first message, then step through the two instructions. Reverse them and try again.",
                   "goal": "Observe and explain the result.",
                   "accessibilityText": "Use the labeled controls and read the live status.",
                   "actions": [
@@ -210,7 +210,7 @@ export const java21 = {
                   "id": "java21-w01-p-30",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "Java is used for many kinds of software, including backend systems (the software that processes requests and data behind an application). This course begins with small text programs before progressing to larger applications. Java 21 is a long-term support release: a version that vendors maintain for an extended period. We will use it throughout so examples behave consistently."
+                  "text": "Java can power the part of an app that receives requests and works with data. That part is called the backend. You will start with small programs that display text and work up to larger apps. Java 21 is a long-term support (LTS) release. Its vendors provide updates for an extended time. Using the same version helps everyone follow the same examples."
                 },
                 {
                   "id": "java21-w01-check-31",
@@ -220,7 +220,7 @@ export const java21 = {
                   "componentType": "rubric",
                   "grading": "formative",
                   "objectiveId": "objective",
-                  "prompt": "Checkpoint L01-A: Explain the difference between a program and a programming language. Give an example of a task with two ordered instructions.",
+                  "prompt": "What is a program? What is a programming language? Give an example of a task with two steps and say which step comes first.",
                   "rubric": [
                     "Define program and language in your own words.",
                     "Give two ordered actions."
@@ -249,13 +249,13 @@ export const java21 = {
                   "id": "java21-w01-p-35",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "A file is a named collection of information saved on a device. Java source code is the human-readable text containing Java instructions, usually stored in a file ending in .java. A computer processor executes machine instructions, not ordinary Java text directly. Java therefore uses a translation step."
+                  "text": "When you save your Java instructions, you give the file a name such as Main.java. The text you write is called source code. A processor, the part of the computer that carries out instructions, uses machine instructions. Your Java text needs to be translated before the processor can carry it out."
                 },
                 {
                   "id": "java21-w01-p-36",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "A compiler is a tool that checks and translates source code. Java’s compiler, javac, normally produces bytecode: instructions in a standard format stored in .class files. Bytecode is designed for a Java Virtual Machine (JVM), the software environment that executes Java bytecode. A JVM can interpret instructions or translate frequently used parts into native machine instructions while a program runs."
+                  "text": "A compiler checks your source code and translates it. Java's compiler is called javac. It usually saves the translated instructions as bytecode in files ending in .class.\n\nThe Java Virtual Machine (JVM) runs that bytecode. It can carry out bytecode instructions one at a time. It can also translate frequently used parts into the processor's own machine instructions while the program runs."
                 },
                 {
                   "id": "java21-w01-figure-37",
@@ -276,7 +276,7 @@ export const java21 = {
                   "assessmentId": "java21-w01-i02-predict",
                   "variant": "default",
                   "evidence": true,
-                  "instructions": "Try the simulation.",
+                  "instructions": "Follow Main.java through the compiler and into the JVM. Watch when Main.class appears.",
                   "goal": "Observe and explain the result.",
                   "accessibilityText": "Use the labeled controls and read the live status.",
                   "actions": [
@@ -291,7 +291,7 @@ export const java21 = {
                   "id": "java21-w01-p-39",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "The Java Runtime Environment (JRE) is the runtime needed to execute Java programs: a JVM plus supporting libraries and resources. A library is reusable code that provides existing capabilities, such as displaying text. Modern Java distributions often supply a runtime as part of a JDK rather than a separately installed JRE. The Java Development Kit (JDK) includes the runtime and development tools such as javac."
+                  "text": "To run a program, you need a JVM and supporting code and resources. A library is reusable code, such as the code Java uses to display text. The JVM, libraries, and resources together form the Java runtime, also called the Java Runtime Environment (JRE).\n\nTo write and compile programs, use the Java Development Kit (JDK). It includes a runtime and tools such as javac. Modern Java downloads often include the runtime inside the JDK."
                 },
                 {
                   "id": "java21-w01-figure-40",
@@ -300,13 +300,13 @@ export const java21 = {
                   "src": "/img/courses/java21/week01-figure-40.png",
                   "alt": "The JDK includes the runtime, and the runtime includes the JVM.",
                   "equivalent": "The JDK includes the runtime, and the runtime includes the JVM.",
-                  "caption": "Figure 3. Read from left to right as inclusion: the JDK includes a runtime, and the runtime includes a JVM. These are not three separate mandatory downloads."
+                  "caption": "Figure 3. Follow the boxes from left to right. The JDK contains the runtime, and the runtime contains the JVM. For this course, one JDK download gives you all three."
                 },
                 {
                   "id": "java21-w01-p-42",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "Write once, run anywhere means compatible bytecode can run on different operating systems with a suitable Java runtime. An operating system is software such as Windows or Linux that manages the computer. Compatibility still depends on the Java version, libraries and platform-specific features."
+                  "text": "Windows and Linux are operating systems. They manage the computer and let programs use its resources. The phrase “write once, run anywhere” describes how the same bytecode can work on several operating systems with a suitable Java runtime. The Java version, extra libraries, and features tied to a particular operating system can limit where it works."
                 },
                 {
                   "id": "java21-w01-check-43",
@@ -316,7 +316,7 @@ export const java21 = {
                   "componentType": "rubric",
                   "grading": "formative",
                   "objectiveId": "objective",
-                  "prompt": "Checkpoint L01-B: Which tool creates Main.class? Which component executes it? Why install a JDK rather than only a runtime?",
+                  "prompt": "Which tool creates Main.class? What runs the bytecode in that file? Which tool do you get in the JDK that you need to build the program?",
                   "rubric": [
                     "Identify javac and the JVM and explain their different roles.",
                     "Explain what the JDK adds."
@@ -345,7 +345,7 @@ export const java21 = {
                   "id": "java21-w01-p-47",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "A code editor is an application for writing source code. An integrated development environment (IDE) combines editing, running and debugging tools in one application. We recommend IntelliJ IDEA with its free Java functionality, or VS Code with the Java Extension Pack. Install a JDK separately so both the terminal and the editor can use the same version."
+                  "text": "Use a code editor to write and save source code. An integrated development environment (IDE) brings editing, running, and finding problems together in one app. You can use IntelliJ IDEA's free Java tools or VS Code with the Extension Pack for Java. Install JDK 21 separately so your editor and terminal can use the same version."
                 },
                 {
                   "id": "java21-w01-p-48",
@@ -363,7 +363,7 @@ export const java21 = {
                   "id": "java21-w01-p-50",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "Windows: use the appropriate MSI installer; enable PATH and JAVA_HOME options if offered. macOS: install the matching PKG package. Linux: follow the Adoptium installation guide for your distribution; use a package or archive explicitly for Java 21."
+                  "text": "On Windows, open the MSI installer. If it offers PATH and JAVA_HOME options, enable them. PATH helps your terminal find commands. JAVA_HOME points tools to the JDK folder. On macOS, open the matching PKG installer. On Linux, follow the Adoptium guide for your version of Linux and choose a Java 21 package or archive."
                 },
                 {
                   "id": "java21-w01-p-51",
@@ -375,7 +375,7 @@ export const java21 = {
                   "id": "java21-w01-p-52",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "A terminal is a text interface where you type commands to ask the operating system to do tasks. A command is a written instruction to a tool. Open PowerShell on Windows or Terminal on macOS/Linux. Type these commands separately and press Enter after each:"
+                  "text": "A terminal lets you ask the operating system to do things by typing commands. A command is an instruction you type. Open PowerShell on Windows or Terminal on macOS or Linux. Enter one command at a time and press Enter after each."
                 },
                 {
                   "id": "java21-w01-p-53",
@@ -387,7 +387,7 @@ export const java21 = {
                   "id": "java21-w01-p-54",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "Expected: both commands report version 21, usually with additional patch numbers, for example javac 21.0.12.1. Exact patch numbers vary. java is the program launcher; javac is the compiler. If java works but javac does not, you may have the wrong installation or command search path."
+                  "text": "Both answers should show version 21. Extra numbers identify smaller updates, so javac 21.0.12.1 is one possible answer. The java command starts a program. The javac command translates source code. If only java works, check whether you installed the JDK and whether your terminal can find its tools."
                 },
                 {
                   "id": "java21-w01-p-55",
@@ -399,7 +399,7 @@ export const java21 = {
                   "id": "java21-w01-p-56",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "PATH is a list of folders the operating system searches for commands. If a command is not recognized, reopen the terminal after installing, verify the JDK installation, and consult the vendor’s PATH setup instructions. Use where.exe java and where.exe javac on Windows, or command -v java and command -v javac on macOS/Linux to locate the commands. If versions disagree, select the Java 21 installation in your IDE and adjust PATH according to the installation guide. Do not delete other JDKs blindly."
+                  "text": "PATH is the list of folders your operating system checks when you type a command. If a command is missing, reopen the terminal after installation. Then check your JDK and the vendor's PATH guide.\n\nUse where.exe java and where.exe javac on Windows. Use command -v java and command -v javac on macOS or Linux. If the versions differ, select JDK 21 in your IDE and use the installation guide to fix PATH. Keep other JDKs unless you know they are unused."
                 },
                 {
                   "id": "java21-w01-check-57",
@@ -437,7 +437,7 @@ export const java21 = {
                   "id": "java21-w01-p-61",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "Create a folder named java-week01 using your file manager. Open it in the editor. Create a plain text file named Main.java (not Main.java.txt). A filename extension is the suffix after the final dot, such as .java. Save the following exactly. Do not worry about every word yet; Lesson 3 explains each part."
+                  "text": "Create a folder named java-week01 and open it in your editor. Inside it, create a plain text file named Main.java. The part after the final dot is the filename extension.\n\nIt must be .java, so check that your editor did not add .txt. Copy the code and save it. Java starts inside main, runs the line that displays the greeting, and then stops. Lesson 3 explains the rest of the code."
                 },
                 {
                   "id": "java21-w01-p-62",
@@ -461,7 +461,7 @@ export const java21 = {
                   "id": "java21-w01-p-65",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "Open a terminal in java-week01. The current directory is the folder in which commands operate unless you specify another path. You can use the editor’s integrated terminal or navigate using cd (change directory), for example cd \"Documents/java-week01\" if that folder exists relative to your current directory. Use dir on Windows or ls on macOS/Linux to check that Main.java is visible."
+                  "text": "Open a terminal in java-week01. A terminal has a current directory, the folder where it looks for files unless you tell it to look elsewhere.\n\nYou can open the editor's terminal or use cd, short for change directory. For example, cd \"Documents/java-week01\" works if that path exists from your current folder. Type dir on Windows or ls on macOS or Linux to check that Main.java is there."
                 },
                 {
                   "id": "java21-w01-p-66",
@@ -473,7 +473,7 @@ export const java21 = {
                   "id": "java21-w01-p-67",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "The first command checks and translates Main.java. No output normally means success. Find the resulting Main.class using the file manager or directory listing. The second command launches the class named Main from the current directory; do not add .class to that command. The launcher locates the class and starts the program. If you edit the source, save, compile again, and then run again. Otherwise the previous bytecode may still run."
+                  "text": "The first command checks Main.java and creates Main.class. If it prints nothing, look for Main.class to confirm it worked. The second command starts the class named Main. Use just the class name in this command. After editing the source, save it, compile it again, then run it. If you skip the compile step, Java may run the previous version."
                 },
                 {
                   "id": "java21-w01-figure-68",
@@ -494,7 +494,7 @@ export const java21 = {
                   "id": "java21-w01-p-71",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "Replace Hello, Java! with Welcome to my course. Save the file. Predict what happens if you run before recompiling, then compile and run. Compare the two outputs. This is why successful compilation is part of the edit cycle."
+                  "text": "Change the greeting to Welcome to my course and save. Predict what java Main will display if you run it before compiling again. Run it, then compile and run once more. Compare the two greetings. Use the simulation to follow which version of the code the launcher sees at each step."
                 },
                 {
                   "id": "java21-w01-pipeline-compile",
@@ -506,7 +506,7 @@ export const java21 = {
                   "assessmentId": "java21-w01-i02-predict",
                   "variant": "default",
                   "evidence": true,
-                  "instructions": "Try the simulation.",
+                  "instructions": "Compare what Java runs before and after you compile a saved edit.",
                   "goal": "Observe and explain the result.",
                   "accessibilityText": "Use the labeled controls and read the live status.",
                   "actions": [
@@ -538,7 +538,7 @@ export const java21 = {
                   "id": "java21-w01-p-75",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "An IDE does not change the Java language; it makes the edit–compile–run cycle convenient. The editor displays your source, highlights language rules and often compiles automatically before running."
+                  "text": "An IDE helps you edit, compile, and run the same Java code you used in the terminal. It can highlight different parts of the source and often compiles the file for you when you choose Run."
                 },
                 {
                   "id": "java21-w01-p-76",
@@ -550,7 +550,7 @@ export const java21 = {
                   "id": "java21-w01-p-77",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "Create a new Java project, select JDK 21 as the project SDK (software development kit, here the JDK), and choose the simple IntelliJ build option if asked. Avoid adding a framework or extra libraries. Create Main.java under the source folder using the editor. If the editor generated a package line, use a new default-package file for this first exercise or leave the generated package unchanged and run from the IDE. Paste the Main example. Use the Run control beside the main method or the Run menu. Look at the Run output panel."
+                  "text": "Create a Java project and select JDK 21 as its project SDK. SDK means software development kit. Choose IntelliJ's standard build option if asked. You can use the basic setup without extra libraries or a framework.\n\nCreate Main.java in the source folder and paste the Main example. A package groups related classes. If the IDE added a package line, keep it and run from the IDE, or create a new file without a package for this exercise. Use Run next to main or in the Run menu. Read the output in the Run panel."
                 },
                 {
                   "id": "java21-w01-p-78",
@@ -562,7 +562,7 @@ export const java21 = {
                   "id": "java21-w01-p-79",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "Open java-week01 as a folder, install the Extension Pack for Java, and open Main.java. Wait for Java support to initialize. Use the Run link above main or the Run Java command. If it selects another version, use the Java runtime configuration command to select JDK 21. Confirm that Hello, Java! appears (or your modified message)."
+                  "text": "Open the java-week01 folder in VS Code. Install the Extension Pack for Java and open Main.java. Wait for the Java tools to load. Select Run above main or use the Run Java command. If VS Code uses another Java version, use its Java runtime configuration command to select JDK 21. Look for Hello, Java! or the greeting you wrote."
                 },
                 {
                   "id": "java21-w01-p-80",
@@ -580,7 +580,7 @@ export const java21 = {
                   "id": "java21-w01-p-82",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "Wrong output: save the correct file and verify the selected run target."
+                  "text": "If you see the wrong output, save your changes and check which file or class the IDE is set to run."
                 },
                 {
                   "id": "java21-w01-p-83",
@@ -592,7 +592,7 @@ export const java21 = {
                   "id": "java21-w01-p-84",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "Setup incomplete: continue the conceptual screens and retry the local lab after fixing the environment. Do not mark execution as verified when it was only simulated."
+                  "text": "If setup is incomplete, continue with the explanations and simulations. Return to the lab once Java works. Use output from a real run as evidence that your program ran."
                 },
                 {
                   "id": "java21-w01-p-85",
@@ -642,7 +642,7 @@ export const java21 = {
                   "id": "java21-w01-p-91",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "A class is a named declaration that groups code and, later, data. For now it is the named outer structure of our program. A method is a named group of instructions that performs a task. The main method is the starting point for the conventional Java application form we use here."
+                  "text": "A program needs a place to keep its instructions and a place to start. A class is a named structure that groups code and can also hold data. A method is a named group of instructions for a task. In this program, the class is Main and the starting method is main."
                 },
                 {
                   "id": "java21-w01-p-92",
@@ -660,25 +660,25 @@ export const java21 = {
                   "id": "java21-w01-p-94",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "public class Main: declares a class named Main. public means it is accessible from other code; class is a reserved Java word; Main is our chosen name. The public class name and filename must agree exactly, including capital letters."
+                  "text": "Read public class Main as “create a class named Main.” public lets other code access it. class is a keyword, a word Java saves for a specific purpose. Name the file Main.java to match the public class, including the capital M."
                 },
                 {
                   "id": "java21-w01-p-95",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "public static void main(String[] args): declares the starting method. public makes it accessible; static allows it to run without first creating an object (an instance of a class, studied in Week 6); void means it returns no value to its caller. main is the conventional entry name."
+                  "text": "The line public static void main(String[] args) sets up the starting method. public makes the method accessible. static lets Java start it before creating an object. An object is an instance of a class, which you will study in Week 6. void means the method gives no value back to the code that called it. main is the name Java looks for in this form of program."
                 },
                 {
                   "id": "java21-w01-p-96",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "String means text; String[] means a collection of text values called an array, studied in Week 5. args is the name for the input values supplied when launching a program. You do not need to use these values yet."
+                  "text": "String is Java's type for text. String[] is an array of text values. An array holds values in numbered positions, which you will explore in Week 5. args names the values someone can pass when starting the program. This example leaves them unused."
                 },
                 {
                   "id": "java21-w01-p-97",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "Curly braces { and } mark the boundaries of the class and method. A statement is an instruction such as the printing line. A semicolon ; terminates that statement. Indentation (spaces at the start of a line) helps humans see the nesting."
+                  "text": "The curly braces { and } show where the class and method start and end. A statement is an instruction, such as the line that displays a message. The semicolon ends that statement. The spaces at the start of a line are called indentation. They help you see which instructions sit inside the method."
                 },
                 {
                   "id": "java21-w01-figure-98",
@@ -687,13 +687,13 @@ export const java21 = {
                   "src": "/img/courses/java21/week01-figure-98.png",
                   "alt": "The class contains main, and main contains the print statement.",
                   "equivalent": "The class contains main, and main contains the print statement.",
-                  "caption": "Figure 5. Conceptual nesting: the class contains the method, and the method contains the statement."
+                  "caption": "Figure 5. Start at the outside. Main holds the main method, and the main method holds the print statement."
                 },
                 {
                   "id": "java21-w01-p-100",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "System.out.println is a call (a request to run a method). System provides access to standard output; out is the output stream, a destination for text; println writes the text and ends the line. The parentheses contain the information passed to the method. The double quotes mark the boundaries of the text; they are not printed."
+                  "text": "System.out.println asks Java to run a method. This is called a method call. System gives access to out, the standard output stream.\n\nThink of it as the usual place where your program sends text. println writes text there and ends the line. The parentheses hold the value you give the method. The quotation marks show which characters belong to the text. You will see the characters inside the quotes on the screen."
                 },
                 {
                   "id": "java21-w01-anatomy",
@@ -705,7 +705,7 @@ export const java21 = {
                   "assessmentId": "java21-w01-i03-recognition",
                   "variant": "default",
                   "evidence": true,
-                  "instructions": "Try the simulation.",
+                  "instructions": "Use the highlighted code to find the class, main method, and print statement.",
                   "goal": "Observe and explain the result.",
                   "accessibilityText": "Use the labeled controls and read the live status.",
                   "actions": [
@@ -753,7 +753,7 @@ export const java21 = {
                   "id": "java21-w01-p-105",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "Output is information a program produces. Standard output is the usual text destination of a console program, typically shown in a terminal or an IDE output panel. Java provides print and println to write there. The difference is whether the method ends the current line."
+                  "text": "Output is information your program produces. A console program usually sends text to standard output, which you can see in a terminal or IDE. Use print to stay on the same line after writing. Use println when you want to end that line."
                 },
                 {
                   "id": "java21-w01-p-106",
@@ -777,7 +777,7 @@ export const java21 = {
                   "id": "java21-w01-p-109",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "First print writes Hello followed by a space, leaving the current line open. The next println writes Java on that same line and then moves to the next line. The final println writes Ready and ends the line. A space within quotation marks is part of the text. Java does not insert a space between consecutive print calls automatically."
+                  "text": "Follow the instructions from top to bottom. First, print writes Hello and one space. Next, println writes Java on the same line and moves to the next line. The final println writes Ready and ends the line. The first space appears because it is inside the quotes. Java adds no space between calls on its own."
                 },
                 {
                   "id": "java21-w01-p-110",
@@ -801,7 +801,7 @@ export const java21 = {
                   "assessmentId": "java21-w01-i04-predict",
                   "variant": "default",
                   "evidence": true,
-                  "instructions": "Try the simulation.",
+                  "instructions": "Predict the output. Step through each call and watch when Java starts a new line.",
                   "goal": "Observe and explain the result.",
                   "accessibilityText": "Use the labeled controls and read the live status.",
                   "actions": [
@@ -823,7 +823,7 @@ export const java21 = {
                   "id": "java21-w01-p-114",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "An escape sequence is a backslash followed by a character that represents something special inside a text literal (text written directly in code). The sequence \\n represents a line break; \\\" represents a quotation mark; \\\\ represents a literal backslash."
+                  "text": "What if your text needs a line break or a quotation mark? Inside quoted text, a backslash can give the next character a special meaning. This is called an escape sequence. Use \\n for a line break, \\\" for a quotation mark, and \\ for one backslash. Java calls text written directly in code a text or string literal."
                 },
                 {
                   "id": "java21-w01-p-115",
@@ -880,7 +880,7 @@ export const java21 = {
                   "id": "java21-w01-p-122",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "Code is read by people as well as computers. A comment is explanatory text in a source file that is not executed as a program instruction. Use comments to explain purpose or a non-obvious choice, not to repeat every line."
+                  "text": "Someone reading your program may want to know why you made a choice. Write a comment to explain that reason. Java skips comments when running your instructions. Use them for details that the code alone does not explain."
                 },
                 {
                   "id": "java21-w01-p-123",
@@ -904,7 +904,7 @@ export const java21 = {
                   "id": "java21-w01-p-126",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "A single-line comment starts with // and continues to the end of the line. A multi-line comment starts with /* and ends with */. A documentation comment, often called a Javadoc comment, starts with /** and ends with */. The javadoc tool can use these comments to generate documentation, which is explanatory reference material for code."
+                  "text": "Use // for a comment that ends with the line. Use /* to start a comment that can cover several lines, and */ to end it. A Javadoc comment starts with /** and ends with */. The javadoc tool can turn these comments into reference pages that explain how code works or how to use it."
                 },
                 {
                   "id": "java21-w01-p-127",
@@ -922,7 +922,7 @@ export const java21 = {
                   "id": "java21-w01-p-129",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "An identifier is a name chosen for a code element such as a class or method. Use descriptive names. Class names normally use PascalCase (capitalize each word, e.g. BusinessCard). Method names normally use lowerCamelCase (start lowercase, capitalize later words, e.g. printCard). Java is case-sensitive: Main and main are different names. Use four spaces per indentation level, consistent brace placement and one statement per line. These conventions help readers; indentation itself is not how Java defines blocks."
+                  "text": "An identifier is the name you give a part of a program, such as a class or method. Choose names that show their purpose. For classes, start each word with a capital letter, as in BusinessCard. This style is called PascalCase. For methods, start with a lowercase letter and capitalize later words, as in printCard.\n\nThis is lowerCamelCase. Java treats Main and main as different names. This is called case sensitivity. Put one statement on each line, use four spaces for each level inside braces, and place braces consistently. Java uses the braces to mark blocks. The spacing helps people see those blocks."
                 },
                 {
                   "id": "java21-w01-p-130",
@@ -966,7 +966,7 @@ export const java21 = {
                   "id": "java21-w01-p-135",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "An error is a problem that prevents a program from behaving as intended. Debugging is the process of locating, understanding and correcting a problem. We distinguish errors by when they become visible."
+                  "text": "Suppose you ask a program to display a message and it gives the wrong result or stops. Working out what went wrong and fixing it is called debugging. Start by asking when you first saw the problem."
                 },
                 {
                   "id": "java21-w01-p-136",
@@ -984,7 +984,7 @@ export const java21 = {
                   "id": "java21-w01-p-138",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "The missing semicolon violates Java syntax. javac rejects the source and may report Broken.java:3: error: ';' expected. A compiler message often includes a filename, line number, description and a caret marking where the problem was detected. The location is a clue, not always the exact cause. Add the semicolon and compile again. Do not run an old .class file after compilation fails."
+                  "text": "The print statement needs a semicolon. javac rejects the file and may display Broken.java:3: error: ';' expected. A compiler message often shows the file, line number, and a caret (^) pointing to where it noticed the problem.\n\nCheck that line and the one above it. Add the semicolon and compile again. Wait for a successful build before running, so you do not test an older .class file."
                 },
                 {
                   "id": "java21-w01-p-139",
@@ -996,7 +996,7 @@ export const java21 = {
                   "id": "java21-w01-p-140",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "Runtime means the period when the program is executing. Some problems arise only then. An exception is a signal that something went wrong during execution. Here the program starts, but trying to turn non-numeric text into a whole number fails. The conversion method is introduced fully in Week 2; for now, observe the failure."
+                  "text": "Runtime is the time when your program is running. Some problems only appear at runtime. Java uses an exception to signal a problem during a run. In the next example, the program tries to turn letters into a whole number. Watch where it stops. Week 2 teaches the conversion method in detail."
                 },
                 {
                   "id": "java21-w01-p-141",
@@ -1008,7 +1008,7 @@ export const java21 = {
                   "id": "java21-w01-p-142",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "The program prints Starting, then reports a NumberFormatException. Finished is not reached. Changing abc to 12 gives the conversion valid input. An error report may include a stack trace: a list of method calls leading to the exception. Look for the line in your own source file."
+                  "text": "The first instruction prints Starting. The conversion then fails with a NumberFormatException, so the program never reaches the line that prints Finished. Replace abc with 12 to give the conversion valid input. The error report may show a stack trace, a list of method calls leading to the exception. Look for the line in your file."
                 }
               ],
               "requiredActivityIds": []
@@ -1035,7 +1035,7 @@ export const java21 = {
                   "id": "java21-w01-p-147",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "A logic error occurs when a program runs but produces the wrong result for the intended task. The compiler cannot know every goal you have in mind. Suppose a notice should display Open then Close. This program compiles and runs, but the order is wrong."
+                  "text": "A program can run from start to finish and still give the wrong result. This is a logic error. The compiler can check Java's rules, but it cannot know which message you wanted first. This program displays Close before Open, although the notice needs the opposite order."
                 },
                 {
                   "id": "java21-w01-p-148",
@@ -1080,13 +1080,13 @@ export const java21 = {
                   "id": "java21-w01-p-155",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "Read the first relevant error message carefully. If compilation failed, inspect the named line and the line immediately before it."
+                  "text": "Read the first error message that points to the problem. If the compiler stopped, check the line it names and the one just above it."
                 },
                 {
                   "id": "java21-w01-p-156",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "State the expected result in plain language; reproduce the problem with a small example."
+                  "text": "Say what you expected to happen. Then find the smallest example that still shows the problem."
                 },
                 {
                   "id": "java21-w01-p-157",
@@ -1110,7 +1110,7 @@ export const java21 = {
                   "assessmentId": "java21-w01-i05-classify",
                   "variant": "default",
                   "evidence": true,
-                  "instructions": "Try the simulation.",
+                  "instructions": "Look at what happened. Decide whether the problem appeared while compiling, while running, or in the result.",
                   "goal": "Observe and explain the result.",
                   "accessibilityText": "Use the labeled controls and read the live status.",
                   "actions": [
@@ -1160,7 +1160,7 @@ export const java21 = {
                   "id": "java21-w01-p-163",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "Goal: demonstrate that you can create, compile, run and modify independent Java files. Work in java-week01. For each task, create a file with the stated class name, save it, compile it using javac FileName.java, run it using java FileName, and compare the output. Do not copy personal details into public files."
+                  "text": "You will build three programs that display text in a console. Work in java-week01. For each task, save a .java file with the name of its public class. Compile it with javac FileName.java. Run it with java FileName and compare what you see with the target output. Use made-up details in any file you share."
                 },
                 {
                   "id": "java21-w01-p-164",
@@ -1216,7 +1216,7 @@ export const java21 = {
                   "id": "java21-w01-p-169",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "Create TextShape.java. Display the following shape exactly. Use one println per line. No loops are needed yet. Pay attention to spaces and asterisks."
+                  "text": "Create TextShape.java. Use one println call per line to display the shape below. Match the spaces and stars. You can write each line separately, so this task needs no loop."
                 },
                 {
                   "id": "java21-w01-p-170",
@@ -1329,7 +1329,7 @@ export const java21 = {
                   "componentType": "rubric",
                   "grading": "formative",
                   "objectiveId": "objective",
-                  "prompt": "Define program, source code and bytecode in your own words.",
+                  "prompt": "In your own words, explain what a program, source code, and bytecode are.",
                   "rubric": [
                     "I checked my response against the problem constraints."
                   ],
@@ -1343,7 +1343,7 @@ export const java21 = {
                   "componentType": "rubric",
                   "grading": "formative",
                   "objectiveId": "objective",
-                  "prompt": "Arrange source file, JVM, compiler, bytecode into execution order.",
+                  "prompt": "Put these in the order they are used when building and running Java code: source file, JVM, compiler, bytecode.",
                   "rubric": [
                     "I checked my response against the problem constraints."
                   ],
@@ -1451,7 +1451,7 @@ export const java21 = {
                   "id": "java21-w01-p-197",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "Work independently. If stuck, revisit the matching lesson before asking for a hint. An open-ended task is assessed against its stated criteria, not an exact-text match."
+                  "text": "Try each problem on your own. If you get stuck, revisit the matching lesson and try again. For questions with several valid answers, use the marking criteria to check what your response needs to show."
                 }
               ],
               "requiredActivityIds": [
@@ -1476,7 +1476,7 @@ export const java21 = {
                   "id": "java21-w01-p-201",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "Choose one answer per question. Each is worth one point. Aim for 8/10 on the mastery checkpoint; you may retry after reviewing feedback. This weekly quiz also contributes to the formal course assessment as specified in the syllabus. The answer key is not part of the student view."
+                  "text": "Choose one answer for each question. Each correct answer earns one point. Score at least 8 out of 10 to meet the mastery requirement. After submitting the full quiz, read the feedback and try again if needed. This quiz also counts toward the formal course assessment as described in the syllabus."
                 },
                 {
                   "id": "java21-w01-weekly-quiz",
@@ -1595,7 +1595,7 @@ export const java21 = {
                       "id": "q06",
                       "objectiveId": "objective",
                       "type": "single-choice",
-                      "prompt": "06. What is the conventional starting method name?",
+                      "prompt": "06. Which method does Java start with in the programs you wrote this week?",
                       "points": 1,
                       "options": [
                         {
@@ -1679,7 +1679,7 @@ export const java21 = {
                       "id": "q10",
                       "objectiveId": "objective",
                       "type": "single-choice",
-                      "prompt": "10. A program runs but prints the wrong order. Which error?",
+                      "prompt": "10. A program runs and prints the lines in the wrong order. What kind of error is this?",
                       "points": 1,
                       "options": [
                         {
@@ -1719,7 +1719,7 @@ export const java21 = {
                   "id": "java21-w01-p-215",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "Git is a version control tool: it records changes to files. A repository is a folder tracked by Git. A commit is a recorded snapshot of changes with a message. GitHub is a service that hosts Git repositories online. Pushing means sending local commits to a remote repository. Full Git workflows come in Week 13; this is a guided introduction."
+                  "text": "Imagine changing a program and wanting to see what it looked like yesterday. Git saves records of changes to your files. This is called version control. A repository is a project folder tracked by Git.\n\nA commit records a set of changes with a message. GitHub stores Git repositories online. Sending your commits from your computer to that online copy is called pushing. Week 13 covers more Git workflows."
                 },
                 {
                   "id": "java21-w01-p-216",
@@ -1737,7 +1737,7 @@ export const java21 = {
                   "id": "java21-w01-p-218",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "In java-week01, keep your three lab source files. Create README.md, a plain text file explaining the project, with title, Java 21 requirement, compile/run instructions and sample output. Create .gitignore with *.class on its own line to exclude compiled files. In a terminal inside that folder:"
+                  "text": "Keep the three lab source files in java-week01. Make a text file called README.md to tell someone how to use your project. Include its title, the Java 21 requirement, the commands to compile and run it, and sample output. In another file called .gitignore, write *.class on its own line so Git leaves out compiled files. Open a terminal in java-week01."
                 },
                 {
                   "id": "java21-w01-p-219",
@@ -1749,7 +1749,7 @@ export const java21 = {
                   "id": "java21-w01-p-220",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "git status shows tracked changes; git add selects changes for the next commit; git diff --cached previews them. If Git requests identity, configure a chosen display name and the GitHub-provided no-reply email using git config user.name and git config user.email. Do not include secrets. Create an empty private repository named java-week01 on GitHub (no initial README). Copy its HTTPS URL. Replace the placeholder below with that URL; authenticate through Git’s supported browser or credential flow, never paste passwords into source files."
+                  "text": "Use git status to see which files changed. git add selects changes for your next commit. git diff --cached shows those selected changes before you save the commit. If Git asks who you are, set a display name with git config user.name and use the no-reply email from GitHub with git config user.email. Keep secrets out of the project. On GitHub, create an empty private repository named java-week01.\n\nLeave out the optional README because you already made one. Copy the HTTPS address and use it in place of the placeholder below. Sign in through Git's browser or credential prompt. Keep passwords out of source files."
                 },
                 {
                   "id": "java21-w01-p-221",
@@ -1761,7 +1761,7 @@ export const java21 = {
                   "id": "java21-w01-p-222",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "Refresh the repository page and check the source and README appear. Submit a private-access link through the platform or an approved local archive plus commit evidence. Rubric /20: working files 8; readable code and comment 4; README 4; recorded commit and push or approved equivalent 4. Do not penalize access limitations when equivalent evidence is supplied."
+                  "text": "Refresh the repository page and check that it shows the Java files and README. Submit a private-access link through the platform, or submit an approved local archive with proof of your commit.\n\nMarks out of 20 are split as follows. Working files earn 8, readable code and a comment earn 4, the README earns 4, and proof of the commit and push or approved equivalent earns 4. Approved local evidence can earn the same marks."
                 },
                 {
                   "id": "java21-w01-assignment-evidence",
@@ -1798,7 +1798,7 @@ export const java21 = {
                   "id": "java21-w01-p-226",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "You have moved from everyday instructions to a working Java program. Source code is compiled into bytecode; a JVM executes it. The JDK supplies the tools needed to develop and run programs. The classic application form contains a class, main method and statements. print and println differ in line termination. Comments communicate intent. Errors can occur during compilation, execution or in program logic."
+                  "text": "You can now write instructions and turn them into a working Java program. The compiler changes source code into bytecode, and the JVM runs the bytecode. The JDK has tools to build and run programs.\n\nA class holds main, and main holds instructions such as print and println. Use comments to show why you wrote something. If something goes wrong, check whether the compiler stopped, the program failed while running, or the program ran and gave the wrong result."
                 },
                 {
                   "id": "java21-w01-p-227",
@@ -1830,7 +1830,7 @@ export const java21 = {
                   "id": "java21-w01-p-230",
                   "contentVersion": "1.0",
                   "type": "prose",
-                  "text": "Program: instructions for a task. Syntax: language rules. Compiler: translates source. Bytecode: JVM-targeted instructions. JVM: executes bytecode. JRE: runtime environment. JDK: development kit. IDE: integrated development environment. Class: named declaration grouping code. Method: named group of instructions. Statement: an instruction. Output: information produced. Exception: signal of an abnormal execution condition. Debugging: investigating and correcting problems. Repository: Git-tracked project. Commit: recorded snapshot."
+                  "text": "Program — instructions for a task.\\nSyntax — rules for writing code.\\nCompiler — a tool that checks and translates source code.\\nBytecode — translated instructions the JVM can run.\\nJVM — the Java Virtual Machine that runs bytecode.\\nJRE — the JVM and supporting code and resources needed to run a program.\\nJDK — the kit with a runtime and tools to build Java programs.\\nIDE — an app for editing, running, and debugging code.\\nClass — a named structure for code and data.\\nMethod — a named group of instructions for a task.\\nStatement — an instruction in a program.\\nOutput — information a program produces.\\nException — Java's signal that something went wrong during a run.\\nDebugging — finding, understanding, and fixing a program problem.\\nRepository — a project folder tracked by Git.\\nCommit — a saved record of changes."
                 },
                 {
                   "id": "java21-w01-p-231",
