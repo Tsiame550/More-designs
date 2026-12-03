@@ -1,3 +1,4 @@
+import { labs as week12Labs } from './java-week12-lab-data.js';
 import { labs as week11Labs } from './java-week11-lab-data.js';
 import { labs } from "./java-week10-lab-data.js";
 
@@ -19,8 +20,10 @@ class Week10Lab extends HTMLElement {
     const previous = root.querySelector("input");
     const draft = previous && !previous.disabled && !this.clearDraft ? previous.value : "";
     root.replaceChildren();
-    const week11 = this.localName === "java-week11-lab";
-    const model = (week11 ? week11Labs : labs)[Number(this.getAttribute("component")) - 1];
+    const week12 = this.localName === "java-week12-lab";
+    const collections = this.localName === "java-week10-lab";
+    const models = collections ? labs : week12 ? week12Labs : week11Labs;
+    const model = models[Number(this.getAttribute("component")) - 1];
     if (!model) return;
     const { id } = model;
     const { scenario, step } = snapshot?.state || { scenario: 0, step: 0 };
@@ -69,7 +72,7 @@ class Week10Lab extends HTMLElement {
     feedback.setAttribute("aria-live", "polite");
     const code = create("pre", "code", "");
     const items = create("div", "items");
-    items.setAttribute("aria-label", week11 ? "Visual execution state" : "Visual collection state");
+    items.setAttribute("aria-label", collections ? "Visual collection state" : "Visual execution state");
     const extra = create("p", "muted", "");
     const note = create("div", "note", "");
     const consoleBox = create("div", "console");
@@ -121,9 +124,9 @@ class Week10Lab extends HTMLElement {
     out.textContent = frame?.output || "No result yet";
     counter.textContent =
       "Step " + (step + 1) + " of " + ((view?.lastStep ?? 0) + 1);
-    if (!frame?.items.length) create("span", "muted", week11 ? "No values yet" : "No elements", items);
+    if (!frame?.items.length) create("span", "muted", collections ? "No elements" : "No values yet", items);
     frame?.items.forEach((value, index) => {
-      if (!week11 && id === "I02" && selected.id.startsWith("linkedlist") && index > 0)
+      if (collections && id === "I02" && selected.id.startsWith("linkedlist") && index > 0)
         create("span", "arrow", "↔", items);
       const cell = create(
         "div",
@@ -133,7 +136,7 @@ class Week10Lab extends HTMLElement {
       );
       if (index === frame.active) cell.setAttribute("aria-current", "step");
       const heading =
-        week11 ? "Value " + (index + 1) : id === "I05"
+        !collections ? (week12 ? "State " : "Value ") + (index + 1) : id === "I05"
           ? "Bucket " + index
           : id === "I04" || (id === "I01" && selected.id === "map")
             ? "Entry " + (index + 1)
@@ -157,3 +160,4 @@ class Week10Lab extends HTMLElement {
 
 customElements.define("java-week10-lab", Week10Lab);
 customElements.define("java-week11-lab", class extends Week10Lab {});
+customElements.define("java-week12-lab", class extends Week10Lab {});

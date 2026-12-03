@@ -484,6 +484,31 @@ function practice(block, { saved, update, serverPractice }, node) {
       link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     }));
+    if (block.runInSandbox) {
+      const output = element('pre');
+      output.hidden = true;
+      output.setAttribute('aria-label', 'Java console output');
+      const runStatus = element('p');
+      runStatus.setAttribute('role', 'status');
+      const run = button('Run Java', async () => {
+        run.disabled = true;
+        output.hidden = true;
+        runStatus.textContent = 'Running Java…';
+        try {
+          const result = await globalThis.AccountPages.api('/api/course-java', 'POST', {
+            source: editor.value, className: block.filename.slice(0, -5),
+          });
+          output.textContent = result.output || 'No console output.';
+          output.hidden = false;
+          runStatus.textContent = result.status;
+        } catch (error) {
+          runStatus.textContent = error.message;
+        } finally {
+          run.disabled = false;
+        }
+      });
+      node.append(element('p', 'Add a main method to run your tests here.'), run, runStatus, output);
+    }
     if (typeof block.expectedOutput === 'string') {
       node.append(element('h3', 'Expected output'), code(block.expectedOutput));
     }
@@ -671,7 +696,7 @@ function javaLessonCode(block) {
 }
 
 export function renderBlock(block, context) {
-  if (['week02-lab', 'week03-lab', 'week04-lab', 'week05-lab', 'week06-lab', 'week07-lab', 'week08-lab', 'week09-lab', 'week10-lab', 'week11-lab'].includes(block.componentType)) return renderCourseExperiment(block, context);
+  if (['week02-lab', 'week03-lab', 'week04-lab', 'week05-lab', 'week06-lab', 'week07-lab', 'week08-lab', 'week09-lab', 'week10-lab', 'week11-lab', 'week12-lab'].includes(block.componentType)) return renderCourseExperiment(block, context);
   if (block.componentType === 'week01-lab') return renderWeek01Lab(block, context);
   if (block.type === 'figure') return figure(block);
   if (block.type === 'table') return table(block.caption, block.headers, block.rows);

@@ -1,0 +1,1455 @@
+[
+  [
+    {
+      "id": "main",
+      "label": "Main prints first",
+      "question": "What is the output in this selected schedule? Use commas.",
+      "frames": [
+        {
+          "code": "worker.start();\nSystem.out.println(\"Main\");\nworker.join();\nSystem.out.println(\"Done\");",
+          "description": "Thread is created and started. Both sequences can make progress.",
+          "items": [
+            "Main: runnable",
+            "Worker: runnable"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "worker.start();\nSystem.out.println(\"Main\");\nworker.join();\nSystem.out.println(\"Done\");",
+          "description": "Main prints first.",
+          "items": [
+            "Main: printed",
+            "Worker: pending"
+          ],
+          "output": "Main",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "worker.start();\nSystem.out.println(\"Main\");\nworker.join();\nSystem.out.println(\"Done\");",
+          "description": "Worker prints next.",
+          "items": [
+            "Main: printed",
+            "Worker: terminated"
+          ],
+          "output": "Main\nWorker",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "worker.start();\nSystem.out.println(\"Main\");\nworker.join();\nSystem.out.println(\"Done\");",
+          "description": "Join has returned. Main prints Done.",
+          "items": [
+            "Main: continued",
+            "Worker: terminated"
+          ],
+          "output": "Main\nWorker\nDone",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "worker",
+      "label": "Worker prints first",
+      "question": "What is the output in this selected schedule? Use commas.",
+      "frames": [
+        {
+          "code": "worker.start();\nSystem.out.println(\"Main\");\nworker.join();\nSystem.out.println(\"Done\");",
+          "description": "Thread is created and started. Both sequences can make progress.",
+          "items": [
+            "Main: runnable",
+            "Worker: runnable"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "worker.start();\nSystem.out.println(\"Main\");\nworker.join();\nSystem.out.println(\"Done\");",
+          "description": "Worker prints first.",
+          "items": [
+            "Worker: printed",
+            "Main: pending"
+          ],
+          "output": "Worker",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "worker.start();\nSystem.out.println(\"Main\");\nworker.join();\nSystem.out.println(\"Done\");",
+          "description": "Main prints next.",
+          "items": [
+            "Main: printed",
+            "Worker: terminated"
+          ],
+          "output": "Worker\nMain",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "worker.start();\nSystem.out.println(\"Main\");\nworker.join();\nSystem.out.println(\"Done\");",
+          "description": "Join has returned. Main prints Done.",
+          "items": [
+            "Main: continued",
+            "Worker: terminated"
+          ],
+          "output": "Worker\nMain\nDone",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "direct",
+      "label": "Call run directly",
+      "question": "Does this start a new thread? (yes/no)",
+      "frames": [
+        {
+          "code": "worker.run();\nSystem.out.println(\"Main\");",
+          "description": "The Thread object is NEW.",
+          "items": [
+            "Main: running",
+            "Worker: NEW"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "worker.run();\nSystem.out.println(\"Main\");",
+          "description": "Main executes the task itself.",
+          "items": [
+            "Main: run()",
+            "Worker: NEW"
+          ],
+          "output": "Worker",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "worker.run();\nSystem.out.println(\"Main\");",
+          "description": "Main continues. The worker Thread was never started.",
+          "items": [
+            "Main: continued",
+            "Worker: NEW"
+          ],
+          "output": "Worker\nMain",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "id": "join",
+      "label": "Join unfinished worker",
+      "question": "What is the main thread state while waiting in untimed join?",
+      "frames": [
+        {
+          "code": "worker.join();",
+          "description": "Worker has not finished.",
+          "items": [
+            "Main: RUNNABLE",
+            "Worker: RUNNABLE"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "worker.join();",
+          "description": "Main waits; worker continues.",
+          "items": [
+            "Main: WAITING",
+            "Worker: RUNNABLE"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "worker.join();",
+          "description": "Worker terminates; main resumes.",
+          "items": [
+            "Main: RUNNABLE",
+            "Worker: TERMINATED"
+          ],
+          "output": "Join returned",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "sleep",
+      "label": "Sleep with no interruption",
+      "question": "Which state describes the sleeping thread?",
+      "frames": [
+        {
+          "code": "Thread.sleep(100);",
+          "description": "The current thread calls sleep.",
+          "items": [
+            "Worker: RUNNABLE"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "Thread.sleep(100);",
+          "description": "Thread waits for time.",
+          "items": [
+            "Worker: TIMED_WAITING"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Thread.sleep(100);",
+          "description": "The sleep finishes; thread can continue.",
+          "items": [
+            "Worker: RUNNABLE"
+          ],
+          "output": "Sleep returned",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "interrupt",
+      "label": "Interrupt a sleeping worker",
+      "question": "Which exception is thrown from sleep?",
+      "frames": [
+        {
+          "code": "worker.interrupt();",
+          "description": "Worker is sleeping.",
+          "items": [
+            "Worker: TIMED_WAITING",
+            "Status: false"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "worker.interrupt();",
+          "description": "Sleep throws; control reaches catch.",
+          "items": [
+            "Worker: RUNNABLE",
+            "Status: false"
+          ],
+          "output": "InterruptedException",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Thread.currentThread().interrupt();",
+          "description": "The catch restores the status and exits.",
+          "items": [
+            "Status: true",
+            "Task: exiting"
+          ],
+          "output": "Cancelled",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "id": "interleaved",
+      "label": "Interleaved",
+      "question": "What is the final shared count in this schedule?",
+      "frames": [
+        {
+          "code": "count++;",
+          "description": "Two workers each want to increment the same counter.",
+          "items": [
+            "Shared count: 0",
+            "A temporary: —",
+            "B temporary: —",
+            "Lock owner: none"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "count++;",
+          "description": "A reads 0.",
+          "items": [
+            "Shared count: 0",
+            "A temporary: 0",
+            "B temporary: —",
+            "Lock owner: none"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "count++;",
+          "description": "B reads 0.",
+          "items": [
+            "Shared count: 0",
+            "A temporary: 0",
+            "B temporary: 0",
+            "Lock owner: none"
+          ],
+          "output": "",
+          "active": 2,
+          "extra": ""
+        },
+        {
+          "code": "count++;",
+          "description": "A calculates its temporary value + 1.",
+          "items": [
+            "Shared count: 0",
+            "A temporary: 1",
+            "B temporary: 0",
+            "Lock owner: none"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "count++;",
+          "description": "A stores 1.",
+          "items": [
+            "Shared count: 1",
+            "A temporary: 1",
+            "B temporary: 0",
+            "Lock owner: none"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "count++;",
+          "description": "B calculates its temporary value + 1.",
+          "items": [
+            "Shared count: 1",
+            "A temporary: 1",
+            "B temporary: 1",
+            "Lock owner: none"
+          ],
+          "output": "",
+          "active": 2,
+          "extra": ""
+        },
+        {
+          "code": "count++;",
+          "description": "B stores 1.",
+          "items": [
+            "Shared count: 1",
+            "A temporary: 1",
+            "B temporary: 1",
+            "Lock owner: none"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "count++;",
+          "description": "Both workers finish.",
+          "items": [
+            "Shared count: 1",
+            "A temporary: 1",
+            "B temporary: 1",
+            "Lock owner: none"
+          ],
+          "output": "1",
+          "active": 0,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "sequential",
+      "label": "Sequential",
+      "question": "What is the final shared count in this schedule?",
+      "frames": [
+        {
+          "code": "count++;",
+          "description": "Two workers each want to increment the same counter.",
+          "items": [
+            "Shared count: 0",
+            "A temporary: —",
+            "B temporary: —",
+            "Lock owner: none"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "count++;",
+          "description": "A reads 0.",
+          "items": [
+            "Shared count: 0",
+            "A temporary: 0",
+            "B temporary: —",
+            "Lock owner: none"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "count++;",
+          "description": "A calculates its temporary value + 1.",
+          "items": [
+            "Shared count: 0",
+            "A temporary: 1",
+            "B temporary: —",
+            "Lock owner: none"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "count++;",
+          "description": "A stores 1.",
+          "items": [
+            "Shared count: 1",
+            "A temporary: 1",
+            "B temporary: —",
+            "Lock owner: none"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "count++;",
+          "description": "B reads 1.",
+          "items": [
+            "Shared count: 1",
+            "A temporary: 1",
+            "B temporary: 1",
+            "Lock owner: none"
+          ],
+          "output": "",
+          "active": 2,
+          "extra": ""
+        },
+        {
+          "code": "count++;",
+          "description": "B calculates its temporary value + 1.",
+          "items": [
+            "Shared count: 1",
+            "A temporary: 1",
+            "B temporary: 2",
+            "Lock owner: none"
+          ],
+          "output": "",
+          "active": 2,
+          "extra": ""
+        },
+        {
+          "code": "count++;",
+          "description": "B stores 2.",
+          "items": [
+            "Shared count: 2",
+            "A temporary: 1",
+            "B temporary: 2",
+            "Lock owner: none"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "count++;",
+          "description": "Both workers finish.",
+          "items": [
+            "Shared count: 2",
+            "A temporary: 1",
+            "B temporary: 2",
+            "Lock owner: none"
+          ],
+          "output": "2",
+          "active": 0,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "protected",
+      "label": "Protected",
+      "question": "What is the final shared count in this schedule?",
+      "frames": [
+        {
+          "code": "synchronized void increment() { count++; }",
+          "description": "Two workers each want to increment the same counter.",
+          "items": [
+            "Shared count: 0",
+            "A temporary: —",
+            "B temporary: —",
+            "Lock owner: none"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "synchronized void increment() { count++; }",
+          "description": "A acquires the shared lock.",
+          "items": [
+            "Shared count: 0",
+            "A temporary: —",
+            "B temporary: —",
+            "Lock owner: A"
+          ],
+          "output": "",
+          "active": 3,
+          "extra": ""
+        },
+        {
+          "code": "synchronized void increment() { count++; }",
+          "description": "A reads 0.",
+          "items": [
+            "Shared count: 0",
+            "A temporary: 0",
+            "B temporary: —",
+            "Lock owner: A"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "synchronized void increment() { count++; }",
+          "description": "A calculates its temporary value + 1.",
+          "items": [
+            "Shared count: 0",
+            "A temporary: 1",
+            "B temporary: —",
+            "Lock owner: A"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "synchronized void increment() { count++; }",
+          "description": "A stores 1.",
+          "items": [
+            "Shared count: 1",
+            "A temporary: 1",
+            "B temporary: —",
+            "Lock owner: A"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "synchronized void increment() { count++; }",
+          "description": "A releases the lock.",
+          "items": [
+            "Shared count: 1",
+            "A temporary: 1",
+            "B temporary: —",
+            "Lock owner: none"
+          ],
+          "output": "",
+          "active": 3,
+          "extra": ""
+        },
+        {
+          "code": "synchronized void increment() { count++; }",
+          "description": "B acquires the shared lock.",
+          "items": [
+            "Shared count: 1",
+            "A temporary: 1",
+            "B temporary: —",
+            "Lock owner: B"
+          ],
+          "output": "",
+          "active": 3,
+          "extra": ""
+        },
+        {
+          "code": "synchronized void increment() { count++; }",
+          "description": "B reads 1.",
+          "items": [
+            "Shared count: 1",
+            "A temporary: 1",
+            "B temporary: 1",
+            "Lock owner: B"
+          ],
+          "output": "",
+          "active": 2,
+          "extra": ""
+        },
+        {
+          "code": "synchronized void increment() { count++; }",
+          "description": "B calculates its temporary value + 1.",
+          "items": [
+            "Shared count: 1",
+            "A temporary: 1",
+            "B temporary: 2",
+            "Lock owner: B"
+          ],
+          "output": "",
+          "active": 2,
+          "extra": ""
+        },
+        {
+          "code": "synchronized void increment() { count++; }",
+          "description": "B stores 2.",
+          "items": [
+            "Shared count: 2",
+            "A temporary: 1",
+            "B temporary: 2",
+            "Lock owner: B"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "synchronized void increment() { count++; }",
+          "description": "B releases the lock.",
+          "items": [
+            "Shared count: 2",
+            "A temporary: 1",
+            "B temporary: 2",
+            "Lock owner: none"
+          ],
+          "output": "",
+          "active": 3,
+          "extra": ""
+        },
+        {
+          "code": "synchronized void increment() { count++; }",
+          "description": "Both workers finish.",
+          "items": [
+            "Shared count: 2",
+            "A temporary: 1",
+            "B temporary: 2",
+            "Lock owner: none"
+          ],
+          "output": "2",
+          "active": 0,
+          "extra": ""
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "id": "volatile",
+      "label": "Volatile counter",
+      "question": "Does volatile alone make ++ atomic? (yes/no)",
+      "frames": [
+        {
+          "code": "volatile int count = 0;",
+          "description": "Both read 0 before either writes.",
+          "items": [
+            "A reads 0",
+            "B reads 0",
+            "count: 0"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "count++;",
+          "description": "A writes 1, then B writes 1.",
+          "items": [
+            "A writes 1",
+            "B writes 1",
+            "count: 1"
+          ],
+          "output": "1",
+          "active": 2,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "monitor",
+      "label": "Same object monitor",
+      "question": "Can B enter while A holds the same monitor? (yes/no)",
+      "frames": [
+        {
+          "code": "synchronized (guard) { /* work */ }",
+          "description": "A acquires guard.",
+          "items": [
+            "Owner: A",
+            "B: waiting"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "synchronized (guard) { /* work */ }",
+          "description": "B is blocked while A holds guard.",
+          "items": [
+            "Owner: A",
+            "B: BLOCKED"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "synchronized (guard) { /* work */ }",
+          "description": "A releases guard; B may acquire it.",
+          "items": [
+            "Owner: B",
+            "A: finished"
+          ],
+          "output": "B entered",
+          "active": 0,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "finally",
+      "label": "Explicit lock and exception",
+      "question": "Which method releases a ReentrantLock?",
+      "frames": [
+        {
+          "code": "lock.lock();",
+          "description": "A owns the lock.",
+          "items": [
+            "Owner: A"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "try { throw new IllegalStateException(); }",
+          "description": "A encounters an exception.",
+          "items": [
+            "Owner: A",
+            "Exception pending"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "finally { lock.unlock(); }",
+          "description": "The finally block releases the lock.",
+          "items": [
+            "Owner: none"
+          ],
+          "output": "Exception propagates",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "id": "increment",
+      "label": "Two atomic increments",
+      "question": "What is the final counter value?",
+      "frames": [
+        {
+          "code": "AtomicInteger n = new AtomicInteger(0);",
+          "description": "Start at zero.",
+          "items": [
+            "count: 0"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "n.incrementAndGet();",
+          "description": "A increments atomically.",
+          "items": [
+            "count: 1"
+          ],
+          "output": "1",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "n.incrementAndGet();",
+          "description": "B increments atomically.",
+          "items": [
+            "count: 2"
+          ],
+          "output": "2",
+          "active": 0,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "cas",
+      "label": "Compare-and-set mismatch",
+      "question": "What does compareAndSet return?",
+      "frames": [
+        {
+          "code": "AtomicInteger n = new AtomicInteger(2);",
+          "description": "Current value is 2.",
+          "items": [
+            "Current: 2",
+            "Expected: 0",
+            "Update: 5"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "n.compareAndSet(0, 5);",
+          "description": "The comparison fails, so nothing changes.",
+          "items": [
+            "Current: 2"
+          ],
+          "output": "false",
+          "active": 0,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "merge",
+      "label": "Two map merges",
+      "question": "What is the final Book count?",
+      "frames": [
+        {
+          "code": "counts.merge(\"Book\", 1, Integer::sum);",
+          "description": "The key is initially absent.",
+          "items": [
+            "Map: empty"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "counts.merge(\"Book\", 1, Integer::sum);",
+          "description": "The first merge inserts 1.",
+          "items": [
+            "Book: 1"
+          ],
+          "output": "1",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "counts.merge(\"Book\", 1, Integer::sum);",
+          "description": "The second adds 1.",
+          "items": [
+            "Book: 2"
+          ],
+          "output": "2",
+          "active": 0,
+          "extra": ""
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "id": "pool1",
+      "label": "1 worker(s)",
+      "question": "At most how many of these tasks run at once?",
+      "frames": [
+        {
+          "code": "Executors.newFixedThreadPool(1);",
+          "description": "Submit three independent tasks.",
+          "items": [
+            "Waiting: A, B, C",
+            "Workers: idle"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "Executors.newFixedThreadPool(1);",
+          "description": "Available workers take tasks.",
+          "items": [
+            "Running: A",
+            "Waiting: B, C",
+            "Done: none"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Executors.newFixedThreadPool(1);",
+          "description": "A task finishes. A free worker can take a waiting task.",
+          "items": [
+            "Running: B",
+            "Waiting: C",
+            "Done: A"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Executors.newFixedThreadPool(1);",
+          "description": "A task finishes. A free worker can take a waiting task.",
+          "items": [
+            "Running: C",
+            "Waiting: none",
+            "Done: A, B"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Executors.newFixedThreadPool(1);",
+          "description": "A task finishes. A free worker can take a waiting task.",
+          "items": [
+            "Running: none",
+            "Waiting: none",
+            "Done: A, B, C"
+          ],
+          "output": "All finished",
+          "active": 0,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "pool2",
+      "label": "2 worker(s)",
+      "question": "At most how many of these tasks run at once?",
+      "frames": [
+        {
+          "code": "Executors.newFixedThreadPool(2);",
+          "description": "Submit three independent tasks.",
+          "items": [
+            "Waiting: A, B, C",
+            "Workers: idle"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "Executors.newFixedThreadPool(2);",
+          "description": "Available workers take tasks.",
+          "items": [
+            "Running: A, B",
+            "Waiting: C",
+            "Done: none"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Executors.newFixedThreadPool(2);",
+          "description": "A task finishes. A free worker can take a waiting task.",
+          "items": [
+            "Running: B, C",
+            "Waiting: none",
+            "Done: A"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Executors.newFixedThreadPool(2);",
+          "description": "A task finishes. A free worker can take a waiting task.",
+          "items": [
+            "Running: C",
+            "Waiting: none",
+            "Done: A, B"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Executors.newFixedThreadPool(2);",
+          "description": "A task finishes. A free worker can take a waiting task.",
+          "items": [
+            "Running: none",
+            "Waiting: none",
+            "Done: A, B, C"
+          ],
+          "output": "All finished",
+          "active": 0,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "pool3",
+      "label": "3 worker(s)",
+      "question": "At most how many of these tasks run at once?",
+      "frames": [
+        {
+          "code": "Executors.newFixedThreadPool(3);",
+          "description": "Submit three independent tasks.",
+          "items": [
+            "Waiting: A, B, C",
+            "Workers: idle"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "Executors.newFixedThreadPool(3);",
+          "description": "Available workers take tasks.",
+          "items": [
+            "Running: A, B, C",
+            "Waiting: none",
+            "Done: none"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Executors.newFixedThreadPool(3);",
+          "description": "A task finishes. A free worker can take a waiting task.",
+          "items": [
+            "Running: B, C",
+            "Waiting: none",
+            "Done: A"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Executors.newFixedThreadPool(3);",
+          "description": "A task finishes. A free worker can take a waiting task.",
+          "items": [
+            "Running: C",
+            "Waiting: none",
+            "Done: A, B"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Executors.newFixedThreadPool(3);",
+          "description": "A task finishes. A free worker can take a waiting task.",
+          "items": [
+            "Running: none",
+            "Waiting: none",
+            "Done: A, B, C"
+          ],
+          "output": "All finished",
+          "active": 0,
+          "extra": ""
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "id": "apply",
+      "label": "Successful transformation",
+      "question": "What is the final result?",
+      "frames": [
+        {
+          "code": "supplyAsync(() -> 100, pool)",
+          "description": "The first stage is pending.",
+          "items": [
+            "Price: pending",
+            "Total: pending"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "price.thenApply(n -> n + 20)",
+          "description": "Price is ready.",
+          "items": [
+            "Price: 100",
+            "Total: pending"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "total.join();",
+          "description": "The transformed result is ready.",
+          "items": [
+            "Price: 100",
+            "Total: 120"
+          ],
+          "output": "120",
+          "active": 1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "combine",
+      "label": "Combine two results",
+      "question": "What does the sum return?",
+      "frames": [
+        {
+          "code": "a.thenCombine(b, Integer::sum);",
+          "description": "Both stages are pending.",
+          "items": [
+            "A: pending",
+            "B: pending"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "a.thenCombine(b, Integer::sum);",
+          "description": "B finishes first.",
+          "items": [
+            "A: pending",
+            "B: 30"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "a.thenCombine(b, Integer::sum);",
+          "description": "A finishes; both inputs are ready.",
+          "items": [
+            "A: 20",
+            "B: 30",
+            "Sum: 50"
+          ],
+          "output": "50",
+          "active": 2,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "failure",
+      "label": "Recover from failure",
+      "question": "What is the fallback result?",
+      "frames": [
+        {
+          "code": "failedFuture(error).exceptionally(e -> 0);",
+          "description": "First stage fails.",
+          "items": [
+            "Price: failed"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "exceptionally(e -> 0);",
+          "description": "The recovery function supplies zero.",
+          "items": [
+            "Fallback: 0"
+          ],
+          "output": "0",
+          "active": 0,
+          "extra": ""
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "id": "cycle",
+      "label": "Opposite lock order",
+      "question": "Name the problem.",
+      "frames": [
+        {
+          "code": "A: lock(1); B: lock(2);",
+          "description": "Both workers own a lock.",
+          "items": [
+            "L1: A",
+            "L2: B"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "A: lock(2); B: lock(1);",
+          "description": "Each waits for the other lock.",
+          "items": [
+            "A waits for B",
+            "B waits for A"
+          ],
+          "output": "Deadlock",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "ordered",
+      "label": "Same lock order",
+      "question": "Is a lock-order cycle possible in this two-lock model? (yes/no)",
+      "frames": [
+        {
+          "code": "A: lock(1); B: lock(1);",
+          "description": "A gets lock 1; B waits.",
+          "items": [
+            "L1: A",
+            "L2: free",
+            "B: waiting"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "A: lock(2);",
+          "description": "A gets both locks.",
+          "items": [
+            "L1: A",
+            "L2: A",
+            "B: waiting"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "A: unlock(2); A: unlock(1);",
+          "description": "A releases both. B can proceed.",
+          "items": [
+            "L1: free",
+            "L2: free"
+          ],
+          "output": "Progress",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "livelock",
+      "label": "Repeated polite retries",
+      "question": "Name the problem when both keep changing actions but neither finishes.",
+      "frames": [
+        {
+          "code": "// Simulated retry policy",
+          "description": "Both workers release their tools.",
+          "items": [
+            "A: release",
+            "B: release"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "// Simulated retry policy",
+          "description": "Both retry at the same time.",
+          "items": [
+            "A: retry",
+            "B: retry"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "// Simulated retry policy",
+          "description": "The pattern repeats.",
+          "items": [
+            "Completed jobs: 0"
+          ],
+          "output": "Livelock",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "starvation",
+      "label": "One worker never gets a turn",
+      "question": "Name the problem for the waiting worker.",
+      "frames": [
+        {
+          "code": "// Simulated unfair scheduling",
+          "description": "A and B compete for a resource.",
+          "items": [
+            "A: owns resource",
+            "B: waiting"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "// Simulated unfair scheduling",
+          "description": "A gets another turn while B waits.",
+          "items": [
+            "A: completed 2",
+            "B: completed 0"
+          ],
+          "output": "Starvation",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "id": "full",
+      "label": "Full queue, producer waits",
+      "question": "Does put wait or discard?",
+      "frames": [
+        {
+          "code": "queue.put(30);",
+          "description": "Capacity is 2 and both slots are occupied.",
+          "items": [
+            "Slot 0: 10",
+            "Slot 1: 20",
+            "Producer: 30 pending"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "queue.put(30);",
+          "description": "The producer waits.",
+          "items": [
+            "Slot 0: 10",
+            "Slot 1: 20",
+            "Producer: waiting"
+          ],
+          "output": "",
+          "active": 2,
+          "extra": ""
+        },
+        {
+          "code": "queue.take();",
+          "description": "Consumer takes 10.",
+          "items": [
+            "Slot 0: 20",
+            "Slot 1: empty",
+            "Consumer: 10"
+          ],
+          "output": "10",
+          "active": 2,
+          "extra": ""
+        },
+        {
+          "code": "queue.put(30);",
+          "description": "Producer can finish the put.",
+          "items": [
+            "Slot 0: 20",
+            "Slot 1: 30"
+          ],
+          "output": "Put completed",
+          "active": 1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "empty",
+      "label": "Empty queue, consumer waits",
+      "question": "Does take wait or return null?",
+      "frames": [
+        {
+          "code": "queue.take();",
+          "description": "No work is available.",
+          "items": [
+            "Queue: empty",
+            "Consumer: waiting"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "queue.put(10);",
+          "description": "Producer supplies a mark.",
+          "items": [
+            "Queue: 10",
+            "Consumer: ready"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "queue.take();",
+          "description": "Consumer receives the mark.",
+          "items": [
+            "Queue: empty",
+            "Consumer: 10"
+          ],
+          "output": "10",
+          "active": 1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "stop",
+      "label": "End-of-work message",
+      "question": "Should -1 be doubled and included? (yes/no)",
+      "frames": [
+        {
+          "code": "int n = queue.take();",
+          "description": "Queue contains 20 then -1.",
+          "items": [
+            "Queue: 20, -1",
+            "Result: []"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "result.add(n * 2);",
+          "description": "Consumer doubles 20.",
+          "items": [
+            "Queue: -1",
+            "Result: [40]"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "if (n == -1) break;",
+          "description": "The consumer stops.",
+          "items": [
+            "Queue: empty",
+            "Result: [40]"
+          ],
+          "output": "[40]",
+          "active": 1,
+          "extra": ""
+        }
+      ]
+    }
+  ]
+]

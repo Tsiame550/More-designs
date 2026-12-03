@@ -6,18 +6,21 @@ const { requireAuth, blockImpersonateWrites } = require('../middleware/auth');
 const router = express.Router();
 const active = new Set();
 const image = () => process.env.COURSE_JAVA_IMAGE;
-const program = 'cd /work && head -c "$1" > Main.java && cat > input.txt && ' +
-  '(javac -J-Xmx128m -proc:none Main.java || exit 2) && java -Xmx96m -cp /work Main < input.txt';
+const program = 'cd /work && head -c "$1" > "$2.java" && cat > input.txt && ' +
+  '(javac -J-Xmx128m -proc:none "$2.java" || exit 2) && java -Xmx96m -cp /work "$2" < input.txt';
 
 router.get('/', (_req, res) => res.json({ enabled: Boolean(image()) }));
 router.post('/', requireAuth, blockImpersonateWrites, (req, res) => {
   if (!image()) return res.status(503).json({ error: 'The Java runner is unavailable.' });
-  const { source, input = '', exercise } = req.body || {};
+  const { source, input = '', exercise, className = 'Main' } = req.body || {};
   if (typeof source !== 'string' || !source.trim() || typeof input !== 'string'
       || Buffer.byteLength(source) > 24000 || Buffer.byteLength(input) > 4000) {
     return res.status(400).json({ error: 'Enter Java source up to 24 KB and console input up to 4 KB.' });
   }
-  if (exercise !== undefined && exercise !== 'week01-main') {
+  if (typeof className !== 'string' || !/^[A-Za-z][A-Za-z0-9_]{0,79}$/.test(className)) {
+    return res.status(400).json({ error: 'Enter a valid Java class name.' });
+  }
+  if (exercise !== undefined && (exercise !== 'week01-main' || className !== 'Main')) {
     return res.status(400).json({ error: 'Unknown Java practice exercise.' });
   }
   const user = req.user.id;
@@ -30,7 +33,7 @@ router.post('/', requireAuth, blockImpersonateWrites, (req, res) => {
     '--tmpfs=/work:rw,noexec,nosuid,nodev,size=8m,mode=1777',
     '--tmpfs=/tmp:rw,noexec,nosuid,nodev,size=8m,mode=1777',
     '--entrypoint=/usr/bin/timeout', image(), '-k', '1', '9', '/bin/sh', '-c', program,
-    'course-java', String(Buffer.byteLength(source))], { stdio: ['pipe', 'pipe', 'pipe'] });
+    'course-java', String(Buffer.byteLength(source)), className], { stdio: ['pipe', 'pipe', 'pipe'] });
 
   let output = '';
   let stdout = '';
