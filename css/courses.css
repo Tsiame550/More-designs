@@ -411,3 +411,20 @@
 }
 .catalog-search-status { margin: 6px 0 0; color: var(--secondary); font-size: .875rem; }
 .catalog-search-status:empty { margin: 0; }
+
+.catalog-list .catalog-row { padding-block: 10px; }
+.catalog-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 32px;
+  height: 32px;
+  border-radius: 7px;
+  font-size: .75rem;
+  font-weight: 700;
+}
+.catalog-icon-blue { background: #e6edff; color: #21469a; }
+.catalog-icon-gold { background: #fff1c7; color: #654700; }
+.catalog-icon-purple { background: #f0e7ff; color: #603687; }
+.catalog-icon-green { background: #def4e7; color: #146341; }
+.catalog-details { display: grid; flex: 1; min-width: 0; }
+.catalog-description { color: var(--secondary); font-size: .8125rem; font-weight: 400; }
