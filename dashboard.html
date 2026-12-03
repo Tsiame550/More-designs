@@ -210,12 +210,12 @@
         <button type="button" data-create-kind="writer"><span class="workspace-action-icon">¶</span><span><strong>A written piece</strong><small>Compose with Writer</small></span><svg class="action-arrow" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 12l8-8M4 4h8v8"/></svg></button>
         <button type="button" data-create-kind="codebridge"><span class="workspace-action-icon">⌘</span><span><strong>Something interactive</strong><small>Build with Codebridge</small></span><svg class="action-arrow" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4 12l8-8M4 4h8v8"/></svg></button>
       </div></section>
-      <div class="workspace-resume" data-course-card>
+      <div class="workspace-resume">
         <div class="workspace-resume-details">
           <div class="file-meta">Courses</div>
-          <div class="file-name" data-course-summary>Learn coding, design, and more.</div>
+          <div class="file-name">Explore Java 21.</div>
         </div>
-        <a class="workspace-text-link" data-course-link href="/courses">Explore courses</a>
+        <a class="workspace-text-link" href="/courses">Explore courses</a>
       </div>
       <div class="workspace-resume" id="workspace-resume" hidden>
         <div class="workspace-resume-details">
@@ -514,7 +514,6 @@ async function init(){
     const r=await fetchTimeout(`${API}/auth/me`,{headers:{Authorization:`Bearer ${TOKEN}`}},8000);
     if(!r.ok){ if(r.status===401||r.status===403){ clearAuth(); redirectError(String(r.status)); } else { redirectError('500'); } return; }
     USER=(await r.json()).user;
-    window.dispatchEvent(new CustomEvent('more:course-account', { detail: USER.id }));
     try {
       const savedPins=JSON.parse(localStorage.getItem(MoreProjects.pinKey(USER.id)));
       if(Array.isArray(savedPins)) workspacePins=new Set(savedPins);
@@ -1580,9 +1579,5 @@ if (TOKEN && !AUTH_FORWARDING) init();
   </section>
 </dialog>
 <script src="/js/dashboard-workspace.js"></script>
-<script type="module">
-  import { connectDashboardCourses } from '/js/courses.js';
-  connectDashboardCourses(USER?.id);
-</script>
 </body>
 </html>

@@ -67,120 +67,28 @@
     <p class="student-card-status" data-student-status role="status"></p>
   </aside>
   <main class="courses-main" data-courses>
-    <section data-catalog>
-      <h1>Courses</h1>
-      <p>Build skills through practical projects.</p>
-      <div class="subject-filter" aria-label="Filter courses">
-        <label for="course-subject">Subject</label>
-        <select id="course-subject" data-subject>
-          <option value="">All subjects</option>
-          <option>Design</option><option>Coding</option><option>Writing</option><option>Data</option>
-        </select>
-      </div>
-      <div class="courses-grid">
-        <article class="course-tile" data-subject-tile="Design">
-          <div class="course-art" aria-hidden="true">
-            <div class="art-poster"><span>OPEN AIR</span><strong>FILM<br>NIGHT</strong><span>FRIDAY · 7 PM</span></div>
-          </div>
-          <div class="course-content">
-            <p class="course-meta">Design · Beginner</p>
-            <h2>Visual Design Fundamentals</h2>
-            <p>Redesign a film-night poster so people can find the details at a glance.</p>
-            <a class="course-button" href="/courses#visual-design" data-course-link>View syllabus</a>
-          </div>
-        </article>
-        <article class="course-tile course-content" data-subject-tile="Coding">
-          <h2>Coding</h2>
-          <p>JavaScript Fundamentals</p>
-          <p class="course-meta">Planned</p>
-        </article>
-        <article class="course-tile course-content" data-subject-tile="Writing">
-          <h2>Writing</h2>
-          <p>Writing for the Web</p>
-          <p class="course-meta">Planned</p>
-        </article>
-        <article class="course-tile course-content" data-subject-tile="Data">
-          <h2>Data</h2>
-          <p>Spreadsheets and Data Analysis</p>
-          <p class="course-meta">Planned</p>
-        </article>
-      </div>
+    <section class="course-catalog" data-catalog aria-labelledby="catalog-title">
+      <h1 id="catalog-title">Courses</h1>
+      <section class="catalog-section" aria-labelledby="available-courses">
+        <h2 id="available-courses">Available courses</h2>
+        <div class="catalog-list" data-available-courses></div>
+      </section>
+      <section class="catalog-section" aria-labelledby="planned-courses">
+        <h2 id="planned-courses">Planned courses</h2>
+        <ul class="catalog-list">
+          <li class="catalog-row"><h3>JavaScript Fundamentals</h3><span>Coding</span></li>
+          <li class="catalog-row"><h3>Writing for the Web</h3><span>Writing</span></li>
+          <li class="catalog-row"><h3>Spreadsheets and Data Analysis</h3><span>Data</span></li>
+        </ul>
+      </section>
     </section>
     <section data-learning hidden>
       <h1>My learning</h1>
       <p>Course progress is saved in this browser.</p>
-      <div class="learning-resume" data-learning-resume hidden>
-        <div><h2>Visual Design Fundamentals</h2><p data-resume-status></p></div>
-        <a class="course-button" data-resume-link>Continue learning</a>
-      </div>
       <div data-engine-resume></div>
       <div data-learning-empty>
         <p>Start a course and it will appear here.</p>
         <a class="course-button" href="/courses">Explore courses</a>
-      </div>
-    </section>
-    <section data-syllabus hidden>
-      <a class="course-back" href="/courses">← All courses</a>
-      <header class="course-intro">
-        <p class="course-meta">Design · Beginner</p>
-        <h1>Visual Design Fundamentals</h1>
-        <p>Practice visual hierarchy, contrast, and spacing. Then apply all three to a poster of your own.</p>
-      </header>
-      <div class="overview-layout">
-        <section class="overview-card syllabus-card" aria-labelledby="syllabus-title">
-          <h2 id="syllabus-title">Syllabus</h2>
-          <ol class="lesson-list" data-lesson-list></ol>
-        </section>
-        <aside class="overview-sidebar">
-          <section class="overview-card">
-            <h2>Course progress</h2>
-            <p data-progress></p>
-            <progress data-progress-bar aria-label="Lessons completed" max="4" value="0"></progress>
-            <a class="course-button" data-start>Start course</a>
-          </section>
-          <section class="overview-card">
-            <h2>Final project</h2>
-            <p>Redesign a poster and test whether readers can find the event, time, and location in five seconds.</p>
-          </section>
-        </aside>
-      </div>
-    </section>
-    <section data-lesson hidden>
-      <a class="course-back" href="#visual-design">← Course overview</a>
-      <div class="lesson-layout">
-        <details class="lesson-nav" data-outline open>
-          <summary>Course outline</summary>
-          <p data-outline-progress></p>
-          <ol class="lesson-list" data-outline-list></ol>
-        </details>
-        <div class="lesson-content">
-          <p class="course-meta" data-position></p>
-          <h1 data-title></h1>
-          <p data-brief></p>
-          <div class="visual-demo" data-demo hidden>
-            <h2>See it in action</h2>
-            <figure>
-              <img data-visual-image alt="" width="440" height="210">
-              <figcaption data-demo-caption aria-live="polite"></figcaption>
-            </figure>
-            <button class="course-button" type="button" data-demo-toggle>Play animation</button>
-          </div>
-          <div class="practice-panel">
-          <h2 data-practice-title>Try it</h2>
-          <form data-exercise>
-            <fieldset><legend data-question></legend><div data-options></div></fieldset>
-            <button class="course-button" type="submit">Check answer</button>
-          </form>
-          <p data-feedback role="status"></p>
-          <div data-project hidden>
-            <h2>Review your poster</h2>
-            <p>Make a poster in any tool, or sketch it on paper. Ask someone to look for five seconds, then tell you the event, time, and location. Revise anything they missed and repeat the test.</p>
-            <button class="course-button" type="button" data-finish>Mark project complete</button>
-          </div>
-          <a class="course-button" data-next hidden>Next lesson</a>
-          </div>
-          <details class="lesson-resource"><summary>Lesson takeaway</summary><p data-takeaway></p></details>
-        </div>
       </div>
     </section>
     <section data-code-editor hidden>

@@ -19,14 +19,6 @@
 .courses-main { max-width: 1140px; margin: auto; padding: 28px clamp(16px, 4vw, 40px) 56px; }
 .courses-main h1 { font-size: clamp(1.65rem, 4vw, 2.15rem); line-height: 1.2; letter-spacing: -.035em; margin: 0 0 8px; }
 .courses-main h2 { font-size: 1.0625rem; margin: 0; }
-.courses-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
-.course-tile { background: white; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
-.course-content { padding: 20px; }
-.course-art { display: grid; place-items: center; padding: 22px; background: var(--highlight); }
-.art-poster { display: grid; gap: 4px; width: 135px; background: #242035; color: #f3ff92; padding: 12px; transform: rotate(-8deg); box-shadow: 7px 7px #ab96ef; }
-.art-poster span { font-size: .65rem; letter-spacing: .09em; }
-.art-poster strong { font-size: 1.8rem; line-height: .95; }
-.course-meta { font-size: .875rem; color: var(--secondary); }
 .courses-page .course-button { display: inline-flex; align-items: center; min-height: 44px; padding: 9px 16px; border: 0; border-radius: 9px; background: var(--ink); color: white; text-decoration: none; font: inherit; cursor: pointer; }
 .courses-main li { margin: 10px 0; }
 .courses-main fieldset { border: 1px solid var(--line); border-radius: 12px; background: white; margin: 0 0 16px; padding: 14px; }
@@ -34,8 +26,6 @@
 
 .learning-resume { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px; padding: 18px 22px; margin: 24px 0; background: var(--highlight); border-radius: 12px; }
 .learning-resume p { margin: 4px 0 0; }
-.subject-filter { display: flex; align-items: center; gap: 10px; margin-top: 24px; }
-.subject-filter select { min-height: 44px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; background: white; color: inherit; font: inherit; }
 .overview-layout, .lesson-layout { display: grid; gap: 24px; align-items: start; margin-top: 24px; }
 .overview-layout { grid-template-columns: minmax(0, 1fr) minmax(240px, 292px); }
 .lesson-layout { grid-template-columns: minmax(220px, .75fr) minmax(0, 2fr); }
@@ -53,7 +43,7 @@
 .visual-demo figcaption { margin-top: 8px; }
 .practice-panel form { margin-top: 14px; }
 @media (max-width: 720px) {
-  .courses-grid, .overview-layout, .lesson-layout { grid-template-columns: minmax(0, 1fr); }
+  .overview-layout, .lesson-layout { grid-template-columns: minmax(0, 1fr); }
 }
 
 .courses-header { flex-wrap: wrap; gap: 8px 24px; }
@@ -343,4 +333,34 @@
 
 .learning-prose code {
   overflow-wrap: anywhere;
+}
+
+.course-catalog { max-width: 900px; }
+.catalog-section { margin-top: 26px; }
+.catalog-section > h2 { margin-bottom: 10px; }
+.catalog-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.catalog-list .catalog-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0;
+  padding: 13px 18px;
+}
+.catalog-row + .catalog-row { border-top: 1px solid var(--line); }
+.catalog-list .catalog-row-available { padding-block: 18px; }
+.catalog-row h3 { margin: 0; font-size: .9375rem; font-weight: 650; }
+.catalog-row-available h3 { font-size: 1.25rem; }
+.catalog-row p { margin: 6px 0 0; }
+.catalog-row > span, .catalog-row .catalog-meta { color: var(--secondary); font-size: .875rem; }
+.catalog-row .course-button { flex: none; }
+@media (max-width: 520px) {
+  .catalog-list .catalog-row-available { align-items: flex-start; flex-direction: column; }
 }

@@ -42,17 +42,20 @@ export function connectLearningView(page, learner, preview = false, onLessonOpen
   };
   const progressByCourse = new Map([...courses].map(([id, course]) =>
     [id, createProgress(course, learner, storage)]));
-  const catalog = page.querySelector('.courses-grid');
+  const catalog = page.querySelector('[data-available-courses]');
   for (const course of courses.values()) {
-    const tile = element('article');
-    tile.className = 'course-tile course-content';
-    tile.dataset.subjectTile = course.subject;
-    tile.append(element('h2', course.title), element('p', course.description), link('View syllabus', courseRoute(course)));
-    catalog.append(tile);
-    const subject = page.querySelector('[data-subject]');
-    if (![...subject.options].some(option => option.value === course.subject)) {
-      subject.add(new Option(course.subject));
-    }
+    const row = element('article');
+    row.className = 'catalog-row catalog-row-available';
+    const details = element('div');
+    const weeks = course.volumes.reduce((count, volume) => count + volume.weeks.length, 0);
+    const metadata = element('p', course.subject + ' · ' + weeks + (weeks === 1 ? ' week' : ' weeks'));
+    metadata.className = 'catalog-meta';
+    details.append(element('h3', course.title), metadata, element('p', course.catalogDescription || course.description));
+    const action = link('View syllabus', courseRoute(course));
+    action.className = 'course-button';
+    action.setAttribute('aria-label', 'View syllabus for ' + course.title);
+    row.append(details, action);
+    catalog.append(row);
   }
 
   function isAvailable(course, lesson, lessons, progress) {
