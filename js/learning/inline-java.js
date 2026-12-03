@@ -1,10 +1,10 @@
-export function renderInlineJava(starter, learner, element, button) {
+export function renderInlineJava(starter, learner, element, button, { id = "week01-main", exercise = "week01-main" } = {}) {
   const panel = element('details');
   panel.className = 'inline-java';
   const summary = element('summary', 'Open in editor');
   const label = element('label', 'Main.java');
   const source = element('textarea');
-  source.id = 'week01-main-source';
+  source.id = id + '-source';
   source.rows = 8;
   source.spellcheck = false;
   label.htmlFor = source.id;
@@ -16,7 +16,7 @@ export function renderInlineJava(starter, learner, element, button) {
   output.setAttribute('aria-label', 'Java console output');
   const diagnostics = element('div');
   const account = globalThis.AccountPages;
-  const key = 'more.courses.editor.' + learner + '.java/week01-main';
+  const key = 'more.courses.editor.' + learner + '.java/' + id;
   let editor;
   let busy = false;
   let enabled = false;
@@ -59,7 +59,7 @@ export function renderInlineJava(starter, learner, element, button) {
     try {
       const result = await account.api('/api/course-java', 'POST', {
         source: submitted,
-        ...(checkAnswer ? { exercise: 'week01-main' } : {}),
+        ...(checkAnswer ? { exercise } : {}),
       });
       if (source.value !== submitted) {
         status.textContent = 'Code changed during the run. Run again to check your latest edits.';
@@ -85,8 +85,9 @@ export function renderInlineJava(starter, learner, element, button) {
   run.disabled = check.disabled = true;
   const actions = element('div');
   actions.className = 'course-editor-actions';
-  actions.append(run, check);
-  panel.append(summary, element('p', 'Print Hello, Java! on one line. Use Check my work to compare your output.'),
+  actions.append(run);
+  if (exercise) actions.append(check);
+  panel.append(summary, element('p', exercise ? 'Print Hello, Java! on one line. Use Check my work to compare your output.' : 'Edit the example and run it with Java 21.'),
     label, source, actions, status, output, diagnostics);
   source.addEventListener('input', save);
   panel.addEventListener('toggle', () => {
@@ -95,7 +96,7 @@ export function renderInlineJava(starter, learner, element, button) {
       if (panel.isConnected && panel.open && !editor) editor = mountEditor(source, 'java', 'Main.java', save);
     }).catch(() => {});
     if (!account.token()) {
-      status.textContent = 'Sign in to run and check your program.';
+      status.textContent = 'Sign in to run your program.';
       return;
     }
     if (enabled || busy) return;
@@ -103,7 +104,7 @@ export function renderInlineJava(starter, learner, element, button) {
     account.api('/api/course-java').then(result => {
       enabled = result.enabled === true;
       run.disabled = check.disabled = !enabled || busy;
-      status.textContent = enabled ? '' : 'Java runner unavailable. You can still edit and use the local run steps below.';
+      status.textContent = enabled ? '' : 'Java runner unavailable. You can still edit and run the example locally with Java 21.';
     }).catch(error => { status.textContent = error.message; });
   });
   return panel;

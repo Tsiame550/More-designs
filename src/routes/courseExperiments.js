@@ -9,8 +9,10 @@ const week07 = require('../lib/javaWeek07Feedback');
 const week08 = require('../lib/javaWeek08Feedback');
 const week09 = require('../lib/javaWeek09Feedback');
 const week10 = require('../lib/javaWeek10Feedback');
-const weeks = { '02': week02, '03': week03, '04': week04, '05': week05, '06': week06, '07': week07, '08': week08, '09': week09, '10': week10 };
+const week11 = require('../lib/javaWeek11Feedback');
+const weeks = { '02': week02, '03': week03, '04': week04, '05': week05, '06': week06, '07': week07, '08': week08, '09': week09, '10': week10, '11': week11 };
 const models = {
+  '11': () => import('../private/learning/java-week11-model.mjs'),
   '10': () => import('../private/learning/java-week10-model.mjs'),
   '09': () => import('../private/learning/java-week09-model.mjs'),
   '02': () => import('../../js/learning/java-week02-model.mjs'),
@@ -22,7 +24,7 @@ const models = {
   '05': () => import('../../js/learning/java-week05-model.mjs'),
 };
 
-const isExperiment = id => /^java21-w(?:02-i0[1-8]|03-i0[1-9]|04-i0[1-8]|05-i0[1-8]|06-i0[1-8]|07-i0[1-8]|08-i0[1-8]|09-i0[1-8]|10-i0[1-8])$/.test(id);
+const isExperiment = id => /^java21-w(?:02-i0[1-8]|03-i0[1-9]|04-i0[1-8]|05-i0[1-8]|06-i0[1-8]|07-i0[1-8]|08-i0[1-8]|09-i0[1-8]|10-i0[1-8]|11-i0[1-8])$/.test(id);
 const scoped = "user_id = ? AND course_id = 'java21' AND content_version = '1.0' AND activity_id = ?";
 const columns = 'revision, action, value, snapshot, mastered_at';
 const scope = req => [req.user.id, req.params.activityId];
@@ -43,7 +45,7 @@ async function legacyMastery(req) {
 async function experimentState(req, row) {
   const result = publicState(row);
   const week = req.params.activityId.slice(8, 10);
-  if (week === '10') {
+  if (['10', '11'].includes(week)) {
     const { view } = await models[week]();
     const snapshot = result.snapshot || { state: { scenario: 0, step: 0 }, passed: false, feedback: null };
     return { ...result, snapshot: { ...snapshot, view: view(Number(req.params.activityId.at(-1)) - 1, snapshot.state) } };
@@ -86,7 +88,7 @@ async function save(req, res) {
 
   const week = req.params.activityId.slice(8, 10);
   const key = weeks[week].answerKey()?.get(req.params.activityId);
-  if (!key && (week !== '10' || action === 'check')) return res.status(503).json({ error: 'Experiment grading is awaiting instructor setup.' });
+  if (!key && (!['10', '11'].includes(week) || action === 'check')) return res.status(503).json({ error: 'Experiment grading is awaiting instructor setup.' });
   const { Experiment } = await models[week]();
   const model = new Experiment(Number(req.params.activityId.at(-1)) - 1, key, row?.snapshot);
   if (!model.apply(action, value)) return res.status(400).json({ error: 'That action is unavailable in the current experiment.' });

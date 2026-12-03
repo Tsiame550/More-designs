@@ -1,0 +1,1172 @@
+[
+  [
+    {
+      "id": "string-string",
+      "label": "String box / \"Ada\"",
+      "question": "Will this compile? (yes or no)",
+      "frames": [
+        {
+          "code": "Box<String> b = new Box<>(\"Ada\");",
+          "description": "Read the requested type and supplied value.",
+          "items": [
+            "T = String",
+            "Input: \"Ada\""
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "Box<String> b = new Box<>(\"Ada\");",
+          "description": "Compare the argument type with the type expected by the constructor.",
+          "items": [
+            "Expected: String",
+            "Actual: String"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "Box<String> b = new Box<>(\"Ada\");",
+          "description": "The supplied value is a String. It matches the promised type.",
+          "items": [
+            "Box<String>: \"Ada\""
+          ],
+          "output": "Accepted",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "integer-integer",
+      "label": "Integer box / 85",
+      "question": "Will this compile? (yes or no)",
+      "frames": [
+        {
+          "code": "Box<Integer> b = new Box<>(85);",
+          "description": "Read the requested type and supplied value.",
+          "items": [
+            "T = Integer",
+            "Input: 85"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "Box<Integer> b = new Box<>(85);",
+          "description": "Compare the argument type with the type expected by the constructor.",
+          "items": [
+            "Expected: Integer",
+            "Actual: Integer"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "Box<Integer> b = new Box<>(85);",
+          "description": "The supplied value is a Integer. It matches the promised type.",
+          "items": [
+            "Box<Integer>: 85"
+          ],
+          "output": "Accepted",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "string-integer",
+      "label": "String box / 42",
+      "question": "Will this compile? (yes or no)",
+      "frames": [
+        {
+          "code": "Box<String> b = new Box<>(42);",
+          "description": "Read the requested type and supplied value.",
+          "items": [
+            "T = String",
+            "Input: 42"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "Box<String> b = new Box<>(42);",
+          "description": "Compare the argument type with the type expected by the constructor.",
+          "items": [
+            "Expected: String",
+            "Actual: Integer"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "Box<String> b = new Box<>(42);",
+          "description": "The supplied value is a Integer. It does not match String, so the compiler rejects this declaration.",
+          "items": [
+            "No object created"
+          ],
+          "output": "Compilation error",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "id": "integer",
+      "label": "Integer / 7",
+      "question": "What is the result? Enter the number or Compilation error.",
+      "frames": [
+        {
+          "code": "static <T extends Number> double asDouble(T value) { ... }",
+          "description": "The bound requires a Number or subtype.",
+          "items": [
+            "Bound: Number"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "asDouble(7);",
+          "description": "Check the inferred argument type.",
+          "items": [
+            "Argument: Integer",
+            "Required: Number"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "asDouble(7);",
+          "description": "Integer is a subtype of Number. The method returns a double.",
+          "items": [
+            "Result: 7.0"
+          ],
+          "output": "7.0",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "double",
+      "label": "Double / 2.5",
+      "question": "What is the result? Enter the number or Compilation error.",
+      "frames": [
+        {
+          "code": "static <T extends Number> double asDouble(T value) { ... }",
+          "description": "The bound requires a Number or subtype.",
+          "items": [
+            "Bound: Number"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "asDouble(2.5);",
+          "description": "Check the inferred argument type.",
+          "items": [
+            "Argument: Double",
+            "Required: Number"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "asDouble(2.5);",
+          "description": "Double is a subtype of Number. The method returns a double.",
+          "items": [
+            "Result: 2.5"
+          ],
+          "output": "2.5",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "string",
+      "label": "String / \"7\"",
+      "question": "What is the result? Enter the number or Compilation error.",
+      "frames": [
+        {
+          "code": "static <T extends Number> double asDouble(T value) { ... }",
+          "description": "The bound requires a Number or subtype.",
+          "items": [
+            "Bound: Number"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "asDouble(\"7\");",
+          "description": "Check the inferred argument type.",
+          "items": [
+            "Argument: String",
+            "Required: Number"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "asDouble(\"7\");",
+          "description": "String is not a subtype of Number. The method cannot be called with this value.",
+          "items": [
+            "Result: Compilation error"
+          ],
+          "output": "Compilation error",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "id": "extends-read",
+      "label": "Upper bound / read",
+      "question": "Will the operation compile through this declared type? (yes or no)",
+      "frames": [
+        {
+          "code": "List<? extends Number> nums = ...;",
+          "description": "The question mark hides the exact element type.",
+          "items": [
+            "List<? extends Number> nums"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "Number n = nums.get(0);",
+          "description": "Check what is guaranteed for this unknown type.",
+          "items": [
+            "List<Integer>",
+            "Read as Number"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "Number n = nums.get(0);",
+          "description": "Every possible element type is a subtype of Number.",
+          "items": [
+            "List<Integer>",
+            "Read as Number"
+          ],
+          "output": "Accepted",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "extends-add",
+      "label": "Upper bound / add",
+      "question": "Will the operation compile through this declared type? (yes or no)",
+      "frames": [
+        {
+          "code": "List<? extends Number> nums = ...;",
+          "description": "The question mark hides the exact element type.",
+          "items": [
+            "List<? extends Number> nums"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "nums.add(2);",
+          "description": "Check what is guaranteed for this unknown type.",
+          "items": [
+            "List<Double> possible",
+            "Integer 2"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "nums.add(2);",
+          "description": "The unknown element type might be Double. Adding an Integer is not safe.",
+          "items": [
+            "List<Double> possible",
+            "Integer 2"
+          ],
+          "output": "Compilation error",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "super-add",
+      "label": "Lower bound / add",
+      "question": "Will the operation compile through this declared type? (yes or no)",
+      "frames": [
+        {
+          "code": "List<? super Integer> nums = ...;",
+          "description": "The question mark hides the exact element type.",
+          "items": [
+            "List<? super Integer> nums"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "nums.add(2);",
+          "description": "Check what is guaranteed for this unknown type.",
+          "items": [
+            "List<Number> possible",
+            "Integer 2"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "nums.add(2);",
+          "description": "Any permitted element type can accept Integer.",
+          "items": [
+            "List<Number> possible",
+            "Integer 2"
+          ],
+          "output": "Accepted",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "super-read",
+      "label": "Lower bound / read",
+      "question": "Will the operation compile through this declared type? (yes or no)",
+      "frames": [
+        {
+          "code": "List<? super Integer> nums = ...;",
+          "description": "The question mark hides the exact element type.",
+          "items": [
+            "List<? super Integer> nums"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "Integer n = nums.get(0);",
+          "description": "Check what is guaranteed for this unknown type.",
+          "items": [
+            "List<Object> possible",
+            "Read as Integer"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "Integer n = nums.get(0);",
+          "description": "The list might be List<Object> and contain a String. Reading as Object is safe; reading directly as Integer is not.",
+          "items": [
+            "List<Object> possible",
+            "Read as Integer"
+          ],
+          "output": "Compilation error",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "id": "predicate",
+      "label": "Predicate",
+      "question": "What value is returned by the call?",
+      "frames": [
+        {
+          "code": "Predicate<Integer> p = n -> n >= 50;",
+          "description": "Prepare the behavior. No call has happened yet.",
+          "items": [
+            "Predicate"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "p.test(42)",
+          "description": "Supply the input and run the behavior.",
+          "items": [
+            "42"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "p.test(42)",
+          "description": "A Predicate returns a boolean. 42 is below 50.",
+          "items": [
+            "false"
+          ],
+          "output": "false",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "function",
+      "label": "Function",
+      "question": "What value is returned by the call?",
+      "frames": [
+        {
+          "code": "Function<String, Integer> f = String::length;",
+          "description": "Prepare the behavior. No call has happened yet.",
+          "items": [
+            "Function"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "f.apply(\"Java\")",
+          "description": "Supply the input and run the behavior.",
+          "items": [
+            "Java"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "f.apply(\"Java\")",
+          "description": "A Function returns a transformed value. Java contains four characters.",
+          "items": [
+            "4"
+          ],
+          "output": "4",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "consumer",
+      "label": "Consumer",
+      "question": "What text is printed by this Consumer?",
+      "frames": [
+        {
+          "code": "Consumer<String> c = System.out::println;",
+          "description": "Prepare the behavior. No call has happened yet.",
+          "items": [
+            "Consumer"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "c.accept(\"Hi\")",
+          "description": "Supply the input and run the behavior.",
+          "items": [
+            "Hi"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "c.accept(\"Hi\")",
+          "description": "A Consumer returns no value. This particular consumer prints Hi.",
+          "items": [
+            "Hi"
+          ],
+          "output": "Hi",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "supplier",
+      "label": "Supplier",
+      "question": "What value is returned by the call?",
+      "frames": [
+        {
+          "code": "Supplier<String> s = () -> \"Hello\";",
+          "description": "Prepare the behavior. No call has happened yet.",
+          "items": [
+            "Supplier"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "s.get()",
+          "description": "Supply the input and run the behavior.",
+          "items": [
+            "No input"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "s.get()",
+          "description": "A Supplier needs no argument and supplies a result.",
+          "items": [
+            "Hello"
+          ],
+          "output": "Hello",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "comparator",
+      "label": "Comparator",
+      "question": "What value is returned by the call?",
+      "frames": [
+        {
+          "code": "Comparator<Integer> c = Integer::compare;",
+          "description": "Prepare the behavior. No call has happened yet.",
+          "items": [
+            "Comparator"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "c.compare(2, 5)",
+          "description": "Supply the input and run the behavior.",
+          "items": [
+            "2, 5"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "c.compare(2, 5)",
+          "description": "Integer.compare returns -1 when its first argument is smaller.",
+          "items": [
+            "-1"
+          ],
+          "output": "-1",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "id": "passing",
+      "label": "Filter first / threshold 50 / bonus 5",
+      "question": "What is the final list? Include brackets.",
+      "frames": [
+        {
+          "code": "List<Integer> marks = List.of(40, 65, 80, 50);",
+          "description": "Begin with the original marks.",
+          "items": [
+            "40",
+            "65",
+            "80",
+            "50"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": ".filter(n -> n >= 50)",
+          "description": "Keep only the values meeting the threshold.",
+          "items": [
+            "65",
+            "80",
+            "50"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": ".map(n -> n + 5)",
+          "description": "Add the bonus to every value that has reached this stage.",
+          "items": [
+            "70",
+            "85",
+            "55"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": ".toList();",
+          "description": "The terminal operation gathers the results.",
+          "items": [
+            "70",
+            "85",
+            "55"
+          ],
+          "output": "[70, 85, 55]",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "distinction",
+      "label": "Filter first / threshold 80 / bonus 2",
+      "question": "What is the final list? Include brackets.",
+      "frames": [
+        {
+          "code": "List<Integer> marks = List.of(40, 65, 80, 50);",
+          "description": "Begin with the original marks.",
+          "items": [
+            "40",
+            "65",
+            "80",
+            "50"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": ".filter(n -> n >= 80)",
+          "description": "Keep only the values meeting the threshold.",
+          "items": [
+            "80"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": ".map(n -> n + 2)",
+          "description": "Add the bonus to every value that has reached this stage.",
+          "items": [
+            "82"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": ".toList();",
+          "description": "The terminal operation gathers the results.",
+          "items": [
+            "82"
+          ],
+          "output": "[82]",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "bonus-first",
+      "label": "Map first / threshold 50 / bonus 5",
+      "question": "What is the final list? Include brackets.",
+      "frames": [
+        {
+          "code": "List<Integer> marks = List.of(40, 45, 65, 80);",
+          "description": "Begin with the original marks.",
+          "items": [
+            "40",
+            "45",
+            "65",
+            "80"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": ".map(n -> n + 5)",
+          "description": "Add the bonus to every value that has reached this stage.",
+          "items": [
+            "45",
+            "50",
+            "70",
+            "85"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": ".filter(n -> n >= 50)",
+          "description": "Keep only the values meeting the threshold.",
+          "items": [
+            "50",
+            "70",
+            "85"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": ".toList();",
+          "description": "The terminal operation gathers the results.",
+          "items": [
+            "50",
+            "70",
+            "85"
+          ],
+          "output": "[50, 70, 85]",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "id": "clubs",
+      "label": "Flatten club lists",
+      "question": "What is the final sorted list of unique names?",
+      "frames": [
+        {
+          "code": "clubs.stream()",
+          "description": "Start with two inner lists.",
+          "items": [
+            "[Ada, Neo]",
+            "[Neo, Sam]"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": ".flatMap(List::stream)",
+          "description": "Join the contents of both groups.",
+          "items": [
+            "Ada",
+            "Neo",
+            "Neo",
+            "Sam"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": ".distinct()",
+          "description": "Remove repeated names.",
+          "items": [
+            "Ada",
+            "Neo",
+            "Sam"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": ".sorted().toList()",
+          "description": "Sort and gather the names.",
+          "items": [
+            "Ada",
+            "Neo",
+            "Sam"
+          ],
+          "output": "[Ada, Neo, Sam]",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "top",
+      "label": "Sort before limit",
+      "question": "What is the final list?",
+      "frames": [
+        {
+          "code": "List.of(60, 90, 60, 75).stream()",
+          "description": "Start with the marks.",
+          "items": [
+            "60",
+            "90",
+            "60",
+            "75"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": ".distinct()",
+          "description": "Keep one occurrence of each equal value.",
+          "items": [
+            "60",
+            "90",
+            "75"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": ".sorted(Comparator.reverseOrder())",
+          "description": "Sort from largest to smallest.",
+          "items": [
+            "90",
+            "75",
+            "60"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": ".limit(2)",
+          "description": "Keep only the first two values.",
+          "items": [
+            "90",
+            "75"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": ".toList()",
+          "description": "Gather the resulting values.",
+          "items": [
+            "90",
+            "75"
+          ],
+          "output": "[90, 75]",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "limit-first",
+      "label": "Limit before sort",
+      "question": "What is the final list?",
+      "frames": [
+        {
+          "code": "List.of(60, 90, 60, 75).stream()",
+          "description": "Start with the marks.",
+          "items": [
+            "60",
+            "90",
+            "60",
+            "75"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": ".limit(2)",
+          "description": "Keep only the first two values.",
+          "items": [
+            "60",
+            "90"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": ".distinct()",
+          "description": "Keep one occurrence of each equal value.",
+          "items": [
+            "60",
+            "90"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": ".sorted(Comparator.reverseOrder())",
+          "description": "Sort from largest to smallest.",
+          "items": [
+            "90",
+            "60"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": ".toList()",
+          "description": "Gather the resulting values.",
+          "items": [
+            "90",
+            "60"
+          ],
+          "output": "[90, 60]",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "id": "sum",
+      "label": "Reduce / addition",
+      "question": "What is the final sum?",
+      "frames": [
+        {
+          "code": ".reduce(0, Integer::sum)",
+          "description": "Start at the identity.",
+          "items": [
+            "Total: 0"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "0 + 20",
+          "description": "Add the first sale.",
+          "items": [
+            "Total: 20"
+          ],
+          "output": "20",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "20 + 50",
+          "description": "Add the second sale.",
+          "items": [
+            "Total: 70"
+          ],
+          "output": "70",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "70 + 30",
+          "description": "Add the third sale.",
+          "items": [
+            "Total: 100"
+          ],
+          "output": "100",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "group",
+      "label": "Group / count",
+      "question": "How many Book entries are counted?",
+      "frames": [
+        {
+          "code": "List.of(\"Book\", \"Pen\", \"Book\").stream()",
+          "description": "Start with three categories.",
+          "items": [
+            "Book",
+            "Pen",
+            "Book"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": ".collect(groupingBy(s -> s, counting()))",
+          "description": "Add each occurrence to the group with the same key.",
+          "items": [
+            "Book: 1",
+            "Pen: 1"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "// Groups complete",
+          "description": "The second Book increments its count.",
+          "items": [
+            "Book: 2",
+            "Pen: 1"
+          ],
+          "output": "Book count: 2",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "partition",
+      "label": "Partition / pass",
+      "question": "Which marks are in the true partition?",
+      "frames": [
+        {
+          "code": "List.of(40, 65, 80).stream()",
+          "description": "Start with the three marks.",
+          "items": [
+            "40",
+            "65",
+            "80"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": ".collect(partitioningBy(n -> n >= 50))",
+          "description": "Check each mark against the rule.",
+          "items": [
+            "false: [40]",
+            "true: [65, 80]"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "groups.get(true)",
+          "description": "Read the true partition.",
+          "items": [
+            "65",
+            "80"
+          ],
+          "output": "[65, 80]",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "id": "present",
+      "label": "Passing mark exists",
+      "question": "What does orElse(-1) return?",
+      "frames": [
+        {
+          "code": "List.of(40, 65, 80).stream()",
+          "description": "Start with the marks.",
+          "items": [
+            "40",
+            "65",
+            "80"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": ".filter(n -> n >= 50).findFirst()",
+          "description": "Find the first passing mark. Stop once it is found.",
+          "items": [
+            "Optional[65]"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "result.orElse(-1)",
+          "description": "findFirst returns an Optional containing 65; orElse returns that value.",
+          "items": [
+            "65"
+          ],
+          "output": "65",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "empty",
+      "label": "No passing mark",
+      "question": "What does orElse(-1) return?",
+      "frames": [
+        {
+          "code": "List.of(40, 45).stream()",
+          "description": "Start with the marks.",
+          "items": [
+            "40",
+            "45"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": ".filter(n -> n >= 50).findFirst()",
+          "description": "No mark passes the test.",
+          "items": [
+            "Optional.empty"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "result.orElse(-1)",
+          "description": "findFirst returns an empty Optional; orElse returns the fallback -1.",
+          "items": [
+            "-1"
+          ],
+          "output": "-1",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "lazy-fallback",
+      "label": "Present value / lazy fallback",
+      "question": "How many times is the fallback supplier called?",
+      "frames": [
+        {
+          "code": "Optional.of(\"Ada\")",
+          "description": "The value is already present.",
+          "items": [
+            "Ada"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": ".orElseGet(() -> makeFallback())",
+          "description": "There is no need to call the supplier.",
+          "items": [
+            "Ada",
+            "Supplier calls: 0"
+          ],
+          "output": "Ada",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    }
+  ]
+]

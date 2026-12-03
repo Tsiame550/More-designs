@@ -1,0 +1,6 @@
+id,category,product,quantity,unitPriceCents
+S01,Books,Java,2,5000
+S02,Stationery,Pen,5,2000
+S03,Books,Math,1,8000
+S04,Stationery,Notebook,3,3000
+S05,Books,Java,1,5000

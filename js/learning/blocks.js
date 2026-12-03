@@ -671,7 +671,7 @@ function javaLessonCode(block) {
 }
 
 export function renderBlock(block, context) {
-  if (['week02-lab', 'week03-lab', 'week04-lab', 'week05-lab', 'week06-lab', 'week07-lab', 'week08-lab', 'week09-lab', 'week10-lab'].includes(block.componentType)) return renderCourseExperiment(block, context);
+  if (['week02-lab', 'week03-lab', 'week04-lab', 'week05-lab', 'week06-lab', 'week07-lab', 'week08-lab', 'week09-lab', 'week10-lab', 'week11-lab'].includes(block.componentType)) return renderCourseExperiment(block, context);
   if (block.componentType === 'week01-lab') return renderWeek01Lab(block, context);
   if (block.type === 'figure') return figure(block);
   if (block.type === 'table') return table(block.caption, block.headers, block.rows);
@@ -697,6 +697,7 @@ export function renderBlock(block, context) {
       }
     }), status);
     if (block.id === 'java21-w01-p-62') snippet.append(renderInlineJava(block.text, context.learner, element, button));
+    if (block.runnableJava) snippet.append(renderInlineJava(block.text, context.learner, element, button, { id: block.id, exercise: null }));
     return snippet;
   }
   if (block.type === 'heading') {
