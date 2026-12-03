@@ -1,5 +1,7 @@
 const { privateReader } = require('./javaWeek02Feedback');
 
+const approvedFeedback = require('../private/learning/java-week05-feedback.json');
+
 const prefix = 'java21-w05-';
 const screens = ['l01-s01', 'l01-s02', 'l01-s03', 'l02-s01', 'l02-s02', 'l02-s03',
   'l03-s01', 'l03-s02', 'l04-s01', 'l04-s02', 'l04-s03'];
@@ -21,7 +23,7 @@ function answerKey() {
   try {
     const read = privateReader(root);
     const data = JSON.parse(read('private/answer_key.json'));
-    const supplied = new Map(data.map(item => [item.id, item]));
+    const supplied = new Map(data.map(item => [item.id, { ...item, explanation: approvedFeedback[item.id] ?? item.explanation }]));
     if (supplied.size !== 73 || supplied.size !== data.length) return null;
     const entries = new Map();
     for (const [section, count] of [['Q', 10], ['E', 30]]) {
@@ -29,7 +31,7 @@ function answerKey() {
         const alias = section + String(i).padStart(2, '0');
         const item = supplied.get(alias);
         if (item?.type !== 'choice' || !/^[A-D]$/.test(item.answer) || typeof item.explanation !== 'string') return null;
-        entries.set(prefix + alias.toLowerCase(), { modelAnswer: { optionId: item.answer }, feedback: item.explanation });
+        entries.set(prefix + alias.toLowerCase(), { modelAnswer: { optionId: item.answer }, feedback: item.explanation, answerRevision: '2.0' });
       }
     }
     for (const [id, alias] of records) {
@@ -44,7 +46,7 @@ function answerKey() {
         criteria: item.criteria?.length ? item.criteria : ['Check the result against the specification and test the boundary cases in the prompt.'],
         criterionWeights: alias === 'A01' ? [50, 20, 15, 15] : undefined,
         masteryThreshold: alias.startsWith('C') || alias === 'A01' ? .8 : undefined,
-        answerRevision: '1.0',
+        answerRevision: '2.0',
       });
     }
     for (let number = 1; number <= 8; number++) {
