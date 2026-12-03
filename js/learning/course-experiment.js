@@ -67,7 +67,7 @@ export function renderCourseExperiment(block, { update, serverPractice }) {
 
   lab.addEventListener('learning-experiment-state', ({ detail }) => {
     if (!signedIn || busy || pending) return;
-    focus = detail.action === 'retry' && ['week10-lab', 'week11-lab', 'week12-lab', 'week13-lab', 'week14-lab', 'week15-lab'].includes(block.componentType)
+    focus = detail.action === 'retry' && ['week10-lab', 'week11-lab', 'week12-lab', 'week13-lab', 'week14-lab', 'week15-lab', 'week16-lab'].includes(block.componentType)
       ? '[data-experiment-prediction]'
       : detail.action.startsWith('field:')
       ? '[data-field="' + detail.action.slice(6) + '"]'

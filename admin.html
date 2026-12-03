@@ -477,6 +477,13 @@ body{font-family:var(--font);background:var(--bg);color:var(--text-primary);font
           <div class="card-body">
             <button class="btn btn-subtle" type="button" id="course-reviews-load">Load pending reviews</button>
             <p id="course-reviews-status" role="status"></p>
+            <form id="java21-lab-grade">
+              <label>Learner ID <input name="userId" required></label>
+              <label>Verified labs and assignments percentage <input name="percent" type="number" min="0" max="100" step="any" required></label>
+              <label>Grading evidence <textarea name="evidence" required maxlength="4000"></textarea></label>
+              <button type="submit">Record verified grade</button>
+              <p role="status"></p>
+            </form>
             <div id="course-reviews-list"></div>
           </div>
         </section>
@@ -1659,6 +1666,17 @@ function renderCoursePreview(enabled) {
   };
 }
 
+document.getElementById('java21-lab-grade').addEventListener('submit', async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const body = Object.fromEntries(new FormData(form));
+  body.percent = Number(body.percent);
+  const status = form.querySelector('[role=status]');
+  try {
+    await api('POST', '/admin/course-reviews/java21-lab-grade', body);
+    status.textContent = 'Verified grade saved.';
+  } catch (error) { status.textContent = error.message; }
+});
 document.getElementById('course-reviews-load').addEventListener('click', loadCourseReviews);
 async function loadCourseReviews() {
   const button = document.getElementById('course-reviews-load');
@@ -1690,6 +1708,22 @@ async function loadCourseReviews() {
         rubric.append(row);
         return check;
       });
+      const verification = new Map();
+      if (submission.activity_id === 'java21-w16-capstone') {
+        const fields = { covered:'Covered lines', missed:'Missed lines', application:'Application ran',
+          database:'Database verified', api:'REST API verified', tests:'Tests passed',
+          documentation:'Documentation and Git verified', peerReview:'Peer review verified', demo:'Demo verified' };
+        for (const [key,title] of Object.entries(fields)) {
+          const input = make('input');
+          input.type = ['covered','missed'].includes(key) ? 'number' : 'checkbox';
+          input.min = 0;
+          input.required = true;
+          const label = make('label', title + ' ');
+          label.append(input);
+          form.append(label);
+          verification.set(key,input);
+        }
+      }
       const note = make('textarea');
       note.maxLength = 4000;
       const label = make('label', 'Feedback for the student ');
@@ -1711,6 +1745,7 @@ async function loadCourseReviews() {
           await api('POST', '/admin/course-reviews', {
             userId: submission.user_id, activityId: submission.activity_id, submissionId: submission.submission_id,
             checks: checks.map(check => check.checked), note: note.value,
+            capstoneVerification: Object.fromEntries([...verification].map(([key, input]) => [key, input.type === "number" ? input.valueAsNumber : input.checked])),
           });
           await loadCourseReviews();
         } catch (error) {

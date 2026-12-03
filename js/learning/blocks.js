@@ -532,7 +532,22 @@ function practice(block, { saved, update, serverPractice }, node) {
     label.append(input, criterion);
     criteria.append(label);
   }
-  if (block.evidence) {
+  const capstoneFields = new Map();
+  if (block.capstoneEvidence) {
+    for (const [key, title] of Object.entries(block.capstoneEvidence)) {
+      const label = element('label', title);
+      const input = element('textarea');
+      input.required = true;
+      input.maxLength = 2400;
+      input.rows = 2;
+      input.value = saved.capstoneFields?.[key] || '';
+      capstoneFields.set(key, input);
+      input.oninput = () => update({ capstoneFields: Object.fromEntries([...capstoneFields].map(([id, field]) => [id, field.value])) });
+      label.append(input);
+      form.append(label);
+    }
+  }
+  if (block.evidence && !block.capstoneEvidence) {
     const label = element('label', 'Evidence or response');
     evidence = element('textarea');
     evidence.maxLength = 20000;
@@ -627,6 +642,12 @@ function practice(block, { saved, update, serverPractice }, node) {
     }
     if (record.feedback.reviewedAt) feedback.append(element('p', 'Instructor score: ' + record.feedback.earned + ' / ' + record.feedback.maxPoints),
       element('p', record.feedback.reviewNote));
+    if (record.feedback.hint) {
+      feedback.append(element('p', 'Score: ' + record.feedback.earned + ' of ' + record.feedback.maxPoints));
+      const hint = element('details');
+      hint.append(element('summary', 'Show optional hint'), element('p', record.feedback.hint));
+      feedback.append(hint);
+    }
     responseFeedback.replaceChildren(feedback);
     responseFeedback.hidden = false;
   }
@@ -638,7 +659,7 @@ function practice(block, { saved, update, serverPractice }, node) {
     submit.disabled = true;
     try {
       if (block.evidence) {
-        const response = evidence.value;
+        const response = block.capstoneEvidence ? JSON.stringify(Object.fromEntries([...capstoneFields].map(([key, input]) => [key, input.value.trim()]))) : evidence.value;
         const source = editor?.value ?? null;
         if (!pending || pending.response !== response || pending.source !== source) {
           pending = { submissionId: attempt({}).id, response, source };
@@ -709,7 +730,7 @@ function javaLessonCode(block) {
 }
 
 export function renderBlock(block, context) {
-  if (['week02-lab', 'week03-lab', 'week04-lab', 'week05-lab', 'week06-lab', 'week07-lab', 'week08-lab', 'week09-lab', 'week10-lab', 'week11-lab', 'week12-lab', 'week13-lab', 'week14-lab', 'week15-lab'].includes(block.componentType)) return renderCourseExperiment(block, context);
+  if (['week02-lab', 'week03-lab', 'week04-lab', 'week05-lab', 'week06-lab', 'week07-lab', 'week08-lab', 'week09-lab', 'week10-lab', 'week11-lab', 'week12-lab', 'week13-lab', 'week14-lab', 'week15-lab', 'week16-lab'].includes(block.componentType)) return renderCourseExperiment(block, context);
   if (block.componentType === 'week01-lab') return renderWeek01Lab(block, context);
   if (block.type === 'figure') return figure(block);
   if (block.type === 'table') return table(block.caption, block.headers, block.rows);

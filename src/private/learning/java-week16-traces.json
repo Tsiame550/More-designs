@@ -1,0 +1,1052 @@
+[
+  [
+    {
+      "id": "s1",
+      "label": "Assigned tasks",
+      "question": "How many tasks should Ada see?",
+      "frames": [
+        {
+          "code": "Assigned tasks",
+          "description": "Read the starting information.",
+          "items": [
+            "A: Ada",
+            "B: Neo",
+            "C: Ada"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Assigned tasks",
+          "description": "Follow the operation.",
+          "items": [
+            "Keep A and C",
+            "exclude B"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Assigned tasks",
+          "description": "Only the two tasks assigned to Ada meet the rule.",
+          "items": [
+            "2"
+          ],
+          "output": "2",
+          "active": 0,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "label": "No assignments",
+      "question": "How many tasks should Sam see?",
+      "frames": [
+        {
+          "code": "No assignments",
+          "description": "Read the starting information.",
+          "items": [
+            "A: Ada",
+            "B: Neo"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "No assignments",
+          "description": "Follow the operation.",
+          "items": [
+            "Exclude A and B"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "No assignments",
+          "description": "An empty list is a valid result when no task belongs to Sam.",
+          "items": [
+            "0"
+          ],
+          "output": "0",
+          "active": 0,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "label": "Blank title",
+      "question": "Should a blank title be accepted?",
+      "frames": [
+        {
+          "code": "Blank title",
+          "description": "Read the starting information.",
+          "items": [
+            "Title: spaces",
+            "Existing records: 2"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Blank title",
+          "description": "Follow the operation.",
+          "items": [
+            "Validate title: blank"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Blank title",
+          "description": "Reject the request without creating a record.",
+          "items": [
+            "no"
+          ],
+          "output": "no",
+          "active": 0,
+          "extra": ""
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "id": "s1",
+      "label": "Project dependency",
+      "question": "Which must exist first: project or task?",
+      "frames": [
+        {
+          "code": "Project dependency",
+          "description": "Read the starting information.",
+          "items": [
+            "Task references project"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Project dependency",
+          "description": "Follow the operation.",
+          "items": [
+            "Create project before task"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Project dependency",
+          "description": "A task must refer to an existing project.",
+          "items": [
+            "project"
+          ],
+          "output": "project",
+          "active": 0,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "label": "Prioritize work",
+      "question": "Which is essential: assign task or video call?",
+      "frames": [
+        {
+          "code": "Prioritize work",
+          "description": "Read the starting information.",
+          "items": [
+            "Goal: assign club work"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Prioritize work",
+          "description": "Follow the operation.",
+          "items": [
+            "Essential: assignment",
+            "optional: video call"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Prioritize work",
+          "description": "Assignment solves the stated problem.",
+          "items": [
+            "assign task"
+          ],
+          "output": "assign task",
+          "active": 0,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "label": "Test dependency",
+      "question": "Can persistence tests finish before a database exists?",
+      "frames": [
+        {
+          "code": "Test dependency",
+          "description": "Read the starting information.",
+          "items": [
+            "Persistence test",
+            "No test database"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Test dependency",
+          "description": "Follow the operation.",
+          "items": [
+            "Test is blocked"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Test dependency",
+          "description": "Configure a test database before testing persistence.",
+          "items": [
+            "no"
+          ],
+          "output": "no",
+          "active": 0,
+          "extra": ""
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "id": "s1",
+      "label": "Valid task",
+      "question": "Which layer enforces business rules?",
+      "frames": [
+        {
+          "code": "Valid task",
+          "description": "Read the starting information.",
+          "items": [
+            "POST /projects/1/tasks"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Valid task",
+          "description": "Follow the operation.",
+          "items": [
+            "Controller → service → repository"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Valid task",
+          "description": "The service checks rules before storage.",
+          "items": [
+            "service"
+          ],
+          "output": "service",
+          "active": 0,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "label": "Missing project",
+      "question": "What status represents a missing project?",
+      "frames": [
+        {
+          "code": "Missing project",
+          "description": "Read the starting information.",
+          "items": [
+            "POST /projects/99/tasks"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Missing project",
+          "description": "Follow the operation.",
+          "items": [
+            "Service: missing project",
+            "Skip save"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Missing project",
+          "description": "Return 404; no new task is created.",
+          "items": [
+            "404"
+          ],
+          "output": "404",
+          "active": 0,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "label": "Permission denied",
+      "question": "What status represents a signed-in user denied permission?",
+      "frames": [
+        {
+          "code": "Permission denied",
+          "description": "Read the starting information.",
+          "items": [
+            "Signed in",
+            "Not a manager"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Permission denied",
+          "description": "Follow the operation.",
+          "items": [
+            "Service: permission denied"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Permission denied",
+          "description": "Reject before saving; return 403.",
+          "items": [
+            "403"
+          ],
+          "output": "403",
+          "active": 0,
+          "extra": ""
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "id": "s1",
+      "label": "Build passes",
+      "question": "Which tool runs an executable JAR?",
+      "frames": [
+        {
+          "code": "Build passes",
+          "description": "Read the starting information.",
+          "items": [
+            "Sources",
+            "Dependencies"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Build passes",
+          "description": "Follow the operation.",
+          "items": [
+            "Compile",
+            "Test",
+            "Package"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Build passes",
+          "description": "The java launcher starts the archive entry point.",
+          "items": [
+            "java"
+          ],
+          "output": "java",
+          "active": 0,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "label": "Build fails",
+      "question": "Should this build be released?",
+      "frames": [
+        {
+          "code": "Build fails",
+          "description": "Read the starting information.",
+          "items": [
+            "Sources",
+            "Test suite"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Build fails",
+          "description": "Follow the operation.",
+          "items": [
+            "Test fails",
+            "Build fails"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Build fails",
+          "description": "A failed test blocks release.",
+          "items": [
+            "no"
+          ],
+          "output": "no",
+          "active": 0,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "label": "Wrong runtime",
+      "question": "Can Java 21 class files normally run on Java 17?",
+      "frames": [
+        {
+          "code": "Wrong runtime",
+          "description": "Read the starting information.",
+          "items": [
+            "Java 21 archive",
+            "Java 17 runtime"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Wrong runtime",
+          "description": "Follow the operation.",
+          "items": [
+            "Unsupported class version"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Wrong runtime",
+          "description": "Use a compatible runtime.",
+          "items": [
+            "no"
+          ],
+          "output": "no",
+          "active": 0,
+          "extra": ""
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "id": "s1",
+      "label": "Two runs",
+      "question": "How many containers start if the same image is run twice?",
+      "frames": [
+        {
+          "code": "Two runs",
+          "description": "Read the starting information.",
+          "items": [
+            "One image"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Two runs",
+          "description": "Follow the operation.",
+          "items": [
+            "Start A",
+            "Start B"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Two runs",
+          "description": "An image is a template for separate containers.",
+          "items": [
+            "2"
+          ],
+          "output": "2",
+          "active": 0,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "label": "Disposable data",
+      "question": "Does a file stored only in a removed container survive?",
+      "frames": [
+        {
+          "code": "Disposable data",
+          "description": "Read the starting information.",
+          "items": [
+            "Container: local file"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Disposable data",
+          "description": "Follow the operation.",
+          "items": [
+            "Container removed"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Disposable data",
+          "description": "The writable layer is discarded; use external storage for persistence.",
+          "items": [
+            "no"
+          ],
+          "output": "no",
+          "active": 0,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "label": "Build image",
+      "question": "Does docker build alone start a container?",
+      "frames": [
+        {
+          "code": "Build image",
+          "description": "Read the starting information.",
+          "items": [
+            "Dockerfile",
+            "JAR"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Build image",
+          "description": "Follow the operation.",
+          "items": [
+            "Build image"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Build image",
+          "description": "Build creates an image; run creates a container.",
+          "items": [
+            "no"
+          ],
+          "output": "no",
+          "active": 0,
+          "extra": ""
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "id": "s1",
+      "label": "Missing setting",
+      "question": "Is the release ready?",
+      "frames": [
+        {
+          "code": "Missing setting",
+          "description": "Read the starting information.",
+          "items": [
+            "Tests passed",
+            "DB setting missing"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Missing setting",
+          "description": "Follow the operation.",
+          "items": [
+            "Startup blocked"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Missing setting",
+          "description": "Configure the required setting privately and verify again.",
+          "items": [
+            "no"
+          ],
+          "output": "no",
+          "active": 0,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "label": "Unsafe API",
+      "question": "Is the public release ready?",
+      "frames": [
+        {
+          "code": "Unsafe API",
+          "description": "Read the starting information.",
+          "items": [
+            "Build passed",
+            "Authorization missing"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Unsafe API",
+          "description": "Follow the operation.",
+          "items": [
+            "Security check fails"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Unsafe API",
+          "description": "Public write operations need proper access checks.",
+          "items": [
+            "no"
+          ],
+          "output": "no",
+          "active": 0,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "label": "Local demo",
+      "question": "Can this approved local demo proceed?",
+      "frames": [
+        {
+          "code": "Local demo",
+          "description": "Read the starting information.",
+          "items": [
+            "Tests pass",
+            "Local only",
+            "Fictional data"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Local demo",
+          "description": "Follow the operation.",
+          "items": [
+            "Health and persistence checks pass"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Local demo",
+          "description": "The specified local checks passed, not a guarantee of production readiness.",
+          "items": [
+            "yes"
+          ],
+          "output": "yes",
+          "active": 0,
+          "extra": ""
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "id": "s1",
+      "label": "Threshold met",
+      "question": "What is the line coverage percentage? Enter number only.",
+      "frames": [
+        {
+          "code": "Threshold met",
+          "description": "Read the starting information.",
+          "items": [
+            "100 executable lines",
+            "70 covered"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Threshold met",
+          "description": "Follow the operation.",
+          "items": [
+            "70 / 100 × 100"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Threshold met",
+          "description": "70% meets the proposed line-coverage interpretation of the capstone target.",
+          "items": [
+            "70"
+          ],
+          "output": "70",
+          "active": 0,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "label": "Below threshold",
+      "question": "What is the line coverage percentage? Enter number only.",
+      "frames": [
+        {
+          "code": "Below threshold",
+          "description": "Read the starting information.",
+          "items": [
+            "100 executable lines",
+            "60 covered"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Below threshold",
+          "description": "Follow the operation.",
+          "items": [
+            "60 / 100 × 100"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Below threshold",
+          "description": "60% is below 70%; add meaningful tests.",
+          "items": [
+            "60"
+          ],
+          "output": "60",
+          "active": 0,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "label": "High coverage",
+      "question": "Does 95% coverage prove there are no bugs?",
+      "frames": [
+        {
+          "code": "High coverage",
+          "description": "Read the starting information.",
+          "items": [
+            "95% coverage",
+            "Weak assertions"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "High coverage",
+          "description": "Follow the operation.",
+          "items": [
+            "Review assertions and failure paths"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "High coverage",
+          "description": "Coverage measures execution, not correctness.",
+          "items": [
+            "no"
+          ],
+          "output": "no",
+          "active": 0,
+          "extra": ""
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "id": "s1",
+      "label": "Demo duration",
+      "question": "How many seconds are in this demo?",
+      "frames": [
+        {
+          "code": "Demo duration",
+          "description": "Read the starting information.",
+          "items": [
+            "30 + 90 + 45"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Demo duration",
+          "description": "Follow the operation.",
+          "items": [
+            "60 + 45 + 30"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Demo duration",
+          "description": "The six sections total 300 seconds, or five minutes.",
+          "items": [
+            "300"
+          ],
+          "output": "300",
+          "active": 0,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "label": "Missing instructions",
+      "question": "Which document should explain setup commands?",
+      "frames": [
+        {
+          "code": "Missing instructions",
+          "description": "Read the starting information.",
+          "items": [
+            "Source files",
+            "No guide"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Missing instructions",
+          "description": "Follow the operation.",
+          "items": [
+            "Add prerequisites and commands"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Missing instructions",
+          "description": "A README helps reviewers reproduce the application.",
+          "items": [
+            "README"
+          ],
+          "output": "README",
+          "active": 0,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "label": "Private information",
+      "question": "Should a demo show database passwords?",
+      "frames": [
+        {
+          "code": "Private information",
+          "description": "Read the starting information.",
+          "items": [
+            "Recording",
+            "Private configuration"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Private information",
+          "description": "Follow the operation.",
+          "items": [
+            "Hide secrets",
+            "Use placeholders"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Private information",
+          "description": "Never expose credentials in a demo.",
+          "items": [
+            "no"
+          ],
+          "output": "no",
+          "active": 0,
+          "extra": ""
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "id": "s1",
+      "label": "Sorted search",
+      "question": "How many comparisons find 12?",
+      "frames": [
+        {
+          "code": "Sorted search",
+          "description": "Read the starting information.",
+          "items": [
+            "[2,4,8,12,16]",
+            "target 12"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Sorted search",
+          "description": "Follow the operation.",
+          "items": [
+            "Compare 8",
+            "then 12"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Sorted search",
+          "description": "Binary search finds 12 on the second comparison.",
+          "items": [
+            "2"
+          ],
+          "output": "2",
+          "active": 0,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "label": "Unsorted input",
+      "question": "Which works directly: linear or binary?",
+      "frames": [
+        {
+          "code": "Unsorted input",
+          "description": "Read the starting information.",
+          "items": [
+            "[9,2,7]",
+            "target 7"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Unsorted input",
+          "description": "Follow the operation.",
+          "items": [
+            "Check 9",
+            "Check 2",
+            "Check 7"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Unsorted input",
+          "description": "Linear search does not require ordering.",
+          "items": [
+            "linear"
+          ],
+          "output": "linear",
+          "active": 0,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "label": "Empty input",
+      "question": "What index should search return?",
+      "frames": [
+        {
+          "code": "Empty input",
+          "description": "Read the starting information.",
+          "items": [
+            "[]",
+            "target 3"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Empty input",
+          "description": "Follow the operation.",
+          "items": [
+            "No valid index"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Empty input",
+          "description": "The target is absent, so return -1.",
+          "items": [
+            "-1"
+          ],
+          "output": "-1",
+          "active": 0,
+          "extra": ""
+        }
+      ]
+    }
+  ]
+]

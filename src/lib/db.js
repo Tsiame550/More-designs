@@ -142,6 +142,20 @@ async function bootstrap() {
       updated_at     TEXT NOT NULL DEFAULT to_char(NOW() AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS"Z"')
     );
 
+    CREATE TABLE IF NOT EXISTS java21_lab_grade_reviews (
+      user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      percent NUMERIC NOT NULL CHECK (percent BETWEEN 0 AND 100),
+      evidence TEXT NOT NULL,
+      reviewer_id TEXT NOT NULL,
+      reviewed_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+
+    CREATE TABLE IF NOT EXISTS java21_certificates (
+      user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      id TEXT NOT NULL UNIQUE,
+      issued_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    );
+
     CREATE TABLE IF NOT EXISTS course_quiz_attempts (
       user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       course_id TEXT NOT NULL,

@@ -17,6 +17,9 @@ const coverage = require('../lib/javaWeek13Coverage');
 const week13 = require('../lib/javaWeek13Feedback');
 const week14 = require('../lib/javaWeek14Feedback');
 const week15 = require('../lib/javaWeek15Feedback');
+const week16Hints = require('../private/learning/java-week16-hints.json');
+const interview = require('../lib/javaWeek16Interview');
+const week16 = require('../lib/javaWeek16Feedback');
 const week07 = require('../lib/javaWeek07Feedback');
 const { gradePractice } = week01;
 const { requireAuth, blockImpersonateWrites } = require('../middleware/auth');
@@ -24,9 +27,9 @@ const { requireAuth, blockImpersonateWrites } = require('../middleware/auth');
 const router = express.Router();
 const quiz = '/java21/1.0/:activityId';
 const isExam = id => id === 'java21-w05-exam-assessment';
-const quizWeek = id => isExam(id) ? '05' : /^java21-w(01|02|03|04|05|06|07|08|09|10|11|12|13|14|15)-weekly-quiz$/.exec(id)?.[1];
-const practiceWeek = id => (week01Labs.isLab(id) || week01.practiceKey(id)) ? '01' : week02.isPractice(id) ? '02' : week03.isPractice(id) ? '03' : week04.isPractice(id) ? '04' : week05.isPractice(id) ? '05' : week06.isPractice(id) ? '06' : week07.isPractice(id) ? '07' : week08.isPractice(id) ? '08' : week09.isPractice(id) ? '09' : week10.isPractice(id) ? '10' : week11.isPractice(id) ? '11' : week12.isPractice(id) ? '12' : week13.isPractice(id) ? '13' : week14.isPractice(id) ? '14' : week15.isPractice(id) ? '15' : null;
-const answerKey = week => ({ '01': week01, '02': week02, '03': week03, '04': week04, '05': week05, '06': week06, '07': week07, '08': week08, '09': week09, '10': week10, '11': week11, '12': week12, '13': week13, '14': week14, '15': week15 })[week].answerKey();
+const quizWeek = id => isExam(id) ? '05' : /^java21-w(01|02|03|04|05|06|07|08|09|10|11|12|13|14|15|16)-weekly-quiz$/.exec(id)?.[1];
+const practiceWeek = id => (week01Labs.isLab(id) || week01.practiceKey(id)) ? '01' : week02.isPractice(id) ? '02' : week03.isPractice(id) ? '03' : week04.isPractice(id) ? '04' : week05.isPractice(id) ? '05' : week06.isPractice(id) ? '06' : week07.isPractice(id) ? '07' : week08.isPractice(id) ? '08' : week09.isPractice(id) ? '09' : week10.isPractice(id) ? '10' : week11.isPractice(id) ? '11' : week12.isPractice(id) ? '12' : week13.isPractice(id) ? '13' : week14.isPractice(id) ? '14' : week15.isPractice(id) ? '15' : week16.isPractice(id) ? '16' : null;
+const answerKey = week => ({ '01': week01, '02': week02, '03': week03, '04': week04, '05': week05, '06': week06, '07': week07, '08': week08, '09': week09, '10': week10, '11': week11, '12': week12, '13': week13, '14': week14, '15': week15, '16': week16 })[week].answerKey();
 const questionIds = exam => Array.from({ length: exam ? 30 : 10 }, (_, index) =>
   (exam ? 'e' : 'q') + String(index + 1).padStart(2, '0'));
 const scope = req => [req.user.id, 'java21', '1.0', req.params.activityId];
@@ -139,7 +142,7 @@ function learnerSubmission(activityId, submission) {
     const { earned, maxPoints } = submission.feedback;
     return { ...submission, feedback: { ...submission.feedback, courseGradeWeight: 10, courseGradeContribution: earned / maxPoints * 10 } };
   }
-  if (!/^java21-w(?:08|09|10|11|12|13|14|15)-/.test(activityId) || submission?.feedback?.status !== 'Pending review') return submission;
+  if (!/^java21-w(?:08|09|10|11|12|13|14|15|16)-/.test(activityId) || submission?.feedback?.status !== 'Pending review') return submission;
   const { modelAnswer, modelSource, explanation, ...feedback } = submission.feedback;
   return { ...submission, feedback: activityId.startsWith('java21-w09-') ? { ...feedback, criteria: [] } : feedback };
 }
@@ -175,10 +178,19 @@ router.post(practice, requireAuth, blockImpersonateWrites, async (req, res, next
   if (typeof submissionId !== 'string' || !/^[a-f0-9]{32}$/.test(submissionId)) {
     return res.status(400).json({ error: 'Invalid submission ID.' });
   }
-  const coding = week15.isCoding(req.params.activityId) || week14.isCoding(req.params.activityId) || week13.isCoding(req.params.activityId) || week12.isCoding(req.params.activityId) || week11.isCoding(req.params.activityId) || week10.isCoding(req.params.activityId) || week09.isCoding(req.params.activityId) || week08.isCoding(req.params.activityId) || week07.isCoding(req.params.activityId) || week06.isCoding(req.params.activityId) || week05.isCoding(req.params.activityId) || week04.isCoding(req.params.activityId) || week03.isCoding(req.params.activityId) || /^java21-w(?:01-lab-\d+|02-(?:lab-[ab]|assignment-evidence|review-program))$/.test(req.params.activityId);
+  const coding = week16.isCoding(req.params.activityId) || week15.isCoding(req.params.activityId) || week14.isCoding(req.params.activityId) || week13.isCoding(req.params.activityId) || week12.isCoding(req.params.activityId) || week11.isCoding(req.params.activityId) || week10.isCoding(req.params.activityId) || week09.isCoding(req.params.activityId) || week08.isCoding(req.params.activityId) || week07.isCoding(req.params.activityId) || week06.isCoding(req.params.activityId) || week05.isCoding(req.params.activityId) || week04.isCoding(req.params.activityId) || week03.isCoding(req.params.activityId) || /^java21-w(?:01-lab-\d+|02-(?:lab-[ab]|assignment-evidence|review-program))$/.test(req.params.activityId);
   if (typeof response !== 'string' || !response.trim() || response.length > 20000
       || (coding ? typeof source !== 'string' || source.length > 100000 : source !== null)) {
     return res.status(400).json({ error: 'Enter a response of at most 20,000 characters and, for a lab, source of at most 100,000 characters.' });
+  }
+  if (['java21-w16-capstone','java21-w16-proposal'].includes(req.params.activityId)) {
+    const fields = req.params.activityId.endsWith('proposal') ? ['option','plan']
+      : ['repository','database','api','tests','build','peerReview','demo'];
+    let evidence;
+    try { evidence = JSON.parse(response); } catch {}
+    if (!evidence || (req.params.activityId.endsWith('proposal') && !/^[A-D]$/i.test(evidence.option)) || fields.some(field => typeof evidence[field] !== 'string' || !evidence[field].trim())) {
+      return res.status(400).json({ error:'Complete every evidence field before submission.' });
+    }
   }
   const key = [...scope(req), submissionId];
   try {
@@ -196,11 +208,24 @@ router.post(practice, requireAuth, blockImpersonateWrites, async (req, res, next
         const item = answerKey(week)?.get(keyId);
         if (!item) return res.status(503).json({ error: 'Feedback is awaiting instructor setup. Your draft is still available.' });
         feedback = gradePractice(item, response);
-        if (['05', '06', '07', '08', '09', '10', '11', '12', '13', '14', '15'].includes(week)) {
+        if (['05', '06', '07', '08', '09', '10', '11', '12', '13', '14', '15', '16'].includes(week)) {
           feedback.earned = feedback.results?.filter(result => result.correct).length ?? null;
           feedback.maxPoints = feedback.results?.length ?? (feedback.criterionWeights || feedback.criteria.map(() => 1))
             .reduce((sum, points) => sum + points, 0);
         }
+      }
+      if (week16.isCoding(req.params.activityId)) {
+        const result = await interview.grade(req.params.activityId, source, req.user.id);
+        if (result.error) return res.status(result.status).json({ error: result.error });
+        const item = answerKey('16')?.get(req.params.activityId);
+        feedback = { status: result.passed ? 'Correct' : 'Incorrect', earned: result.passed ? item.points : 0,
+          maxPoints: item.points, explanation: result.feedback, hint: week16Hints[req.params.activityId], criteria: ['Behavioral checks'] };
+      }
+      if (req.params.activityId === 'java21-w16-capstone') {
+        const approved = await db.get(`SELECT 1 FROM course_practice_submissions WHERE user_id = ?
+          AND course_id = 'java21' AND content_version = '1.0' AND activity_id = 'java21-w16-proposal'
+          AND instructor_review->>'status' = 'Correct'`, [req.user.id]);
+        if (!approved) return res.status(409).json({ error: 'Your proposal needs instructor approval before capstone submission.' });
       }
       if (req.params.activityId === coverage.activityId) {
         const verification = await coverage.verify(source, req.user.id);

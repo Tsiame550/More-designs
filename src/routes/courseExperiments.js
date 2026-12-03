@@ -14,8 +14,10 @@ const week12 = require('../lib/javaWeek12Feedback');
 const week13 = require('../lib/javaWeek13Feedback');
 const week14 = require('../lib/javaWeek14Feedback');
 const week15 = require('../lib/javaWeek15Feedback');
-const weeks = { '02': week02, '03': week03, '04': week04, '05': week05, '06': week06, '07': week07, '08': week08, '09': week09, '10': week10, '11': week11, '12': week12, '13': week13, '14': week14, '15': week15 };
+const week16 = require('../lib/javaWeek16Feedback');
+const weeks = { '02': week02, '03': week03, '04': week04, '05': week05, '06': week06, '07': week07, '08': week08, '09': week09, '10': week10, '11': week11, '12': week12, '13': week13, '14': week14, '15': week15, '16': week16 };
 const models = {
+  '16': () => import('../private/learning/java-week16-model.mjs'),
   '15': () => import('../private/learning/java-week15-model.mjs'),
   '14': () => import('../private/learning/java-week14-model.mjs'),
   '13': () => import('../private/learning/java-week13-model.mjs'),
@@ -32,7 +34,7 @@ const models = {
   '05': () => import('../../js/learning/java-week05-model.mjs'),
 };
 
-const isExperiment = id => /^java21-w(?:02-i0[1-8]|03-i0[1-9]|04-i0[1-8]|05-i0[1-8]|06-i0[1-8]|07-i0[1-8]|08-i0[1-8]|09-i0[1-8]|10-i0[1-8]|11-i0[1-8]|12-i0[1-9]|13-i0[1-9]|14-i0[1-9]|15-i0[1-9])$/.test(id);
+const isExperiment = id => /^java21-w(?:02-i0[1-8]|03-i0[1-9]|04-i0[1-8]|05-i0[1-8]|06-i0[1-8]|07-i0[1-8]|08-i0[1-8]|09-i0[1-8]|10-i0[1-8]|11-i0[1-8]|12-i0[1-9]|13-i0[1-9]|14-i0[1-9]|15-i0[1-9]|16-i0[1-9])$/.test(id);
 const scoped = "user_id = ? AND course_id = 'java21' AND content_version = '1.0' AND activity_id = ?";
 const columns = 'revision, action, value, snapshot, mastered_at';
 const scope = req => [req.user.id, req.params.activityId];
@@ -53,7 +55,7 @@ async function legacyMastery(req) {
 async function experimentState(req, row) {
   const result = publicState(row);
   const week = req.params.activityId.slice(8, 10);
-  if (['10', '11', '12', '13', '14', '15'].includes(week)) {
+  if (['10', '11', '12', '13', '14', '15', '16'].includes(week)) {
     const { view } = await models[week]();
     const snapshot = result.snapshot || { state: { scenario: 0, step: 0 }, passed: false, feedback: null };
     return { ...result, snapshot: { ...snapshot, view: view(Number(req.params.activityId.at(-1)) - 1, snapshot.state) } };
@@ -96,7 +98,7 @@ async function save(req, res) {
 
   const week = req.params.activityId.slice(8, 10);
   const key = weeks[week].answerKey()?.get(req.params.activityId);
-  if (!key && (!['10', '11', '12', '13', '14', '15'].includes(week) || action === 'check')) return res.status(503).json({ error: 'Experiment grading is awaiting instructor setup.' });
+  if (!key && (!['10', '11', '12', '13', '14', '15', '16'].includes(week) || action === 'check')) return res.status(503).json({ error: 'Experiment grading is awaiting instructor setup.' });
   const { Experiment } = await models[week]();
   const model = new Experiment(Number(req.params.activityId.at(-1)) - 1, key, row?.snapshot);
   if (!model.apply(action, value)) return res.status(400).json({ error: 'That action is unavailable in the current experiment.' });
