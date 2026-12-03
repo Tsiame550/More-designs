@@ -1,0 +1,77 @@
+{
+  "C01": "The books were created separately. Calling first.borrow() changes only the first book's copies field.",
+  "C02": "Java needs a constructor that matches the arguments. Because Student declares a two-argument constructor, Java does not supply a default constructor with no arguments.",
+  "C03": "Both references identified the same Student when its mark changed to 90. Assigning null to b changes only b. a still identifies the Student with mark 90.",
+  "C04": "120 is greater than the available balance of 100. The method returns false before subtracting, leaving the balance unchanged.",
+  "C05": "The first three tickets receive IDs 1, 2 and 3. The shared counter created increases to 3. Each ticket keeps its own ID.",
+  "C06": "The -cp out option tells Java where to find compiled classes. learning.app.Main is the complete class name, including the package.",
+  "C07": "The two objects were created separately. == checks identity, and the default equals method makes the same check. Both results are false.",
+  "C08": "Equal objects must have equal hash codes. Two different objects may have the same hash code, so equal hash codes alone do not prove equality.",
+  "C09": "final stops the field from receiving another reference. It does not stop changes to the elements of the array it identifies. Make copies when the array enters and leaves the object.",
+  "C10": "The Point objects are separate, so == is false. Their component values match, so equals is true. Read x using p.x().",
+  "I01": [
+    "The receiver identifies the object being changed. The other object retains its own fields.",
+    "The receiver identifies the object being changed. The other object retains its own fields."
+  ],
+  "I02": [
+    "Calling the other constructor prepares the same object; it does not create another.",
+    "Calling the other constructor prepares the same object; it does not create another."
+  ],
+  "I03": [
+    "b and a identified the same object when the field was changed.",
+    "b referred to a separate object."
+  ],
+  "I04": [
+    "The public method rejects invalid amount, insufficient funds or overflow; the private balance is unchanged.",
+    "The public method accepts a valid amount and updates the private state.",
+    "The public method rejects invalid amount, insufficient funds or overflow; the private balance is unchanged.",
+    "The public method accepts a valid amount and updates the private state.",
+    "The public method rejects invalid amount, insufficient funds or overflow; the private balance is unchanged."
+  ],
+  "I05": [
+    "The counter is shared; each object keeps the ID assigned during construction.",
+    "The counter is shared; each object keeps the ID assigned during construction.",
+    "The counter is shared; each object keeps the ID assigned during construction."
+  ],
+  "I06": [
+    "== compares identity; equals compares code values after checking type and null. Equal values must have equal hash codes; a collision does not prove equality.",
+    "== compares identity; equals compares code values after checking type and null. Equal values must have equal hash codes; a collision does not prove equality.",
+    "== compares identity; equals compares code values after checking type and null. Equal values must have equal hash codes; a collision does not prove equality.",
+    "== compares identity; equals compares code values after checking type and null. Equal values must have equal hash codes; a collision does not prove equality."
+  ],
+  "I07": [
+    "Both copies protect internal values.",
+    "The constructor kept the caller’s array, so the first change reaches the internal state.",
+    "The getter exposed the internal array, so the second change reaches it."
+  ],
+  "I08": [
+    "Records generate component-based equals; == still compares object identity.",
+    "Records generate component-based equals; == still compares object identity.",
+    "The generated accessor returns the validated component.",
+    "The compact constructor rejects a score outside 0–100; no usable record is returned."
+  ],
+  "P01": "A class describes a type. An object is one individual instance of that type. Two Playlist objects can have different names.",
+  "P02": "The first counter is increased twice, giving 2. The second is not changed, so it stays 0. Check the maximum int before increasing.",
+  "P03": "The one-argument constructor supplies 0 to the two-argument constructor. The second Product receives 4 directly.",
+  "P04": "At first a and b share a Student. Changing b.mark changes that object to 75. Assigning a new Student to b makes it identify a different object with mark 40.",
+  "P05": "A negative balance breaks the rule that balance must be at least zero. Use deposit and withdraw methods that check the amount first.",
+  "P06": "The first two tickets receive IDs 1 and 2. created is 2. getCreated is static because it reads class information, not information from a particular ticket.",
+  "P07": "Start with src, then turn the package learning.shop into folders learning/shop. The import lets Main use the simple name Item.",
+  "P08": "The objects are distinct, so == is false. Their code text matches, so equals is true. Their hash codes must match.",
+  "P09": "Check both dimensions before creating the record. Convert one number to long before multiplying to avoid int overflow. The three areas are 12, 0 and 2500000000.",
+  "Q01": "A class defines a type of object. It is not a particular object.",
+  "Q02": "A constructor uses the class name and has no return type. Book(String title) has that structure.",
+  "Q03": "Java looks for a constructor with no arguments. No matching constructor exists, so compilation fails.",
+  "Q04": "The left side is a field of the current object. The right side is the parameter. The assignment copies the parameter value into the field.",
+  "Q05": "An unrelated class cannot directly access a private field. Public methods can check changes before allowing them.",
+  "Q06": "All objects of the same loaded class share one static field. Instance fields are separate.",
+  "Q07": "Both references identify the same object, so == returns true.",
+  "Q08": "If equals returns true, Java requires the two objects to have equal hash codes.",
+  "Q09": "Copying on input stops changes to the original array. Copying on output stops changes through the returned reference.",
+  "Q10": "The accessor for a record component uses its component name. Use p.x().",
+  "LAB01": "Start at 100, add 40 and subtract 25. Reject the withdrawal of 200 and deposit of 0. The final balance is 115.",
+  "LAB02": "Ada changes to 50 and passes. Neo's requested mark of 101 is rejected, so Neo stays at 80 and passes.",
+  "LAB03": "Two successful borrows reduce the count from 2 to 0. The third fails. Two successful returns increase it to 2. The third return fails.",
+  "A01": "Check the book, duplicate identity, loan limit and stock before changing either object. Return only recorded loans. Remove a loan only after restoring stock succeeds. Check the final counts and loans against the rubric.",
+  "T01": "Explain creation, reference copying, controlled access to fields and the difference between identity and value equality. Include an example for each."
+}
