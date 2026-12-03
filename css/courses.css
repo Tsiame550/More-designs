@@ -397,3 +397,17 @@
   color: var(--primary);
   font-weight: 600;
 }
+
+.catalog-search {
+  width: min(100%, 280px);
+  min-height: 40px;
+  margin-top: 12px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+}
+.catalog-search-status { margin: 6px 0 0; color: var(--secondary); font-size: .875rem; }
+.catalog-search-status:empty { margin: 0; }

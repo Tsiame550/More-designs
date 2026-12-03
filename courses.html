@@ -70,11 +70,13 @@
     <section class="course-catalog" data-catalog aria-labelledby="catalog-title">
       <h1 id="catalog-title">Courses</h1>
       <div data-catalog-resume hidden></div>
+      <input class="catalog-search" type="search" aria-label="Search courses" placeholder="Search courses" autocomplete="off" data-course-search hidden>
+      <p class="catalog-search-status" role="status" data-course-search-status></p>
       <ul class="catalog-list" data-course-directory>
-        <li class="catalog-row">C++ <span class="catalog-status">Planned</span></li>
-        <li class="catalog-row">JavaScript Fundamentals <span class="catalog-status">Planned</span></li>
-        <li class="catalog-row">Writing for the Web <span class="catalog-status">Planned</span></li>
-        <li class="catalog-row">Spreadsheets and Data Analysis <span class="catalog-status">Planned</span></li>
+        <li class="catalog-row"><span data-course-name>C++</span> <span class="catalog-status">Planned</span></li>
+        <li class="catalog-row"><span data-course-name>JavaScript Fundamentals</span> <span class="catalog-status">Planned</span></li>
+        <li class="catalog-row"><span data-course-name>Writing for the Web</span> <span class="catalog-status">Planned</span></li>
+        <li class="catalog-row"><span data-course-name>Spreadsheets and Data Analysis</span> <span class="catalog-status">Planned</span></li>
       </ul>
     </section>
     <section data-learning hidden>

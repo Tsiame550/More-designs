@@ -45,15 +45,36 @@ export function connectLearningView(page, learner, preview = false, onLessonOpen
   const catalog = page.querySelector('[data-course-directory]');
   const published = [...courses.values()].map(course => {
     const item = element('li');
-    const anchor = link(course.title, courseRoute(course));
+    const anchor = link('', courseRoute(course));
+    const name = element('span', course.title);
+    name.setAttribute('data-course-name', '');
     anchor.className = 'catalog-row catalog-link';
     const arrow = element('span', '→');
     arrow.setAttribute('aria-hidden', 'true');
-    anchor.append(arrow);
+    anchor.append(name, arrow);
     item.append(anchor);
     return item;
   });
   catalog.prepend(...published);
+  const search = page.querySelector('[data-course-search]');
+  const searchStatus = page.querySelector('[data-course-search-status]');
+  const courseRows = [...catalog.children].map(row => ({
+    row,
+    name: row.querySelector('[data-course-name]').textContent.toLowerCase(),
+  }));
+  function filterCourses() {
+    const query = search.value.trim().toLowerCase();
+    let matches = 0;
+    for (const { row, name } of courseRows) {
+      row.hidden = !name.includes(query);
+      if (!row.hidden) matches++;
+    }
+    searchStatus.textContent = !query ? '' : matches === 0 ? 'No courses found.'
+      : matches + (matches === 1 ? ' course found.' : ' courses found.');
+  }
+  search.hidden = false;
+  search.addEventListener('input', filterCourses);
+  filterCourses();
 
   function isAvailable(course, lesson, lessons, progress) {
     return preview || unmetPrerequisites(course, lesson, lessons, progress).length === 0;
