@@ -42,21 +42,18 @@ export function connectLearningView(page, learner, preview = false, onLessonOpen
   };
   const progressByCourse = new Map([...courses].map(([id, course]) =>
     [id, createProgress(course, learner, storage)]));
-  const catalog = page.querySelector('[data-available-courses]');
-  for (const course of courses.values()) {
-    const row = element('article');
-    row.className = 'catalog-row catalog-row-available';
-    const details = element('div');
-    const weeks = course.volumes.reduce((count, volume) => count + volume.weeks.length, 0);
-    const metadata = element('p', course.subject + ' · ' + weeks + (weeks === 1 ? ' week' : ' weeks'));
-    metadata.className = 'catalog-meta';
-    details.append(element('h3', course.title), metadata, element('p', course.catalogDescription || course.description));
-    const action = link('View syllabus', courseRoute(course));
-    action.className = 'course-button';
-    action.setAttribute('aria-label', 'View syllabus for ' + course.title);
-    row.append(details, action);
-    catalog.append(row);
-  }
+  const catalog = page.querySelector('[data-course-directory]');
+  const published = [...courses.values()].map(course => {
+    const item = element('li');
+    const anchor = link(course.title, courseRoute(course));
+    anchor.className = 'catalog-row catalog-link';
+    const arrow = element('span', '→');
+    arrow.setAttribute('aria-hidden', 'true');
+    anchor.append(arrow);
+    item.append(anchor);
+    return item;
+  });
+  catalog.prepend(...published);
 
   function isAvailable(course, lesson, lessons, progress) {
     return preview || unmetPrerequisites(course, lesson, lessons, progress).length === 0;

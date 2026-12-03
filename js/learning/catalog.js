@@ -11,7 +11,6 @@ import { java21Week07 } from './java21-week07.js';
 
 export const publishedCourses = [{
   ...java21,
-  catalogDescription: 'Learn Java from your first program through object-oriented design with interactive lessons and practical projects.',
   volumes: [...java21.volumes.map((volume, index) => index === 0
     ? { ...volume, weeks: [...volume.weeks, java21Week02, java21Week03, java21Week04, java21Week05] }
     : volume), { id: 'java21-volume-ii', title: 'Volume II · Object-Oriented Programming', contentVersion: '1.0', weeks: [java21Week06, java21Week07, java21Week08] }],
