@@ -224,7 +224,9 @@ function assessment(block, { saved, update, serverGrade, serverHistory }, node) 
   if (restored) status.textContent = restored.earned + ' of ' + restored.possible + ' points. ' + (restored.passed ? 'Mastered.' : 'Try again.');
   for (const question of block.questions) {
     const group = element('fieldset');
-    const legend = element('legend', question.prompt);
+    const legend = element('legend');
+    if (block.format === 'lesson-markdown') appendLessonInline(legend, question.prompt);
+    else legend.textContent = question.prompt;
     group.append(legend);
     if (question.example) group.append(code(question.example));
     for (const option of question.options) {

@@ -1,5 +1,7 @@
 const { privateReader } = require('./javaWeek02Feedback');
 
+const approvedFeedback = require('../private/learning/java-week03-feedback.json');
+
 const prefix = 'java21-w03-';
 const checkpoints = ['l01-s01', 'l01-s02', 'l01-s03', 'l02-s01', 'l02-s02',
   'l03-s01', 'l03-s02', 'l03-s03', 'l03-s04', 'l04-s01', 'l04-s02'];
@@ -19,16 +21,16 @@ function answerKey() {
   try {
     const read = privateReader(root);
     const data = JSON.parse(read('private/answer_key.json'));
-    if (data.courseId !== 'java21' || data.weekId !== 'java21-w03' || data.contentVersion !== '1.0'
+    if (data.courseId !== 'java21' || data.weekId !== 'java21-w03' || !['1.0', '2.0'].includes(data.contentVersion)
         || !Array.isArray(data.activities)) return null;
-    const supplied = new Map(data.activities.map(item => [item.id, item]));
+    const supplied = new Map(data.activities.map(item => [item.id, { ...item, feedback: approvedFeedback[item.id] ?? item.feedback }]));
     if (supplied.size !== 44 || supplied.size !== data.activities.length) return null;
     const entries = new Map();
     for (let i = 1; i <= 10; i++) {
       const id = prefix + 'q' + String(i).padStart(2, '0');
       const item = supplied.get(id);
       if (item?.mode !== 'choice' || !/^[a-d]$/i.test(item.correctOptionId) || typeof item.feedback !== 'string') return null;
-      entries.set(id, { modelAnswer: { optionId: item.correctOptionId }, feedback: item.feedback });
+      entries.set(id, { modelAnswer: { optionId: item.correctOptionId }, feedback: item.feedback, answerRevision: '2.0' });
     }
     for (const id of practiceIds) {
       const item = supplied.get(id);
@@ -43,7 +45,7 @@ function answerKey() {
         criteria: item.criteria,
         criterionWeights: assignment ? [4, 4, 4, 4, 2, 2] : undefined,
         masteryThreshold: assignment || id.endsWith('-checkpoint') ? .8 : undefined,
-        answerRevision: '1.0',
+        answerRevision: '2.0',
       });
     }
     const readPredictions = [
