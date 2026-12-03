@@ -157,6 +157,16 @@ async function bootstrap() {
     CREATE INDEX IF NOT EXISTS course_quiz_attempts_history_idx
       ON course_quiz_attempts (user_id, course_id, content_version, activity_id, submitted_at DESC, submission_id DESC);
 
+    CREATE TABLE IF NOT EXISTS course_midterm_attempts (
+      user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      started_at TIMESTAMPTZ NOT NULL DEFAULT statement_timestamp(),
+      expires_at TIMESTAMPTZ NOT NULL,
+      answers JSONB NOT NULL DEFAULT '{}'::jsonb,
+      revision INTEGER NOT NULL DEFAULT 0,
+      submitted_at TIMESTAMPTZ,
+      result JSONB
+    );
+
     CREATE TABLE IF NOT EXISTS course_practice_submissions (
       user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       course_id TEXT NOT NULL,

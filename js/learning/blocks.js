@@ -1,3 +1,4 @@
+import { renderTimedExam } from './course-timed-exam.js';
 import { renderInlineJava } from './inline-java.js';
 import { renderCourseExperiment } from './course-experiment.js';
 import { renderWeek01Lab } from './week01-retrofit.js';
@@ -579,8 +580,20 @@ function practice(block, { saved, update, serverPractice }, node) {
   }
 }
 
+function appendLessonInline(node, text) {
+  for (const part of text.split(/(`[^`\n]+`|\*\*[^*\n]+\*\*)/)) {
+    if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
+      node.append(element('code', part.slice(1, -1)));
+    } else if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      node.append(element('strong', part.slice(2, -2)));
+    } else {
+      node.append(part);
+    }
+  }
+}
+
 export function renderBlock(block, context) {
-  if (['week02-lab', 'week03-lab', 'week04-lab', 'week05-lab', 'week06-lab', 'week07-lab'].includes(block.componentType)) return renderCourseExperiment(block, context);
+  if (['week02-lab', 'week03-lab', 'week04-lab', 'week05-lab', 'week06-lab', 'week07-lab', 'week08-lab'].includes(block.componentType)) return renderCourseExperiment(block, context);
   if (block.componentType === 'week01-lab') return renderWeek01Lab(block, context);
   if (block.type === 'figure') return figure(block);
   if (block.type === 'table') return table(block.caption, block.headers, block.rows);
@@ -614,6 +627,22 @@ export function renderBlock(block, context) {
   }
   if (block.type === 'heading') return element('h2', block.text);
   if (block.type === 'prose' || block.type === 'callout') {
+    if (block.format === 'lesson-markdown') {
+      const lines = block.text.split('\n');
+      if (lines.every(line => line.startsWith('- '))) {
+        const list = element('ul');
+        for (const line of lines) {
+          const item = element('li');
+          appendLessonInline(item, line.slice(2));
+          list.append(item);
+        }
+        return list;
+      }
+      const paragraph = element('p');
+      paragraph.className = 'learning-prose';
+      appendLessonInline(paragraph, block.text);
+      return paragraph;
+    }
     const node = element(block.type === 'callout' ? 'aside' : 'p', block.text);
     node.className = 'learning-' + block.type;
     return node;
@@ -623,6 +652,7 @@ export function renderBlock(block, context) {
   node.append(element('h2', block.title));
   if (block.type === 'interaction') interaction(block, context, node);
   else if (block.type === 'practice' && ['coding', 'rubric'].includes(block.componentType)) practice(block, context, node);
+  else if (block.componentType === 'timed-exam') renderTimedExam(node, context);
   else assessment(block, context, node);
   return node;
 }

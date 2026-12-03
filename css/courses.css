@@ -321,3 +321,26 @@
 .inline-java textarea { display: block; width: 100%; font: .9rem/1.6 ui-monospace, monospace; }
 .inline-java .cm-editor { border: 1px solid var(--line); border-radius: 8px; }
 .inline-java .cm-scroller { min-height: 180px; max-height: 55vh; }
+
+.course-timed-exam [role='timer'] {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+.course-exam-questions {
+  padding-inline-start: 1.5rem;
+}
+.course-exam-questions fieldset {
+  min-inline-size: 0;
+  margin-block: 1rem;
+}
+.course-exam-questions label {
+  display: block;
+  padding-block: .3rem;
+}
+.course-timed-exam button + button {
+  margin-inline-start: .5rem;
+}
+
+.learning-prose code {
+  overflow-wrap: anywhere;
+}

@@ -167,7 +167,7 @@ export function connectLearningView(page, learner, preview = false, onLessonOpen
       const panel = overview(course, lessons, progress);
       host.append(panel);
       if (assessmentToken) {
-        const quizzes = lessons.flatMap(item => item.blocks.filter(block => block.grading === 'server'));
+        const quizzes = lessons.flatMap(item => item.blocks.filter(block => block.grading === 'server' && block.componentType !== 'timed-exam'));
         Promise.allSettled(quizzes.map(async block => {
           const history = await assessmentApi(course, block);
           progress.setServerMastery(block, history.masteredAt);
@@ -186,7 +186,7 @@ export function connectLearningView(page, learner, preview = false, onLessonOpen
           link('Go to required lesson', lessonRoute(course, first)));
         if (assessmentToken) {
           const missing = unmetPrerequisites(course, lesson, lessons, progress);
-          const quizzes = missing.flatMap(item => item.blocks.filter(block => block.grading === 'server'));
+          const quizzes = missing.flatMap(item => item.blocks.filter(block => block.grading === 'server' && block.componentType !== 'timed-exam'));
           Promise.allSettled(quizzes.map(async block => {
             const history = await assessmentApi(course, block);
             progress.setServerMastery(block, history.masteredAt);
@@ -265,6 +265,9 @@ export function connectLearningView(page, learner, preview = false, onLessonOpen
         saved: progress.entry(lesson, block),
         async serverPractice(method, body) {
           if (method === 'GET' && !globalThis.AccountPages.token()) return { submission: null };
+          return assessmentApi(course, block, method, body);
+        },
+        serverExam(method, body) {
           return assessmentApi(course, block, method, body);
         },
         async serverGrade(answers, submissionId) {

@@ -1,0 +1,752 @@
+[
+  {
+    "id": "e01",
+    "type": "single-choice",
+    "objectiveId": "objective",
+    "points": 1,
+    "prompt": "Which tool compiles Java source?",
+    "options": [
+      {
+        "id": "a",
+        "text": "java"
+      },
+      {
+        "id": "b",
+        "text": "javac"
+      },
+      {
+        "id": "c",
+        "text": "JVM"
+      },
+      {
+        "id": "d",
+        "text": "git"
+      }
+    ]
+  },
+  {
+    "id": "e02",
+    "type": "single-choice",
+    "objectiveId": "objective",
+    "points": 1,
+    "prompt": "Which executes bytecode?",
+    "options": [
+      {
+        "id": "a",
+        "text": "JVM"
+      },
+      {
+        "id": "b",
+        "text": "editor"
+      },
+      {
+        "id": "c",
+        "text": "Git"
+      },
+      {
+        "id": "d",
+        "text": "source file"
+      }
+    ]
+  },
+  {
+    "id": "e03",
+    "type": "single-choice",
+    "objectiveId": "objective",
+    "points": 1,
+    "prompt": "What does 7 / 2 evaluate to?",
+    "options": [
+      {
+        "id": "a",
+        "text": "3.5"
+      },
+      {
+        "id": "b",
+        "text": "4"
+      },
+      {
+        "id": "c",
+        "text": "3"
+      },
+      {
+        "id": "d",
+        "text": "2"
+      }
+    ]
+  },
+  {
+    "id": "e04",
+    "type": "single-choice",
+    "objectiveId": "objective",
+    "points": 1,
+    "prompt": "What does final int n = 2; prevent?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Reading n"
+      },
+      {
+        "id": "b",
+        "text": "Reassigning n"
+      },
+      {
+        "id": "c",
+        "text": "Printing n"
+      },
+      {
+        "id": "d",
+        "text": "Declaring n"
+      }
+    ]
+  },
+  {
+    "id": "e05",
+    "type": "single-choice",
+    "objectiveId": "objective",
+    "points": 1,
+    "prompt": "Which primitive represents true or false?",
+    "options": [
+      {
+        "id": "a",
+        "text": "int"
+      },
+      {
+        "id": "b",
+        "text": "char"
+      },
+      {
+        "id": "c",
+        "text": "boolean"
+      },
+      {
+        "id": "d",
+        "text": "double"
+      }
+    ]
+  },
+  {
+    "id": "e06",
+    "type": "single-choice",
+    "objectiveId": "objective",
+    "points": 1,
+    "prompt": "How many times does for(int i=0;i<3;i++) run?",
+    "options": [
+      {
+        "id": "a",
+        "text": "2"
+      },
+      {
+        "id": "b",
+        "text": "3"
+      },
+      {
+        "id": "c",
+        "text": "4"
+      },
+      {
+        "id": "d",
+        "text": "0"
+      }
+    ]
+  },
+  {
+    "id": "e07",
+    "type": "single-choice",
+    "objectiveId": "objective",
+    "points": 1,
+    "prompt": "What does continue do in a loop?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Stops program"
+      },
+      {
+        "id": "b",
+        "text": "Skips rest of current iteration"
+      },
+      {
+        "id": "c",
+        "text": "Returns method"
+      },
+      {
+        "id": "d",
+        "text": "Restarts JVM"
+      }
+    ]
+  },
+  {
+    "id": "e08",
+    "type": "single-choice",
+    "objectiveId": "objective",
+    "points": 1,
+    "prompt": "Which loop checks its condition after executing its body?",
+    "options": [
+      {
+        "id": "a",
+        "text": "for"
+      },
+      {
+        "id": "b",
+        "text": "while"
+      },
+      {
+        "id": "c",
+        "text": "do-while"
+      },
+      {
+        "id": "d",
+        "text": "enhanced for"
+      }
+    ]
+  },
+  {
+    "id": "e09",
+    "type": "single-choice",
+    "objectiveId": "objective",
+    "points": 1,
+    "prompt": "What is the purpose of a recursive base case?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Stops recursion"
+      },
+      {
+        "id": "b",
+        "text": "Creates interface"
+      },
+      {
+        "id": "c",
+        "text": "Changes return type"
+      },
+      {
+        "id": "d",
+        "text": "Makes method static"
+      }
+    ]
+  },
+  {
+    "id": "e10",
+    "type": "single-choice",
+    "objectiveId": "objective",
+    "points": 1,
+    "prompt": "What does \"JAVA\".substring(1,3) return?",
+    "options": [
+      {
+        "id": "a",
+        "text": "JA"
+      },
+      {
+        "id": "b",
+        "text": "AV"
+      },
+      {
+        "id": "c",
+        "text": "AVA"
+      },
+      {
+        "id": "d",
+        "text": "V"
+      }
+    ]
+  },
+  {
+    "id": "e11",
+    "type": "single-choice",
+    "objectiveId": "objective",
+    "points": 1,
+    "prompt": "What compares String text content?",
+    "options": [
+      {
+        "id": "a",
+        "text": "=="
+      },
+      {
+        "id": "b",
+        "text": "equals"
+      },
+      {
+        "id": "c",
+        "text": "assignment"
+      },
+      {
+        "id": "d",
+        "text": "hashCode only"
+      }
+    ]
+  },
+  {
+    "id": "e12",
+    "type": "single-choice",
+    "objectiveId": "objective",
+    "points": 1,
+    "prompt": "Index of first element of an array?",
+    "options": [
+      {
+        "id": "a",
+        "text": "1"
+      },
+      {
+        "id": "b",
+        "text": "0"
+      },
+      {
+        "id": "c",
+        "text": "-1"
+      },
+      {
+        "id": "d",
+        "text": "length"
+      }
+    ]
+  },
+  {
+    "id": "e13",
+    "type": "single-choice",
+    "objectiveId": "objective",
+    "points": 1,
+    "prompt": "int[] a={2,4}; int[] b=a; b[0]=7; a[0] is?",
+    "options": [
+      {
+        "id": "a",
+        "text": "2"
+      },
+      {
+        "id": "b",
+        "text": "4"
+      },
+      {
+        "id": "c",
+        "text": "7"
+      },
+      {
+        "id": "d",
+        "text": "0"
+      }
+    ]
+  },
+  {
+    "id": "e14",
+    "type": "single-choice",
+    "objectiveId": "objective",
+    "points": 1,
+    "prompt": "Binary search requires?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Unsorted input"
+      },
+      {
+        "id": "b",
+        "text": "Sorted input"
+      },
+      {
+        "id": "c",
+        "text": "No elements"
+      },
+      {
+        "id": "d",
+        "text": "Only Strings"
+      }
+    ]
+  },
+  {
+    "id": "e15",
+    "type": "single-choice",
+    "objectiveId": "objective",
+    "points": 1,
+    "prompt": "ArrayList.add(x) generally does what?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Appends element"
+      },
+      {
+        "id": "b",
+        "text": "Deletes first"
+      },
+      {
+        "id": "c",
+        "text": "Sorts"
+      },
+      {
+        "id": "d",
+        "text": "Replaces first"
+      }
+    ]
+  },
+  {
+    "id": "e16",
+    "type": "single-choice",
+    "objectiveId": "objective",
+    "points": 1,
+    "prompt": "What initializes an object during new?",
+    "options": [
+      {
+        "id": "a",
+        "text": "constructor"
+      },
+      {
+        "id": "b",
+        "text": "package"
+      },
+      {
+        "id": "c",
+        "text": "import"
+      },
+      {
+        "id": "d",
+        "text": "comment"
+      }
+    ]
+  },
+  {
+    "id": "e17",
+    "type": "single-choice",
+    "objectiveId": "objective",
+    "points": 1,
+    "prompt": "What is encapsulation?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Only public fields"
+      },
+      {
+        "id": "b",
+        "text": "Control access to state"
+      },
+      {
+        "id": "c",
+        "text": "Duplicate classes"
+      },
+      {
+        "id": "d",
+        "text": "Remove methods"
+      }
+    ]
+  },
+  {
+    "id": "e18",
+    "type": "single-choice",
+    "objectiveId": "objective",
+    "points": 1,
+    "prompt": "A static field belongs to?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Every object separately"
+      },
+      {
+        "id": "b",
+        "text": "Class"
+      },
+      {
+        "id": "c",
+        "text": "Only main"
+      },
+      {
+        "id": "d",
+        "text": "Constructor argument"
+      }
+    ]
+  },
+  {
+    "id": "e19",
+    "type": "single-choice",
+    "objectiveId": "objective",
+    "points": 1,
+    "prompt": "What does null denote for a reference?",
+    "options": [
+      {
+        "id": "a",
+        "text": "A zero-length object"
+      },
+      {
+        "id": "b",
+        "text": "No referenced object"
+      },
+      {
+        "id": "c",
+        "text": "An int"
+      },
+      {
+        "id": "d",
+        "text": "A class name"
+      }
+    ]
+  },
+  {
+    "id": "e20",
+    "type": "single-choice",
+    "objectiveId": "objective",
+    "points": 1,
+    "prompt": "If a.equals(b) is true, hashCode must be?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Different"
+      },
+      {
+        "id": "b",
+        "text": "Equal"
+      },
+      {
+        "id": "c",
+        "text": "Zero"
+      },
+      {
+        "id": "d",
+        "text": "Negative"
+      }
+    ]
+  },
+  {
+    "id": "e21",
+    "type": "single-choice",
+    "objectiveId": "objective",
+    "points": 1,
+    "prompt": "What invokes a superclass constructor in Java 21?",
+    "options": [
+      {
+        "id": "a",
+        "text": "super(...)"
+      },
+      {
+        "id": "b",
+        "text": "extends(...)"
+      },
+      {
+        "id": "c",
+        "text": "this.field"
+      },
+      {
+        "id": "d",
+        "text": "new Parent from subclass only"
+      }
+    ]
+  },
+  {
+    "id": "e22",
+    "type": "single-choice",
+    "objectiveId": "objective",
+    "points": 1,
+    "prompt": "What selects overriding instance implementation?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Variable name"
+      },
+      {
+        "id": "b",
+        "text": "Actual runtime object"
+      },
+      {
+        "id": "c",
+        "text": "Only declared type"
+      },
+      {
+        "id": "d",
+        "text": "Filename"
+      }
+    ]
+  },
+  {
+    "id": "e23",
+    "type": "single-choice",
+    "objectiveId": "objective",
+    "points": 1,
+    "prompt": "What does null instanceof Dog return?",
+    "options": [
+      {
+        "id": "a",
+        "text": "true"
+      },
+      {
+        "id": "b",
+        "text": "false"
+      },
+      {
+        "id": "c",
+        "text": "null"
+      },
+      {
+        "id": "d",
+        "text": "compilation error"
+      }
+    ]
+  },
+  {
+    "id": "e24",
+    "type": "single-choice",
+    "objectiveId": "objective",
+    "points": 1,
+    "prompt": "Which cannot be instantiated directly?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Concrete class"
+      },
+      {
+        "id": "b",
+        "text": "Abstract class"
+      },
+      {
+        "id": "c",
+        "text": "Final concrete class"
+      },
+      {
+        "id": "d",
+        "text": "Record"
+      }
+    ]
+  },
+  {
+    "id": "e25",
+    "type": "single-choice",
+    "objectiveId": "objective",
+    "points": 1,
+    "prompt": "What does implements declare?",
+    "options": [
+      {
+        "id": "a",
+        "text": "A class fulfills interface"
+      },
+      {
+        "id": "b",
+        "text": "Two constructors"
+      },
+      {
+        "id": "c",
+        "text": "Static field"
+      },
+      {
+        "id": "d",
+        "text": "A package"
+      }
+    ]
+  },
+  {
+    "id": "e26",
+    "type": "single-choice",
+    "objectiveId": "objective",
+    "points": 1,
+    "prompt": "Can one class implement multiple interfaces?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Yes"
+      },
+      {
+        "id": "b",
+        "text": "No"
+      },
+      {
+        "id": "c",
+        "text": "Only two methods"
+      },
+      {
+        "id": "d",
+        "text": "Only if sealed"
+      }
+    ]
+  },
+  {
+    "id": "e27",
+    "type": "single-choice",
+    "objectiveId": "objective",
+    "points": 1,
+    "prompt": "What is the purpose of an enum?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Fixed named instances"
+      },
+      {
+        "id": "b",
+        "text": "Arbitrary strings"
+      },
+      {
+        "id": "c",
+        "text": "Unlimited new values"
+      },
+      {
+        "id": "d",
+        "text": "Thread creation"
+      }
+    ]
+  },
+  {
+    "id": "e28",
+    "type": "single-choice",
+    "objectiveId": "objective",
+    "points": 1,
+    "prompt": "Which relationship fits Report with Formatter field?",
+    "options": [
+      {
+        "id": "a",
+        "text": "is-a"
+      },
+      {
+        "id": "b",
+        "text": "has-a"
+      },
+      {
+        "id": "c",
+        "text": "must extend"
+      },
+      {
+        "id": "d",
+        "text": "no relationship"
+      }
+    ]
+  },
+  {
+    "id": "e29",
+    "type": "single-choice",
+    "objectiveId": "objective",
+    "points": 1,
+    "prompt": "Which principle discourages duplicated business rules?",
+    "options": [
+      {
+        "id": "a",
+        "text": "DRY"
+      },
+      {
+        "id": "b",
+        "text": "LSP only"
+      },
+      {
+        "id": "c",
+        "text": "Observer"
+      },
+      {
+        "id": "d",
+        "text": "Singleton"
+      }
+    ]
+  },
+  {
+    "id": "e30",
+    "type": "single-choice",
+    "objectiveId": "objective",
+    "points": 1,
+    "prompt": "Which pattern notifies subscribers about events?",
+    "options": [
+      {
+        "id": "a",
+        "text": "Factory"
+      },
+      {
+        "id": "b",
+        "text": "Strategy"
+      },
+      {
+        "id": "c",
+        "text": "Observer"
+      },
+      {
+        "id": "d",
+        "text": "Singleton"
+      }
+    ]
+  }
+]
