@@ -4,6 +4,7 @@
  */
 
 require('dotenv').config();
+require('./src/lib/javaInstructorBundle').configure();
 // Validate JWT_SECRET at startup — fail fast before accepting any connections
 const jwtSecret = process.env.JWT_SECRET;
 if (!jwtSecret || jwtSecret.length < 32) {

@@ -28,6 +28,15 @@ router.use((req, res, next) => {
   next();
 });
 
+router.get('/assessment-readiness', async (_req, res, next) => {
+  try {
+    const { readiness } = require('../lib/javaAssessmentReadiness');
+    res.json(await readiness());
+  } catch (error) {
+    next(error);
+  }
+});
+
 router.post('/java21-lab-grade', async (req, res, next) => {
   const { userId, percent, evidence } = req.body || {};
   if (typeof userId !== 'string' || !Number.isFinite(percent) || percent < 0 || percent > 100
