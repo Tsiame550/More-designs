@@ -101,7 +101,7 @@ router.post(quiz, requireAuth, blockImpersonateWrites, async (req, res, next) =>
       passed: earned >= Math.ceil(ids.length * .8),
       feedback: questionResults.map(question => question.explanation),
       questionResults,
-      answerRevision: week === '01' ? '1.1' : keyData.get('java21-w' + week + '-' + ids[0]).answerRevision || '1.0',
+      answerRevision: keyData.get('java21-w' + week + '-' + ids[0]).answerRevision || '1.0',
     };
     const inserted = await db.get(
       `INSERT INTO course_quiz_attempts

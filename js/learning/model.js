@@ -201,7 +201,11 @@ export function createProgress(course, learner, storage) {
     const anatomyCheckpoint = block.simulation === 'i03' && legacyEntry(lesson, {
       id: 'java21-w01-check-101', contentVersion: block.contentVersion,
     });
-    return { ...current, completedAt: current.completedAt || legacy.completedAt || anatomyCheckpoint?.completedAt };
+    const { experimentJournal, experimentVariant, experimentDraft, experimentViews, ...shared } = current;
+    const view = block.screenSpecificView
+      ? experimentViews?.[lesson.id] || { experimentJournal, experimentVariant, experimentDraft }
+      : { experimentJournal, experimentVariant, experimentDraft };
+    return { ...shared, ...view, completedAt: current.completedAt || legacy.completedAt || anatomyCheckpoint?.completedAt };
   };
 
   function retry() {
@@ -251,7 +255,20 @@ export function createProgress(course, learner, storage) {
       return save(data => {
         const previous = data.activities[key] || {};
         const attempts = previous.attempts || [];
-        const next = { ...previous, ...patch };
+        const next = { ...previous };
+        if (block.screenSpecificView) {
+          const view = previous.experimentViews?.[lesson.id] || {
+            experimentJournal: previous.experimentJournal,
+            experimentVariant: previous.experimentVariant,
+            experimentDraft: previous.experimentDraft,
+          };
+          const updatedView = { ...view };
+          for (const [field, value] of Object.entries(patch)) {
+            if (['experimentJournal', 'experimentVariant', 'experimentDraft'].includes(field)) updatedView[field] = value;
+            else next[field] = value;
+          }
+          next.experimentViews = { ...previous.experimentViews, [lesson.id]: updatedView };
+        } else Object.assign(next, patch);
         if (attempt && !attempts.some(item => item.id === attempt.id)) next.attempts = [...attempts, attempt];
         next.completedAt = previous.completedAt || patch.completedAt || null;
         data.activities[key] = next;

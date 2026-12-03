@@ -1,0 +1,157 @@
+{
+  "answerRevision": "2.0-clarity",
+  "activities": [
+    {
+      "id": "java21-w01-l01-a",
+      "feedback": "The program contains the instructions for a task. The language gives us rules for writing them. Swapping the instructions can change the result."
+    },
+    {
+      "id": "java21-w01-l01-b",
+      "feedback": "javac translates Main.java into Main.class. The JVM runs the bytecode. The JDK includes both the tools for building programs and the runtime."
+    },
+    {
+      "id": "java21-w01-l02-a",
+      "feedback": "Both commands should report major version 21. Extra version numbers and vendor names can differ. Text you paste is your report of what happened; it still needs review unless we can verify it directly."
+    },
+    {
+      "id": "java21-w01-l02-b",
+      "feedback": "Both runs should display the same saved message. The IDE can compile and launch the program for you, so you do not have to type both commands yourself."
+    },
+    {
+      "id": "java21-w01-l03-a",
+      "feedback": "The class is the outer structure. The method is inside it. The printing statement is inside the method. Braces mark the boundaries and the semicolon ends the statement."
+    },
+    {
+      "id": "java21-w01-l03-b",
+      "feedback": "print keeps the current line open. println writes text and then ends the line. Remember to include the space between Java and 21."
+    },
+    {
+      "id": "java21-w01-l03-c",
+      "feedback": "Indentation helps people read the program. Braces define the blocks. If you rename a public class, you must also give its file the matching name. Other readable solutions are valid."
+    },
+    {
+      "id": "java21-w01-l04",
+      "feedback": "Ask when the problem happens. A missing quote breaks syntax before the program can run. A failed conversion happens while running. Reversed output is a logic error because the program runs but does not do the intended task."
+    },
+    {
+      "id": "java21-w01-i01-predict",
+      "feedback": "Each instruction runs in order. The first instruction produces the first line. Swap the instructions and the lines swap too."
+    },
+    {
+      "id": "java21-w01-i02-predict",
+      "feedback": "Saving the source does not change the old bytecode. Run uses the earlier compiled version until you compile the new source successfully."
+    },
+    {
+      "id": "java21-w01-i03-recognition",
+      "feedback": "The class contains the method. The method contains the printing statement. Follow the braces to see how they fit together."
+    },
+    {
+      "id": "java21-w01-i04-predict",
+      "feedback": "print leaves the line open. println writes the text and ends the line. Java does not add spaces between these calls."
+    },
+    {
+      "id": "java21-w01-i05-classify",
+      "feedback": "The missing semicolon breaks a syntax rule. The invalid number conversion fails while the program runs. Reversed messages run successfully but are in the wrong order."
+    },
+    {
+      "id": "java21-w01-p01",
+      "feedback": "The program contains instructions for a task. Source code is the Java text we write. Bytecode is the translated form that the JVM can run."
+    },
+    {
+      "id": "java21-w01-p02",
+      "feedback": "First write the source file. The compiler turns it into bytecode. The JVM then runs the bytecode."
+    },
+    {
+      "id": "java21-w01-p03",
+      "feedback": "Use javac Greeting.java to compile the source file. Use java Greeting to run the compiled class (with no package in this example)."
+    },
+    {
+      "id": "java21-w01-p04",
+      "feedback": "The first two calls write OneTwo with no space between the words. The last call writes Three on the next line."
+    },
+    {
+      "id": "java21-w01-p05",
+      "feedback": "Add a semicolon at the end of the statement. It tells Java where this printing instruction ends."
+    },
+    {
+      "id": "java21-w01-p06",
+      "feedback": "A public class and its source filename must match exactly. Rename the file Welcome.java, or change both the class and filename consistently."
+    },
+    {
+      "id": "java21-w01-p07",
+      "feedback": "The first output line must be Java 21 and the next must be Ready. Use both print and println; more than one valid sequence can produce these lines."
+    },
+    {
+      "id": "java21-w01-p08",
+      "feedback": "Check the class and filename, the main method, all three printed lines and a useful comment. Submit evidence from a real compile and run."
+    },
+    {
+      "id": "java21-w01-p09",
+      "feedback": "The missing semicolon causes a compilation error. Record the compiler message, put the semicolon back and show the successful retest."
+    },
+    {
+      "id": "java21-w01-q01",
+      "feedback": "Source code is the Java text you write. The compiler produces bytecode later."
+    },
+    {
+      "id": "java21-w01-q02",
+      "feedback": "javac compiles source code. java starts the compiled program in our two-command example."
+    },
+    {
+      "id": "java21-w01-q03",
+      "feedback": "The JVM runs Java bytecode. The editor is where you write code."
+    },
+    {
+      "id": "java21-w01-q04",
+      "feedback": "The JDK contains the tools for building programs, including javac, as well as the runtime."
+    },
+    {
+      "id": "java21-w01-q05",
+      "feedback": "The public class is Hello, with a capital H. Its source filename must be Hello.java."
+    },
+    {
+      "id": "java21-w01-q06",
+      "feedback": "Our conventional Java application starts in main, with a lowercase m. Java distinguishes uppercase and lowercase letters."
+    },
+    {
+      "id": "java21-w01-q07",
+      "feedback": "print writes A without ending the line. println writes B on that same line and ends it. No space is added."
+    },
+    {
+      "id": "java21-w01-q08",
+      "feedback": "Two forward slashes start a comment that continues until the end of the line."
+    },
+    {
+      "id": "java21-w01-q09",
+      "feedback": "A missing semicolon breaks a syntax rule. The compiler usually reports the error before the program runs."
+    },
+    {
+      "id": "java21-w01-q10",
+      "feedback": "The program runs, but the result is not what we wanted. That is a logic error."
+    },
+    {
+      "id": "java21-w01-lab-01",
+      "feedback": "Fictional names and roles are welcome. Check that there are three lines and that only the chosen role line changes after editing."
+    },
+    {
+      "id": "java21-w01-lab-02",
+      "feedback": "The spaces before the stars affect where they appear. Check every line, including the leading spaces."
+    },
+    {
+      "id": "java21-w01-lab-03",
+      "feedback": "Your poem may use different original words. Check for four output lines, both printing methods and a useful comment."
+    },
+    {
+      "id": "java21-w01-lab-evidence",
+      "feedback": "Submit the three files, their outputs, version results and a note about a change or error. Local reports need review unless independently verified."
+    },
+    {
+      "id": "java21-w01-assignment",
+      "feedback": "The assignment is worth 20 points. An approved local Git alternative can earn the same credit as a private GitHub submission."
+    },
+    {
+      "id": "java21-w01-teach-back",
+      "feedback": "Explain each step from the source file to the compiler, bytecode, JVM and output. Review any step you missed and try again. This is practice, not an extra formal grade."
+    }
+  ]
+}

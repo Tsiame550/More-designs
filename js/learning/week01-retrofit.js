@@ -99,7 +99,7 @@ export function renderWeek01Lab(block, { saved, update, serverPractice }) {
 
   const wrapper = document.createElement('div');
   wrapper.className = 'week01-retrofit';
-  if (block.instructions) {
+  if (block.instructions && block.showInstructions !== false) {
     const instructions = document.createElement('p');
     instructions.textContent = block.instructions;
     wrapper.append(instructions);

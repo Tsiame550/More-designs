@@ -238,6 +238,7 @@ export function connectLearningView(page, learner, preview = false, onLessonOpen
     outline.append(element('summary', 'Course outline'));
     const content = element('div');
     content.className = 'lesson-content';
+    if (lesson.presentation === 'guided-reading') content.classList.add('guided-reading');
     layout.append(outline, content);
     host.append(layout);
     const saveError = element('p');
@@ -290,7 +291,7 @@ export function connectLearningView(page, learner, preview = false, onLessonOpen
     }
     const objectives = element('ul');
     for (const objective of lesson.objectives) objectives.append(element('li', objective.text));
-    content.append(element('h2', 'Objectives'), objectives);
+    if (lesson.presentation !== 'guided-reading') content.append(element('h2', 'Objectives'), objectives);
     for (const block of lesson.blocks) {
       content.append(renderBlock(block, {
         learner,

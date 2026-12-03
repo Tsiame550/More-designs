@@ -1,4 +1,5 @@
 // The instructor package is supplied through server configuration.
+const approved = require('../private/learning/java-week01-feedback.json');
 const prefix = 'java21-w01-';
 const checkpointKeys = ['l01-a', 'l01-b', 'l02-a', 'l02-b', 'l03-a', 'l03-b', 'l03-c', 'l04'];
 const activityKeys = new Map([
@@ -16,10 +17,10 @@ function answerKey() {
   if (config === previousConfig) return cached;
   previousConfig = config;
   cached = null;
-  if (!config) return null;
   try {
+    if (!config) return null;
     const { courseId, weekId, contentVersion, answerRevision, activities } = JSON.parse(Buffer.from(config, 'base64').toString('utf8'));
-    if (courseId !== 'java21' || weekId !== 'java21-w01' || contentVersion !== '1.0' || answerRevision !== '1.1') return null;
+    if (courseId !== 'java21' || weekId !== 'java21-w01' || !((contentVersion === '1.0' && answerRevision === '1.1') || (contentVersion === '2.0' && answerRevision === '2.0-clarity'))) return null;
     const entries = new Map(activities.map(item => [item.id, item]));
     const required = [...activityKeys.values(), ...Array.from({ length: 10 }, (_, i) => 'q' + String(i + 1).padStart(2, '0'))];
     if (entries.size !== activities.length || required.some(id => {
@@ -28,6 +29,11 @@ function answerKey() {
         || !Array.isArray(item.criteria) || !item.criteria.every(criterion => typeof criterion === 'string')
         || (id.startsWith('q') && (item.mode !== 'single_choice' || !/^[abc]$/i.test(item.modelAnswer.optionId)));
     })) return null;
+    for (const item of approved.activities) {
+      const entry = entries.get(item.id);
+      if (!entry) return null;
+      entries.set(item.id, { ...entry, feedback: item.feedback, answerRevision: approved.answerRevision });
+    }
     cached = entries;
   } catch {
     // Treat malformed configuration as unavailable without logging instructor material.

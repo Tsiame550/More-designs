@@ -29,7 +29,7 @@ function code(text) {
 
 function table(caption, headers, rows) {
   const node = element('table');
-  node.createCaption().textContent = caption;
+  if (caption) node.createCaption().textContent = caption;
   const heading = node.createTHead().insertRow();
   for (const header of headers) {
     const cell = element('th', header);
@@ -60,7 +60,9 @@ function figure(block) {
     play.textContent = playing ? 'Show still image' : 'Play animation';
   });
   play.hidden = !block.animation || motion.matches;
-  node.append(image, element('figcaption', block.caption), element('p', block.equivalent), play);
+  node.append(image, element('figcaption', block.caption));
+  if (block.showEquivalent !== false) node.append(element('p', block.equivalent));
+  node.append(play);
   const zoom = button('Enlarge figure', () => {
     const enlarged = node.classList.toggle('learning-figure-large');
     zoom.textContent = enlarged ? 'Fit figure' : 'Enlarge figure';
@@ -196,7 +198,9 @@ function assessment(block, { saved, update, serverGrade, serverHistory }, node) 
   if (restored) status.textContent = restored.earned + ' of ' + restored.possible + ' points. ' + (restored.passed ? 'Mastered.' : 'Try again.');
   for (const question of block.questions) {
     const group = element('fieldset');
-    group.append(element('legend', question.prompt));
+    const legend = element('legend', question.prompt);
+    group.append(legend);
+    if (question.example) group.append(code(question.example));
     for (const option of question.options) {
       const label = element('label');
       const input = element('input');
@@ -205,7 +209,12 @@ function assessment(block, { saved, update, serverGrade, serverHistory }, node) 
       input.name = question.id;
       input.value = option.id;
       input.checked = (server ? pending?.answers : saved.answers)?.[question.id] === option.id;
-      label.append(input, option.text);
+      label.append(input);
+      if (block.format === 'lesson-markdown') {
+        const wording = element('span');
+        appendLessonInline(wording, option.text);
+        label.append(wording);
+      } else label.append(option.text);
       group.append(label);
     }
     if (question.hints?.length) {
@@ -413,7 +422,7 @@ function practice(block, { saved, update, serverPractice }, node) {
   let editor, evidence;
   let pending = saved.pendingPractice;
   const coding = block.componentType === 'coding';
-  node.append(element('p', block.prompt));
+  if (block.showPrompt !== false) node.append(element('p', block.prompt));
   if (coding) {
     const label = element('label', block.language + ' source');
     editor = element('textarea');
@@ -581,15 +590,34 @@ function practice(block, { saved, update, serverPractice }, node) {
 }
 
 function appendLessonInline(node, text) {
-  for (const part of text.split(/(`[^`\n]+`|\*\*[^*\n]+\*\*)/)) {
+  for (const part of text.split(/(`[^`\n]+`|\*\*[^*\n]+\*\*|\[[^\]\n]+\]\(https:\/\/[^)\s]+\))/)) {
     if (part.startsWith('`') && part.endsWith('`') && part.length > 2) {
       node.append(element('code', part.slice(1, -1)));
     } else if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
       node.append(element('strong', part.slice(2, -2)));
     } else {
-      node.append(part);
+      const link = /^\[([^\]]+)\]\((https:\/\/[^)]+)\)$/.exec(part);
+      if (link) {
+        const anchor = element('a', link[1]);
+        anchor.href = link[2];
+        node.append(anchor);
+      } else node.append(part);
     }
   }
+}
+
+function javaLessonCode(block) {
+  const pre = element('pre');
+  const source = element('code');
+  for (const part of block.text.split(/("(?:\\.|[^"\\])*"|\b(?:public|static|class|void|return|new)\b)/)) {
+    if (part.startsWith('"')) source.append(element('span', part));
+    else if (/^(public|static|class|void|return|new)$/.test(part)) source.append(element('b', part));
+    else source.append(part);
+  }
+  pre.className = 'guided-java-code';
+  pre.tabIndex = 0;
+  pre.append(source);
+  return pre;
 }
 
 export function renderBlock(block, context) {
@@ -606,16 +634,11 @@ export function renderBlock(block, context) {
     return paragraph;
   }
   if (block.type === 'code') {
-    if (block.id === 'java21-w01-p-62') {
-      const snippet = element('div');
-      snippet.append(code(block.text), renderInlineJava(block.text, context.learner, element, button));
-      return snippet;
-    }
     if (block.language !== 'Java') return code(block.text);
     const snippet = element('div');
     const status = element('span');
     status.setAttribute('role', 'status');
-    snippet.append(code(block.text), button('Copy Java code', async () => {
+    snippet.append(block.highlight ? javaLessonCode(block) : code(block.text), button('Copy Java code', async () => {
       try {
         await navigator.clipboard.writeText(block.text);
         status.textContent = ' Copied.';
@@ -623,20 +646,30 @@ export function renderBlock(block, context) {
         status.textContent = ' Clipboard unavailable. Select and copy the code.';
       }
     }), status);
+    if (block.id === 'java21-w01-p-62') snippet.append(renderInlineJava(block.text, context.learner, element, button));
     return snippet;
   }
-  if (block.type === 'heading') return element('h2', block.text);
+  if (block.type === 'heading') {
+    const heading = element(block.level === 3 ? 'h3' : 'h2');
+    if (block.format === 'lesson-markdown') appendLessonInline(heading, block.text);
+    else heading.textContent = block.text;
+    return heading;
+  }
   if (block.type === 'prose' || block.type === 'callout') {
     if (block.format === 'lesson-markdown') {
       const lines = block.text.split('\n');
-      if (lines.every(line => line.startsWith('- '))) {
-        const list = element('ul');
+      if (lines.every(line => line.startsWith('- ') || /^\d+\. /.test(line))) {
+        const list = element(lines[0].startsWith('- ') ? 'ul' : 'ol');
         for (const line of lines) {
           const item = element('li');
-          appendLessonInline(item, line.slice(2));
+          appendLessonInline(item, line.replace(/^(?:-|\d+\.) /, ''));
           list.append(item);
         }
         return list;
+      }
+      if (lines.length > 2 && lines.every(line => line.startsWith('|'))) {
+        const cells = line => line.split('|').slice(1, -1).map(cell => cell.trim());
+        return table(null, cells(lines[0]), lines.slice(2).map(cells));
       }
       const paragraph = element('p');
       paragraph.className = 'learning-prose';

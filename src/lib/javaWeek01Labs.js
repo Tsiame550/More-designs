@@ -40,7 +40,7 @@ function gradeLab(id, response) {
     feedback = {
       status: earned === results.length ? 'Correct' : earned ? 'Partially correct' : 'Incorrect',
       submittedAnswer: submitted, modelAnswer: expected, results, earned, maxPoints: results.length,
-      explanation: item.feedback, criteria: item.criteria, answerRevision: '1.1',
+      explanation: item.feedback, criteria: item.criteria, answerRevision: item.answerRevision || '1.1',
     };
     prediction = feedback.status === 'Correct';
   };

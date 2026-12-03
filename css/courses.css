@@ -428,3 +428,18 @@
 .catalog-icon-green { background: #def4e7; color: #146341; }
 .catalog-details { display: grid; flex: 1; min-width: 0; }
 .catalog-description { color: var(--secondary); font-size: .8125rem; font-weight: 400; }
+
+.guided-reading { width: 100%; max-width: 740px; overflow-wrap: anywhere; font-size: 1.0625rem; line-height: 1.65; }
+.courses-main .guided-reading > h1 { font-size: clamp(1.625rem, 4vw, 2rem); margin-bottom: 18px; }
+.courses-main .guided-reading > h2 { font-size: 1.375rem; line-height: 1.35; margin: 32px 0 12px; }
+.guided-reading > h3 { font-size: 1.125rem; margin: 24px 0 10px; }
+.guided-reading > p { margin: 0 0 15px; }
+.guided-reading figure { margin: 22px 0; }
+.guided-reading figcaption { margin-top: 8px; font-size: .875rem; color: var(--secondary); }
+.guided-reading pre { font-size: .875rem; line-height: 1.65; }
+.guided-reading .guided-java-code b { color: #244da8; }
+.guided-reading .guided-java-code span { color: #08735d; }
+@media (max-width: 480px) {
+  .guided-reading { font-size: 1rem; }
+  .courses-main .guided-reading > h2 { font-size: 1.25rem; margin-top: 28px; }
+}
