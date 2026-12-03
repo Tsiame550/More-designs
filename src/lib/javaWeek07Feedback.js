@@ -1,5 +1,7 @@
 const { privateReader } = require('./javaWeek02Feedback');
 
+const approvedFeedback = require('../private/learning/java-week07-feedback.json');
+
 const prefix = 'java21-w07-';
 const isPractice = id => /^java21-w07-(?:c(?:0[1-9]|10)|p0[1-9]|lab01|a01|t01)$/.test(id);
 const isCoding = id => /^java21-w07-(?:lab01|a01)$/.test(id);
@@ -16,6 +18,7 @@ function answerKey() {
     const entries = new Map();
     let scenarios = 0;
     for (const item of data.records) {
+      const feedback = approvedFeedback[item.id];
       const id = prefix + item.id.toLowerCase();
       if (id !== item.qualifiedId || typeof item.answer !== 'string' || typeof item.explanation !== 'string'
           || entries.has(id)) return null;
@@ -23,9 +26,11 @@ function answerKey() {
         if (!item.scenarios?.length || !item.scenarios.every((scenario, index) => scenario.index === index
           && typeof scenario.answer === 'string' && typeof scenario.explanation === 'string')) return null;
         scenarios += item.scenarios.length;
-        entries.set(id, { scenarios: item.scenarios, shape: item.id === 'I07' });
+        entries.set(id, { scenarios: item.scenarios.map((scenario, index) => ({
+          ...scenario, explanation: feedback?.[index] ?? scenario.explanation,
+        })), shape: item.id === 'I07' });
       } else if (item.kind === 'mcq' && /^java21-w07-q(?:0[1-9]|10)$/.test(id) && /^[A-D]$/.test(item.answer)) {
-        entries.set(id, { modelAnswer: { optionId: item.answer }, feedback: item.explanation });
+        entries.set(id, { modelAnswer: { optionId: item.answer }, feedback: feedback ?? item.explanation, answerRevision: '2.0' });
       } else if (isPractice(id)) {
         const references = [].concat(item.solutionFile || []);
         const criteria = (item.criteria?.length
@@ -35,12 +40,12 @@ function answerKey() {
           id,
           modelAnswer: item.answer,
           alternatives: item.acceptedAlternatives || [],
-          feedback: item.explanation,
+          feedback: feedback ?? item.explanation,
           criteria,
           criterionWeights: item.id === 'A01' ? [40, 25, 20, 15] : undefined,
           masteryThreshold: .8,
           modelSource: references.length ? references.map(file => '// ' + file.split('/').at(-1) + '\n' + read(file)).join('\n\n') : undefined,
-          answerRevision: '1.0',
+          answerRevision: '2.0',
         });
       } else return null;
     }

@@ -1,0 +1,72 @@
+{
+  "C01": "Teacher extends Person, so it can call Person’s public getName() method. getNumber() was added only to Student. Teacher does not extend Student, so it cannot call that method.",
+  "C02": "Parent needs a String argument. Write super(name); as the first statement in the Child constructor to pass that value to Parent. Java will not choose the String constructor automatically.",
+  "C03": "d.speak() runs Dog’s version and returns woof. parentSound() calls super.speak(), so it runs Animal’s version and returns sound. Both calls use the same Dog object.",
+  "C04": "The compiler sees p as ParentPrinter. That type only provides show(Object), so Java selects that signature first. The actual object is a ChildPrinter, so its override returns child object. The String overload is not selected.",
+  "C05": "The loop visits Dog, Cat and Animal in that order. Each object supplies its own speak() behavior, so the output is woof, meow, sound.",
+  "C06": "The reference identifies a Cat, not a Dog. When Java checks the cast at runtime, it rejects the request and signals ClassCastException. No Dog object is created.",
+  "C07": "null identifies no object. The instanceof test needs an actual compatible object, so the result is false.",
+  "C08": "Shape is abstract, so new Shape() cannot create an object. Rectangle supplies the required methods and can be created. A variable declared Shape may hold the reference to that Rectangle.",
+  "C09": "final on a class prevents other classes from extending it. It does not prevent its own methods from changing its fields. Immutability is a separate rule about whether the object can change after creation.",
+  "C10": "A library has books; it is not a book. Store Book references in a field such as an array or list. This relationship is composition.",
+  "P01": "The word extends tells Java that B is a subclass of A.",
+  "P02": "Child calls super() first. Parent prints P, then Child continues and prints C.",
+  "P03": "The compiler allows speak() through the Animal reference. At runtime the actual object is a Dog, so Dog’s method returns woof.",
+  "P04": "x is declared as Object. The compiler selects show(Object) even though x identifies a String. ChildPrinter’s override returns child object.",
+  "P05": "The actual object is a Cat. It cannot be used as a Dog, so instanceof returns false.",
+  "P06": "A rectangle has two sides of each length. Add 5 + 7, then multiply by 2. The perimeter is 24.",
+  "P07": "Cat must extend Animal and provide a public String speak() method with no parameters. Return meow. Use @Override to let the compiler check the signature.",
+  "P08": "Start a sum at zero. Visit each Shape reference once, call its area() method and add the result. The actual object chooses its own formula; no type checks are needed.",
+  "P09": "A report uses a printer to format text. It is not a printer itself. Keep a Printer reference inside Report and delegate formatting to it.",
+  "Q01": "extends names the parent class of a child class. It declares inheritance, rather than creating an object or method.",
+  "Q02": "super(name); sends the name to the parent constructor that requires a String. In Java 21 it must be first when explicitly written.",
+  "Q03": "The new method must have the same name and parameter types, a compatible return type, and no reduction in access. Only public String speak() meets those rules.",
+  "Q04": "The compiler chooses a method signature before the program runs. It uses the declared types of the receiver and arguments, not just the actual objects at runtime.",
+  "Q05": "The variable is declared Animal, but the actual object is Dog. Java runs Dog’s overriding speak() method.",
+  "Q06": "The reference identifies a Cat. Java cannot treat it as a Dog, so the cast fails at runtime with ClassCastException.",
+  "Q07": "There is no object behind a null reference, so instanceof is false.",
+  "Q08": "Shape is abstract, but Rectangle is concrete. We can create a Rectangle and store its reference in a Shape variable.",
+  "Q09": "A final instance method can still be called, but a subclass cannot supply an overriding version of it.",
+  "Q10": "A library has books. Containing Book references represents that relationship without incorrectly claiming that a Library is a Book.",
+  "LAB01": "Check each shape formula and its input rules. Then check that one Shape array loop calls the appropriate methods without choosing a formula with type checks. Use the rubric and reference tests rather than requiring identical source code.",
+  "A01": "Each employee type should calculate its own pay using validated inputs. A single Employee array loop should print and add the results. Review the supplied tests, design, validation and readability against the rubric.",
+  "T01": "The declared type controls which calls the compiler permits. The actual class controls which overriding instance method runs. A successful instanceof pattern test gives a more specific reference to the same object, so subtype-only methods can be called safely.",
+  "I01": [
+    "Student declares getNumber(), so this call can compile.",
+    "Teacher inherits getName() from Person, but not Student’s getNumber(). This call cannot compile.",
+    "Person declares getName(), not getNumber(). This call cannot compile."
+  ],
+  "I02": [
+    "The child constructor calls the parent constructor before running its remaining body. Parent prints first, then Child. Only one object is being prepared.",
+    "The child constructor calls the parent constructor before running its remaining body. Parent prints first, then Child. Only one object is being prepared."
+  ],
+  "I03": [
+    "The call to speak() on Dog runs Dog’s version and returns woof.",
+    "parentSound() uses super.speak(), so Animal’s version returns sound on the same Dog object."
+  ],
+  "I04": [
+    "The array visits Dog, Cat and Animal, so the sounds are woof, meow, sound.",
+    "The array visits Cat, Dog and Dog, so the sounds are meow, woof, woof.",
+    "The array visits Animal, Animal and Cat, so the sounds are sound, sound, meow."
+  ],
+  "I05": [
+    "The reference identifies a Dog, so the cast succeeds and still points to the same Dog.",
+    "A Cat is not a Dog. Java rejects the cast with ClassCastException.",
+    "Casting null to Dog leaves the reference null. There is no object to change."
+  ],
+  "I06": [
+    "The object is a Dog. The test succeeds, dog identifies that same object and the method returns woof.",
+    "The object is a Cat. The test is false, so the else branch prints Not a dog.",
+    "There is no object behind null. The test is false, so the else branch prints Not a dog."
+  ],
+  "I07": [
+    "For a 3 by 4 rectangle, area = 3 × 4 = 12 and perimeter = 2 × (3 + 4) = 14.",
+    "For radius 2, both π × 2 × 2 and 2 × π × 2 round to 12.57.",
+    "For sides 3, 4, 5, Heron’s formula gives area 6 and the perimeter is 3 + 4 + 5 = 12."
+  ],
+  "I08": [
+    "A Student is a Person and can support the shared getName() method. Inheritance fits.",
+    "A Library has books, but is not a Book. Store Book references using composition.",
+    "A Report uses a Printer to format text. Store a Printer reference and delegate the work. Composition fits."
+  ]
+}
