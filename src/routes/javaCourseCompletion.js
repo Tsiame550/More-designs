@@ -1,6 +1,7 @@
 const express = require('express');
 const { randomUUID } = require('node:crypto');
 const db = require('../lib/db');
+const { labIds, projectIds, capstoneId, verifiedCapstone } = require('../lib/javaCourseGrades');
 const { requireAuth, blockImpersonateWrites } = require('../middleware/auth');
 
 const router = express.Router();
@@ -14,25 +15,23 @@ const score = (value, possible) =>
     : null;
 
 async function status(user) {
-  const [quiz, project, exam, lab] = await Promise.all([
+  const [quiz, submissions, exam, labs] = await Promise.all([
     db.all(
       `SELECT activity_id, result FROM course_quiz_attempts
       WHERE user_id = ? AND course_id = 'java21' AND content_version = '1.0'`,
       [user],
     ),
     db.all(
-      `SELECT activity_id, instructor_review FROM course_practice_submissions
+      `SELECT activity_id, instructor_review, feedback FROM course_practice_submissions
       WHERE user_id = ? AND course_id = 'java21' AND content_version = '1.0'
-        AND activity_id IN ('java21-w05-assignment','java21-w09-project02','java21-w14-project03','java21-w16-capstone')`,
+        AND (instructor_review IS NOT NULL OR feedback IS NOT NULL)`,
       [user],
     ),
     db.get(
       'SELECT result FROM course_midterm_attempts WHERE user_id = ? AND submitted_at IS NOT NULL',
       [user],
     ),
-    db.get('SELECT percent FROM java21_lab_grade_reviews WHERE user_id = ?', [
-      user,
-    ]),
+    labIds(),
   ]);
   const best = (rows, activity, result, possible) => {
     const values = rows
@@ -49,26 +48,30 @@ async function status(user) {
       'possible',
     ),
   );
-  const projects = [
-    'java21-w05-assignment',
-    'java21-w09-project02',
-    'java21-w14-project03',
-  ].map((id) => best(project, id, 'instructor_review', 'maxPoints'));
-  const capstone = best(
-    project,
-    'java21-w16-capstone',
-    'instructor_review',
-    'maxPoints',
-  );
-  const capstoneSubmitted = project.some(
-    (row) => row.activity_id === 'java21-w16-capstone',
-  );
+  const projects = projectIds.map(id => best(submissions, id, 'instructor_review', 'maxPoints'));
+  const capstone = best(submissions.filter(row => row.instructor_review?.reviewerId
+    && verifiedCapstone(row.instructor_review.capstoneVerification)), capstoneId, 'instructor_review', 'maxPoints');
+  const capstoneSubmitted = submissions.some(row => row.activity_id === capstoneId);
+  const labScores = labs.map(id => {
+    const rows = submissions.filter(row => row.activity_id === id);
+    const reviewed = best(id === 'java21-w13-a01'
+      ? rows.filter(row => row.instructor_review?.coverageVerification?.method === 'instructor-independent')
+      : rows, id, 'instructor_review', 'maxPoints');
+    const automaticRows = rows.filter(row => Array.isArray(row.feedback?.results)
+      && row.feedback.status !== 'Pending review').map(row => ({
+      ...row, feedback: { earned: row.feedback.results.filter(item => item.correct === true).length,
+        maxPoints: row.feedback.results.length },
+    }));
+    const automatic = id === 'java21-w13-a01' ? null : best(automaticRows, id, 'feedback', 'maxPoints');
+    if (reviewed === null) return automatic;
+    return automatic === null ? reviewed : Math.max(reviewed, automatic);
+  });
   const midterm = score(exam?.result?.earned, exam?.result?.possible);
   const values = {
     quizzes: quizzes.includes(null)
       ? null
       : (quizzes.reduce((a, b) => a + b, 0) * 15) / 16,
-    labs: lab ? Number(lab.percent) * 0.2 : null,
+    labs: labScores.includes(null) ? null : labScores.reduce((sum, value) => sum + value, 0) * 20 / labs.length,
     projects: projects.includes(null)
       ? null
       : projects.reduce((a, b) => a + b, 0) * 10,
@@ -83,6 +86,9 @@ async function status(user) {
     components: values,
     grade,
     capstoneSubmitted,
+    capstoneVerified: capstone !== null,
+    weeklyMastery: { passed: quizzes.filter(value => value !== null && value >= .8).length, total: quizzes.length },
+    labGrades: { recorded: labScores.filter(value => value !== null).length, total: labs.length },
     eligible: capstoneSubmitted && grade !== null && grade + 1e-9 >= 70,
   };
 }
@@ -127,7 +133,7 @@ router.post(
         return res
           .status(409)
           .json({
-            error: 'Verified grades and a submitted capstone are required.',
+            error: 'A final grade of at least 70% and a verified capstone are required.',
           });
       await db.get(
         'INSERT INTO java21_certificates (user_id,id) VALUES (?,?) ON CONFLICT (user_id) DO NOTHING RETURNING id',

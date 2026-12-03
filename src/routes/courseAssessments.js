@@ -135,7 +135,7 @@ router.post(quiz, requireAuth, blockImpersonateWrites, async (req, res, next) =>
 
 const practice = '/java21/1.0/:activityId/responses';
 const practiceFields = `submission_id AS id, submitted_at AS at, response, source,
-  CASE WHEN instructor_review IS NULL THEN feedback ELSE feedback || (instructor_review - 'reviewerId' - 'coverageVerification') END AS feedback`;
+  CASE WHEN instructor_review IS NULL THEN feedback ELSE feedback || (instructor_review - 'reviewerId' - 'coverageVerification' - 'capstoneVerification') END AS feedback`;
 
 function learnerSubmission(activityId, submission) {
   if (['java21-w09-project02', 'java21-w14-project03', 'java21-w16-capstone'].includes(activityId) && submission?.feedback?.reviewedAt) {
@@ -209,11 +209,9 @@ router.post(practice, requireAuth, blockImpersonateWrites, async (req, res, next
         const item = answerKey(week)?.get(keyId);
         if (!item) return res.status(503).json({ error: 'Feedback is awaiting instructor setup. Your draft is still available.' });
         feedback = gradePractice(item, response);
-        if (['05', '06', '07', '08', '09', '10', '11', '12', '13', '14', '15', '16'].includes(week)) {
-          feedback.earned = feedback.results?.filter(result => result.correct).length ?? null;
-          feedback.maxPoints = feedback.results?.length ?? (feedback.criterionWeights || feedback.criteria.map(() => 1))
-            .reduce((sum, points) => sum + points, 0);
-        }
+        feedback.earned = feedback.results?.filter(result => result.correct).length ?? null;
+        feedback.maxPoints = feedback.results?.length ?? (feedback.criterionWeights || feedback.criteria.map(() => 1))
+          .reduce((sum, points) => sum + points, 0);
       }
       if (week16.isCoding(req.params.activityId)) {
         const result = await interview.grade(req.params.activityId, source, req.user.id);

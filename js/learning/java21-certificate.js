@@ -50,7 +50,7 @@ async function load() {
           '%. ' +
           (result.eligible
             ? 'Eligible for a free certificate.'
-            : 'Passing requires at least 70% and a submitted capstone.');
+            : 'Passing requires at least 70% and a verified capstone.');
     issue.hidden = !result.eligible;
     showCertificate(result.certificate);
   } catch (error) {
