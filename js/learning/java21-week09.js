@@ -304,6 +304,13 @@ export const java21Week09 = {
           ],
           "evidence": true,
           "reviewRequired": true
+        },
+        {
+          "id": "java21-w09-l01-s01-download-1",
+          "type": "resource",
+          "contentVersion": "1.0",
+          "text": "Download ExceptionDemo.java",
+          "href": "/img/courses/java21/week09/examples/ExceptionDemo.java"
         }
       ],
       "requiredActivityIds": [
@@ -766,6 +773,13 @@ export const java21Week09 = {
           ],
           "evidence": true,
           "reviewRequired": false
+        },
+        {
+          "id": "java21-w09-l01-s03-download-1",
+          "type": "resource",
+          "contentVersion": "1.0",
+          "text": "Download ResourceDemo.java",
+          "href": "/img/courses/java21/week09/examples/ResourceDemo.java"
         }
       ],
       "requiredActivityIds": [
@@ -1212,6 +1226,13 @@ export const java21Week09 = {
           ],
           "evidence": true,
           "reviewRequired": false
+        },
+        {
+          "id": "java21-w09-l02-s02-download-1",
+          "type": "resource",
+          "contentVersion": "1.0",
+          "text": "Download FileDemo.java",
+          "href": "/img/courses/java21/week09/examples/FileDemo.java"
         }
       ],
       "requiredActivityIds": [
@@ -1602,6 +1623,13 @@ export const java21Week09 = {
           ],
           "evidence": true,
           "reviewRequired": true
+        },
+        {
+          "id": "java21-w09-l03-s01-download-1",
+          "type": "resource",
+          "contentVersion": "1.0",
+          "text": "Download RestrictedCsv.java",
+          "href": "/img/courses/java21/week09/examples/RestrictedCsv.java"
         }
       ],
       "requiredActivityIds": [
@@ -1804,6 +1832,13 @@ export const java21Week09 = {
           ],
           "evidence": true,
           "reviewRequired": false
+        },
+        {
+          "id": "java21-w09-l03-s02-download-1",
+          "type": "resource",
+          "contentVersion": "1.0",
+          "text": "Download Jackson example (ZIP)",
+          "href": "/img/courses/java21/week09/json-example.zip"
         }
       ],
       "requiredActivityIds": [
@@ -1956,6 +1991,13 @@ export const java21Week09 = {
           ],
           "evidence": true,
           "reviewRequired": true
+        },
+        {
+          "id": "java21-w09-l03-s03-download-1",
+          "type": "resource",
+          "contentVersion": "1.0",
+          "text": "Download SerializationDemo.java",
+          "href": "/img/courses/java21/week09/examples/SerializationDemo.java"
         }
       ],
       "requiredActivityIds": [
