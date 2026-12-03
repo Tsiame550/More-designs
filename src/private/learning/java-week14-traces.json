@@ -1,0 +1,1277 @@
+[
+  [
+    {
+      "id": "s1",
+      "label": "Valid book",
+      "question": "Will the new row satisfy the rules? Enter accepted or rejected.",
+      "frames": [
+        {
+          "code": "INSERT INTO books VALUES (4,'Databases',4);",
+          "description": "Read the current table.",
+          "items": [
+            "1 | Java | 3",
+            "2 | Maths | 0",
+            "3 | Networks | 2"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "INSERT INTO books VALUES (4,'Databases',4);",
+          "description": "Check the new row.",
+          "items": [
+            "4 | Databases | 4",
+            "Unique ID; nonnegative copies"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "INSERT INTO books VALUES (4,'Databases',4);",
+          "description": "Apply the result.",
+          "items": [
+            "1 | Java | 3",
+            "2 | Maths | 0",
+            "3 | Networks | 2",
+            "4 | Databases | 4"
+          ],
+          "output": "accepted",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "label": "Duplicate ID",
+      "question": "Will the new row satisfy the rules? Enter accepted or rejected.",
+      "frames": [
+        {
+          "code": "INSERT INTO books VALUES (1,'Databases',4);",
+          "description": "Read the current table.",
+          "items": [
+            "1 | Java | 3",
+            "2 | Maths | 0",
+            "3 | Networks | 2"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "INSERT INTO books VALUES (1,'Databases',4);",
+          "description": "Check the new row.",
+          "items": [
+            "1 | Databases | 4",
+            "Primary key unique"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "INSERT INTO books VALUES (1,'Databases',4);",
+          "description": "Apply the result.",
+          "items": [
+            "1 | Java | 3",
+            "2 | Maths | 0",
+            "3 | Networks | 2"
+          ],
+          "output": "rejected",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "label": "Negative copies",
+      "question": "Will the new row satisfy the rules? Enter accepted or rejected.",
+      "frames": [
+        {
+          "code": "INSERT INTO books VALUES (4,'Databases',-1);",
+          "description": "Read the current table.",
+          "items": [
+            "1 | Java | 3",
+            "2 | Maths | 0",
+            "3 | Networks | 2"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "INSERT INTO books VALUES (4,'Databases',-1);",
+          "description": "Check the new row.",
+          "items": [
+            "4 | Databases | -1",
+            "CHECK copies >= 0"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "INSERT INTO books VALUES (4,'Databases',-1);",
+          "description": "Apply the result.",
+          "items": [
+            "1 | Java | 3",
+            "2 | Maths | 0",
+            "3 | Networks | 2"
+          ],
+          "output": "rejected",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "id": "s1",
+      "label": "Existing keys",
+      "question": "Do both foreign keys refer to existing rows? Enter yes or no.",
+      "frames": [
+        {
+          "code": "INSERT INTO loans (loan_id,book_id,member_id,borrowed_on) VALUES (104,3,10,'2026-12-03');",
+          "description": "Read referenced tables.",
+          "items": [
+            "Books: 1, 2, 3",
+            "Members: 10, 11"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "INSERT INTO loans (loan_id,book_id,member_id,borrowed_on) VALUES (104,3,10,'2026-12-03');",
+          "description": "Check book reference.",
+          "items": [
+            "Book 3",
+            "Found"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "INSERT INTO loans (loan_id,book_id,member_id,borrowed_on) VALUES (104,3,10,'2026-12-03');",
+          "description": "Check member reference.",
+          "items": [
+            "Member 10",
+            "Found"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "INSERT INTO loans (loan_id,book_id,member_id,borrowed_on) VALUES (104,3,10,'2026-12-03');",
+          "description": "Both references must exist.",
+          "items": [
+            "Loan 104 → Book 3",
+            "Loan 104 → Member 10"
+          ],
+          "output": "yes",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "label": "Missing book",
+      "question": "Do both foreign keys refer to existing rows? Enter yes or no.",
+      "frames": [
+        {
+          "code": "INSERT INTO loans (loan_id,book_id,member_id,borrowed_on) VALUES (104,9,10,'2026-12-03');",
+          "description": "Read referenced tables.",
+          "items": [
+            "Books: 1, 2, 3",
+            "Members: 10, 11"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "INSERT INTO loans (loan_id,book_id,member_id,borrowed_on) VALUES (104,9,10,'2026-12-03');",
+          "description": "Check book reference.",
+          "items": [
+            "Book 9",
+            "Missing"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "INSERT INTO loans (loan_id,book_id,member_id,borrowed_on) VALUES (104,9,10,'2026-12-03');",
+          "description": "Check member reference.",
+          "items": [
+            "Member 10",
+            "Found"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "INSERT INTO loans (loan_id,book_id,member_id,borrowed_on) VALUES (104,9,10,'2026-12-03');",
+          "description": "Both references must exist.",
+          "items": [
+            "Loan 104 → Book 9",
+            "Loan 104 → Member 10"
+          ],
+          "output": "no",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "label": "Missing member",
+      "question": "Do both foreign keys refer to existing rows? Enter yes or no.",
+      "frames": [
+        {
+          "code": "INSERT INTO loans (loan_id,book_id,member_id,borrowed_on) VALUES (104,3,99,'2026-12-03');",
+          "description": "Read referenced tables.",
+          "items": [
+            "Books: 1, 2, 3",
+            "Members: 10, 11"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "INSERT INTO loans (loan_id,book_id,member_id,borrowed_on) VALUES (104,3,99,'2026-12-03');",
+          "description": "Check book reference.",
+          "items": [
+            "Book 3",
+            "Found"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "INSERT INTO loans (loan_id,book_id,member_id,borrowed_on) VALUES (104,3,99,'2026-12-03');",
+          "description": "Check member reference.",
+          "items": [
+            "Member 99",
+            "Missing"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "INSERT INTO loans (loan_id,book_id,member_id,borrowed_on) VALUES (104,3,99,'2026-12-03');",
+          "description": "Both references must exist.",
+          "items": [
+            "Loan 104 → Book 3",
+            "Loan 104 → Member 99"
+          ],
+          "output": "no",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "id": "s1",
+      "label": "Copies >= 0",
+      "question": "How many rows will match?",
+      "frames": [
+        {
+          "code": "SELECT title,copies FROM books WHERE copies >= 0 ORDER BY book_id;",
+          "description": "Start with every row.",
+          "items": [
+            "1 | Java | 3",
+            "2 | Maths | 0",
+            "3 | Networks | 2"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "SELECT title,copies FROM books WHERE copies >= 0 ORDER BY book_id;",
+          "description": "Check 3 >= 0: true.",
+          "items": [
+            "1 | Java | 3",
+            "2 | Maths | 0",
+            "3 | Networks | 2"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "SELECT title,copies FROM books WHERE copies >= 0 ORDER BY book_id;",
+          "description": "Check 0 >= 0: true.",
+          "items": [
+            "1 | Java | 3",
+            "2 | Maths | 0",
+            "3 | Networks | 2"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "SELECT title,copies FROM books WHERE copies >= 0 ORDER BY book_id;",
+          "description": "Check 2 >= 0: true.",
+          "items": [
+            "1 | Java | 3",
+            "2 | Maths | 0",
+            "3 | Networks | 2"
+          ],
+          "output": "",
+          "active": 2,
+          "extra": ""
+        },
+        {
+          "code": "SELECT title,copies FROM books WHERE copies >= 0 ORDER BY book_id;",
+          "description": "Return matching rows.",
+          "items": [
+            "1 | Java | 3",
+            "2 | Maths | 0",
+            "3 | Networks | 2"
+          ],
+          "output": "3",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "label": "Copies >= 2",
+      "question": "How many rows will match?",
+      "frames": [
+        {
+          "code": "SELECT title,copies FROM books WHERE copies >= 2 ORDER BY book_id;",
+          "description": "Start with every row.",
+          "items": [
+            "1 | Java | 3",
+            "2 | Maths | 0",
+            "3 | Networks | 2"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "SELECT title,copies FROM books WHERE copies >= 2 ORDER BY book_id;",
+          "description": "Check 3 >= 2: true.",
+          "items": [
+            "1 | Java | 3",
+            "2 | Maths | 0",
+            "3 | Networks | 2"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "SELECT title,copies FROM books WHERE copies >= 2 ORDER BY book_id;",
+          "description": "Check 0 >= 2: false.",
+          "items": [
+            "1 | Java | 3",
+            "2 | Maths | 0",
+            "3 | Networks | 2"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "SELECT title,copies FROM books WHERE copies >= 2 ORDER BY book_id;",
+          "description": "Check 2 >= 2: true.",
+          "items": [
+            "1 | Java | 3",
+            "2 | Maths | 0",
+            "3 | Networks | 2"
+          ],
+          "output": "",
+          "active": 2,
+          "extra": ""
+        },
+        {
+          "code": "SELECT title,copies FROM books WHERE copies >= 2 ORDER BY book_id;",
+          "description": "Return matching rows.",
+          "items": [
+            "1 | Java | 3",
+            "3 | Networks | 2"
+          ],
+          "output": "2",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "label": "Copies >= 4",
+      "question": "How many rows will match?",
+      "frames": [
+        {
+          "code": "SELECT title,copies FROM books WHERE copies >= 4 ORDER BY book_id;",
+          "description": "Start with every row.",
+          "items": [
+            "1 | Java | 3",
+            "2 | Maths | 0",
+            "3 | Networks | 2"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "SELECT title,copies FROM books WHERE copies >= 4 ORDER BY book_id;",
+          "description": "Check 3 >= 4: false.",
+          "items": [
+            "1 | Java | 3",
+            "2 | Maths | 0",
+            "3 | Networks | 2"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "SELECT title,copies FROM books WHERE copies >= 4 ORDER BY book_id;",
+          "description": "Check 0 >= 4: false.",
+          "items": [
+            "1 | Java | 3",
+            "2 | Maths | 0",
+            "3 | Networks | 2"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "SELECT title,copies FROM books WHERE copies >= 4 ORDER BY book_id;",
+          "description": "Check 2 >= 4: false.",
+          "items": [
+            "1 | Java | 3",
+            "2 | Maths | 0",
+            "3 | Networks | 2"
+          ],
+          "output": "",
+          "active": 2,
+          "extra": ""
+        },
+        {
+          "code": "SELECT title,copies FROM books WHERE copies >= 4 ORDER BY book_id;",
+          "description": "Return matching rows.",
+          "items": [],
+          "output": "0",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "id": "s1",
+      "label": "Inner join",
+      "question": "How many matching rows?",
+      "frames": [
+        {
+          "code": "SELECT b.title,l.loan_id FROM books b JOIN loans l ON b.book_id=l.book_id ORDER BY b.book_id,l.loan_id;",
+          "description": "Read book and loan records.",
+          "items": [
+            "1 | Java | 3",
+            "2 | Maths | 0",
+            "3 | Networks | 2",
+            "101 → 1",
+            "102 → 3",
+            "103 → 1"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "SELECT b.title,l.loan_id FROM books b JOIN loans l ON b.book_id=l.book_id ORDER BY b.book_id,l.loan_id;",
+          "description": "Match book IDs.",
+          "items": [
+            "Java | 101",
+            "Java | 103",
+            "Networks | 102"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "SELECT b.title,l.loan_id FROM books b JOIN loans l ON b.book_id=l.book_id ORDER BY b.book_id,l.loan_id;",
+          "description": "Return the result.",
+          "items": [
+            "Java | 101",
+            "Java | 103",
+            "Networks | 102"
+          ],
+          "output": "3",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "label": "Left join",
+      "question": "How many rows?",
+      "frames": [
+        {
+          "code": "SELECT b.title,l.loan_id FROM books b LEFT JOIN loans l ON b.book_id=l.book_id ORDER BY b.book_id,l.loan_id;",
+          "description": "Read book and loan records.",
+          "items": [
+            "1 | Java | 3",
+            "2 | Maths | 0",
+            "3 | Networks | 2",
+            "101 → 1",
+            "102 → 3",
+            "103 → 1"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "SELECT b.title,l.loan_id FROM books b LEFT JOIN loans l ON b.book_id=l.book_id ORDER BY b.book_id,l.loan_id;",
+          "description": "Match book IDs.",
+          "items": [
+            "Java | 101",
+            "Java | 103",
+            "Maths | NULL",
+            "Networks | 102"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "SELECT b.title,l.loan_id FROM books b LEFT JOIN loans l ON b.book_id=l.book_id ORDER BY b.book_id,l.loan_id;",
+          "description": "Return the result.",
+          "items": [
+            "Java | 101",
+            "Java | 103",
+            "Maths | NULL",
+            "Networks | 102"
+          ],
+          "output": "4",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "label": "Group and count",
+      "question": "What is the loan count for Maths?",
+      "frames": [
+        {
+          "code": "SELECT b.title,COUNT(l.loan_id) FROM books b LEFT JOIN loans l ON b.book_id=l.book_id GROUP BY b.book_id,b.title ORDER BY b.book_id;",
+          "description": "Read book and loan records.",
+          "items": [
+            "1 | Java | 3",
+            "2 | Maths | 0",
+            "3 | Networks | 2",
+            "101 → 1",
+            "102 → 3",
+            "103 → 1"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "SELECT b.title,COUNT(l.loan_id) FROM books b LEFT JOIN loans l ON b.book_id=l.book_id GROUP BY b.book_id,b.title ORDER BY b.book_id;",
+          "description": "Match book IDs.",
+          "items": [
+            "Java | 101",
+            "Java | 103",
+            "Maths | NULL",
+            "Networks | 102"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "SELECT b.title,COUNT(l.loan_id) FROM books b LEFT JOIN loans l ON b.book_id=l.book_id GROUP BY b.book_id,b.title ORDER BY b.book_id;",
+          "description": "Return the result.",
+          "items": [
+            "Java: 2",
+            "Maths: 0",
+            "Networks: 1"
+          ],
+          "output": "0",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "id": "s1",
+      "label": "Insert",
+      "question": "How many book rows remain?",
+      "frames": [
+        {
+          "code": "INSERT INTO books VALUES (4,'Databases',4);",
+          "description": "Original data.",
+          "items": [
+            "1 | Java | 3",
+            "2 | Maths | 0",
+            "3 | Networks | 2"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "INSERT INTO books VALUES (4,'Databases',4);",
+          "description": "Find or prepare the target row.",
+          "items": [
+            "4 | Databases | 4"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "INSERT INTO books VALUES (4,'Databases',4);",
+          "description": "Apply change.",
+          "items": [
+            "1 | Java | 3",
+            "2 | Maths | 0",
+            "3 | Networks | 2",
+            "4 | Databases | 4"
+          ],
+          "output": "4",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "label": "Update",
+      "question": "How many rows change?",
+      "frames": [
+        {
+          "code": "UPDATE books SET copies=5 WHERE book_id=2;",
+          "description": "Original data.",
+          "items": [
+            "1 | Java | 3",
+            "2 | Maths | 0",
+            "3 | Networks | 2"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "UPDATE books SET copies=5 WHERE book_id=2;",
+          "description": "Find or prepare the target row.",
+          "items": [
+            "2 | Maths | 0"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "UPDATE books SET copies=5 WHERE book_id=2;",
+          "description": "Apply change.",
+          "items": [
+            "1 | Java | 3",
+            "2 | Maths | 5",
+            "3 | Networks | 2"
+          ],
+          "output": "1",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "label": "Delete",
+      "question": "How many book rows remain?",
+      "frames": [
+        {
+          "code": "DELETE FROM books WHERE book_id=2;",
+          "description": "Original data.",
+          "items": [
+            "1 | Java | 3",
+            "2 | Maths | 0",
+            "3 | Networks | 2"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "DELETE FROM books WHERE book_id=2;",
+          "description": "Find or prepare the target row.",
+          "items": [
+            "2 | Maths | 0"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "DELETE FROM books WHERE book_id=2;",
+          "description": "Apply change.",
+          "items": [
+            "1 | Java | 3",
+            "3 | Networks | 2"
+          ],
+          "output": "2",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "id": "s1",
+      "label": "3 returned rows",
+      "question": "How many times does next() return true?",
+      "frames": [
+        {
+          "code": "SELECT * FROM books ORDER BY book_id;",
+          "description": "Cursor before first row.",
+          "items": [
+            "1 | Java | 3",
+            "2 | Maths | 0",
+            "3 | Networks | 2"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "SELECT * FROM books ORDER BY book_id;",
+          "description": "next() is true; read row 1.",
+          "items": [
+            "1 | Java | 3",
+            "2 | Maths | 0",
+            "3 | Networks | 2"
+          ],
+          "output": "1 | Java | 3",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "SELECT * FROM books ORDER BY book_id;",
+          "description": "next() is true; read row 2.",
+          "items": [
+            "1 | Java | 3",
+            "2 | Maths | 0",
+            "3 | Networks | 2"
+          ],
+          "output": "2 | Maths | 0",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "SELECT * FROM books ORDER BY book_id;",
+          "description": "next() is true; read row 3.",
+          "items": [
+            "1 | Java | 3",
+            "2 | Maths | 0",
+            "3 | Networks | 2"
+          ],
+          "output": "3 | Networks | 2",
+          "active": 2,
+          "extra": ""
+        },
+        {
+          "code": "SELECT * FROM books ORDER BY book_id;",
+          "description": "next() returns false.",
+          "items": [
+            "1 | Java | 3",
+            "2 | Maths | 0",
+            "3 | Networks | 2"
+          ],
+          "output": "false",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "label": "1 returned rows",
+      "question": "How many times does next() return true?",
+      "frames": [
+        {
+          "code": "SELECT * FROM books WHERE book_id=1;",
+          "description": "Cursor before first row.",
+          "items": [
+            "1 | Java | 3"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "SELECT * FROM books WHERE book_id=1;",
+          "description": "next() is true; read row 1.",
+          "items": [
+            "1 | Java | 3"
+          ],
+          "output": "1 | Java | 3",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "SELECT * FROM books WHERE book_id=1;",
+          "description": "next() returns false.",
+          "items": [
+            "1 | Java | 3"
+          ],
+          "output": "false",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "label": "0 returned rows",
+      "question": "How many times does next() return true?",
+      "frames": [
+        {
+          "code": "SELECT * FROM books WHERE book_id=99;",
+          "description": "Cursor before first row.",
+          "items": [],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "SELECT * FROM books WHERE book_id=99;",
+          "description": "next() returns false.",
+          "items": [],
+          "output": "false",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "id": "s1",
+      "label": "Ordinary title",
+      "question": "What is the first JDBC parameter index?",
+      "frames": [
+        {
+          "code": "String sql = \"SELECT title FROM books WHERE title = ?\";\np.setString(1, \"Java\");\np.executeQuery();",
+          "description": "Keep SQL structure fixed.",
+          "items": [
+            "SELECT title FROM books WHERE title = ?"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "String sql = \"SELECT title FROM books WHERE title = ?\";\np.setString(1, \"Java\");\np.executeQuery();",
+          "description": "Bind the title as data.",
+          "items": [
+            "Placeholder 1",
+            "Java"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "String sql = \"SELECT title FROM books WHERE title = ?\";\np.setString(1, \"Java\");\np.executeQuery();",
+          "description": "Search exact title in seed data.",
+          "items": [
+            "Fixed SQL",
+            "Java"
+          ],
+          "output": "Java",
+          "active": 1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "label": "Apostrophe in title",
+      "question": "What is the first JDBC parameter index?",
+      "frames": [
+        {
+          "code": "String sql = \"SELECT title FROM books WHERE title = ?\";\np.setString(1, \"Ada's Notes\");\np.executeQuery();",
+          "description": "Keep SQL structure fixed.",
+          "items": [
+            "SELECT title FROM books WHERE title = ?"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "String sql = \"SELECT title FROM books WHERE title = ?\";\np.setString(1, \"Ada's Notes\");\np.executeQuery();",
+          "description": "Bind the title as data.",
+          "items": [
+            "Placeholder 1",
+            "Ada's Notes"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "String sql = \"SELECT title FROM books WHERE title = ?\";\np.setString(1, \"Ada's Notes\");\np.executeQuery();",
+          "description": "Search exact title in seed data.",
+          "items": [
+            "Fixed SQL",
+            "Ada's Notes"
+          ],
+          "output": "No matching rows",
+          "active": 1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "label": "Missing title",
+      "question": "What is the first JDBC parameter index?",
+      "frames": [
+        {
+          "code": "String sql = \"SELECT title FROM books WHERE title = ?\";\np.setString(1, \"History\");\np.executeQuery();",
+          "description": "Keep SQL structure fixed.",
+          "items": [
+            "SELECT title FROM books WHERE title = ?"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "String sql = \"SELECT title FROM books WHERE title = ?\";\np.setString(1, \"History\");\np.executeQuery();",
+          "description": "Bind the title as data.",
+          "items": [
+            "Placeholder 1",
+            "History"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "String sql = \"SELECT title FROM books WHERE title = ?\";\np.setString(1, \"History\");\np.executeQuery();",
+          "description": "Search exact title in seed data.",
+          "items": [
+            "Fixed SQL",
+            "History"
+          ],
+          "output": "No matching rows",
+          "active": 1,
+          "extra": ""
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "id": "s1",
+      "label": "Successful loan",
+      "question": "What is the final available count?",
+      "frames": [
+        {
+          "code": "BEGIN;\nUPDATE books SET copies=copies-1 WHERE book_id=1 AND copies>0;\n-- Insert loan 104 for member 11.\nCOMMIT;",
+          "description": "Begin transaction.",
+          "items": [
+            "Committed stock: 3",
+            "No new loan"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "BEGIN;\nUPDATE books SET copies=copies-1 WHERE book_id=1 AND copies>0;\n-- Insert loan 104 for member 11.\nCOMMIT;",
+          "description": "Try conditional stock update.",
+          "items": [
+            "Pending stock: 2",
+            "Loan pending"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "BEGIN;\nUPDATE books SET copies=copies-1 WHERE book_id=1 AND copies>0;\n-- Insert loan 104 for member 11.\nCOMMIT;",
+          "description": "Insert or skip loan.",
+          "items": [
+            "Pending stock: 2",
+            "Inserted"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "BEGIN;\nUPDATE books SET copies=copies-1 WHERE book_id=1 AND copies>0;\n-- Insert loan 104 for member 11.\nCOMMIT;",
+          "description": "Finish transaction.",
+          "items": [
+            "Committed stock: 2",
+            "Loan saved"
+          ],
+          "output": "2",
+          "active": 0,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "label": "Duplicate active loan",
+      "question": "What is the final available count?",
+      "frames": [
+        {
+          "code": "BEGIN;\nUPDATE books SET copies=copies-1 WHERE book_id=1 AND copies>0;\n-- Duplicate active loan for member 10.\nROLLBACK;",
+          "description": "Begin transaction.",
+          "items": [
+            "Committed stock: 3",
+            "No new loan"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "BEGIN;\nUPDATE books SET copies=copies-1 WHERE book_id=1 AND copies>0;\n-- Duplicate active loan for member 10.\nROLLBACK;",
+          "description": "Try conditional stock update.",
+          "items": [
+            "Pending stock: 2",
+            "Loan pending"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "BEGIN;\nUPDATE books SET copies=copies-1 WHERE book_id=1 AND copies>0;\n-- Duplicate active loan for member 10.\nROLLBACK;",
+          "description": "Insert or skip loan.",
+          "items": [
+            "Pending stock: 2",
+            "Rejected"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "BEGIN;\nUPDATE books SET copies=copies-1 WHERE book_id=1 AND copies>0;\n-- Duplicate active loan for member 10.\nROLLBACK;",
+          "description": "Finish transaction.",
+          "items": [
+            "Committed stock: 3",
+            "No new loan"
+          ],
+          "output": "3",
+          "active": 0,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "label": "No copies",
+      "question": "What is the final available count?",
+      "frames": [
+        {
+          "code": "BEGIN;\nUPDATE books SET copies=copies-1 WHERE book_id=2 AND copies>0;\n-- Zero rows changed.\nROLLBACK;",
+          "description": "Begin transaction.",
+          "items": [
+            "Committed stock: 0",
+            "No new loan"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "BEGIN;\nUPDATE books SET copies=copies-1 WHERE book_id=2 AND copies>0;\n-- Zero rows changed.\nROLLBACK;",
+          "description": "Try conditional stock update.",
+          "items": [
+            "Pending stock: 0",
+            "Loan pending"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "BEGIN;\nUPDATE books SET copies=copies-1 WHERE book_id=2 AND copies>0;\n-- Zero rows changed.\nROLLBACK;",
+          "description": "Insert or skip loan.",
+          "items": [
+            "Pending stock: 0",
+            "Skipped"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "BEGIN;\nUPDATE books SET copies=copies-1 WHERE book_id=2 AND copies>0;\n-- Zero rows changed.\nROLLBACK;",
+          "description": "Finish transaction.",
+          "items": [
+            "Committed stock: 0",
+            "No new loan"
+          ],
+          "output": "0",
+          "active": 0,
+          "extra": ""
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "id": "s1",
+      "label": "Two slots, one request",
+      "question": "How many requests must wait before a connection is returned?",
+      "frames": [
+        {
+          "code": "config.setMaximumPoolSize(2);\n// 1 requests hold one connection each.",
+          "description": "Pool available.",
+          "items": [
+            "Capacity: 2",
+            "Borrowed: 0"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "config.setMaximumPoolSize(2);\n// 1 requests hold one connection each.",
+          "description": "Requests borrow connections.",
+          "items": [
+            "Borrowed: 1",
+            "Waiting: 0"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "config.setMaximumPoolSize(2);\n// 1 requests hold one connection each.",
+          "description": "Observe waiting count.",
+          "items": [
+            "Borrowed: 1",
+            "Waiting: 0"
+          ],
+          "output": "0",
+          "active": 1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "label": "Two slots, three requests",
+      "question": "How many requests must wait before a connection is returned?",
+      "frames": [
+        {
+          "code": "config.setMaximumPoolSize(2);\n// 3 requests hold one connection each.",
+          "description": "Pool available.",
+          "items": [
+            "Capacity: 2",
+            "Borrowed: 0"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "config.setMaximumPoolSize(2);\n// 3 requests hold one connection each.",
+          "description": "Requests borrow connections.",
+          "items": [
+            "Borrowed: 2",
+            "Waiting: 1"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "config.setMaximumPoolSize(2);\n// 3 requests hold one connection each.",
+          "description": "Observe waiting count.",
+          "items": [
+            "Borrowed: 2",
+            "Waiting: 1"
+          ],
+          "output": "1",
+          "active": 1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "label": "Four slots, six requests",
+      "question": "How many requests must wait before a connection is returned?",
+      "frames": [
+        {
+          "code": "config.setMaximumPoolSize(4);\n// 6 requests hold one connection each.",
+          "description": "Pool available.",
+          "items": [
+            "Capacity: 4",
+            "Borrowed: 0"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "config.setMaximumPoolSize(4);\n// 6 requests hold one connection each.",
+          "description": "Requests borrow connections.",
+          "items": [
+            "Borrowed: 4",
+            "Waiting: 2"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "config.setMaximumPoolSize(4);\n// 6 requests hold one connection each.",
+          "description": "Observe waiting count.",
+          "items": [
+            "Borrowed: 4",
+            "Waiting: 2"
+          ],
+          "output": "2",
+          "active": 1,
+          "extra": ""
+        }
+      ]
+    }
+  ]
+]
