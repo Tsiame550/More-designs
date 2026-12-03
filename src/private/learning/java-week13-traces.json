@@ -1,0 +1,1370 @@
+[
+  [
+    {
+      "id": "d0",
+      "label": "2026-12-03 + 14 days",
+      "question": "Enter the new date (YYYY-MM-DD).",
+      "frames": [
+        {
+          "code": "LocalDate start = LocalDate.parse(\"2026-12-03\");\nLocalDate due = start.plusDays(14);",
+          "description": "The original date is ready.",
+          "items": [
+            "Start: 2026-12-03",
+            "Due: not calculated"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "LocalDate start = LocalDate.parse(\"2026-12-03\");\nLocalDate due = start.plusDays(14);",
+          "description": "Move forward by calendar days.",
+          "items": [
+            "Start: 2026-12-03",
+            "Add: 14 days"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "LocalDate start = LocalDate.parse(\"2026-12-03\");\nLocalDate due = start.plusDays(14);",
+          "description": "The original date stays unchanged.",
+          "items": [
+            "Start: 2026-12-03",
+            "Due: 2026-12-17"
+          ],
+          "output": "2026-12-17",
+          "active": 1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "d1",
+      "label": "2026-01-28 + 7 days",
+      "question": "Enter the new date (YYYY-MM-DD).",
+      "frames": [
+        {
+          "code": "LocalDate start = LocalDate.parse(\"2026-01-28\");\nLocalDate due = start.plusDays(7);",
+          "description": "The original date is ready.",
+          "items": [
+            "Start: 2026-01-28",
+            "Due: not calculated"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "LocalDate start = LocalDate.parse(\"2026-01-28\");\nLocalDate due = start.plusDays(7);",
+          "description": "Move forward by calendar days.",
+          "items": [
+            "Start: 2026-01-28",
+            "Add: 7 days"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "LocalDate start = LocalDate.parse(\"2026-01-28\");\nLocalDate due = start.plusDays(7);",
+          "description": "The original date stays unchanged.",
+          "items": [
+            "Start: 2026-01-28",
+            "Due: 2026-02-04"
+          ],
+          "output": "2026-02-04",
+          "active": 1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "zone",
+      "label": "Same instant in Maseru",
+      "question": "What local time is shown in Maseru? Use HH:mm.",
+      "frames": [
+        {
+          "code": "Instant i = Instant.parse(\"2026-12-03T08:00:00Z\");\ni.atZone(ZoneId.of(\"Africa/Maseru\"));",
+          "description": "Start with one instant.",
+          "items": [
+            "UTC: 08:00",
+            "Maseru: not converted"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "Instant i = Instant.parse(\"2026-12-03T08:00:00Z\");\ni.atZone(ZoneId.of(\"Africa/Maseru\"));",
+          "description": "Apply the +02:00 offset on this date.",
+          "items": [
+            "UTC: 08:00",
+            "Offset: +02:00"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "Instant i = Instant.parse(\"2026-12-03T08:00:00Z\");\ni.atZone(ZoneId.of(\"Africa/Maseru\"));",
+          "description": "Show the local clock reading.",
+          "items": [
+            "UTC: 08:00",
+            "Maseru: 10:00"
+          ],
+          "output": "10:00",
+          "active": 1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "due",
+      "label": "Return on the due date",
+      "question": "Is the loan overdue? true or false.",
+      "frames": [
+        {
+          "code": "today.isAfter(due);",
+          "description": "Compare the two dates.",
+          "items": [
+            "Today: 2026-12-17",
+            "Due: 2026-12-17"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "today.isAfter(due);",
+          "description": "The dates are equal.",
+          "items": [
+            "Comparison: equal",
+            "Overdue: false"
+          ],
+          "output": "false",
+          "active": 1,
+          "extra": ""
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "id": "pass",
+      "label": "Expected 3; actual 3",
+      "question": "Does the test pass or fail?",
+      "frames": [
+        {
+          "code": "assertEquals(3, 3);",
+          "description": "Arrange the expected value.",
+          "items": [
+            "Expected: 3",
+            "Actual: waiting"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "assertEquals(3, 3);",
+          "description": "Run the method (represented by the supplied actual result).",
+          "items": [
+            "Expected: 3",
+            "Actual: 3"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "assertEquals(3, 3);",
+          "description": "Compare both values.",
+          "items": [
+            "Expected: 3",
+            "Actual: 3",
+            "Test: pass"
+          ],
+          "output": "pass",
+          "active": 2,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "fail",
+      "label": "Expected 3; actual 7",
+      "question": "Does the test pass or fail?",
+      "frames": [
+        {
+          "code": "assertEquals(3, 7);",
+          "description": "Arrange the expected value.",
+          "items": [
+            "Expected: 3",
+            "Actual: waiting"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "assertEquals(3, 7);",
+          "description": "Run the method (represented by the supplied actual result).",
+          "items": [
+            "Expected: 3",
+            "Actual: 7"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "assertEquals(3, 7);",
+          "description": "Compare both values.",
+          "items": [
+            "Expected: 3",
+            "Actual: 7",
+            "Test: fail"
+          ],
+          "output": "fail",
+          "active": 2,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "throws",
+      "label": "Invalid stock input",
+      "question": "Does this test pass or fail?",
+      "frames": [
+        {
+          "code": "assertThrows(IllegalArgumentException.class,\n    () -> Stock.remaining(2, 3));",
+          "description": "Expect an exception.",
+          "items": [
+            "Expected: IllegalArgumentException",
+            "Call: pending"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "assertThrows(IllegalArgumentException.class,\n    () -> Stock.remaining(2, 3));",
+          "description": "Call the method. used is greater than stock.",
+          "items": [
+            "Stock: 2",
+            "Used: 3"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "assertThrows(IllegalArgumentException.class,\n    () -> Stock.remaining(2, 3));",
+          "description": "The expected exception occurs.",
+          "items": [
+            "Actual: IllegalArgumentException",
+            "Test: pass"
+          ],
+          "output": "pass",
+          "active": 1,
+          "extra": ""
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "id": "good",
+      "label": "All expectations correct",
+      "question": "How many invocations fail? Enter a number.",
+      "frames": [
+        {
+          "code": "@ParameterizedTest\n@CsvSource({\"5,2,3\", \"0,0,0\", \"5,5,0\"})\nvoid test(int stock, int used, int expected) { ... }",
+          "description": "Each row will run independently.",
+          "items": [
+            "Rows: 3",
+            "Passed: 0",
+            "Failed: 0"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "@ParameterizedTest\n@CsvSource({\"5,2,3\", \"0,0,0\", \"5,5,0\"})\nvoid test(int stock, int used, int expected) { ... }",
+          "description": "BeforeEach prepares the fixture for row 1.",
+          "items": [
+            "Row 1: 5, 2, 3",
+            "Fixture: fresh"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "@ParameterizedTest\n@CsvSource({\"5,2,3\", \"0,0,0\", \"5,5,0\"})\nvoid test(int stock, int used, int expected) { ... }",
+          "description": "Row 1 compares expected 3 to actual 3; AfterEach runs.",
+          "items": [
+            "Expected: 3",
+            "Actual: 3",
+            "Passed: 1",
+            "Failed: 0"
+          ],
+          "output": "1 passed, 0 failed",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "@ParameterizedTest\n@CsvSource({\"5,2,3\", \"0,0,0\", \"5,5,0\"})\nvoid test(int stock, int used, int expected) { ... }",
+          "description": "BeforeEach prepares the fixture for row 2.",
+          "items": [
+            "Row 2: 0, 0, 0",
+            "Fixture: fresh"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "@ParameterizedTest\n@CsvSource({\"5,2,3\", \"0,0,0\", \"5,5,0\"})\nvoid test(int stock, int used, int expected) { ... }",
+          "description": "Row 2 compares expected 0 to actual 0; AfterEach runs.",
+          "items": [
+            "Expected: 0",
+            "Actual: 0",
+            "Passed: 2",
+            "Failed: 0"
+          ],
+          "output": "2 passed, 0 failed",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "@ParameterizedTest\n@CsvSource({\"5,2,3\", \"0,0,0\", \"5,5,0\"})\nvoid test(int stock, int used, int expected) { ... }",
+          "description": "BeforeEach prepares the fixture for row 3.",
+          "items": [
+            "Row 3: 5, 5, 0",
+            "Fixture: fresh"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "@ParameterizedTest\n@CsvSource({\"5,2,3\", \"0,0,0\", \"5,5,0\"})\nvoid test(int stock, int used, int expected) { ... }",
+          "description": "Row 3 compares expected 0 to actual 0; AfterEach runs.",
+          "items": [
+            "Expected: 0",
+            "Actual: 0",
+            "Passed: 3",
+            "Failed: 0"
+          ],
+          "output": "3 passed, 0 failed",
+          "active": 1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "bad",
+      "label": "One wrong expectation",
+      "question": "How many invocations fail? Enter a number.",
+      "frames": [
+        {
+          "code": "@ParameterizedTest\n@CsvSource({\"5,2,3\", \"0,0,1\", \"5,5,0\"})\nvoid test(int stock, int used, int expected) { ... }",
+          "description": "Each row will run independently.",
+          "items": [
+            "Rows: 3",
+            "Passed: 0",
+            "Failed: 0"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "@ParameterizedTest\n@CsvSource({\"5,2,3\", \"0,0,1\", \"5,5,0\"})\nvoid test(int stock, int used, int expected) { ... }",
+          "description": "BeforeEach prepares the fixture for row 1.",
+          "items": [
+            "Row 1: 5, 2, 3",
+            "Fixture: fresh"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "@ParameterizedTest\n@CsvSource({\"5,2,3\", \"0,0,1\", \"5,5,0\"})\nvoid test(int stock, int used, int expected) { ... }",
+          "description": "Row 1 compares expected 3 to actual 3; AfterEach runs.",
+          "items": [
+            "Expected: 3",
+            "Actual: 3",
+            "Passed: 1",
+            "Failed: 0"
+          ],
+          "output": "1 passed, 0 failed",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "@ParameterizedTest\n@CsvSource({\"5,2,3\", \"0,0,1\", \"5,5,0\"})\nvoid test(int stock, int used, int expected) { ... }",
+          "description": "BeforeEach prepares the fixture for row 2.",
+          "items": [
+            "Row 2: 0, 0, 1",
+            "Fixture: fresh"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "@ParameterizedTest\n@CsvSource({\"5,2,3\", \"0,0,1\", \"5,5,0\"})\nvoid test(int stock, int used, int expected) { ... }",
+          "description": "Row 2 compares expected 1 to actual 0; AfterEach runs.",
+          "items": [
+            "Expected: 1",
+            "Actual: 0",
+            "Passed: 1",
+            "Failed: 1"
+          ],
+          "output": "1 passed, 1 failed",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "@ParameterizedTest\n@CsvSource({\"5,2,3\", \"0,0,1\", \"5,5,0\"})\nvoid test(int stock, int used, int expected) { ... }",
+          "description": "BeforeEach prepares the fixture for row 3.",
+          "items": [
+            "Row 3: 5, 5, 0",
+            "Fixture: fresh"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "@ParameterizedTest\n@CsvSource({\"5,2,3\", \"0,0,1\", \"5,5,0\"})\nvoid test(int stock, int used, int expected) { ... }",
+          "description": "Row 3 compares expected 0 to actual 0; AfterEach runs.",
+          "items": [
+            "Expected: 0",
+            "Actual: 0",
+            "Passed: 2",
+            "Failed: 1"
+          ],
+          "output": "2 passed, 1 failed",
+          "active": 1,
+          "extra": ""
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "id": "0",
+      "label": "Mock returns 0 copies",
+      "question": "What does canBorrow return? true or false.",
+      "frames": [
+        {
+          "code": "when(source.copies(\"B1\")).thenReturn(0);\ndecision.canBorrow(\"B1\");",
+          "description": "Prepare the mock.",
+          "items": [
+            "Stub B1: 0",
+            "Calls: 0"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "when(source.copies(\"B1\")).thenReturn(0);\ndecision.canBorrow(\"B1\");",
+          "description": "LoanDecision asks for B1.",
+          "items": [
+            "Request: copies(B1)",
+            "Response: 0",
+            "Calls: 1"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "when(source.copies(\"B1\")).thenReturn(0);\ndecision.canBorrow(\"B1\");",
+          "description": "Apply the borrowing rule.",
+          "items": [
+            "0 > 0: false",
+            "Calls: 1"
+          ],
+          "output": "false",
+          "active": 0,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "1",
+      "label": "Mock returns 1 copies",
+      "question": "What does canBorrow return? true or false.",
+      "frames": [
+        {
+          "code": "when(source.copies(\"B1\")).thenReturn(1);\ndecision.canBorrow(\"B1\");",
+          "description": "Prepare the mock.",
+          "items": [
+            "Stub B1: 1",
+            "Calls: 0"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "when(source.copies(\"B1\")).thenReturn(1);\ndecision.canBorrow(\"B1\");",
+          "description": "LoanDecision asks for B1.",
+          "items": [
+            "Request: copies(B1)",
+            "Response: 1",
+            "Calls: 1"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "when(source.copies(\"B1\")).thenReturn(1);\ndecision.canBorrow(\"B1\");",
+          "description": "Apply the borrowing rule.",
+          "items": [
+            "1 > 0: true",
+            "Calls: 1"
+          ],
+          "output": "true",
+          "active": 0,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "2",
+      "label": "Mock returns 2 copies",
+      "question": "What does canBorrow return? true or false.",
+      "frames": [
+        {
+          "code": "when(source.copies(\"B1\")).thenReturn(2);\ndecision.canBorrow(\"B1\");",
+          "description": "Prepare the mock.",
+          "items": [
+            "Stub B1: 2",
+            "Calls: 0"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "when(source.copies(\"B1\")).thenReturn(2);\ndecision.canBorrow(\"B1\");",
+          "description": "LoanDecision asks for B1.",
+          "items": [
+            "Request: copies(B1)",
+            "Response: 2",
+            "Calls: 1"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "when(source.copies(\"B1\")).thenReturn(2);\ndecision.canBorrow(\"B1\");",
+          "description": "Apply the borrowing rule.",
+          "items": [
+            "2 > 0: true",
+            "Calls: 1"
+          ],
+          "output": "true",
+          "active": 0,
+          "extra": ""
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "id": "8",
+      "label": "8 of 20 lines covered",
+      "question": "What is the final line coverage percentage? Enter a number.",
+      "frames": [
+        {
+          "code": "// Authored coverage report, not live JaCoCo",
+          "description": "The report has 20 executable lines.",
+          "items": [
+            "Covered: 0",
+            "Missed: 20"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "// Authored coverage report, not live JaCoCo",
+          "description": "Tests have now executed 4 distinct lines.",
+          "items": [
+            "Covered: 4",
+            "Missed: 16",
+            "Line coverage: 20%"
+          ],
+          "output": "20%",
+          "active": 0,
+          "extra": "Line coverage does not measure the quality of assertions."
+        },
+        {
+          "code": "// Authored coverage report, not live JaCoCo",
+          "description": "Tests have now executed 8 distinct lines.",
+          "items": [
+            "Covered: 8",
+            "Missed: 12",
+            "Line coverage: 40%"
+          ],
+          "output": "40%",
+          "active": 0,
+          "extra": "Line coverage does not measure the quality of assertions."
+        }
+      ]
+    },
+    {
+      "id": "16",
+      "label": "16 of 20 lines covered",
+      "question": "What is the final line coverage percentage? Enter a number.",
+      "frames": [
+        {
+          "code": "// Authored coverage report, not live JaCoCo",
+          "description": "The report has 20 executable lines.",
+          "items": [
+            "Covered: 0",
+            "Missed: 20"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "// Authored coverage report, not live JaCoCo",
+          "description": "Tests have now executed 8 distinct lines.",
+          "items": [
+            "Covered: 8",
+            "Missed: 12",
+            "Line coverage: 40%"
+          ],
+          "output": "40%",
+          "active": 0,
+          "extra": "Line coverage does not measure the quality of assertions."
+        },
+        {
+          "code": "// Authored coverage report, not live JaCoCo",
+          "description": "Tests have now executed 16 distinct lines.",
+          "items": [
+            "Covered: 16",
+            "Missed: 4",
+            "Line coverage: 80%"
+          ],
+          "output": "80%",
+          "active": 0,
+          "extra": "Line coverage does not measure the quality of assertions."
+        }
+      ]
+    },
+    {
+      "id": "20",
+      "label": "20 of 20 lines covered",
+      "question": "What is the final line coverage percentage? Enter a number.",
+      "frames": [
+        {
+          "code": "// Authored coverage report, not live JaCoCo",
+          "description": "The report has 20 executable lines.",
+          "items": [
+            "Covered: 0",
+            "Missed: 20"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "// Authored coverage report, not live JaCoCo",
+          "description": "Tests have now executed 10 distinct lines.",
+          "items": [
+            "Covered: 10",
+            "Missed: 10",
+            "Line coverage: 50%"
+          ],
+          "output": "50%",
+          "active": 0,
+          "extra": "Line coverage does not measure the quality of assertions."
+        },
+        {
+          "code": "// Authored coverage report, not live JaCoCo",
+          "description": "Tests have now executed 20 distinct lines.",
+          "items": [
+            "Covered: 20",
+            "Missed: 0",
+            "Line coverage: 100%"
+          ],
+          "output": "100%",
+          "active": 0,
+          "extra": "Line coverage does not measure the quality of assertions."
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "id": "testTrue",
+      "label": "mvn test; tests pass",
+      "question": "Does the package phase run? yes or no.",
+      "frames": [
+        {
+          "code": "mvn test",
+          "description": "Read the POM and plan the requested phases.",
+          "items": [
+            "POM: read",
+            "Compile: waiting",
+            "Tests: waiting",
+            "Package: waiting"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "mvn test",
+          "description": "Compile production and test code.",
+          "items": [
+            "Compile: done",
+            "Tests: waiting",
+            "Package: waiting"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "mvn test",
+          "description": "Run tests.",
+          "items": [
+            "Compile: done",
+            "Tests: passed",
+            "Package: waiting"
+          ],
+          "output": "Tests passed",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "mvn test",
+          "description": "Stop after test phase.",
+          "items": [
+            "Tests: passed",
+            "Package: not reached"
+          ],
+          "output": "No new JAR",
+          "active": 1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "packageTrue",
+      "label": "mvn package; tests pass",
+      "question": "Does the package phase run? yes or no.",
+      "frames": [
+        {
+          "code": "mvn package",
+          "description": "Read the POM and plan the requested phases.",
+          "items": [
+            "POM: read",
+            "Compile: waiting",
+            "Tests: waiting",
+            "Package: waiting"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "mvn package",
+          "description": "Compile production and test code.",
+          "items": [
+            "Compile: done",
+            "Tests: waiting",
+            "Package: waiting"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "mvn package",
+          "description": "Run tests.",
+          "items": [
+            "Compile: done",
+            "Tests: passed",
+            "Package: waiting"
+          ],
+          "output": "Tests passed",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "mvn package",
+          "description": "Create the JAR.",
+          "items": [
+            "Tests: passed",
+            "Package: created"
+          ],
+          "output": "JAR created",
+          "active": 1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "packageFalse",
+      "label": "mvn package; tests fail",
+      "question": "Does the package phase run? yes or no.",
+      "frames": [
+        {
+          "code": "mvn package",
+          "description": "Read the POM and plan the requested phases.",
+          "items": [
+            "POM: read",
+            "Compile: waiting",
+            "Tests: waiting",
+            "Package: waiting"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "mvn package",
+          "description": "Compile production and test code.",
+          "items": [
+            "Compile: done",
+            "Tests: waiting",
+            "Package: waiting"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "mvn package",
+          "description": "Run tests.",
+          "items": [
+            "Compile: done",
+            "Tests: failed",
+            "Package: waiting"
+          ],
+          "output": "Tests failed",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "mvn package",
+          "description": "Normal build stops at failed tests.",
+          "items": [
+            "Tests: failed",
+            "Package: not reached"
+          ],
+          "output": "No new JAR",
+          "active": 1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "verifyTrue",
+      "label": "mvn verify; tests pass",
+      "question": "Does the package phase run? yes or no.",
+      "frames": [
+        {
+          "code": "mvn verify",
+          "description": "Read the POM and plan the requested phases.",
+          "items": [
+            "POM: read",
+            "Compile: waiting",
+            "Tests: waiting",
+            "Package: waiting"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "mvn verify",
+          "description": "Compile production and test code.",
+          "items": [
+            "Compile: done",
+            "Tests: waiting",
+            "Package: waiting"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "mvn verify",
+          "description": "Run tests.",
+          "items": [
+            "Compile: done",
+            "Tests: passed",
+            "Package: waiting"
+          ],
+          "output": "Tests passed",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "mvn verify",
+          "description": "Create the JAR.",
+          "items": [
+            "Tests: passed",
+            "Package: created"
+          ],
+          "output": "JAR created",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "mvn verify",
+          "description": "Run configured verification tasks.",
+          "items": [
+            "Package: created",
+            "Verify: passed"
+          ],
+          "output": "Build successful",
+          "active": 1,
+          "extra": ""
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "id": "debug",
+      "label": "Minimum level DEBUG",
+      "question": "How many messages are kept? Enter a number.",
+      "frames": [
+        {
+          "code": "<root level=\"DEBUG\">...</root>",
+          "description": "Set the minimum level.",
+          "items": [
+            "Threshold: DEBUG",
+            "Messages kept: 0"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "<root level=\"DEBUG\">...</root>",
+          "description": "DEBUG is kept.",
+          "items": [
+            "Threshold: DEBUG",
+            "DEBUG: reading stock",
+            "Messages kept: 1"
+          ],
+          "output": "DEBUG: reading stock",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "<root level=\"DEBUG\">...</root>",
+          "description": "INFO is kept.",
+          "items": [
+            "Threshold: DEBUG",
+            "INFO: loan created",
+            "Messages kept: 2"
+          ],
+          "output": "DEBUG: reading stock\nINFO: loan created",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "<root level=\"DEBUG\">...</root>",
+          "description": "WARN is kept.",
+          "items": [
+            "Threshold: DEBUG",
+            "WARN: loan rejected",
+            "Messages kept: 3"
+          ],
+          "output": "DEBUG: reading stock\nINFO: loan created\nWARN: loan rejected",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "<root level=\"DEBUG\">...</root>",
+          "description": "ERROR is kept.",
+          "items": [
+            "Threshold: DEBUG",
+            "ERROR: save failed",
+            "Messages kept: 4"
+          ],
+          "output": "DEBUG: reading stock\nINFO: loan created\nWARN: loan rejected\nERROR: save failed",
+          "active": 1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "info",
+      "label": "Minimum level INFO",
+      "question": "How many messages are kept? Enter a number.",
+      "frames": [
+        {
+          "code": "<root level=\"INFO\">...</root>",
+          "description": "Set the minimum level.",
+          "items": [
+            "Threshold: INFO",
+            "Messages kept: 0"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "<root level=\"INFO\">...</root>",
+          "description": "DEBUG is filtered out.",
+          "items": [
+            "Threshold: INFO",
+            "DEBUG: reading stock",
+            "Messages kept: 0"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "<root level=\"INFO\">...</root>",
+          "description": "INFO is kept.",
+          "items": [
+            "Threshold: INFO",
+            "INFO: loan created",
+            "Messages kept: 1"
+          ],
+          "output": "INFO: loan created",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "<root level=\"INFO\">...</root>",
+          "description": "WARN is kept.",
+          "items": [
+            "Threshold: INFO",
+            "WARN: loan rejected",
+            "Messages kept: 2"
+          ],
+          "output": "INFO: loan created\nWARN: loan rejected",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "<root level=\"INFO\">...</root>",
+          "description": "ERROR is kept.",
+          "items": [
+            "Threshold: INFO",
+            "ERROR: save failed",
+            "Messages kept: 3"
+          ],
+          "output": "INFO: loan created\nWARN: loan rejected\nERROR: save failed",
+          "active": 1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "error",
+      "label": "Minimum level ERROR",
+      "question": "How many messages are kept? Enter a number.",
+      "frames": [
+        {
+          "code": "<root level=\"ERROR\">...</root>",
+          "description": "Set the minimum level.",
+          "items": [
+            "Threshold: ERROR",
+            "Messages kept: 0"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "<root level=\"ERROR\">...</root>",
+          "description": "DEBUG is filtered out.",
+          "items": [
+            "Threshold: ERROR",
+            "DEBUG: reading stock",
+            "Messages kept: 0"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "<root level=\"ERROR\">...</root>",
+          "description": "INFO is filtered out.",
+          "items": [
+            "Threshold: ERROR",
+            "INFO: loan created",
+            "Messages kept: 0"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "<root level=\"ERROR\">...</root>",
+          "description": "WARN is filtered out.",
+          "items": [
+            "Threshold: ERROR",
+            "WARN: loan rejected",
+            "Messages kept: 0"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "<root level=\"ERROR\">...</root>",
+          "description": "ERROR is kept.",
+          "items": [
+            "Threshold: ERROR",
+            "ERROR: save failed",
+            "Messages kept: 1"
+          ],
+          "output": "ERROR: save failed",
+          "active": 1,
+          "extra": ""
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "id": "different",
+      "label": "Different files changed",
+      "question": "Will this exercise merge automatically? yes or no.",
+      "frames": [
+        {
+          "code": "git switch main\ngit merge feature/library-tests",
+          "description": "Both branches start at the same commit.",
+          "items": [
+            "main: A",
+            "feature: A"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "git switch main\ngit merge feature/library-tests",
+          "description": "Each branch makes a new commit.",
+          "items": [
+            "main: B — README.md",
+            "feature: C — StockTest.java"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "git switch main\ngit merge feature/library-tests",
+          "description": "Git attempts a three-way merge.",
+          "items": [
+            "main: B",
+            "feature: C",
+            "Merge: automatic"
+          ],
+          "output": "automatic",
+          "active": 2,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "same",
+      "label": "Same line changed differently",
+      "question": "Will this exercise merge automatically? yes or no.",
+      "frames": [
+        {
+          "code": "git switch main\ngit merge feature/library-tests",
+          "description": "Both branches start at the same commit.",
+          "items": [
+            "main: A",
+            "feature: A"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "git switch main\ngit merge feature/library-tests",
+          "description": "Each branch makes a new commit.",
+          "items": [
+            "main: B — policy.txt: 14 days",
+            "feature: C — policy.txt: 21 days"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "git switch main\ngit merge feature/library-tests",
+          "description": "Git attempts a three-way merge.",
+          "items": [
+            "main: B",
+            "feature: C",
+            "Merge: conflict"
+          ],
+          "output": "conflict",
+          "active": 2,
+          "extra": ""
+        },
+        {
+          "code": "git switch main\ngit merge feature/library-tests",
+          "description": "For this exercise the approved rule is 14 days. Edit the file, stage it, test and complete the merge.",
+          "items": [
+            "policy.txt: 14 days",
+            "Markers removed",
+            "Merge: resolved"
+          ],
+          "output": "Resolved",
+          "active": 2,
+          "extra": ""
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "id": "bug",
+      "label": "Buggy comparison",
+      "question": "What Boolean does the method return on the due date?",
+      "frames": [
+        {
+          "code": "return !today.isBefore(due);",
+          "description": "Pause before the comparison.",
+          "items": [
+            "today: 2026-12-17",
+            "due: 2026-12-17"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "return !today.isBefore(due);",
+          "description": "Step over and observe the result.",
+          "items": [
+            "Dates: equal",
+            "Returned: true"
+          ],
+          "output": "true",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "return !today.isBefore(due);",
+          "description": "Compare with the rule: overdue only after due.",
+          "items": [
+            "Expected: false",
+            "Actual: true",
+            "Test: fail"
+          ],
+          "output": "fail",
+          "active": 2,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "fixed",
+      "label": "Correct comparison",
+      "question": "What Boolean does the method return on the due date?",
+      "frames": [
+        {
+          "code": "return today.isAfter(due);",
+          "description": "Pause before the comparison.",
+          "items": [
+            "today: 2026-12-17",
+            "due: 2026-12-17"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "return today.isAfter(due);",
+          "description": "Step over and observe the result.",
+          "items": [
+            "Dates: equal",
+            "Returned: false"
+          ],
+          "output": "false",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "return today.isAfter(due);",
+          "description": "Compare with the rule: overdue only after due.",
+          "items": [
+            "Expected: false",
+            "Actual: false",
+            "Test: pass"
+          ],
+          "output": "pass",
+          "active": 2,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "profile",
+      "label": "Fictional CPU sample report",
+      "question": "Which method has the most samples?",
+      "frames": [
+        {
+          "code": "// Fictional profiling report",
+          "description": "Begin recording a sample workload.",
+          "items": [
+            "findBook: 0",
+            "format: 0",
+            "save: 0"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "// Fictional profiling report",
+          "description": "Collect 100 authored observations.",
+          "items": [
+            "findBook: 70",
+            "format: 20",
+            "save: 10"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "// Fictional profiling report",
+          "description": "Compare the sample counts.",
+          "items": [
+            "findBook: 70",
+            "format: 20",
+            "save: 10"
+          ],
+          "output": "findBook",
+          "active": 0,
+          "extra": ""
+        }
+      ]
+    }
+  ]
+]

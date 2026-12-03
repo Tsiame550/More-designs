@@ -8,10 +8,11 @@ const week09 = require('../lib/javaWeek09Feedback');
 const week10 = require('../lib/javaWeek10Feedback');
 const week11 = require('../lib/javaWeek11Feedback');
 const week12 = require('../lib/javaWeek12Feedback');
+const week13 = require('../lib/javaWeek13Feedback');
 const week07 = require('../lib/javaWeek07Feedback');
 
 const router = express.Router();
-const pending = `course_id = 'java21' AND content_version = '1.0' AND (activity_id LIKE 'java21-w05-%' OR activity_id LIKE 'java21-w06-%' OR activity_id LIKE 'java21-w07-%' OR activity_id LIKE 'java21-w08-%' OR activity_id LIKE 'java21-w09-%' OR activity_id LIKE 'java21-w10-%' OR activity_id LIKE 'java21-w11-%' OR activity_id LIKE 'java21-w12-%')
+const pending = `course_id = 'java21' AND content_version = '1.0' AND (activity_id LIKE 'java21-w05-%' OR activity_id LIKE 'java21-w06-%' OR activity_id LIKE 'java21-w07-%' OR activity_id LIKE 'java21-w08-%' OR activity_id LIKE 'java21-w09-%' OR activity_id LIKE 'java21-w10-%' OR activity_id LIKE 'java21-w11-%' OR activity_id LIKE 'java21-w12-%' OR activity_id LIKE 'java21-w13-%')
   AND feedback->>'status' = 'Pending review' AND instructor_review IS NULL`;
 
 router.use((req, res, next) => {
@@ -37,7 +38,7 @@ router.get('/', async (_req, res, next) => {
 
 router.post('/', async (req, res, next) => {
   const { userId, activityId, submissionId, checks, note = '' } = req.body || {};
-  if (typeof userId !== 'string' || !(week.isPractice(activityId) || week06.isPractice(activityId) || week07.isPractice(activityId) || week08.isPractice(activityId) || week09.isPractice(activityId) || week10.isPractice(activityId) || week11.isPractice(activityId) || week12.isPractice(activityId)) || typeof submissionId !== 'string'
+  if (typeof userId !== 'string' || !(week.isPractice(activityId) || week06.isPractice(activityId) || week07.isPractice(activityId) || week08.isPractice(activityId) || week09.isPractice(activityId) || week10.isPractice(activityId) || week11.isPractice(activityId) || week12.isPractice(activityId) || week13.isPractice(activityId)) || typeof submissionId !== 'string'
       || !/^[a-f0-9]{32}$/.test(submissionId) || !Array.isArray(checks)
       || !checks.every(check => typeof check === 'boolean') || typeof note !== 'string' || note.length > 4000) {
     return res.status(400).json({ error: 'Enter a valid submission review.' });
@@ -55,7 +56,11 @@ router.post('/', async (req, res, next) => {
     const weights = feedback.criterionWeights || feedback.criteria.map(() => 1);
     const maxPoints = weights.reduce((sum, weight) => sum + weight, 0);
     const earned = weights.reduce((sum, weight, index) => sum + (checks[index] ? weight : 0), 0);
-    const passed = earned + Number.EPSILON >= maxPoints * (feedback.masteryThreshold ?? 1);
+    const coverage = activityId === 'java21-w13-a01';
+    if (coverage && (!feedback.coverage?.passed || !checks[1])) {
+      return res.status(400).json({ error: 'Verify passing tests and the measured coverage criterion first.' });
+    }
+    const passed = (!coverage || checks[0]) && earned + Number.EPSILON >= maxPoints * (feedback.masteryThreshold ?? 1);
     const review = {
       status: passed ? 'Correct' : earned ? 'Partially correct' : 'Incorrect',
       earned: Number(earned.toFixed(6)), maxPoints: Number(maxPoints.toFixed(6)), reviewNote: note.trim(), reviewedAt: new Date().toISOString(),

@@ -467,7 +467,12 @@ function practice(block, { saved, update, serverPractice }, node) {
   let editor, evidence;
   let pending = saved.pendingPractice;
   const coding = block.componentType === 'coding';
-  if (block.showPrompt !== false) node.append(element('p', block.prompt));
+  if (block.showPrompt !== false) {
+    const prompt = element('p');
+    if (block.format === 'lesson-markdown') appendLessonInline(prompt, block.prompt);
+    else prompt.textContent = block.prompt;
+    node.append(prompt);
+  }
   if (coding) {
     const label = element('label', block.language + ' source');
     editor = element('textarea');
@@ -560,6 +565,14 @@ function practice(block, { saved, update, serverPractice }, node) {
       : typeof model === 'object' ? Object.entries(model).map(([label, value]) =>
         label + ': ' + (Array.isArray(value) ? value.join(', ') : value)).join('\n') : model;
     feedback.append(element('h3', record.feedback.status), element('h3', 'Your response'), code(record.response));
+    const coverage = record.feedback.coverage;
+    if (coverage && !coverage.passed) {
+      feedback.append(element('p', 'Score: 0 of ' + record.feedback.maxPoints));
+    }
+    if (coverage?.covered != null) {
+      feedback.append(element('p', coverage.covered + ' covered lines, ' + coverage.missed
+        + ' missed lines, ' + coverage.tests + ' tests run.'));
+    }
     if (record.feedback.explanation) feedback.append(element('p', record.feedback.explanation));
     if (model != null) feedback.append(element('h3', 'Model answer'), code(example));
     if (record.feedback.modelSource) {
@@ -696,7 +709,7 @@ function javaLessonCode(block) {
 }
 
 export function renderBlock(block, context) {
-  if (['week02-lab', 'week03-lab', 'week04-lab', 'week05-lab', 'week06-lab', 'week07-lab', 'week08-lab', 'week09-lab', 'week10-lab', 'week11-lab', 'week12-lab'].includes(block.componentType)) return renderCourseExperiment(block, context);
+  if (['week02-lab', 'week03-lab', 'week04-lab', 'week05-lab', 'week06-lab', 'week07-lab', 'week08-lab', 'week09-lab', 'week10-lab', 'week11-lab', 'week12-lab', 'week13-lab'].includes(block.componentType)) return renderCourseExperiment(block, context);
   if (block.componentType === 'week01-lab') return renderWeek01Lab(block, context);
   if (block.type === 'figure') return figure(block);
   if (block.type === 'table') return table(block.caption, block.headers, block.rows);

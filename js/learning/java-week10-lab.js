@@ -1,3 +1,4 @@
+import { labs as week13Labs } from './java-week13-lab-data.js';
 import { labs as week12Labs } from './java-week12-lab-data.js';
 import { labs as week11Labs } from './java-week11-lab-data.js';
 import { labs } from "./java-week10-lab-data.js";
@@ -20,9 +21,10 @@ class Week10Lab extends HTMLElement {
     const previous = root.querySelector("input");
     const draft = previous && !previous.disabled && !this.clearDraft ? previous.value : "";
     root.replaceChildren();
+    const week13 = this.localName === "java-week13-lab";
     const week12 = this.localName === "java-week12-lab";
     const collections = this.localName === "java-week10-lab";
-    const models = collections ? labs : week12 ? week12Labs : week11Labs;
+    const models = collections ? labs : week13 ? week13Labs : week12 ? week12Labs : week11Labs;
     const model = models[Number(this.getAttribute("component")) - 1];
     if (!model) return;
     const { id } = model;
@@ -136,7 +138,7 @@ class Week10Lab extends HTMLElement {
       );
       if (index === frame.active) cell.setAttribute("aria-current", "step");
       const heading =
-        !collections ? (week12 ? "State " : "Value ") + (index + 1) : id === "I05"
+        !collections ? (week12 || week13 ? "State " : "Value ") + (index + 1) : id === "I05"
           ? "Bucket " + index
           : id === "I04" || (id === "I01" && selected.id === "map")
             ? "Entry " + (index + 1)
@@ -144,6 +146,16 @@ class Week10Lab extends HTMLElement {
       create("small", "", heading, cell);
       create("span", "", value, cell);
     });
+    if (week13 && id === "I05") {
+      const meter = create("div", "coverage-meter");
+      const progress = create("progress", "", undefined, meter);
+      const covered = Number(frame?.items.find(value => value.startsWith("Covered: "))?.slice(9) || 0);
+      progress.max = 20;
+      progress.value = covered;
+      progress.setAttribute("aria-label", "Covered lines out of 20");
+      create("p", "muted", covered + " / 20 executable lines covered (" + covered * 5 + "%)", meter);
+      items.after(meter);
+    }
     note.setAttribute("aria-live", "polite");
     prev.disabled = step === 0;
     next.disabled = !view || step >= view.lastStep;
@@ -161,3 +173,4 @@ class Week10Lab extends HTMLElement {
 customElements.define("java-week10-lab", Week10Lab);
 customElements.define("java-week11-lab", class extends Week10Lab {});
 customElements.define("java-week12-lab", class extends Week10Lab {});
+customElements.define("java-week13-lab", class extends Week10Lab {});

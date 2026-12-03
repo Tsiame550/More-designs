@@ -175,3 +175,5 @@ pre {
     transition: none !important;
   }
 }
+
+.coverage-meter progress { width: 100%; accent-color: #2459ac; }
