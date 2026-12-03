@@ -18,7 +18,7 @@ async function verifiedActivities(userId) {
         AND mastered_at IS NOT NULL
     UNION SELECT activity_id FROM course_practice_submissions
       WHERE user_id = ? AND course_id = 'java21' AND content_version = '1.0'
-        AND (feedback @> '{"mastered":true}' OR feedback->>'status' = 'Correct'
+        AND (feedback @> '{"mastered":true}' OR (activity_id !~ '^java21-w01-i0[1-5]-' AND feedback->>'status' = 'Correct')
           OR instructor_review->>'status' = 'Correct')
     UNION SELECT 'java21-w08-exam-assessment' FROM course_midterm_attempts
       WHERE user_id = ? AND submitted_at IS NOT NULL AND (result->>'earned')::numeric * 5 >= (result->>'possible')::numeric * 4

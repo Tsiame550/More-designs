@@ -165,7 +165,7 @@ export function connectLearningView(page, learner, preview = false, onLessonOpen
     panel.append(element('h1', course.title), element('p', course.description));
     panel.append(element('p', masterySummary(lessons, progress)));
     const last = lessons.find(lesson => lesson.id === progress.lastVisited());
-    const resume = (last && last.countsTowardMastery !== false && !progress.mastered(last) && isAvailable(course, last, lessons, progress) ? last : null)
+    const resume = (last && isAvailable(course, last, lessons, progress) ? last : null)
       || lessons.find(lesson => lesson.countsTowardMastery !== false && !progress.mastered(lesson) && isAvailable(course, lesson, lessons, progress));
     const destination = last ? resume : lessons.find(lesson => isAvailable(course, lesson, lessons, progress));
     if (destination) {
@@ -371,7 +371,7 @@ export function connectLearningView(page, learner, preview = false, onLessonOpen
         if (!progress.lastVisited()) continue;
         const lessons = courseLessons(course);
         const latest = lessons.find(lesson => lesson.id === progress.lastVisited());
-        const next = latest && latest.countsTowardMastery !== false && !progress.mastered(latest) && isAvailable(course, latest, lessons, progress)
+        const next = latest && isAvailable(course, latest, lessons, progress)
           ? latest : lessons.find(lesson => lesson.countsTowardMastery !== false && !progress.mastered(lesson) && isAvailable(course, lesson, lessons, progress));
         if (compact) {
           if (!next) continue;
