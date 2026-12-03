@@ -10,10 +10,11 @@ const week11 = require('../lib/javaWeek11Feedback');
 const week12 = require('../lib/javaWeek12Feedback');
 const week13 = require('../lib/javaWeek13Feedback');
 const week14 = require('../lib/javaWeek14Feedback');
+const week15 = require('../lib/javaWeek15Feedback');
 const week07 = require('../lib/javaWeek07Feedback');
 
 const router = express.Router();
-const pending = `course_id = 'java21' AND content_version = '1.0' AND (activity_id LIKE 'java21-w05-%' OR activity_id LIKE 'java21-w06-%' OR activity_id LIKE 'java21-w07-%' OR activity_id LIKE 'java21-w08-%' OR activity_id LIKE 'java21-w09-%' OR activity_id LIKE 'java21-w10-%' OR activity_id LIKE 'java21-w11-%' OR activity_id LIKE 'java21-w12-%' OR activity_id LIKE 'java21-w13-%' OR activity_id LIKE 'java21-w14-%')
+const pending = `course_id = 'java21' AND content_version = '1.0' AND (activity_id LIKE 'java21-w05-%' OR activity_id LIKE 'java21-w06-%' OR activity_id LIKE 'java21-w07-%' OR activity_id LIKE 'java21-w08-%' OR activity_id LIKE 'java21-w09-%' OR activity_id LIKE 'java21-w10-%' OR activity_id LIKE 'java21-w11-%' OR activity_id LIKE 'java21-w12-%' OR activity_id LIKE 'java21-w13-%' OR activity_id LIKE 'java21-w14-%' OR activity_id LIKE 'java21-w15-%')
   AND feedback->>'status' = 'Pending review' AND instructor_review IS NULL`;
 
 router.use((req, res, next) => {
@@ -39,7 +40,7 @@ router.get('/', async (_req, res, next) => {
 
 router.post('/', async (req, res, next) => {
   const { userId, activityId, submissionId, checks, note = '' } = req.body || {};
-  if (typeof userId !== 'string' || !(week.isPractice(activityId) || week06.isPractice(activityId) || week07.isPractice(activityId) || week08.isPractice(activityId) || week09.isPractice(activityId) || week10.isPractice(activityId) || week11.isPractice(activityId) || week12.isPractice(activityId) || week13.isPractice(activityId) || week14.isPractice(activityId)) || typeof submissionId !== 'string'
+  if (typeof userId !== 'string' || !(week.isPractice(activityId) || week06.isPractice(activityId) || week07.isPractice(activityId) || week08.isPractice(activityId) || week09.isPractice(activityId) || week10.isPractice(activityId) || week11.isPractice(activityId) || week12.isPractice(activityId) || week13.isPractice(activityId) || week14.isPractice(activityId) || week15.isPractice(activityId)) || typeof submissionId !== 'string'
       || !/^[a-f0-9]{32}$/.test(submissionId) || !Array.isArray(checks)
       || !checks.every(check => typeof check === 'boolean') || typeof note !== 'string' || note.length > 4000) {
     return res.status(400).json({ error: 'Enter a valid submission review.' });

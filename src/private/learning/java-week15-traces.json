@@ -1,0 +1,1146 @@
+[
+  [
+    {
+      "id": "s1",
+      "label": "Read task",
+      "question": "Predict the HTTP status code.",
+      "frames": [
+        {
+          "code": "GET /api/tasks/1 HTTP/1.1\nHost: localhost:8080\nAccept: application/json",
+          "description": "Client prepares the request.",
+          "items": [
+            "Client",
+            "Request",
+            "Server"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "GET /api/tasks/1 HTTP/1.1\nHost: localhost:8080\nAccept: application/json",
+          "description": "Server reads the method, path and any body.",
+          "items": [
+            "Request received",
+            "Matching operation",
+            "Prepare response"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "GET /api/tasks/1 HTTP/1.1\nHost: localhost:8080\nAccept: application/json",
+          "description": "Server sends the response.",
+          "items": [
+            "Status 200",
+            "Content-Type: application/json"
+          ],
+          "output": "200\n{\"id\":1,\"title\":\"Read Java\",\"completed\":false}",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "label": "Missing task",
+      "question": "Predict the HTTP status code.",
+      "frames": [
+        {
+          "code": "GET /api/tasks/99 HTTP/1.1\nHost: localhost:8080\nAccept: application/json",
+          "description": "Client prepares the request.",
+          "items": [
+            "Client",
+            "Request",
+            "Server"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "GET /api/tasks/99 HTTP/1.1\nHost: localhost:8080\nAccept: application/json",
+          "description": "Server reads the method, path and any body.",
+          "items": [
+            "Request received",
+            "Matching operation",
+            "Prepare response"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "GET /api/tasks/99 HTTP/1.1\nHost: localhost:8080\nAccept: application/json",
+          "description": "Server sends the response.",
+          "items": [
+            "Status 404",
+            "Content-Type: application/json"
+          ],
+          "output": "404\n{\"code\":\"NOT_FOUND\",\"message\":\"Task does not exist\"}",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "label": "Create task",
+      "question": "Predict the HTTP status code.",
+      "frames": [
+        {
+          "code": "POST /api/tasks HTTP/1.1\nHost: localhost:8080\nAccept: application/json\nContent-Type: application/json\n\n{\"title\":\"Practice Java\",\"completed\":false}",
+          "description": "Client prepares the request.",
+          "items": [
+            "Client",
+            "Request",
+            "Server"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "POST /api/tasks HTTP/1.1\nHost: localhost:8080\nAccept: application/json\nContent-Type: application/json\n\n{\"title\":\"Practice Java\",\"completed\":false}",
+          "description": "Server reads the method, path and any body.",
+          "items": [
+            "Request received",
+            "Matching operation",
+            "Prepare response"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "POST /api/tasks HTTP/1.1\nHost: localhost:8080\nAccept: application/json\nContent-Type: application/json\n\n{\"title\":\"Practice Java\",\"completed\":false}",
+          "description": "Server sends the response.",
+          "items": [
+            "Status 201",
+            "Content-Type: application/json",
+            "Location: /api/tasks/3"
+          ],
+          "output": "201\n{\"id\":3,\"title\":\"Practice Java\",\"completed\":false}",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "id": "s1",
+      "label": "GET",
+      "question": "What successful status code should this operation return?",
+      "frames": [
+        {
+          "code": "GET /api/tasks/1",
+          "description": "Start with an existing task.",
+          "items": [
+            "1 | Read Java | false"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "GET /api/tasks/1",
+          "description": "Choose the operation using method and path.",
+          "items": [
+            "GET",
+            "/api/tasks/1"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "GET /api/tasks/1",
+          "description": "Observe the final stored state.",
+          "items": [
+            "1 | Read Java | false"
+          ],
+          "output": "200",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "label": "PUT",
+      "question": "What successful status code should this operation return?",
+      "frames": [
+        {
+          "code": "PUT /api/tasks/1\n{\"title\":\"Read Java\",\"completed\":true}",
+          "description": "Start with an existing task.",
+          "items": [
+            "1 | Read Java | false"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "PUT /api/tasks/1\n{\"title\":\"Read Java\",\"completed\":true}",
+          "description": "Choose the operation using method and path.",
+          "items": [
+            "PUT",
+            "/api/tasks/1"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "PUT /api/tasks/1\n{\"title\":\"Read Java\",\"completed\":true}",
+          "description": "Observe the final stored state.",
+          "items": [
+            "1 | Read Java | true"
+          ],
+          "output": "200",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "label": "DELETE",
+      "question": "What successful status code should this operation return?",
+      "frames": [
+        {
+          "code": "DELETE /api/tasks/1",
+          "description": "Start with an existing task.",
+          "items": [
+            "1 | Read Java | false"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "DELETE /api/tasks/1",
+          "description": "Choose the operation using method and path.",
+          "items": [
+            "DELETE",
+            "/api/tasks/1"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "DELETE /api/tasks/1",
+          "description": "Observe the final stored state.",
+          "items": [
+            "No task 1"
+          ],
+          "output": "204 (no body)",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "id": "s1",
+      "label": "Web starter present",
+      "question": "Can this configuration provide the typical embedded HTTP server? Enter yes or no.",
+      "frames": [
+        {
+          "code": "spring-boot-starter-web",
+          "description": "Inspect the dependencies.",
+          "items": [
+            "Java 21",
+            "Maven",
+            "spring-boot-starter-web"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "spring-boot-starter-web",
+          "description": "Boot considers available libraries and settings.",
+          "items": [
+            "Auto-configuration",
+            "Web components"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "spring-boot-starter-web",
+          "description": "Observe the configured result.",
+          "items": [
+            "HTTP server"
+          ],
+          "output": "yes",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "label": "Only data starter",
+      "question": "Can this configuration provide the typical embedded HTTP server? Enter yes or no.",
+      "frames": [
+        {
+          "code": "spring-boot-starter-data-jpa",
+          "description": "Inspect the dependencies.",
+          "items": [
+            "Java 21",
+            "Maven",
+            "spring-boot-starter-data-jpa"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "spring-boot-starter-data-jpa",
+          "description": "Boot considers available libraries and settings.",
+          "items": [
+            "Auto-configuration",
+            "No web starter"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "spring-boot-starter-data-jpa",
+          "description": "Observe the configured result.",
+          "items": [
+            "No HTTP server"
+          ],
+          "output": "no",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "label": "Web and validation",
+      "question": "Can this configuration provide the typical embedded HTTP server? Enter yes or no.",
+      "frames": [
+        {
+          "code": "web + validation",
+          "description": "Inspect the dependencies.",
+          "items": [
+            "Java 21",
+            "Maven",
+            "web + validation"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "web + validation",
+          "description": "Boot considers available libraries and settings.",
+          "items": [
+            "Auto-configuration",
+            "Web components"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "web + validation",
+          "description": "Observe the configured result.",
+          "items": [
+            "HTTP server"
+          ],
+          "output": "yes",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "id": "s1",
+      "label": "One repository",
+      "question": "Will dependency resolution succeed? Enter starts or fails.",
+      "frames": [
+        {
+          "code": "TaskService(TaskRepository repository)",
+          "description": "Service requests a dependency.",
+          "items": [
+            "TaskService",
+            "TaskRepository needed"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "TaskService(TaskRepository repository)",
+          "description": "Container checks candidates.",
+          "items": [
+            "1 matching beans",
+            "No qualifier / primary override"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "TaskService(TaskRepository repository)",
+          "description": "Resolve the constructor.",
+          "items": [
+            "Service ready"
+          ],
+          "output": "starts",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "label": "Missing repository",
+      "question": "Will dependency resolution succeed? Enter starts or fails.",
+      "frames": [
+        {
+          "code": "TaskService(TaskRepository repository)",
+          "description": "Service requests a dependency.",
+          "items": [
+            "TaskService",
+            "TaskRepository needed"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "TaskService(TaskRepository repository)",
+          "description": "Container checks candidates.",
+          "items": [
+            "0 matching beans",
+            "No qualifier / primary override"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "TaskService(TaskRepository repository)",
+          "description": "Resolve the constructor.",
+          "items": [
+            "Dependency resolution error"
+          ],
+          "output": "fails",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "label": "Two candidates",
+      "question": "Will dependency resolution succeed? Enter starts or fails.",
+      "frames": [
+        {
+          "code": "TaskService(TaskRepository repository)",
+          "description": "Service requests a dependency.",
+          "items": [
+            "TaskService",
+            "TaskRepository needed"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "TaskService(TaskRepository repository)",
+          "description": "Container checks candidates.",
+          "items": [
+            "2 matching beans",
+            "No qualifier / primary override"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "TaskService(TaskRepository repository)",
+          "description": "Resolve the constructor.",
+          "items": [
+            "Dependency resolution error"
+          ],
+          "output": "fails",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "id": "s1",
+      "label": "Task 1",
+      "question": "Predict the HTTP status code.",
+      "frames": [
+        {
+          "code": "GET /api/tasks/1",
+          "description": "Controller receives the request.",
+          "items": [
+            "Controller",
+            "Service",
+            "Repository",
+            "Database"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "GET /api/tasks/1",
+          "description": "Service applies the lookup rule.",
+          "items": [
+            "Controller",
+            "Service",
+            "Repository",
+            "Database"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "GET /api/tasks/1",
+          "description": "Repository asks the database for the ID.",
+          "items": [
+            "Controller",
+            "Service",
+            "Repository",
+            "Database"
+          ],
+          "output": "",
+          "active": 2,
+          "extra": ""
+        },
+        {
+          "code": "GET /api/tasks/1",
+          "description": "Return result or handle a missing task.",
+          "items": [
+            "TaskView",
+            "HTTP response"
+          ],
+          "output": "200",
+          "active": 1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "label": "Task 99",
+      "question": "Predict the HTTP status code.",
+      "frames": [
+        {
+          "code": "GET /api/tasks/99",
+          "description": "Controller receives the request.",
+          "items": [
+            "Controller",
+            "Service",
+            "Repository",
+            "Database"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "GET /api/tasks/99",
+          "description": "Service applies the lookup rule.",
+          "items": [
+            "Controller",
+            "Service",
+            "Repository",
+            "Database"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "GET /api/tasks/99",
+          "description": "Repository asks the database for the ID.",
+          "items": [
+            "Controller",
+            "Service",
+            "Repository",
+            "Database"
+          ],
+          "output": "",
+          "active": 2,
+          "extra": ""
+        },
+        {
+          "code": "GET /api/tasks/99",
+          "description": "Return result or handle a missing task.",
+          "items": [
+            "TaskNotFound → advice",
+            "HTTP response"
+          ],
+          "output": "404",
+          "active": 1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "label": "Task 2",
+      "question": "Predict the HTTP status code.",
+      "frames": [
+        {
+          "code": "GET /api/tasks/2",
+          "description": "Controller receives the request.",
+          "items": [
+            "Controller",
+            "Service",
+            "Repository",
+            "Database"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "GET /api/tasks/2",
+          "description": "Service applies the lookup rule.",
+          "items": [
+            "Controller",
+            "Service",
+            "Repository",
+            "Database"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "GET /api/tasks/2",
+          "description": "Repository asks the database for the ID.",
+          "items": [
+            "Controller",
+            "Service",
+            "Repository",
+            "Database"
+          ],
+          "output": "",
+          "active": 2,
+          "extra": ""
+        },
+        {
+          "code": "GET /api/tasks/2",
+          "description": "Return result or handle a missing task.",
+          "items": [
+            "TaskView",
+            "HTTP response"
+          ],
+          "output": "200",
+          "active": 1,
+          "extra": ""
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "id": "s1",
+      "label": "New entity",
+      "question": "Predict the result: generated, present or empty.",
+      "frames": [
+        {
+          "code": "repository.save(new Task(\"Read Java\", false))",
+          "description": "Prepare the repository operation.",
+          "items": [
+            "id = null",
+            "title = Read Java",
+            "completed = false"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "repository.save(new Task(\"Read Java\", false))",
+          "description": "JPA coordinates the database operation.",
+          "items": [
+            "Repository",
+            "JPA / Hibernate",
+            "Database"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "repository.save(new Task(\"Read Java\", false))",
+          "description": "Read the resulting state.",
+          "items": [
+            "The database generates an ID for the new entity."
+          ],
+          "output": "generated",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "label": "Find present",
+      "question": "Predict the result: generated, present or empty.",
+      "frames": [
+        {
+          "code": "repository.findById(1L)",
+          "description": "Prepare the repository operation.",
+          "items": [
+            "id = 1",
+            "title = Read Java"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "repository.findById(1L)",
+          "description": "JPA coordinates the database operation.",
+          "items": [
+            "Repository",
+            "JPA / Hibernate",
+            "Database"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "repository.findById(1L)",
+          "description": "Read the resulting state.",
+          "items": [
+            "The matching row is mapped to an entity inside Optional."
+          ],
+          "output": "present",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "label": "Find absent",
+      "question": "Predict the result: generated, present or empty.",
+      "frames": [
+        {
+          "code": "repository.findById(99L)",
+          "description": "Prepare the repository operation.",
+          "items": [
+            "id = 99",
+            "No matching row"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "repository.findById(99L)",
+          "description": "JPA coordinates the database operation.",
+          "items": [
+            "Repository",
+            "JPA / Hibernate",
+            "Database"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "repository.findById(99L)",
+          "description": "Read the resulting state.",
+          "items": [
+            "No matching row means Optional.empty()."
+          ],
+          "output": "empty",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "id": "s1",
+      "label": "Valid title",
+      "question": "Predict the response status.",
+      "frames": [
+        {
+          "code": "POST /api/tasks\n{\"title\": \"Read Java\", \"completed\": false}",
+          "description": "Read the incoming JSON.",
+          "items": [
+            "{\"title\": \"Read Java\", \"completed\": false}"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "POST /api/tasks\n{\"title\": \"Read Java\", \"completed\": false}",
+          "description": "Check the title and completed flag.",
+          "items": [
+            "Title valid",
+            "Flag valid"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "POST /api/tasks\n{\"title\": \"Read Java\", \"completed\": false}",
+          "description": "Call service only if valid.",
+          "items": [
+            "Service called"
+          ],
+          "output": "201\nCreated",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "label": "Blank title",
+      "question": "Predict the response status.",
+      "frames": [
+        {
+          "code": "POST /api/tasks\n{\"title\": \"   \", \"completed\": false}",
+          "description": "Read the incoming JSON.",
+          "items": [
+            "{\"title\": \"   \", \"completed\": false}"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "POST /api/tasks\n{\"title\": \"   \", \"completed\": false}",
+          "description": "Check the title and completed flag.",
+          "items": [
+            "Title invalid",
+            "Flag valid"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "POST /api/tasks\n{\"title\": \"   \", \"completed\": false}",
+          "description": "Call service only if valid.",
+          "items": [
+            "Rejected before service"
+          ],
+          "output": "400\nINVALID_INPUT",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "label": "Missing flag",
+      "question": "Predict the response status.",
+      "frames": [
+        {
+          "code": "POST /api/tasks\n{\"title\": \"Read Java\"}",
+          "description": "Read the incoming JSON.",
+          "items": [
+            "{\"title\": \"Read Java\"}"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "POST /api/tasks\n{\"title\": \"Read Java\"}",
+          "description": "Check the title and completed flag.",
+          "items": [
+            "Title valid",
+            "Flag missing"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "POST /api/tasks\n{\"title\": \"Read Java\"}",
+          "description": "Call service only if valid.",
+          "items": [
+            "Rejected before service"
+          ],
+          "output": "400\nINVALID_INPUT",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "id": "s1",
+      "label": "Page 0",
+      "question": "How many items are returned?",
+      "frames": [
+        {
+          "code": "GET /api/tasks?page=0&size=2",
+          "description": "Start with five tasks in ID order.",
+          "items": [
+            "ID 1",
+            "ID 2",
+            "ID 3",
+            "ID 4",
+            "ID 5"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "GET /api/tasks?page=0&size=2",
+          "description": "Choose the requested offset and page size.",
+          "items": [
+            "Offset = 0",
+            "Size = 2"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "GET /api/tasks?page=0&size=2",
+          "description": "Return only the matching page.",
+          "items": [
+            "ID 1",
+            "ID 2"
+          ],
+          "output": "{\"items\": [1, 2], \"page\": 0, \"totalPages\": 3}",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "label": "Page 2",
+      "question": "How many items are returned?",
+      "frames": [
+        {
+          "code": "GET /api/tasks?page=2&size=2",
+          "description": "Start with five tasks in ID order.",
+          "items": [
+            "ID 1",
+            "ID 2",
+            "ID 3",
+            "ID 4",
+            "ID 5"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "GET /api/tasks?page=2&size=2",
+          "description": "Choose the requested offset and page size.",
+          "items": [
+            "Offset = 4",
+            "Size = 2"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "GET /api/tasks?page=2&size=2",
+          "description": "Return only the matching page.",
+          "items": [
+            "ID 5"
+          ],
+          "output": "{\"items\": [5], \"page\": 2, \"totalPages\": 3}",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "label": "Page 3",
+      "question": "How many items are returned?",
+      "frames": [
+        {
+          "code": "GET /api/tasks?page=3&size=2",
+          "description": "Start with five tasks in ID order.",
+          "items": [
+            "ID 1",
+            "ID 2",
+            "ID 3",
+            "ID 4",
+            "ID 5"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "GET /api/tasks?page=3&size=2",
+          "description": "Choose the requested offset and page size.",
+          "items": [
+            "Offset = 6",
+            "Size = 2"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "GET /api/tasks?page=3&size=2",
+          "description": "Return only the matching page.",
+          "items": [],
+          "output": "{\"items\": [], \"page\": 3, \"totalPages\": 3}",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "id": "s1",
+      "label": "No identity",
+      "question": "Predict the status in this fictional protected API.",
+      "frames": [
+        {
+          "code": "Fictional protected GET /api/tasks/1",
+          "description": "Receive a classroom request.",
+          "items": [
+            "Identity: missing",
+            "Requested task 1"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Fictional protected GET /api/tasks/1",
+          "description": "Check identity and then permission if identity is valid.",
+          "items": [
+            "Authentication failed",
+            "Authorization not reached"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Fictional protected GET /api/tasks/1",
+          "description": "Choose the response.",
+          "items": [
+            "Deny"
+          ],
+          "output": "401",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "s2",
+      "label": "Other owner",
+      "question": "Predict the status in this fictional protected API.",
+      "frames": [
+        {
+          "code": "Fictional protected GET /api/tasks/1",
+          "description": "Receive a classroom request.",
+          "items": [
+            "Identity: verified",
+            "Requested task 1"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Fictional protected GET /api/tasks/1",
+          "description": "Check identity and then permission if identity is valid.",
+          "items": [
+            "Authentication passed",
+            "Authorization denied"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Fictional protected GET /api/tasks/1",
+          "description": "Choose the response.",
+          "items": [
+            "Deny"
+          ],
+          "output": "403",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "s3",
+      "label": "Own task",
+      "question": "Predict the status in this fictional protected API.",
+      "frames": [
+        {
+          "code": "Fictional protected GET /api/tasks/1",
+          "description": "Receive a classroom request.",
+          "items": [
+            "Identity: verified",
+            "Requested task 1"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Fictional protected GET /api/tasks/1",
+          "description": "Check identity and then permission if identity is valid.",
+          "items": [
+            "Authentication passed",
+            "Authorization passed"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "Fictional protected GET /api/tasks/1",
+          "description": "Choose the response.",
+          "items": [
+            "Allow"
+          ],
+          "output": "200",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    }
+  ]
+]

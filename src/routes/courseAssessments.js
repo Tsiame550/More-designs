@@ -16,6 +16,7 @@ const week12 = require('../lib/javaWeek12Feedback');
 const coverage = require('../lib/javaWeek13Coverage');
 const week13 = require('../lib/javaWeek13Feedback');
 const week14 = require('../lib/javaWeek14Feedback');
+const week15 = require('../lib/javaWeek15Feedback');
 const week07 = require('../lib/javaWeek07Feedback');
 const { gradePractice } = week01;
 const { requireAuth, blockImpersonateWrites } = require('../middleware/auth');
@@ -23,9 +24,9 @@ const { requireAuth, blockImpersonateWrites } = require('../middleware/auth');
 const router = express.Router();
 const quiz = '/java21/1.0/:activityId';
 const isExam = id => id === 'java21-w05-exam-assessment';
-const quizWeek = id => isExam(id) ? '05' : /^java21-w(01|02|03|04|05|06|07|08|09|10|11|12|13|14)-weekly-quiz$/.exec(id)?.[1];
-const practiceWeek = id => (week01Labs.isLab(id) || week01.practiceKey(id)) ? '01' : week02.isPractice(id) ? '02' : week03.isPractice(id) ? '03' : week04.isPractice(id) ? '04' : week05.isPractice(id) ? '05' : week06.isPractice(id) ? '06' : week07.isPractice(id) ? '07' : week08.isPractice(id) ? '08' : week09.isPractice(id) ? '09' : week10.isPractice(id) ? '10' : week11.isPractice(id) ? '11' : week12.isPractice(id) ? '12' : week13.isPractice(id) ? '13' : week14.isPractice(id) ? '14' : null;
-const answerKey = week => ({ '01': week01, '02': week02, '03': week03, '04': week04, '05': week05, '06': week06, '07': week07, '08': week08, '09': week09, '10': week10, '11': week11, '12': week12, '13': week13, '14': week14 })[week].answerKey();
+const quizWeek = id => isExam(id) ? '05' : /^java21-w(01|02|03|04|05|06|07|08|09|10|11|12|13|14|15)-weekly-quiz$/.exec(id)?.[1];
+const practiceWeek = id => (week01Labs.isLab(id) || week01.practiceKey(id)) ? '01' : week02.isPractice(id) ? '02' : week03.isPractice(id) ? '03' : week04.isPractice(id) ? '04' : week05.isPractice(id) ? '05' : week06.isPractice(id) ? '06' : week07.isPractice(id) ? '07' : week08.isPractice(id) ? '08' : week09.isPractice(id) ? '09' : week10.isPractice(id) ? '10' : week11.isPractice(id) ? '11' : week12.isPractice(id) ? '12' : week13.isPractice(id) ? '13' : week14.isPractice(id) ? '14' : week15.isPractice(id) ? '15' : null;
+const answerKey = week => ({ '01': week01, '02': week02, '03': week03, '04': week04, '05': week05, '06': week06, '07': week07, '08': week08, '09': week09, '10': week10, '11': week11, '12': week12, '13': week13, '14': week14, '15': week15 })[week].answerKey();
 const questionIds = exam => Array.from({ length: exam ? 30 : 10 }, (_, index) =>
   (exam ? 'e' : 'q') + String(index + 1).padStart(2, '0'));
 const scope = req => [req.user.id, 'java21', '1.0', req.params.activityId];
@@ -73,7 +74,7 @@ router.post(quiz, requireAuth, blockImpersonateWrites, async (req, res, next) =>
     return res.status(400).json({ error: 'Invalid submission ID.' });
   }
   const optionIds = ['01', '02'].includes(week) ? ['a', 'b', 'c'] : ['a', 'b', 'c', 'd'];
-  const shortAnswer = ['10', '11', '12', '13', '14'].includes(week);
+  const shortAnswer = ['10', '11', '12', '13', '14', '15'].includes(week);
   const validAnswer = value => shortAnswer
     ? typeof value === 'string' && Boolean(value.trim()) && value.length <= 500
     : optionIds.includes(value);
@@ -98,7 +99,7 @@ router.post(quiz, requireAuth, blockImpersonateWrites, async (req, res, next) =>
     const questionResults = ids.map(id => {
       const item = keyData.get('java21-w' + week + '-' + id);
       if (shortAnswer) return { id, submittedAnswer: answers[id], correctAnswer: item.modelAnswer,
-        correct: ({ '10': week10, '11': week11, '12': week12, '13': week13, '14': week14 })[week].gradeExact(item, answers[id])[0].correct, explanation: item.feedback };
+        correct: ({ '10': week10, '11': week11, '12': week12, '13': week13, '14': week14, '15': week15 })[week].gradeExact(item, answers[id])[0].correct, explanation: item.feedback };
       const correctOptionId = item.modelAnswer.optionId.toLowerCase();
       return {
         id,
@@ -138,7 +139,7 @@ function learnerSubmission(activityId, submission) {
     const { earned, maxPoints } = submission.feedback;
     return { ...submission, feedback: { ...submission.feedback, courseGradeWeight: 10, courseGradeContribution: earned / maxPoints * 10 } };
   }
-  if (!/^java21-w(?:08|09|10|11|12|13|14)-/.test(activityId) || submission?.feedback?.status !== 'Pending review') return submission;
+  if (!/^java21-w(?:08|09|10|11|12|13|14|15)-/.test(activityId) || submission?.feedback?.status !== 'Pending review') return submission;
   const { modelAnswer, modelSource, explanation, ...feedback } = submission.feedback;
   return { ...submission, feedback: activityId.startsWith('java21-w09-') ? { ...feedback, criteria: [] } : feedback };
 }
@@ -174,7 +175,7 @@ router.post(practice, requireAuth, blockImpersonateWrites, async (req, res, next
   if (typeof submissionId !== 'string' || !/^[a-f0-9]{32}$/.test(submissionId)) {
     return res.status(400).json({ error: 'Invalid submission ID.' });
   }
-  const coding = week14.isCoding(req.params.activityId) || week13.isCoding(req.params.activityId) || week12.isCoding(req.params.activityId) || week11.isCoding(req.params.activityId) || week10.isCoding(req.params.activityId) || week09.isCoding(req.params.activityId) || week08.isCoding(req.params.activityId) || week07.isCoding(req.params.activityId) || week06.isCoding(req.params.activityId) || week05.isCoding(req.params.activityId) || week04.isCoding(req.params.activityId) || week03.isCoding(req.params.activityId) || /^java21-w(?:01-lab-\d+|02-(?:lab-[ab]|assignment-evidence|review-program))$/.test(req.params.activityId);
+  const coding = week15.isCoding(req.params.activityId) || week14.isCoding(req.params.activityId) || week13.isCoding(req.params.activityId) || week12.isCoding(req.params.activityId) || week11.isCoding(req.params.activityId) || week10.isCoding(req.params.activityId) || week09.isCoding(req.params.activityId) || week08.isCoding(req.params.activityId) || week07.isCoding(req.params.activityId) || week06.isCoding(req.params.activityId) || week05.isCoding(req.params.activityId) || week04.isCoding(req.params.activityId) || week03.isCoding(req.params.activityId) || /^java21-w(?:01-lab-\d+|02-(?:lab-[ab]|assignment-evidence|review-program))$/.test(req.params.activityId);
   if (typeof response !== 'string' || !response.trim() || response.length > 20000
       || (coding ? typeof source !== 'string' || source.length > 100000 : source !== null)) {
     return res.status(400).json({ error: 'Enter a response of at most 20,000 characters and, for a lab, source of at most 100,000 characters.' });
@@ -195,7 +196,7 @@ router.post(practice, requireAuth, blockImpersonateWrites, async (req, res, next
         const item = answerKey(week)?.get(keyId);
         if (!item) return res.status(503).json({ error: 'Feedback is awaiting instructor setup. Your draft is still available.' });
         feedback = gradePractice(item, response);
-        if (['05', '06', '07', '08', '09', '10', '11', '12', '13', '14'].includes(week)) {
+        if (['05', '06', '07', '08', '09', '10', '11', '12', '13', '14', '15'].includes(week)) {
           feedback.earned = feedback.results?.filter(result => result.correct).length ?? null;
           feedback.maxPoints = feedback.results?.length ?? (feedback.criterionWeights || feedback.criteria.map(() => 1))
             .reduce((sum, points) => sum + points, 0);
