@@ -135,7 +135,7 @@ router.post(quiz, requireAuth, blockImpersonateWrites, async (req, res, next) =>
 
 const practice = '/java21/1.0/:activityId/responses';
 const practiceFields = `submission_id AS id, submitted_at AS at, response, source,
-  CASE WHEN instructor_review IS NULL THEN feedback ELSE feedback || (instructor_review - 'reviewerId') END AS feedback`;
+  CASE WHEN instructor_review IS NULL THEN feedback ELSE feedback || (instructor_review - 'reviewerId' - 'coverageVerification') END AS feedback`;
 
 function learnerSubmission(activityId, submission) {
   if (['java21-w09-project02', 'java21-w14-project03', 'java21-w16-capstone'].includes(activityId) && submission?.feedback?.reviewedAt) {
@@ -229,17 +229,9 @@ router.post(practice, requireAuth, blockImpersonateWrites, async (req, res, next
         if (!approved) return res.status(409).json({ error: 'Your proposal needs instructor approval before capstone submission.' });
       }
       if (req.params.activityId === coverage.activityId) {
-        const verification = await coverage.verify(source, req.user.id);
-        if (verification.unavailable) return res.status(503).json({ error: 'The Maven verifier is unavailable. Your draft is still saved.' });
-        if (verification.busy) return res.status(429).json({ error: 'The Maven verifier is busy. Try again shortly.' });
-        feedback.coverage = verification;
-        if (!verification.passed) {
-          feedback.status = 'Incorrect';
-          feedback.earned = 0;
-          feedback.modelAnswer = undefined;
-          feedback.explanation = verification.timedOut ? 'The Maven verification exceeded its resource limits.'
-            : 'Run a successful test suite with at least 80% measured line coverage and submit again.';
-        }
+        feedback.status = 'Pending review';
+        feedback.earned = null;
+        feedback.explanation = 'An instructor must independently verify the tests and measured line coverage.';
       }
       saved = await db.get(
         `INSERT INTO course_practice_submissions

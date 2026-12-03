@@ -1,4 +1,5 @@
 const express = require('express');
+const { createHash } = require('node:crypto');
 const db = require('../lib/db');
 const week = require('../lib/javaWeek05Feedback');
 const week06 = require('../lib/javaWeek06Feedback');
@@ -54,7 +55,7 @@ router.get('/', async (_req, res, next) => {
 });
 
 router.post('/', async (req, res, next) => {
-  const { userId, activityId, submissionId, checks, note = '', capstoneVerification } = req.body || {};
+  const { userId, activityId, submissionId, checks, note = '', capstoneVerification, coverageVerification } = req.body || {};
   if (typeof userId !== 'string' || !(week.isPractice(activityId) || week06.isPractice(activityId) || week07.isPractice(activityId) || week08.isPractice(activityId) || week09.isPractice(activityId) || week10.isPractice(activityId) || week11.isPractice(activityId) || week12.isPractice(activityId) || week13.isPractice(activityId) || week14.isPractice(activityId) || week15.isPractice(activityId) || week16.isReview(activityId)) || typeof submissionId !== 'string'
       || !/^[a-f0-9]{32}$/.test(submissionId) || !Array.isArray(checks)
       || !checks.every(check => typeof check === 'boolean') || typeof note !== 'string' || note.length > 4000) {
@@ -64,7 +65,7 @@ router.post('/', async (req, res, next) => {
   const target = pending + ' AND user_id = ? AND activity_id = ? AND submission_id = ?';
   try {
     const submission = await db.get(
-      `SELECT feedback FROM course_practice_submissions WHERE ${target}`, identity);
+      `SELECT feedback, source FROM course_practice_submissions WHERE ${target}`, identity);
     if (!submission) return res.status(409).json({ error: 'This submission is no longer awaiting review.' });
     const { feedback } = submission;
     if (checks.length !== feedback.criteria.length) {
@@ -74,8 +75,19 @@ router.post('/', async (req, res, next) => {
     const maxPoints = weights.reduce((sum, weight) => sum + weight, 0);
     const earned = weights.reduce((sum, weight, index) => sum + (checks[index] ? weight : 0), 0);
     const coverage = activityId === 'java21-w13-a01';
-    if (coverage && (!feedback.coverage?.passed || !checks[1])) {
-      return res.status(400).json({ error: 'Verify passing tests and the measured coverage criterion first.' });
+    let verifiedCoverage;
+    if (coverage) {
+      const { covered, missed, tests, evidence, canonicalBuild } = coverageVerification || {};
+      const counts = [covered, missed, tests];
+      if (canonicalBuild !== true || !counts.every(value => Number.isSafeInteger(value) && value >= 0)
+          || !Number.isSafeInteger(covered + missed) || covered + missed <= 0 || tests < 1
+          || typeof evidence !== 'string' || !evidence.trim() || evidence.length > 4000
+          || typeof submission.source !== 'string' || !checks[0] || !checks[1]
+          || BigInt(covered) * 5n < BigInt(covered + missed) * 4n) {
+        return res.status(400).json({ error: 'Record an independent canonical run with meaningful passing tests and at least 80% line coverage.' });
+      }
+      verifiedCoverage = { covered, missed, tests, evidence: evidence.trim(), method: 'instructor-independent',
+        sourceSha256: createHash('sha256').update(submission.source).digest('hex') };
     }
     if (activityId === 'java21-w16-capstone') {
       const { covered, missed, application, database, api, tests, documentation, peerReview, demo } = capstoneVerification || {};
@@ -89,6 +101,7 @@ router.post('/', async (req, res, next) => {
       status: passed ? 'Correct' : earned ? 'Partially correct' : 'Incorrect',
       earned: Number(earned.toFixed(6)), maxPoints: Number(maxPoints.toFixed(6)), reviewNote: note.trim(), reviewedAt: new Date().toISOString(),
       reviewerId: req.user.id, checks,
+      ...(verifiedCoverage ? { coverageVerification: verifiedCoverage } : {}),
       ...(activityId === "java21-w16-capstone" ? { capstoneVerification } : {}),
     };
     const saved = await db.get(

@@ -1724,6 +1724,23 @@ async function loadCourseReviews() {
           verification.set(key,input);
         }
       }
+      const coverageFields = new Map();
+      if (submission.activity_id === 'java21-w13-a01') {
+        const fields = { covered: 'Independently measured covered lines', missed: 'Independently measured missed lines',
+          tests: 'Passing tests', evidence: 'Trusted run reference and canonical build revision',
+          canonicalBuild: 'I ran the submitted tests separately using the canonical build and saved the trusted evidence' };
+        for (const [key, title] of Object.entries(fields)) {
+          const input = make('input');
+          input.type = key === 'canonicalBuild' ? 'checkbox' : key === 'evidence' ? 'text' : 'number';
+          input.required = true;
+          input.min = 0;
+          input.maxLength = 4000;
+          const label = make('label', title + ' ');
+          label.append(input);
+          form.append(label);
+          coverageFields.set(key, input);
+        }
+      }
       const note = make('textarea');
       note.maxLength = 4000;
       const label = make('label', 'Feedback for the student ');
@@ -1745,6 +1762,8 @@ async function loadCourseReviews() {
           await api('POST', '/admin/course-reviews', {
             userId: submission.user_id, activityId: submission.activity_id, submissionId: submission.submission_id,
             checks: checks.map(check => check.checked), note: note.value,
+            coverageVerification: Object.fromEntries([...coverageFields].map(([key, input]) =>
+              [key, input.type === 'number' ? input.valueAsNumber : input.type === 'checkbox' ? input.checked : input.value])),
             capstoneVerification: Object.fromEntries([...verification].map(([key, input]) => [key, input.type === "number" ? input.valueAsNumber : input.checked])),
           });
           await loadCourseReviews();
