@@ -1,0 +1,1589 @@
+[
+  [
+    {
+      "id": "list",
+      "label": "List",
+      "question": "How many elements or entries remain after all three records?",
+      "frames": [
+        {
+          "code": "// Ready",
+          "description": "No records have arrived.",
+          "items": [],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "codes.add(\"P01\");",
+          "description": "The List now holds 1 elements or entries.",
+          "items": [
+            "P01"
+          ],
+          "output": "1",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "codes.add(\"P02\");",
+          "description": "The List now holds 2 elements or entries.",
+          "items": [
+            "P01",
+            "P02"
+          ],
+          "output": "2",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "codes.add(\"P01\");",
+          "description": "The List now holds 3 elements or entries.",
+          "items": [
+            "P01",
+            "P02",
+            "P01"
+          ],
+          "output": "3",
+          "active": 0,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "set",
+      "label": "Set",
+      "question": "How many elements or entries remain after all three records?",
+      "frames": [
+        {
+          "code": "// Ready",
+          "description": "No records have arrived.",
+          "items": [],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "codes.add(\"P01\");",
+          "description": "The Set now holds 1 elements or entries.",
+          "items": [
+            "P01"
+          ],
+          "output": "1",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "codes.add(\"P02\");",
+          "description": "The Set now holds 2 elements or entries.",
+          "items": [
+            "P01",
+            "P02"
+          ],
+          "output": "2",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "codes.add(\"P01\");",
+          "description": "The Set now holds 2 elements or entries.",
+          "items": [
+            "P01",
+            "P02"
+          ],
+          "output": "2",
+          "active": 0,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "map",
+      "label": "Map",
+      "question": "How many elements or entries remain after all three records?",
+      "frames": [
+        {
+          "code": "// Ready",
+          "description": "No records have arrived.",
+          "items": [],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "prices.put(\"P01\", 20);",
+          "description": "The Map now holds 1 elements or entries.",
+          "items": [
+            "P01 → 20"
+          ],
+          "output": "1",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "prices.put(\"P02\", 50);",
+          "description": "The Map now holds 2 elements or entries.",
+          "items": [
+            "P01 → 20",
+            "P02 → 50"
+          ],
+          "output": "2",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "prices.put(\"P01\", 25);",
+          "description": "The Map now holds 2 elements or entries.",
+          "items": [
+            "P01 → 25",
+            "P02 → 50"
+          ],
+          "output": "2",
+          "active": 0,
+          "extra": ""
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "id": "arraylist-insert",
+      "label": "ArrayList / insert",
+      "question": "What is the final list?",
+      "frames": [
+        {
+          "code": "ArrayList<String> names = ...;",
+          "description": "Start with three names.",
+          "items": [
+            "Ada",
+            "Neo",
+            "Sam"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": "Array cells"
+        },
+        {
+          "code": "names.add(1, \"Lerato\");",
+          "description": "Find index 1. Shift the two later references right.",
+          "items": [
+            "Ada",
+            "Neo",
+            "Sam"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": " // Operation complete",
+          "description": "Insertion at index 1 puts Lerato before Neo.",
+          "items": [
+            "Ada",
+            "Lerato",
+            "Neo",
+            "Sam"
+          ],
+          "output": "[Ada, Lerato, Neo, Sam]",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "arraylist-get",
+      "label": "ArrayList / get",
+      "question": "Which value is returned?",
+      "frames": [
+        {
+          "code": "ArrayList<String> names = ...;",
+          "description": "Start with three names.",
+          "items": [
+            "Ada",
+            "Neo",
+            "Sam"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": "Array cells"
+        },
+        {
+          "code": "names.get(1);",
+          "description": "Locate position 1. Jump to the array position.",
+          "items": [
+            "Ada",
+            "Neo",
+            "Sam"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": " // Operation complete",
+          "description": "Index 1 is the second position.",
+          "items": [
+            "Ada",
+            "Neo",
+            "Sam"
+          ],
+          "output": "Neo",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "arraylist-remove",
+      "label": "ArrayList / remove",
+      "question": "What is the final list?",
+      "frames": [
+        {
+          "code": "ArrayList<String> names = ...;",
+          "description": "Start with three names.",
+          "items": [
+            "Ada",
+            "Neo",
+            "Sam"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": "Array cells"
+        },
+        {
+          "code": "names.remove(0);",
+          "description": "Locate the first position. Shift later references left.",
+          "items": [
+            "Ada",
+            "Neo",
+            "Sam"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": " // Operation complete",
+          "description": "Removing the first element leaves Neo and Sam.",
+          "items": [
+            "Neo",
+            "Sam"
+          ],
+          "output": "[Neo, Sam]",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "linkedlist-insert",
+      "label": "LinkedList / insert",
+      "question": "What is the final list?",
+      "frames": [
+        {
+          "code": "LinkedList<String> names = ...;",
+          "description": "Start with three names.",
+          "items": [
+            "Ada",
+            "Neo",
+            "Sam"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": "Linked nodes"
+        },
+        {
+          "code": "names.add(1, \"Lerato\");",
+          "description": "Find index 1. Visit a neighboring node and reconnect links.",
+          "items": [
+            "Ada",
+            "Neo",
+            "Sam"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": " // Operation complete",
+          "description": "Insertion at index 1 puts Lerato before Neo.",
+          "items": [
+            "Ada",
+            "Lerato",
+            "Neo",
+            "Sam"
+          ],
+          "output": "[Ada, Lerato, Neo, Sam]",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "linkedlist-get",
+      "label": "LinkedList / get",
+      "question": "Which value is returned?",
+      "frames": [
+        {
+          "code": "LinkedList<String> names = ...;",
+          "description": "Start with three names.",
+          "items": [
+            "Ada",
+            "Neo",
+            "Sam"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": "Linked nodes"
+        },
+        {
+          "code": "names.get(1);",
+          "description": "Locate position 1. Follow one link from the first node.",
+          "items": [
+            "Ada",
+            "Neo",
+            "Sam"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": " // Operation complete",
+          "description": "Index 1 is the second position.",
+          "items": [
+            "Ada",
+            "Neo",
+            "Sam"
+          ],
+          "output": "Neo",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "linkedlist-remove",
+      "label": "LinkedList / remove",
+      "question": "What is the final list?",
+      "frames": [
+        {
+          "code": "LinkedList<String> names = ...;",
+          "description": "Start with three names.",
+          "items": [
+            "Ada",
+            "Neo",
+            "Sam"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": "Linked nodes"
+        },
+        {
+          "code": "names.remove(0);",
+          "description": "Locate the first position. Reconnect the first link.",
+          "items": [
+            "Ada",
+            "Neo",
+            "Sam"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": " // Operation complete",
+          "description": "Removing the first element leaves Neo and Sam.",
+          "items": [
+            "Neo",
+            "Sam"
+          ],
+          "output": "[Neo, Sam]",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "id": "hashset",
+      "label": "HashSet",
+      "question": "What does the third add, add(\"Neo\"), return?",
+      "frames": [
+        {
+          "code": "Set<String> names = new HashSet<>();",
+          "description": "Start with an empty set.",
+          "items": [],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "names.add(\"Neo\");",
+          "description": "New name added.",
+          "items": [
+            "Neo"
+          ],
+          "output": "true",
+          "active": 0,
+          "extra": "Display order only, not guaranteed by HashSet"
+        },
+        {
+          "code": "names.add(\"Ada\");",
+          "description": "New name added.",
+          "items": [
+            "Neo",
+            "Ada"
+          ],
+          "output": "true",
+          "active": 1,
+          "extra": "Display order only, not guaranteed by HashSet"
+        },
+        {
+          "code": "names.add(\"Neo\");",
+          "description": "Name already exists; set unchanged.",
+          "items": [
+            "Neo",
+            "Ada"
+          ],
+          "output": "false",
+          "active": 0,
+          "extra": "Display order only, not guaranteed by HashSet"
+        },
+        {
+          "code": "names.add(\"Sam\");",
+          "description": "New name added.",
+          "items": [
+            "Neo",
+            "Ada",
+            "Sam"
+          ],
+          "output": "true",
+          "active": 2,
+          "extra": "Display order only, not guaranteed by HashSet"
+        }
+      ]
+    },
+    {
+      "id": "linkedhashset",
+      "label": "LinkedHashSet",
+      "question": "What does the third add, add(\"Neo\"), return?",
+      "frames": [
+        {
+          "code": "Set<String> names = new LinkedHashSet<>();",
+          "description": "Start with an empty set.",
+          "items": [],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "names.add(\"Neo\");",
+          "description": "New name added.",
+          "items": [
+            "Neo"
+          ],
+          "output": "true",
+          "active": 0,
+          "extra": "Encounter order"
+        },
+        {
+          "code": "names.add(\"Ada\");",
+          "description": "New name added.",
+          "items": [
+            "Neo",
+            "Ada"
+          ],
+          "output": "true",
+          "active": 1,
+          "extra": "Encounter order"
+        },
+        {
+          "code": "names.add(\"Neo\");",
+          "description": "Name already exists; set unchanged.",
+          "items": [
+            "Neo",
+            "Ada"
+          ],
+          "output": "false",
+          "active": 0,
+          "extra": "Encounter order"
+        },
+        {
+          "code": "names.add(\"Sam\");",
+          "description": "New name added.",
+          "items": [
+            "Neo",
+            "Ada",
+            "Sam"
+          ],
+          "output": "true",
+          "active": 2,
+          "extra": "Encounter order"
+        }
+      ]
+    },
+    {
+      "id": "treeset",
+      "label": "TreeSet",
+      "question": "What does the third add, add(\"Neo\"), return?",
+      "frames": [
+        {
+          "code": "Set<String> names = new TreeSet<>();",
+          "description": "Start with an empty set.",
+          "items": [],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "names.add(\"Neo\");",
+          "description": "New name added.",
+          "items": [
+            "Neo"
+          ],
+          "output": "true",
+          "active": 0,
+          "extra": "Encounter order"
+        },
+        {
+          "code": "names.add(\"Ada\");",
+          "description": "New name added.",
+          "items": [
+            "Ada",
+            "Neo"
+          ],
+          "output": "true",
+          "active": 0,
+          "extra": "Encounter order"
+        },
+        {
+          "code": "names.add(\"Neo\");",
+          "description": "Name already exists; set unchanged.",
+          "items": [
+            "Ada",
+            "Neo"
+          ],
+          "output": "false",
+          "active": 1,
+          "extra": "Encounter order"
+        },
+        {
+          "code": "names.add(\"Sam\");",
+          "description": "New name added.",
+          "items": [
+            "Ada",
+            "Neo",
+            "Sam"
+          ],
+          "output": "true",
+          "active": 2,
+          "extra": "Encounter order"
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "id": "hashmap",
+      "label": "HashMap",
+      "question": "What does get(\"P03\") return?",
+      "frames": [
+        {
+          "code": "Map<String,Integer> prices = new HashMap<>();",
+          "description": "Start with an empty map.",
+          "items": [],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "prices.put(\"P02\", 50);",
+          "description": "New mapping.",
+          "items": [
+            "P02 → 50"
+          ],
+          "output": "null",
+          "active": 0,
+          "extra": "HashMap display order is not promised"
+        },
+        {
+          "code": "prices.put(\"P01\", 20);",
+          "description": "New mapping.",
+          "items": [
+            "P02 → 50",
+            "P01 → 20"
+          ],
+          "output": "null",
+          "active": 1,
+          "extra": "HashMap display order is not promised"
+        },
+        {
+          "code": "prices.put(\"P01\", 25);",
+          "description": "Replace the value for the existing key.",
+          "items": [
+            "P02 → 50",
+            "P01 → 25"
+          ],
+          "output": "20",
+          "active": 1,
+          "extra": "HashMap display order is not promised"
+        },
+        {
+          "code": "prices.get(\"P03\");",
+          "description": "P03 is absent.",
+          "items": [
+            "P02 → 50",
+            "P01 → 25"
+          ],
+          "output": "null",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "linkedhashmap",
+      "label": "LinkedHashMap",
+      "question": "What does get(\"P03\") return?",
+      "frames": [
+        {
+          "code": "Map<String,Integer> prices = new LinkedHashMap<>();",
+          "description": "Start with an empty map.",
+          "items": [],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "prices.put(\"P02\", 50);",
+          "description": "New mapping.",
+          "items": [
+            "P02 → 50"
+          ],
+          "output": "null",
+          "active": 0,
+          "extra": "Defined encounter order"
+        },
+        {
+          "code": "prices.put(\"P01\", 20);",
+          "description": "New mapping.",
+          "items": [
+            "P02 → 50",
+            "P01 → 20"
+          ],
+          "output": "null",
+          "active": 1,
+          "extra": "Defined encounter order"
+        },
+        {
+          "code": "prices.put(\"P01\", 25);",
+          "description": "Replace the value for the existing key.",
+          "items": [
+            "P02 → 50",
+            "P01 → 25"
+          ],
+          "output": "20",
+          "active": 1,
+          "extra": "Defined encounter order"
+        },
+        {
+          "code": "prices.get(\"P03\");",
+          "description": "P03 is absent.",
+          "items": [
+            "P02 → 50",
+            "P01 → 25"
+          ],
+          "output": "null",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "treemap",
+      "label": "TreeMap",
+      "question": "What does get(\"P03\") return?",
+      "frames": [
+        {
+          "code": "Map<String,Integer> prices = new TreeMap<>();",
+          "description": "Start with an empty map.",
+          "items": [],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "prices.put(\"P02\", 50);",
+          "description": "New mapping.",
+          "items": [
+            "P02 → 50"
+          ],
+          "output": "null",
+          "active": 0,
+          "extra": "Defined encounter order"
+        },
+        {
+          "code": "prices.put(\"P01\", 20);",
+          "description": "New mapping.",
+          "items": [
+            "P01 → 20",
+            "P02 → 50"
+          ],
+          "output": "null",
+          "active": 0,
+          "extra": "Defined encounter order"
+        },
+        {
+          "code": "prices.put(\"P01\", 25);",
+          "description": "Replace the value for the existing key.",
+          "items": [
+            "P01 → 25",
+            "P02 → 50"
+          ],
+          "output": "20",
+          "active": 0,
+          "extra": "Defined encounter order"
+        },
+        {
+          "code": "prices.get(\"P03\");",
+          "description": "P03 is absent.",
+          "items": [
+            "P01 → 25",
+            "P02 → 50"
+          ],
+          "output": "null",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "id": "key-1",
+      "label": "Look up 1",
+      "question": "What does the lookup return?",
+      "frames": [
+        {
+          "code": "put(1, \"Pen\");",
+          "description": "Key 1 goes to bucket 1.",
+          "items": [
+            "0: empty",
+            "1: 1 → Pen",
+            "2: empty",
+            "3: empty"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "put(5, \"Book\");",
+          "description": "5 also goes to bucket 1; collision.",
+          "items": [
+            "0: empty",
+            "1: 1 → Pen | 5 → Book",
+            "2: empty",
+            "3: empty"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "get(1);",
+          "description": "Compute floorMod(1, 4) = 1.",
+          "items": [
+            "0: empty",
+            "1: 1 → Pen | 5 → Book",
+            "2: empty",
+            "3: empty"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "equals(1, 1)",
+          "description": "Compare the actual keys.",
+          "items": [
+            "0: empty",
+            "1: 1 → Pen | 5 → Book",
+            "2: empty",
+            "3: empty"
+          ],
+          "output": "true",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": " // Lookup complete",
+          "description": "Return the matching value or null.",
+          "items": [
+            "0: empty",
+            "1: 1 → Pen | 5 → Book",
+            "2: empty",
+            "3: empty"
+          ],
+          "output": "Pen",
+          "active": 1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "key-5",
+      "label": "Look up 5",
+      "question": "What does the lookup return?",
+      "frames": [
+        {
+          "code": "put(1, \"Pen\");",
+          "description": "Key 1 goes to bucket 1.",
+          "items": [
+            "0: empty",
+            "1: 1 → Pen",
+            "2: empty",
+            "3: empty"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "put(5, \"Book\");",
+          "description": "5 also goes to bucket 1; collision.",
+          "items": [
+            "0: empty",
+            "1: 1 → Pen | 5 → Book",
+            "2: empty",
+            "3: empty"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "get(5);",
+          "description": "Compute floorMod(5, 4) = 1.",
+          "items": [
+            "0: empty",
+            "1: 1 → Pen | 5 → Book",
+            "2: empty",
+            "3: empty"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "equals(5, 1)",
+          "description": "Compare the actual keys.",
+          "items": [
+            "0: empty",
+            "1: 1 → Pen | 5 → Book",
+            "2: empty",
+            "3: empty"
+          ],
+          "output": "false",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "equals(5, 5)",
+          "description": "Compare the actual keys.",
+          "items": [
+            "0: empty",
+            "1: 1 → Pen | 5 → Book",
+            "2: empty",
+            "3: empty"
+          ],
+          "output": "true",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": " // Lookup complete",
+          "description": "Return the matching value or null.",
+          "items": [
+            "0: empty",
+            "1: 1 → Pen | 5 → Book",
+            "2: empty",
+            "3: empty"
+          ],
+          "output": "Book",
+          "active": 1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "key-9",
+      "label": "Look up 9",
+      "question": "What does the lookup return?",
+      "frames": [
+        {
+          "code": "put(1, \"Pen\");",
+          "description": "Key 1 goes to bucket 1.",
+          "items": [
+            "0: empty",
+            "1: 1 → Pen",
+            "2: empty",
+            "3: empty"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "put(5, \"Book\");",
+          "description": "5 also goes to bucket 1; collision.",
+          "items": [
+            "0: empty",
+            "1: 1 → Pen | 5 → Book",
+            "2: empty",
+            "3: empty"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "get(9);",
+          "description": "Compute floorMod(9, 4) = 1.",
+          "items": [
+            "0: empty",
+            "1: 1 → Pen | 5 → Book",
+            "2: empty",
+            "3: empty"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "equals(9, 1)",
+          "description": "Compare the actual keys.",
+          "items": [
+            "0: empty",
+            "1: 1 → Pen | 5 → Book",
+            "2: empty",
+            "3: empty"
+          ],
+          "output": "false",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "equals(9, 5)",
+          "description": "Compare the actual keys.",
+          "items": [
+            "0: empty",
+            "1: 1 → Pen | 5 → Book",
+            "2: empty",
+            "3: empty"
+          ],
+          "output": "false",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": " // Lookup complete",
+          "description": "Return the matching value or null.",
+          "items": [
+            "0: empty",
+            "1: 1 → Pen | 5 → Book",
+            "2: empty",
+            "3: empty"
+          ],
+          "output": "null",
+          "active": 1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "key-2",
+      "label": "Look up 2",
+      "question": "What does the lookup return?",
+      "frames": [
+        {
+          "code": "put(1, \"Pen\");",
+          "description": "Key 1 goes to bucket 1.",
+          "items": [
+            "0: empty",
+            "1: 1 → Pen",
+            "2: empty",
+            "3: empty"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "put(5, \"Book\");",
+          "description": "5 also goes to bucket 1; collision.",
+          "items": [
+            "0: empty",
+            "1: 1 → Pen | 5 → Book",
+            "2: empty",
+            "3: empty"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "get(2);",
+          "description": "Compute floorMod(2, 4) = 2.",
+          "items": [
+            "0: empty",
+            "1: 1 → Pen | 5 → Book",
+            "2: empty",
+            "3: empty"
+          ],
+          "output": "",
+          "active": 2,
+          "extra": ""
+        },
+        {
+          "code": " // Lookup complete",
+          "description": "Return the matching value or null.",
+          "items": [
+            "0: empty",
+            "1: 1 → Pen | 5 → Book",
+            "2: empty",
+            "3: empty"
+          ],
+          "output": "null",
+          "active": 2,
+          "extra": ""
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "id": "fifo",
+      "label": "FIFO",
+      "question": "What is the first value removed?",
+      "frames": [
+        {
+          "code": "// Ready",
+          "description": "No pending items.",
+          "items": [],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "add(4);",
+          "description": "Add to pending items.",
+          "items": [
+            "4"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "add(1);",
+          "description": "Add to pending items.",
+          "items": [
+            "4",
+            "1"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "add(3);",
+          "description": "Add to pending items.",
+          "items": [
+            "4",
+            "1",
+            "3"
+          ],
+          "output": "",
+          "active": 2,
+          "extra": ""
+        },
+        {
+          "code": "poll();",
+          "description": "Remove 4 according to FIFO.",
+          "items": [
+            "1",
+            "3"
+          ],
+          "output": "4",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "poll();",
+          "description": "Remove 1 according to FIFO.",
+          "items": [
+            "3"
+          ],
+          "output": "4, 1",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "poll();",
+          "description": "Remove 3 according to FIFO.",
+          "items": [],
+          "output": "4, 1, 3",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "lifo",
+      "label": "LIFO",
+      "question": "What is the first value removed?",
+      "frames": [
+        {
+          "code": "// Ready",
+          "description": "No pending items.",
+          "items": [],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "add(4);",
+          "description": "Add to pending items.",
+          "items": [
+            "4"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "add(1);",
+          "description": "Add to pending items.",
+          "items": [
+            "4",
+            "1"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "add(3);",
+          "description": "Add to pending items.",
+          "items": [
+            "4",
+            "1",
+            "3"
+          ],
+          "output": "",
+          "active": 2,
+          "extra": ""
+        },
+        {
+          "code": "pollLast();",
+          "description": "Remove 3 according to LIFO.",
+          "items": [
+            "4",
+            "1"
+          ],
+          "output": "3",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "pollLast();",
+          "description": "Remove 1 according to LIFO.",
+          "items": [
+            "4"
+          ],
+          "output": "3, 1",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "pollLast();",
+          "description": "Remove 4 according to LIFO.",
+          "items": [],
+          "output": "3, 1, 4",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "priority",
+      "label": "Priority",
+      "question": "What is the first value removed?",
+      "frames": [
+        {
+          "code": "// Ready",
+          "description": "No pending items.",
+          "items": [],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "add(4);",
+          "description": "Add to pending items.",
+          "items": [
+            "4"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "add(1);",
+          "description": "Add to pending items.",
+          "items": [
+            "4",
+            "1"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "add(3);",
+          "description": "Add to pending items.",
+          "items": [
+            "4",
+            "1",
+            "3"
+          ],
+          "output": "",
+          "active": 2,
+          "extra": ""
+        },
+        {
+          "code": "poll();",
+          "description": "Remove 1 according to Priority.",
+          "items": [
+            "4",
+            "3"
+          ],
+          "output": "1",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "poll();",
+          "description": "Remove 3 according to Priority.",
+          "items": [
+            "4"
+          ],
+          "output": "1, 3",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "poll();",
+          "description": "Remove 4 according to Priority.",
+          "items": [],
+          "output": "1, 3, 4",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "id": "price",
+      "label": "Sort by price",
+      "question": "Which product code comes first?",
+      "frames": [
+        {
+          "code": "products.sort(byPrice);",
+          "description": "Teaching insertion sort starts.",
+          "items": [
+            "P02 · Book · 50",
+            "P01 · Pen · 20",
+            "P03 · Bag · 50"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "compare(left, right);",
+          "description": "Compare P02 and P01 by price, then code.",
+          "items": [
+            "P02 · Book · 50",
+            "P01 · Pen · 20",
+            "P03 · Bag · 50"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": "Compare neighboring records"
+        },
+        {
+          "code": "// Move record left",
+          "description": "Earlier record comes first.",
+          "items": [
+            "P01 · Pen · 20",
+            "P02 · Book · 50",
+            "P03 · Bag · 50"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "compare(left, right);",
+          "description": "Compare P02 and P03 by price, then code.",
+          "items": [
+            "P01 · Pen · 20",
+            "P02 · Book · 50",
+            "P03 · Bag · 50"
+          ],
+          "output": "",
+          "active": 2,
+          "extra": "Compare neighboring records"
+        },
+        {
+          "code": "// Sort complete",
+          "description": "Records now follow the selected order.",
+          "items": [
+            "P01 · Pen · 20",
+            "P02 · Book · 50",
+            "P03 · Bag · 50"
+          ],
+          "output": "P01, P02, P03",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "name",
+      "label": "Sort by name",
+      "question": "Which product code comes first?",
+      "frames": [
+        {
+          "code": "products.sort(byName);",
+          "description": "Teaching insertion sort starts.",
+          "items": [
+            "P02 · Book · 50",
+            "P01 · Pen · 20",
+            "P03 · Bag · 50"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "compare(left, right);",
+          "description": "Compare P02 and P01 by name, then code.",
+          "items": [
+            "P02 · Book · 50",
+            "P01 · Pen · 20",
+            "P03 · Bag · 50"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": "Compare neighboring records"
+        },
+        {
+          "code": "compare(left, right);",
+          "description": "Compare P01 and P03 by name, then code.",
+          "items": [
+            "P02 · Book · 50",
+            "P01 · Pen · 20",
+            "P03 · Bag · 50"
+          ],
+          "output": "",
+          "active": 2,
+          "extra": "Compare neighboring records"
+        },
+        {
+          "code": "// Move record left",
+          "description": "Earlier record comes first.",
+          "items": [
+            "P02 · Book · 50",
+            "P03 · Bag · 50",
+            "P01 · Pen · 20"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "compare(left, right);",
+          "description": "Compare P02 and P03 by name, then code.",
+          "items": [
+            "P02 · Book · 50",
+            "P03 · Bag · 50",
+            "P01 · Pen · 20"
+          ],
+          "output": "",
+          "active": 1,
+          "extra": "Compare neighboring records"
+        },
+        {
+          "code": "// Move record left",
+          "description": "Earlier record comes first.",
+          "items": [
+            "P03 · Bag · 50",
+            "P02 · Book · 50",
+            "P01 · Pen · 20"
+          ],
+          "output": "",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "// Sort complete",
+          "description": "Records now follow the selected order.",
+          "items": [
+            "P03 · Bag · 50",
+            "P02 · Book · 50",
+            "P01 · Pen · 20"
+          ],
+          "output": "P03, P02, P01",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    }
+  ],
+  [
+    {
+      "id": "iterator",
+      "label": "Remove through iterator",
+      "question": "What happens on the final next call?",
+      "frames": [
+        {
+          "code": "Iterator<String> it = names.iterator();",
+          "description": "The iterator starts before the first element.",
+          "items": [
+            "Ada",
+            "(blank)",
+            "Neo"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "it.next();",
+          "description": "Visit Ada.",
+          "items": [
+            "Ada",
+            "(blank)",
+            "Neo"
+          ],
+          "output": "Ada",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "it.next();",
+          "description": "Visit the blank entry.",
+          "items": [
+            "Ada",
+            "(blank)",
+            "Neo"
+          ],
+          "output": "(blank)",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "it.remove();",
+          "description": "Remove blank through the iterator, keeping its position consistent.",
+          "items": [
+            "Ada",
+            "Neo"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "it.next();",
+          "description": "The iterator continues to Neo.",
+          "items": [
+            "Ada",
+            "Neo"
+          ],
+          "output": "Neo",
+          "active": 1,
+          "extra": ""
+        }
+      ]
+    },
+    {
+      "id": "direct",
+      "label": "Remove through direct",
+      "question": "What happens on the final next call?",
+      "frames": [
+        {
+          "code": "Iterator<String> it = names.iterator();",
+          "description": "The iterator starts before the first element.",
+          "items": [
+            "Ada",
+            "(blank)",
+            "Neo"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "it.next();",
+          "description": "Visit Ada.",
+          "items": [
+            "Ada",
+            "(blank)",
+            "Neo"
+          ],
+          "output": "Ada",
+          "active": 0,
+          "extra": ""
+        },
+        {
+          "code": "it.next();",
+          "description": "Visit the blank entry.",
+          "items": [
+            "Ada",
+            "(blank)",
+            "Neo"
+          ],
+          "output": "(blank)",
+          "active": 1,
+          "extra": ""
+        },
+        {
+          "code": "names.remove(1);",
+          "description": "Remove blank through the list, invalidating the iterator.",
+          "items": [
+            "Ada",
+            "Neo"
+          ],
+          "output": "",
+          "active": -1,
+          "extra": ""
+        },
+        {
+          "code": "it.next();",
+          "description": "The iterator detects the structural change.",
+          "items": [
+            "Ada",
+            "Neo"
+          ],
+          "output": "ConcurrentModificationException",
+          "active": -1,
+          "extra": ""
+        }
+      ]
+    }
+  ]
+]

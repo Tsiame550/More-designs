@@ -229,7 +229,16 @@ function assessment(block, { saved, update, serverGrade, serverHistory }, node) 
     else legend.textContent = question.prompt;
     group.append(legend);
     if (question.example) group.append(code(question.example));
-    for (const option of question.options) {
+    if (question.type === 'short-answer') {
+      const input = element('input');
+      input.name = question.id;
+      input.required = true;
+      input.maxLength = 500;
+      input.setAttribute('aria-label', question.prompt);
+      input.value = pending?.answers?.[question.id] || '';
+      group.append(input);
+    }
+    for (const option of question.options || []) {
       const label = element('label');
       const input = element('input');
       input.type = 'radio';
@@ -347,6 +356,13 @@ function assessment(block, { saved, update, serverGrade, serverHistory }, node) 
   function feedbackRows(score) {
     return block.questions.map((question, index) => {
       const result = score.questionResults?.[index];
+      if (question.type === 'short-answer' && result) {
+        const row = element('li');
+        row.append(element('strong', result.correct ? 'Correct' : 'Incorrect'),
+          element('p', 'Your answer: ' + result.submittedAnswer),
+          element('p', 'Correct answer: ' + result.correctAnswer), element('p', result.explanation));
+        return row;
+      }
       const submitted = question.options.find(option => option.id === (result?.submittedOptionId || score.answers?.[question.id]));
       const correct = question.options.find(option => option.id === (result?.correctOptionId || question.correctOptionId));
       const explanation = score.feedback?.[index] || '';
@@ -370,8 +386,9 @@ function assessment(block, { saved, update, serverGrade, serverHistory }, node) 
         if (result.attempts.length && !pending && !activeExam) {
           const latest = result.attempts[0];
           showResult(latest);
-          for (const input of form.querySelectorAll('input[type=radio]')) {
-            input.checked = latest.answers[input.name] === input.value;
+          for (const input of form.querySelectorAll('input')) {
+            if (input.type === 'radio') input.checked = latest.answers[input.name] === input.value;
+            else input.value = latest.answers[input.name] ?? '';
           }
         }
       }
@@ -654,7 +671,7 @@ function javaLessonCode(block) {
 }
 
 export function renderBlock(block, context) {
-  if (['week02-lab', 'week03-lab', 'week04-lab', 'week05-lab', 'week06-lab', 'week07-lab', 'week08-lab', 'week09-lab'].includes(block.componentType)) return renderCourseExperiment(block, context);
+  if (['week02-lab', 'week03-lab', 'week04-lab', 'week05-lab', 'week06-lab', 'week07-lab', 'week08-lab', 'week09-lab', 'week10-lab'].includes(block.componentType)) return renderCourseExperiment(block, context);
   if (block.componentType === 'week01-lab') return renderWeek01Lab(block, context);
   if (block.type === 'figure') return figure(block);
   if (block.type === 'table') return table(block.caption, block.headers, block.rows);

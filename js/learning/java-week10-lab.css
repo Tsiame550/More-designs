@@ -1,0 +1,177 @@
+:host {
+  display: block;
+  min-width: 0;
+  font: inherit;
+  color: inherit;
+}
+* {
+  box-sizing: border-box;
+}
+pre {
+  padding: 14px;
+  background: #eef2f7;
+  overflow: auto;
+  border-radius: 8px;
+  line-height: 1.55;
+}
+.good,
+.bad {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.w10-lab {
+  border: 1px solid #c7d2e1;
+  border-radius: 14px;
+  background: #fff;
+  padding: 20px;
+  margin: 24px 0;
+  min-width: 0;
+}
+.w10-lab h3 {
+  margin: 0 0 8px;
+}
+.eyebrow {
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #526580;
+  margin-bottom: 8px;
+}
+.w10-lab select,
+.w10-lab input,
+.w10-lab button {
+  font: inherit;
+  padding: 9px 12px;
+  border: 1px solid #93a5bc;
+  border-radius: 7px;
+  background: white;
+  color: #18263b;
+  max-width: 100%;
+}
+.w10-lab select,
+.w10-lab input {
+  width: 100%;
+  margin: 5px 0 10px;
+}
+.w10-lab button {
+  cursor: pointer;
+  font-weight: 600;
+}
+.w10-lab button.primary {
+  background: #2459ac;
+  color: #fff;
+  border-color: #2459ac;
+}
+.w10-lab button:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+.w10-lab :focus-visible {
+  outline: 3px solid #ad6500;
+  outline-offset: 2px;
+}
+.w10-lab .controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.w10-lab .controls button {
+  flex: 1 1 90px;
+}
+.w10-lab .items {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  min-height: 72px;
+  margin: 12px 0;
+}
+.w10-lab .cell {
+  min-width: 80px;
+  max-width: 100%;
+  padding: 12px;
+  border: 1px solid #94a3b8;
+  background: #f3f7fc;
+  border-radius: 7px;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+  transition:
+    background 0.2s,
+    transform 0.2s;
+}
+.w10-lab .cell.active {
+  border: 2px solid #2563eb;
+  background: #dbeafe;
+  transform: translateY(-3px);
+}
+.w10-lab .cell small {
+  display: block;
+  font-weight: 400;
+  font-size: 0.75rem;
+  color: #475569;
+}
+.w10-lab .arrow {
+  color: #64748b;
+  font-weight: 700;
+}
+.w10-lab .console {
+  background: #142238;
+  color: #b6f4c8;
+  border-radius: 8px;
+  padding: 12px;
+  margin: 12px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.w10-lab .console .eyebrow {
+  color: #bac9df;
+}
+.w10-lab .note {
+  background: #edf4fc;
+  border-radius: 8px;
+  padding: 12px;
+  margin: 12px 0;
+}
+.w10-lab .good,
+.w10-lab .bad {
+  padding: 12px;
+  border-left: 4px solid #166534;
+  background: #effcf2;
+  color: #166534;
+  margin: 8px 0;
+}
+.w10-lab .bad {
+  border-color: #9f1239;
+  background: #fff1f2;
+  color: #9f1239;
+}
+.w10-lab .muted,
+.assessment-placeholder {
+  font-size: 0.88rem;
+  color: #526580;
+}
+.assessment-placeholder {
+  border: 1px dashed #94a3b8;
+  padding: 10px;
+  border-radius: 7px;
+  margin: 10px 0;
+}
+@media (max-width: 480px) {
+  .w10-lab {
+    padding: 12px;
+  }
+  .w10-lab .cell {
+    min-width: 64px;
+  }
+  table {
+    display: block;
+    overflow: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

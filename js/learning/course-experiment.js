@@ -6,6 +6,7 @@ import './java-week06-lab.js';
 import './java-week07-lab.js';
 import './java-week08-lab.js';
 import './java-week09-lab.js';
+import './java-week10-lab.js';
 
 export function renderCourseExperiment(block, { update, serverPractice }) {
   const lab = document.createElement('java-' + block.componentType);
@@ -66,7 +67,9 @@ export function renderCourseExperiment(block, { update, serverPractice }) {
 
   lab.addEventListener('learning-experiment-state', ({ detail }) => {
     if (!signedIn || busy || pending) return;
-    focus = detail.action.startsWith('field:')
+    focus = detail.action === 'retry' && block.componentType === 'week10-lab'
+      ? '[data-experiment-prediction]'
+      : detail.action.startsWith('field:')
       ? '[data-field="' + detail.action.slice(6) + '"]'
       : '[data-action="' + detail.action + '"]';
     retry.textContent = 'Retry saving';

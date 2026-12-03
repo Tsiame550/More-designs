@@ -49,7 +49,9 @@ function gradePractice(item, response) {
   const normalizeOutput = value => value.replace(/\r\n/g, '\n').replace(/\n$/, '');
   let results = null;
 
-  if (item.mode === 'week09-exact') {
+  if (item.mode === 'week10-exact') {
+    results = require('./javaWeek10Feedback').gradeExact(item, response);
+  } else if (item.mode === 'week09-exact') {
     results = require('./javaWeek09Feedback').gradeExact(item, response);
   } else if (item.mode === 'week08-exact') {
     results = require('./javaWeek08Feedback').gradeExact(item, response);
