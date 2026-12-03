@@ -198,6 +198,10 @@ export function createProgress(course, learner, storage) {
   state = read() || state;
   const activityKey = (lesson, block) => JSON.stringify(block.assessmentId ? [block.assessmentId, block.contentVersion] : [lesson.id, lesson.contentVersion, block.id, block.contentVersion]);
   const serverMastery = new Map();
+  const verified = new Set();
+  const formative = new Set();
+  let remoteLast;
+  const formativeKey = (lesson, block) => JSON.stringify([lesson.id, block.id]);
   const legacyEntry = (lesson, block) => state.activities[JSON.stringify([lesson.id, lesson.contentVersion, block.id, block.contentVersion])] || {};
   const entry = (lesson, block) => {
     const current = state.activities[activityKey(lesson, block)] || {};
@@ -237,12 +241,14 @@ export function createProgress(course, learner, storage) {
   function masteryScore(lesson) {
     const required = lesson.requiredActivityIds;
     if (!required.length) {
-      const completed = Boolean(state.activities[activityKey(lesson, lesson)]?.completedAt);
+      const completed = formative.has(formativeKey(lesson, lesson)) || Boolean(state.activities[activityKey(lesson, lesson)]?.completedAt);
       return { earned: Number(completed), total: lesson.countsTowardMastery === false ? 0 : 1 };
     }
     const earned = required.filter(key => {
       const block = lesson.blocks.find(item => item.id === key);
-      return block.grading === 'server' ? serverMastery.has(key) : entry(lesson, block).completedAt;
+      if (verified.has(block.assessmentId || key)) return true;
+      if (block.grading === 'server') return serverMastery.has(key);
+      return formative.has(formativeKey(lesson, block)) || entry(lesson, block).completedAt;
     }).length;
     return { earned, total: required.length };
   }
@@ -252,8 +258,26 @@ export function createProgress(course, learner, storage) {
     setServerMastery(block, date) {
       if (date && !serverMastery.has(block.id)) serverMastery.set(block.id, date);
     },
-    lastVisited: () => state.lastVisited,
-    visit: lesson => save(data => { data.lastVisited = lesson.id; }),
+    lastVisited: () => remoteLast ?? state.lastVisited,
+    mergeRemote(snapshot) {
+      remoteLast = snapshot.lastVisited;
+      for (const key of snapshot.formative) formative.add(key);
+      for (const key of snapshot.verified) verified.add(key);
+    },
+    verifiedCount() { return verified.size; },
+    browserProgress() {
+      const acknowledgments = courseLessons(course).flatMap(lesson => {
+        const blocks = lesson.requiredActivityIds.length ? lesson.blocks.filter(block =>
+          lesson.requiredActivityIds.includes(block.id) && block.grading === 'formative') : [lesson];
+        return blocks.filter(block => entry(lesson, block).completedAt).map(block => formativeKey(lesson, block));
+      });
+      return { lessonId: courseLessons(course).some(lesson => lesson.id === state.lastVisited) ? state.lastVisited : null,
+        formative: acknowledgments };
+    },
+    visit(lesson) {
+      remoteLast = lesson.id;
+      return save(data => { data.lastVisited = lesson.id; });
+    },
     retry,
     update(lesson, block, patch, attempt) {
       const key = activityKey(lesson, block);

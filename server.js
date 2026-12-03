@@ -262,6 +262,7 @@ async function start() {
   app.get('/dashboard', serveMarketingPage('dashboard'));
   app.get('/dashboard.html', serveMarketingPage('dashboard'));
   app.use('/api/course-student', require('./src/routes/courseStudent'));
+  app.use('/api/course-progress', require('./src/routes/courseProgress'));
   app.use('/api/course-java', require('./src/routes/courseJava'));
   app.use('/api/java21-completion', require('./src/routes/javaCourseCompletion'));
   app.use('/api/course-assessments', require('./src/routes/courseAssessments'));

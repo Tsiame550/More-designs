@@ -19,7 +19,7 @@ function masterySummary(lessons, progress) {
 
 const lessonRoute = (course, lesson) => courseRoute(course) + '/' + lesson.id;
 
-export function connectLearningView(page, learner, preview = false, onLessonOpen) {
+export function connectLearningView(page, learner, preview = false, onLessonOpen, account) {
   const courses = new Map();
   const authorshipErrors = new Map();
   for (const manifest of publishedCourses) {
@@ -42,6 +42,17 @@ export function connectLearningView(page, learner, preview = false, onLessonOpen
   };
   const progressByCourse = new Map([...courses].map(([id, course]) =>
     [id, createProgress(course, learner, storage)]));
+  const javaProgress = progressByCourse.get('java21');
+  let pendingSync = Promise.resolve();
+  function syncProgress({ lessonId = null, migrate = false, write = false } = {}) {
+    if (!account || !javaProgress) return pendingSync;
+    const formative = write ? javaProgress.browserProgress().formative : [];
+    pendingSync = pendingSync.then(async () => {
+      if (write) await account.api('/api/course-progress', 'POST', { lessonId, migrate, formative });
+      javaProgress.mergeRemote(await account.api('/api/course-progress'));
+    }).catch(() => {});
+    return pendingSync;
+  }
   const catalog = page.querySelector('[data-course-directory]');
   const published = [...courses.values()].map(course => {
     const item = element('li');
@@ -286,6 +297,7 @@ export function connectLearningView(page, learner, preview = false, onLessonOpen
     }
     content.append(element('h1', lesson.title), saveError, retry);
     reportSave(progress.visit(lesson));
+    if (course.id === 'java21') syncProgress({ lessonId: lesson.id, write: true });
     if (lesson.prerequisites.length) {
       content.append(element('p', 'Prerequisites: ' + lesson.prerequisites.map(id => lessons.find(item => item.id === id).title).join(', ')));
     }
@@ -319,6 +331,9 @@ export function connectLearningView(page, learner, preview = false, onLessonOpen
         update(patch, attempt) {
           const wasMastered = progress.mastered(lesson);
           reportSave(progress.update(lesson, block, patch, attempt));
+          if (patch.completedAt && course.id === 'java21') {
+            syncProgress({ write: true }).then(() => { if (layout.isConnected) refreshNavigation(); });
+          }
           if (patch.completedAt || wasMastered !== progress.mastered(lesson)) refreshNavigation();
         },
       }));
@@ -330,6 +345,7 @@ export function connectLearningView(page, learner, preview = false, onLessonOpen
       review.addEventListener('click', () => {
         reportSave(progress.update(lesson, lesson, { completedAt: new Date().toISOString() }));
         refreshNavigation();
+        if (course.id === 'java21') syncProgress({ write: true });
         review.disabled = true;
         navigation.querySelector('a')?.focus();
       });
@@ -339,6 +355,8 @@ export function connectLearningView(page, learner, preview = false, onLessonOpen
     refreshNavigation();
   }
   return {
+    sync: (initial = false) => syncProgress(initial && javaProgress
+      ? { lessonId: javaProgress.browserProgress().lessonId, write: true, migrate: true } : {}),
     render(hash) {
       const active = hash.startsWith('#course/');
       host.hidden = !active;
@@ -369,6 +387,7 @@ export function connectLearningView(page, learner, preview = false, onLessonOpen
         card.className = 'learning-resume';
         const details = element('div');
         details.append(element('h2', course.title), element('p', masterySummary(lessons, progress)));
+        if (account && id === 'java21') details.append(element('p', progress.verifiedCount() + ' verified activities'));
         card.append(details, link(next ? 'Continue learning' : 'Review course', next ? lessonRoute(course, next) : courseRoute(course)));
         list.append(card);
       }

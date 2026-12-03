@@ -215,6 +215,12 @@ async function bootstrap() {
       UNIQUE (user_id, course_id, content_version, activity_id, event_id)
     );
 
+    CREATE TABLE IF NOT EXISTS java21_learner_progress (
+      user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      last_lesson_id TEXT,
+      formative JSONB NOT NULL DEFAULT '{}'::jsonb
+    );
+
     CREATE TABLE IF NOT EXISTS course_students (
       user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
       student_number BIGINT GENERATED ALWAYS AS IDENTITY UNIQUE NOT NULL

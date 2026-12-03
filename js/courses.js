@@ -54,7 +54,7 @@ if (page) {
   const [{ key, user }, preview] = await Promise.all([loadCourseAccount(), loadCoursePreview()]);
   const studentCard = user && connectStudentCard(globalThis.AccountPages, user);
   const renderCodeEditor = connectCodeEditors(key, user);
-  const learningView = connectLearningView(page, key, preview, () => studentCard?.startLesson());
+  const learningView = connectLearningView(page, key, preview, () => studentCard?.startLesson(), user && globalThis.AccountPages);
   function render() {
     const hash = location.hash;
     const engineActive = learningView.render(hash);
@@ -70,6 +70,11 @@ if (page) {
     if (learning) page.querySelector('[data-learning-empty]').hidden = learningView.renderResume();
   }
 
+  await learningView.sync(true);
+  window.addEventListener('focus', async () => {
+    await learningView.sync();
+    if (!location.hash || location.hash === '#my-learning') render();
+  });
   window.addEventListener('hashchange', () => {
     render();
     const heading = page.querySelector('section:not([hidden]) h1');
