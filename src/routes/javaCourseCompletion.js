@@ -119,6 +119,7 @@ router.post(
   requireAuth,
   blockImpersonateWrites,
   async (req, res, next) => {
+  if (req.authBypass) return res.status(403).json({ error: 'Sign in to issue a certificate.' });
     try {
       res.set('Cache-Control', 'no-store');
       const result = await status(req.user.id);

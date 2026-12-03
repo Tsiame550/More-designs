@@ -138,9 +138,10 @@ const practiceFields = `submission_id AS id, submitted_at AS at, response, sourc
   CASE WHEN instructor_review IS NULL THEN feedback ELSE feedback || (instructor_review - 'reviewerId') END AS feedback`;
 
 function learnerSubmission(activityId, submission) {
-  if (['java21-w09-project02', 'java21-w14-project03'].includes(activityId) && submission?.feedback?.reviewedAt) {
+  if (['java21-w09-project02', 'java21-w14-project03', 'java21-w16-capstone'].includes(activityId) && submission?.feedback?.reviewedAt) {
     const { earned, maxPoints } = submission.feedback;
-    return { ...submission, feedback: { ...submission.feedback, courseGradeWeight: 10, courseGradeContribution: earned / maxPoints * 10 } };
+    const courseGradeWeight = activityId === 'java21-w16-capstone' ? 25 : 10;
+    return { ...submission, feedback: { ...submission.feedback, courseGradeWeight, courseGradeContribution: earned / maxPoints * courseGradeWeight } };
   }
   if (!/^java21-w(?:08|09|10|11|12|13|14|15|16)-/.test(activityId) || submission?.feedback?.status !== 'Pending review') return submission;
   const { modelAnswer, modelSource, explanation, ...feedback } = submission.feedback;

@@ -2,6 +2,7 @@ const { spawn } = require('node:child_process');
 const { randomUUID } = require('node:crypto');
 const { privateReader } = require('./javaWeek02Feedback');
 
+const extraChecks = require('../private/learning/java-week16-extra-checks.json');
 const active = new Set();
 const script =
   'set -eu; cd /work; head -c "$1" > Solution.java; cat > Judge.java; ' +
@@ -32,7 +33,7 @@ async function grade(activity, source, user) {
     return { error: 'The practice test bank is unavailable.', status: 503 };
   const name = 'more-interview-' + randomUUID();
   const nonce = randomUUID();
-  const checks = record.testExpressions
+  const checks = [...record.testExpressions, extraChecks[record.id]]
     .map(
       (expression) => 'if (!(' + expression + ')) throw new AssertionError();',
     )
@@ -48,6 +49,7 @@ async function grade(activity, source, user) {
   const harness = `import java.util.*;
 class Judge extends Solution {
  ${moveZerosCheck}
+ ${record.id === 'P15' ? 'static boolean checkExtraMoveZeros() { int[] a={-1,0,4,0,-2}; moveZeros(a); return Arrays.equals(a,new int[]{-1,4,-2,0,0}); }' : ''}
  public static void main(String[] args) {
    ${checks}
    System.out.println("${nonce}");
