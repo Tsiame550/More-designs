@@ -312,8 +312,8 @@ export function connectLearningView(page, learner, preview = false, onLessonOpen
       if (active) renderCourse(hash);
       return active;
     },
-    renderResume() {
-      const list = page.querySelector('[data-engine-resume]');
+    renderResume({ compact = false } = {}) {
+      const list = page.querySelector(compact ? '[data-catalog-resume]' : '[data-engine-resume]');
       list.replaceChildren();
       for (const [id, course] of courses) {
         const progress = progressByCourse.get(id);
@@ -322,6 +322,16 @@ export function connectLearningView(page, learner, preview = false, onLessonOpen
         const latest = lessons.find(lesson => lesson.id === progress.lastVisited());
         const next = latest && latest.countsTowardMastery !== false && !progress.mastered(latest) && isAvailable(course, latest, lessons, progress)
           ? latest : lessons.find(lesson => lesson.countsTowardMastery !== false && !progress.mastered(lesson) && isAvailable(course, lesson, lessons, progress));
+        if (compact) {
+          if (!next) continue;
+          const row = element('div');
+          row.className = 'catalog-row catalog-resume';
+          const resume = link('Resume →', lessonRoute(course, next));
+          resume.setAttribute('aria-label', 'Resume ' + course.title + ' · ' + next.title);
+          row.append(element('span', course.title + ' · ' + next.title), resume);
+          list.append(row);
+          continue;
+        }
         const card = element('article');
         card.className = 'learning-resume';
         const details = element('div');
@@ -329,7 +339,9 @@ export function connectLearningView(page, learner, preview = false, onLessonOpen
         card.append(details, link(next ? 'Continue learning' : 'Review course', next ? lessonRoute(course, next) : courseRoute(course)));
         list.append(card);
       }
-      return list.childElementCount > 0;
+      const hasProgress = list.childElementCount > 0;
+      if (compact) list.hidden = !hasProgress;
+      return hasProgress;
     },
   };
 }

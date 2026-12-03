@@ -385,3 +385,15 @@
   min-height: 36px;
   text-underline-offset: 3px;
 }
+
+.catalog-resume {
+  margin-top: 16px;
+  border-inline-start: 2px solid var(--primary);
+  background: var(--highlight);
+  font-size: .875rem;
+}
+.catalog-resume > a {
+  flex: none;
+  color: var(--primary);
+  font-weight: 600;
+}

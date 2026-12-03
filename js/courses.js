@@ -63,7 +63,9 @@ if (page) {
     const nav = document.querySelector(editing ? '[data-nav-code]' : learning ? '[data-nav-learning]' : '[data-nav-catalog]');
     document.querySelector('.courses-header nav > a[aria-current], [data-nav-code][aria-current]')?.removeAttribute('aria-current');
     nav.setAttribute('aria-current', 'page');
-    page.querySelector('[data-catalog]').hidden = learning || engineActive || editing;
+    const showCatalog = !learning && !engineActive && !editing;
+    page.querySelector('[data-catalog]').hidden = !showCatalog;
+    if (showCatalog) learningView.renderResume({ compact: true });
     page.querySelector('[data-learning]').hidden = !learning;
     if (learning) page.querySelector('[data-learning-empty]').hidden = learningView.renderResume();
   }
