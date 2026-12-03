@@ -1,6 +1,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
+const approved = require('../private/learning/java-week02-feedback.json');
+
 const prefix = 'java21-w02-';
 const labFiles = {
   [prefix + 'lab-a']: 'UnitConverter.java',
@@ -21,7 +23,7 @@ const aliases = new Map([
 ]);
 const extendedPractice = Array.from({ length: 10 }, (_, index) => prefix + [
   'l01-s01', 'l01-s02', 'l01-s03', 'l02-s01', 'l02-s02', 'l02-s03', 'l03-s01', 'l03-s02', 'l04-s01', 'l04-s02',
-][index] + '-checkpoint').concat(['lab-a-prediction', 'teach-back', 'review-program'].map(id => prefix + id));
+][index] + '-checkpoint').concat(['lab-a-prediction', 'precision-prediction', 'teach-back', 'review-program'].map(id => prefix + id));
 const legacyPractice = new Set([...Object.keys(criteria), ...Array.from({ length: 9 }, (_, i) => prefix + 'p0' + (i + 1))]);
 
 function isPractice(id) {
@@ -45,16 +47,16 @@ function privateReader(directory) {
 
 function addendumKey(read) {
   const data = JSON.parse(read('Java_Week02_Answer_Key.json'));
-  if (data.courseId !== 'java21' || data.weekId !== 'java21-w02' || data.contentVersion !== '1.0'
-      || data.answerRevision !== '1.1' || !Array.isArray(data.activities)) return null;
-  const supplied = new Map(data.activities.map(item => [item.id, item]));
+  if (data.courseId !== 'java21' || data.weekId !== 'java21-w02' || !((data.contentVersion === '1.0' && data.answerRevision === '1.1')
+        || (data.contentVersion === '2.0' && data.answerRevision === '2.0')) || !Array.isArray(data.activities)) return null;
+  const supplied = new Map(data.activities.map(item => [item.id, { ...item, feedback: approved.feedback[item.id] ?? item.feedback }]));
   if (supplied.size !== data.activities.length) return null;
   const entries = new Map();
   for (let number = 1; number <= 10; number++) {
     const id = prefix + 'q' + String(number).padStart(2, '0');
     const item = supplied.get(id);
     if (item?.mode !== 'single_choice' || !/^[abc]$/i.test(item.correct) || typeof item.feedback !== 'string') return null;
-    entries.set(id, { modelAnswer: { optionId: item.correct }, feedback: item.feedback, answerRevision: data.answerRevision });
+    entries.set(id, { modelAnswer: { optionId: item.correct }, feedback: item.feedback, answerRevision: approved.answerRevision });
   }
   for (const id of [...legacyPractice, ...extendedPractice]) {
     const sourceId = id.endsWith('l03-s02-checkpoint') ? id : aliases.get(id) || id;
@@ -69,7 +71,7 @@ function addendumKey(read) {
       modelSource,
       feedback: related ? item.feedback + ' ' + related.feedback : item.feedback,
       criteria: [...new Set([...item.criteria, ...(related?.criteria || [])])],
-      answerRevision: data.answerRevision,
+      answerRevision: approved.answerRevision,
     });
   }
   for (let number = 1; number <= 8; number++) {
@@ -121,6 +123,10 @@ function answerKey() {
         criteria: rubric,
         feedback: 'Review your actual Java 21 run evidence against the criteria. The example is one valid implementation.',
       });
+    }
+    for (const [id, item] of entries) {
+      item.feedback = approved.feedback[aliases.get(id) || id] ?? item.feedback;
+      item.answerRevision = approved.answerRevision;
     }
     cachedDirectory = cacheKey;
     cached = entries;

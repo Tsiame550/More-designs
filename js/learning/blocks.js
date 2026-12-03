@@ -27,19 +27,25 @@ function code(text) {
   return pre;
 }
 
-function table(caption, headers, rows) {
+function table(caption, headers, rows, markdown = false) {
   const node = element('table');
   if (caption) node.createCaption().textContent = caption;
   const heading = node.createTHead().insertRow();
   for (const header of headers) {
-    const cell = element('th', header);
+    const cell = element('th');
+    if (markdown) appendLessonInline(cell, header);
+    else cell.textContent = header;
     cell.scope = 'col';
     heading.append(cell);
   }
   const body = node.createTBody();
   for (const row of rows) {
     const line = body.insertRow();
-    for (const cell of row) line.insertCell().textContent = cell;
+    for (const text of row) {
+      const cell = line.insertCell();
+      if (markdown) appendLessonInline(cell, text);
+      else cell.textContent = text;
+    }
   }
   const wrapper = element('div');
   wrapper.className = 'learning-table';
@@ -52,6 +58,9 @@ function figure(block) {
   const image = element('img');
   image.src = block.src;
   image.alt = block.alt;
+  if (block.fallbackSrc) {
+    image.addEventListener('error', () => { image.src = block.fallbackSrc; }, { once: true });
+  }
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   let playing = false;
   const play = button('Play animation', () => {
@@ -685,8 +694,8 @@ export function renderBlock(block, context) {
         return list;
       }
       if (lines.length > 2 && lines.every(line => line.startsWith('|'))) {
-        const cells = line => line.split('|').slice(1, -1).map(cell => cell.trim());
-        return table(null, cells(lines[0]), lines.slice(2).map(cells));
+        const cells = line => line.split(/(?<!\\)\|/).slice(1, -1).map(cell => cell.trim().replace(/\\\|/g, '|'));
+        return table(null, cells(lines[0]), lines.slice(2).map(cells), true);
       }
       const paragraph = element('p');
       paragraph.className = 'learning-prose';
