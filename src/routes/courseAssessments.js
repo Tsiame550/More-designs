@@ -9,6 +9,7 @@ const week01Labs = require('../lib/javaWeek01Labs');
 const week05 = require('../lib/javaWeek05Feedback');
 const week06 = require('../lib/javaWeek06Feedback');
 const week08 = require('../lib/javaWeek08Feedback');
+const week09 = require('../lib/javaWeek09Feedback');
 const week07 = require('../lib/javaWeek07Feedback');
 const { gradePractice } = week01;
 const { requireAuth, blockImpersonateWrites } = require('../middleware/auth');
@@ -16,9 +17,9 @@ const { requireAuth, blockImpersonateWrites } = require('../middleware/auth');
 const router = express.Router();
 const quiz = '/java21/1.0/:activityId';
 const isExam = id => id === 'java21-w05-exam-assessment';
-const quizWeek = id => isExam(id) ? '05' : /^java21-w(01|02|03|04|05|06|07|08)-weekly-quiz$/.exec(id)?.[1];
-const practiceWeek = id => (week01Labs.isLab(id) || week01.practiceKey(id)) ? '01' : week02.isPractice(id) ? '02' : week03.isPractice(id) ? '03' : week04.isPractice(id) ? '04' : week05.isPractice(id) ? '05' : week06.isPractice(id) ? '06' : week07.isPractice(id) ? '07' : week08.isPractice(id) ? '08' : null;
-const answerKey = week => ({ '01': week01, '02': week02, '03': week03, '04': week04, '05': week05, '06': week06, '07': week07, '08': week08 })[week].answerKey();
+const quizWeek = id => isExam(id) ? '05' : /^java21-w(01|02|03|04|05|06|07|08|09)-weekly-quiz$/.exec(id)?.[1];
+const practiceWeek = id => (week01Labs.isLab(id) || week01.practiceKey(id)) ? '01' : week02.isPractice(id) ? '02' : week03.isPractice(id) ? '03' : week04.isPractice(id) ? '04' : week05.isPractice(id) ? '05' : week06.isPractice(id) ? '06' : week07.isPractice(id) ? '07' : week08.isPractice(id) ? '08' : week09.isPractice(id) ? '09' : null;
+const answerKey = week => ({ '01': week01, '02': week02, '03': week03, '04': week04, '05': week05, '06': week06, '07': week07, '08': week08, '09': week09 })[week].answerKey();
 const questionIds = exam => Array.from({ length: exam ? 30 : 10 }, (_, index) =>
   (exam ? 'e' : 'q') + String(index + 1).padStart(2, '0'));
 const scope = req => [req.user.id, 'java21', '1.0', req.params.activityId];
@@ -65,7 +66,7 @@ router.post(quiz, requireAuth, blockImpersonateWrites, async (req, res, next) =>
   if (typeof submissionId !== 'string' || !/^[a-f0-9]{32}$/.test(submissionId)) {
     return res.status(400).json({ error: 'Invalid submission ID.' });
   }
-  if (!answers || Object.keys(answers).length !== ids.length || ids.some(id => !(['03', '04', '05', '06', '07', '08'].includes(week) ? ['a', 'b', 'c', 'd'] : ['a', 'b', 'c']).includes(answers[id]))) {
+  if (!answers || Object.keys(answers).length !== ids.length || ids.some(id => !(['03', '04', '05', '06', '07', '08', '09'].includes(week) ? ['a', 'b', 'c', 'd'] : ['a', 'b', 'c']).includes(answers[id]))) {
     return res.status(400).json({ error: 'Choose one answer for each question.' });
   }
   const key = [...scope(req), submissionId];
@@ -120,9 +121,13 @@ const practiceFields = `submission_id AS id, submitted_at AS at, response, sourc
   CASE WHEN instructor_review IS NULL THEN feedback ELSE feedback || (instructor_review - 'reviewerId') END AS feedback`;
 
 function learnerSubmission(activityId, submission) {
-  if (!activityId.startsWith('java21-w08-') || submission?.feedback?.status !== 'Pending review') return submission;
+  if (activityId === 'java21-w09-project02' && submission?.feedback?.reviewedAt) {
+    const { earned, maxPoints } = submission.feedback;
+    return { ...submission, feedback: { ...submission.feedback, courseGradeWeight: 10, courseGradeContribution: earned / maxPoints * 10 } };
+  }
+  if (!/^java21-w0[89]-/.test(activityId) || submission?.feedback?.status !== 'Pending review') return submission;
   const { modelAnswer, modelSource, explanation, ...feedback } = submission.feedback;
-  return { ...submission, feedback };
+  return { ...submission, feedback: activityId.startsWith('java21-w09-') ? { ...feedback, criteria: [] } : feedback };
 }
 
 router.get(practice, requireAuth, async (req, res, next) => {
@@ -156,7 +161,7 @@ router.post(practice, requireAuth, blockImpersonateWrites, async (req, res, next
   if (typeof submissionId !== 'string' || !/^[a-f0-9]{32}$/.test(submissionId)) {
     return res.status(400).json({ error: 'Invalid submission ID.' });
   }
-  const coding = week08.isCoding(req.params.activityId) || week07.isCoding(req.params.activityId) || week06.isCoding(req.params.activityId) || week05.isCoding(req.params.activityId) || week04.isCoding(req.params.activityId) || week03.isCoding(req.params.activityId) || /^java21-w(?:01-lab-\d+|02-(?:lab-[ab]|assignment-evidence|review-program))$/.test(req.params.activityId);
+  const coding = week09.isCoding(req.params.activityId) || week08.isCoding(req.params.activityId) || week07.isCoding(req.params.activityId) || week06.isCoding(req.params.activityId) || week05.isCoding(req.params.activityId) || week04.isCoding(req.params.activityId) || week03.isCoding(req.params.activityId) || /^java21-w(?:01-lab-\d+|02-(?:lab-[ab]|assignment-evidence|review-program))$/.test(req.params.activityId);
   if (typeof response !== 'string' || !response.trim() || response.length > 20000
       || (coding ? typeof source !== 'string' || source.length > 100000 : source !== null)) {
     return res.status(400).json({ error: 'Enter a response of at most 20,000 characters and, for a lab, source of at most 100,000 characters.' });
@@ -177,7 +182,7 @@ router.post(practice, requireAuth, blockImpersonateWrites, async (req, res, next
         const item = answerKey(week)?.get(keyId);
         if (!item) return res.status(503).json({ error: 'Feedback is awaiting instructor setup. Your draft is still available.' });
         feedback = gradePractice(item, response);
-        if (['05', '06', '07', '08'].includes(week)) {
+        if (['05', '06', '07', '08', '09'].includes(week)) {
           feedback.earned = feedback.results?.filter(result => result.correct).length ?? null;
           feedback.maxPoints = feedback.results?.length ?? (feedback.criterionWeights || feedback.criteria.map(() => 1))
             .reduce((sum, points) => sum + points, 0);

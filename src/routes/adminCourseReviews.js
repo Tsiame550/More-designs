@@ -4,10 +4,11 @@ const week = require('../lib/javaWeek05Feedback');
 const week06 = require('../lib/javaWeek06Feedback');
 
 const week08 = require('../lib/javaWeek08Feedback');
+const week09 = require('../lib/javaWeek09Feedback');
 const week07 = require('../lib/javaWeek07Feedback');
 
 const router = express.Router();
-const pending = `course_id = 'java21' AND content_version = '1.0' AND (activity_id LIKE 'java21-w05-%' OR activity_id LIKE 'java21-w06-%' OR activity_id LIKE 'java21-w07-%' OR activity_id LIKE 'java21-w08-%')
+const pending = `course_id = 'java21' AND content_version = '1.0' AND (activity_id LIKE 'java21-w05-%' OR activity_id LIKE 'java21-w06-%' OR activity_id LIKE 'java21-w07-%' OR activity_id LIKE 'java21-w08-%' OR activity_id LIKE 'java21-w09-%')
   AND feedback->>'status' = 'Pending review' AND instructor_review IS NULL`;
 
 router.use((req, res, next) => {
@@ -33,7 +34,7 @@ router.get('/', async (_req, res, next) => {
 
 router.post('/', async (req, res, next) => {
   const { userId, activityId, submissionId, checks, note = '' } = req.body || {};
-  if (typeof userId !== 'string' || !(week.isPractice(activityId) || week06.isPractice(activityId) || week07.isPractice(activityId) || week08.isPractice(activityId)) || typeof submissionId !== 'string'
+  if (typeof userId !== 'string' || !(week.isPractice(activityId) || week06.isPractice(activityId) || week07.isPractice(activityId) || week08.isPractice(activityId) || week09.isPractice(activityId)) || typeof submissionId !== 'string'
       || !/^[a-f0-9]{32}$/.test(submissionId) || !Array.isArray(checks)
       || !checks.every(check => typeof check === 'boolean') || typeof note !== 'string' || note.length > 4000) {
     return res.status(400).json({ error: 'Enter a valid submission review.' });

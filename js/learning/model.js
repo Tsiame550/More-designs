@@ -1,6 +1,6 @@
 const blockTypes = new Set(['prose', 'heading', 'code', 'figure', 'callout', 'table', 'resource', 'interaction', 'practice', 'checkpoint']);
 const activityTypes = new Set(['interaction', 'practice', 'checkpoint']);
-const interactionTypes = new Set(['walkthrough', 'variables', 'array', 'loop', 'sequence', 'pipeline', 'java-semantics', 'control-flow', 'methods-strings', 'week01-lab', 'week02-lab', 'week03-lab', 'week04-lab', 'week05-lab', 'week06-lab', 'week07-lab', 'week08-lab']);
+const interactionTypes = new Set(['walkthrough', 'variables', 'array', 'loop', 'sequence', 'pipeline', 'java-semantics', 'control-flow', 'methods-strings', 'week01-lab', 'week02-lab', 'week03-lab', 'week04-lab', 'week05-lab', 'week06-lab', 'week07-lab', 'week08-lab', 'week09-lab']);
 
 function requireField(condition, path, message) {
   if (!condition) throw new Error(path + ': ' + message);
@@ -93,7 +93,7 @@ function validateInteraction(block, path) {
     requireField(/^i0[1-9]$/.test(block.simulation), path, 'unknown control-flow simulation');
     return;
   }
-  if (['methods-strings', 'week04-lab', 'week05-lab', 'week06-lab', 'week07-lab', 'week08-lab'].includes(block.componentType)) {
+  if (['methods-strings', 'week04-lab', 'week05-lab', 'week06-lab', 'week07-lab', 'week08-lab', 'week09-lab'].includes(block.componentType)) {
     requireField(/^i0[1-8]$/.test(block.simulation), path, 'unknown Java simulation');
     return;
   }

@@ -1,0 +1,1093 @@
+[
+  {
+    "code": [
+      "static int parse(String text) {",
+      "    return Integer.parseInt(text);",
+      "}",
+      "static void show(String text) {",
+      "    System.out.println(parse(text));",
+      "    System.out.println(\"Done\");",
+      "}"
+    ],
+    "models": [
+      {
+        "steps": [
+          {
+            "visual": "Predict, submit, then step through the simulation.",
+            "output": ""
+          },
+          {
+            "label": "Enter caller",
+            "visual": "caller → show(42)",
+            "output": ""
+          },
+          {
+            "label": "Enter parse",
+            "visual": "caller → show → parse",
+            "output": ""
+          },
+          {
+            "label": "Parse result",
+            "visual": "parse returns 42",
+            "output": ""
+          },
+          {
+            "label": "Finish show",
+            "visual": "show prints both lines",
+            "output": "42\nDone"
+          }
+        ],
+        "labels": [
+          "Enter caller",
+          "Enter parse",
+          "Parse result",
+          "Finish show"
+        ]
+      },
+      {
+        "steps": [
+          {
+            "visual": "Predict, submit, then step through the simulation.",
+            "output": ""
+          },
+          {
+            "label": "Enter caller",
+            "visual": "caller → show(oops)",
+            "output": ""
+          },
+          {
+            "label": "Enter parse",
+            "visual": "caller → show → parse",
+            "output": ""
+          },
+          {
+            "label": "Parse result",
+            "visual": "NumberFormatException; parse frame unwinds",
+            "output": ""
+          },
+          {
+            "label": "Finish show",
+            "visual": "show unwinds; both prints skipped",
+            "output": "Exception reaches caller"
+          }
+        ],
+        "labels": [
+          "Enter caller",
+          "Enter parse",
+          "Parse result",
+          "Finish show"
+        ]
+      },
+      {
+        "steps": [
+          {
+            "visual": "Predict, submit, then step through the simulation.",
+            "output": ""
+          },
+          {
+            "label": "Enter caller",
+            "visual": "caller → show(2147483648)",
+            "output": ""
+          },
+          {
+            "label": "Enter parse",
+            "visual": "caller → show → parse",
+            "output": ""
+          },
+          {
+            "label": "Parse result",
+            "visual": "NumberFormatException; parse frame unwinds",
+            "output": ""
+          },
+          {
+            "label": "Finish show",
+            "visual": "show unwinds; both prints skipped",
+            "output": "Exception reaches caller"
+          }
+        ],
+        "labels": [
+          "Enter caller",
+          "Enter parse",
+          "Parse result",
+          "Finish show"
+        ]
+      }
+    ]
+  },
+  {
+    "code": [
+      "try { result = \"Value: \" + Integer.parseInt(text); }",
+      "catch (NumberFormatException e) { result = \"Invalid integer\"; }",
+      "finally { System.out.println(\"Finished\"); }",
+      "return result;"
+    ],
+    "models": [
+      {
+        "steps": [
+          {
+            "visual": "Predict, submit, then step through the simulation.",
+            "output": ""
+          },
+          {
+            "label": "Try",
+            "visual": "Parse 42",
+            "output": ""
+          },
+          {
+            "label": "Branch",
+            "visual": "Success → skip catch",
+            "output": ""
+          },
+          {
+            "label": "Finally",
+            "visual": "Cleanup / bookkeeping",
+            "output": "Finished"
+          },
+          {
+            "label": "Caller prints returned value",
+            "visual": "Return Value: 42",
+            "output": "Finished\nValue: 42"
+          }
+        ],
+        "labels": [
+          "Try",
+          "Branch",
+          "Finally",
+          "Caller prints returned value"
+        ]
+      },
+      {
+        "steps": [
+          {
+            "visual": "Predict, submit, then step through the simulation.",
+            "output": ""
+          },
+          {
+            "label": "Try",
+            "visual": "Parse oops",
+            "output": ""
+          },
+          {
+            "label": "Branch",
+            "visual": "Exception → catch",
+            "output": ""
+          },
+          {
+            "label": "Finally",
+            "visual": "Cleanup / bookkeeping",
+            "output": "Finished"
+          },
+          {
+            "label": "Caller prints returned value",
+            "visual": "Return Invalid integer",
+            "output": "Finished\nInvalid integer"
+          }
+        ],
+        "labels": [
+          "Try",
+          "Branch",
+          "Finally",
+          "Caller prints returned value"
+        ]
+      },
+      {
+        "steps": [
+          {
+            "visual": "Predict, submit, then step through the simulation.",
+            "output": ""
+          },
+          {
+            "label": "Try",
+            "visual": "Parse 2147483648",
+            "output": ""
+          },
+          {
+            "label": "Branch",
+            "visual": "Exception → catch",
+            "output": ""
+          },
+          {
+            "label": "Finally",
+            "visual": "Cleanup / bookkeeping",
+            "output": "Finished"
+          },
+          {
+            "label": "Caller prints returned value",
+            "visual": "Return Invalid integer",
+            "output": "Finished\nInvalid integer"
+          }
+        ],
+        "labels": [
+          "Try",
+          "Branch",
+          "Finally",
+          "Caller prints returned value"
+        ]
+      }
+    ]
+  },
+  {
+    "code": [
+      "try (Resource a = ...; Resource b = ...) {",
+      "    // body may throw",
+      "} catch (IOException e) { ... }"
+    ],
+    "models": [
+      {
+        "steps": [
+          {
+            "visual": "Predict, submit, then step through the simulation.",
+            "output": ""
+          },
+          {
+            "label": "Acquire A",
+            "visual": "A open",
+            "output": "open A"
+          },
+          {
+            "label": "Acquire B",
+            "visual": "A open | B open",
+            "output": "open A\nopen B"
+          },
+          {
+            "label": "Body",
+            "visual": "Body succeeds",
+            "output": "open A\nopen B\nbody"
+          },
+          {
+            "label": "Close B",
+            "visual": "B closed",
+            "output": "close B"
+          },
+          {
+            "label": "Close A",
+            "visual": "A closed",
+            "output": "close B\nclose A"
+          },
+          {
+            "label": "Outcome",
+            "visual": "Primary: none",
+            "output": "success; suppressed=0"
+          }
+        ],
+        "labels": [
+          "Acquire A",
+          "Acquire B",
+          "Body",
+          "Close B",
+          "Close A",
+          "Outcome"
+        ]
+      },
+      {
+        "steps": [
+          {
+            "visual": "Predict, submit, then step through the simulation.",
+            "output": ""
+          },
+          {
+            "label": "Acquire A",
+            "visual": "A open",
+            "output": "open A"
+          },
+          {
+            "label": "Acquire B",
+            "visual": "A open | B open",
+            "output": "open A\nopen B"
+          },
+          {
+            "label": "Body",
+            "visual": "Body succeeds",
+            "output": "open A\nopen B\nbody"
+          },
+          {
+            "label": "Close B",
+            "visual": "B closed with failure",
+            "output": "close B"
+          },
+          {
+            "label": "Close A",
+            "visual": "A closed",
+            "output": "close B\nclose A"
+          },
+          {
+            "label": "Outcome",
+            "visual": "Primary: close B failed",
+            "output": "close B failed; suppressed=0"
+          }
+        ],
+        "labels": [
+          "Acquire A",
+          "Acquire B",
+          "Body",
+          "Close B",
+          "Close A",
+          "Outcome"
+        ]
+      },
+      {
+        "steps": [
+          {
+            "visual": "Predict, submit, then step through the simulation.",
+            "output": ""
+          },
+          {
+            "label": "Acquire A",
+            "visual": "A open",
+            "output": "open A"
+          },
+          {
+            "label": "Acquire B",
+            "visual": "A open | B open",
+            "output": "open A\nopen B"
+          },
+          {
+            "label": "Body",
+            "visual": "Body failure",
+            "output": "open A\nopen B\nbody"
+          },
+          {
+            "label": "Close B",
+            "visual": "B closed",
+            "output": "close B"
+          },
+          {
+            "label": "Close A",
+            "visual": "A closed",
+            "output": "close B\nclose A"
+          },
+          {
+            "label": "Outcome",
+            "visual": "Primary: body failed",
+            "output": "body failed; suppressed=0"
+          }
+        ],
+        "labels": [
+          "Acquire A",
+          "Acquire B",
+          "Body",
+          "Close B",
+          "Close A",
+          "Outcome"
+        ]
+      },
+      {
+        "steps": [
+          {
+            "visual": "Predict, submit, then step through the simulation.",
+            "output": ""
+          },
+          {
+            "label": "Acquire A",
+            "visual": "A open",
+            "output": "open A"
+          },
+          {
+            "label": "Acquire B",
+            "visual": "A open | B open",
+            "output": "open A\nopen B"
+          },
+          {
+            "label": "Body",
+            "visual": "Body failure",
+            "output": "open A\nopen B\nbody"
+          },
+          {
+            "label": "Close B",
+            "visual": "B closed with failure",
+            "output": "close B"
+          },
+          {
+            "label": "Close A",
+            "visual": "A closed",
+            "output": "close B\nclose A"
+          },
+          {
+            "label": "Outcome",
+            "visual": "Primary: body failed",
+            "output": "body failed; suppressed=1"
+          }
+        ],
+        "labels": [
+          "Acquire A",
+          "Acquire B",
+          "Body",
+          "Close B",
+          "Close A",
+          "Outcome"
+        ]
+      }
+    ]
+  },
+  {
+    "code": [
+      "static int borrow(int copies) throws InvalidLoanException {",
+      "    if (copies <= 0) throw new InvalidLoanException(\"No copies available\");",
+      "    return copies - 1;",
+      "}"
+    ],
+    "models": [
+      {
+        "steps": [
+          {
+            "visual": "Predict, submit, then step through the simulation.",
+            "output": ""
+          },
+          {
+            "label": "Input",
+            "visual": "copies = -1",
+            "output": ""
+          },
+          {
+            "label": "Guard",
+            "visual": "copies <= 0: true",
+            "output": ""
+          },
+          {
+            "label": "Outcome",
+            "visual": "Throw checked exception; no mutation",
+            "output": "No copies available"
+          }
+        ],
+        "labels": [
+          "Input",
+          "Guard",
+          "Outcome"
+        ]
+      },
+      {
+        "steps": [
+          {
+            "visual": "Predict, submit, then step through the simulation.",
+            "output": ""
+          },
+          {
+            "label": "Input",
+            "visual": "copies = 0",
+            "output": ""
+          },
+          {
+            "label": "Guard",
+            "visual": "copies <= 0: true",
+            "output": ""
+          },
+          {
+            "label": "Outcome",
+            "visual": "Throw checked exception; no mutation",
+            "output": "No copies available"
+          }
+        ],
+        "labels": [
+          "Input",
+          "Guard",
+          "Outcome"
+        ]
+      },
+      {
+        "steps": [
+          {
+            "visual": "Predict, submit, then step through the simulation.",
+            "output": ""
+          },
+          {
+            "label": "Input",
+            "visual": "copies = 1",
+            "output": ""
+          },
+          {
+            "label": "Guard",
+            "visual": "copies <= 0: false",
+            "output": ""
+          },
+          {
+            "label": "Outcome",
+            "visual": "Return remaining copies",
+            "output": "0"
+          }
+        ],
+        "labels": [
+          "Input",
+          "Guard",
+          "Outcome"
+        ]
+      },
+      {
+        "steps": [
+          {
+            "visual": "Predict, submit, then step through the simulation.",
+            "output": ""
+          },
+          {
+            "label": "Input",
+            "visual": "copies = 2",
+            "output": ""
+          },
+          {
+            "label": "Guard",
+            "visual": "copies <= 0: false",
+            "output": ""
+          },
+          {
+            "label": "Outcome",
+            "visual": "Return remaining copies",
+            "output": "1"
+          }
+        ],
+        "labels": [
+          "Input",
+          "Guard",
+          "Outcome"
+        ]
+      }
+    ]
+  },
+  {
+    "code": [
+      "Files.writeString(path, \"Java\\n\");",
+      "// or APPEND; or Files.readString(path)"
+    ],
+    "models": [
+      {
+        "steps": [
+          {
+            "visual": "Predict, submit, then step through the simulation.",
+            "output": ""
+          },
+          {
+            "label": "Path",
+            "visual": "notes.txt | Old",
+            "output": ""
+          },
+          {
+            "label": "Operation",
+            "visual": "Replace existing",
+            "output": ""
+          },
+          {
+            "label": "Result",
+            "visual": "Java",
+            "output": "Java\n"
+          }
+        ],
+        "labels": [
+          "Path",
+          "Operation",
+          "Result"
+        ]
+      },
+      {
+        "steps": [
+          {
+            "visual": "Predict, submit, then step through the simulation.",
+            "output": ""
+          },
+          {
+            "label": "Path",
+            "visual": "notes.txt | Old",
+            "output": ""
+          },
+          {
+            "label": "Operation",
+            "visual": "Append existing",
+            "output": ""
+          },
+          {
+            "label": "Result",
+            "visual": "Old then Java",
+            "output": "Old\nJava\n"
+          }
+        ],
+        "labels": [
+          "Path",
+          "Operation",
+          "Result"
+        ]
+      },
+      {
+        "steps": [
+          {
+            "visual": "Predict, submit, then step through the simulation.",
+            "output": ""
+          },
+          {
+            "label": "Path",
+            "visual": "notes.txt | Missing",
+            "output": ""
+          },
+          {
+            "label": "Operation",
+            "visual": "Replace missing",
+            "output": ""
+          },
+          {
+            "label": "Result",
+            "visual": "Java",
+            "output": "Java\n"
+          }
+        ],
+        "labels": [
+          "Path",
+          "Operation",
+          "Result"
+        ]
+      },
+      {
+        "steps": [
+          {
+            "visual": "Predict, submit, then step through the simulation.",
+            "output": ""
+          },
+          {
+            "label": "Path",
+            "visual": "notes.txt | Missing",
+            "output": ""
+          },
+          {
+            "label": "Operation",
+            "visual": "Read missing",
+            "output": ""
+          },
+          {
+            "label": "Result",
+            "visual": "NoSuchFileException",
+            "output": "NoSuchFileException"
+          }
+        ],
+        "labels": [
+          "Path",
+          "Operation",
+          "Result"
+        ]
+      },
+      {
+        "steps": [
+          {
+            "visual": "Predict, submit, then step through the simulation.",
+            "output": ""
+          },
+          {
+            "label": "Path",
+            "visual": "notes.txt | Missing",
+            "output": ""
+          },
+          {
+            "label": "Operation",
+            "visual": "Append missing without CREATE",
+            "output": ""
+          },
+          {
+            "label": "Result",
+            "visual": "NoSuchFileException",
+            "output": "NoSuchFileException"
+          }
+        ],
+        "labels": [
+          "Path",
+          "Operation",
+          "Result"
+        ]
+      }
+    ]
+  },
+  {
+    "code": [
+      "while ((line = reader.readLine()) != null) {",
+      "    count++;",
+      "}"
+    ],
+    "models": [
+      {
+        "steps": [
+          {
+            "visual": "Predict, submit, then step through the simulation.",
+            "output": ""
+          },
+          {
+            "label": "Start",
+            "visual": "count = 0",
+            "output": ""
+          },
+          {
+            "label": "Read line 1",
+            "visual": "'first' | count = 1",
+            "output": ""
+          },
+          {
+            "label": "Read line 2",
+            "visual": "'' | count = 2",
+            "output": ""
+          },
+          {
+            "label": "Read line 3",
+            "visual": "'third' | count = 3",
+            "output": ""
+          },
+          {
+            "label": "EOF",
+            "visual": "readLine() → null | count = 3",
+            "output": "3"
+          }
+        ],
+        "labels": [
+          "Start",
+          "Read line 1",
+          "Read line 2",
+          "Read line 3",
+          "EOF"
+        ]
+      },
+      {
+        "steps": [
+          {
+            "visual": "Predict, submit, then step through the simulation.",
+            "output": ""
+          },
+          {
+            "label": "Start",
+            "visual": "count = 0",
+            "output": ""
+          },
+          {
+            "label": "EOF",
+            "visual": "readLine() → null | count = 0",
+            "output": "0"
+          }
+        ],
+        "labels": [
+          "Start",
+          "EOF"
+        ]
+      },
+      {
+        "steps": [
+          {
+            "visual": "Predict, submit, then step through the simulation.",
+            "output": ""
+          },
+          {
+            "label": "Start",
+            "visual": "count = 0",
+            "output": ""
+          },
+          {
+            "label": "Read line 1",
+            "visual": "'' | count = 1",
+            "output": ""
+          },
+          {
+            "label": "EOF",
+            "visual": "readLine() → null | count = 1",
+            "output": "1"
+          }
+        ],
+        "labels": [
+          "Start",
+          "Read line 1",
+          "EOF"
+        ]
+      },
+      {
+        "steps": [
+          {
+            "visual": "Predict, submit, then step through the simulation.",
+            "output": ""
+          },
+          {
+            "label": "Start",
+            "visual": "count = 0",
+            "output": ""
+          },
+          {
+            "label": "Read line 1",
+            "visual": "'first' | count = 1",
+            "output": ""
+          },
+          {
+            "label": "Read line 2",
+            "visual": "'second' | count = 2",
+            "output": ""
+          },
+          {
+            "label": "EOF",
+            "visual": "readLine() → null | count = 2",
+            "output": "2"
+          }
+        ],
+        "labels": [
+          "Start",
+          "Read line 1",
+          "Read line 2",
+          "EOF"
+        ]
+      }
+    ]
+  },
+  {
+    "code": [
+      "String[] parts = row.split(\",\", -1);",
+      "// Validate field count, id, title and copies"
+    ],
+    "models": [
+      {
+        "steps": [
+          {
+            "visual": "Predict, submit, then step through the simulation.",
+            "output": ""
+          },
+          {
+            "label": "Split",
+            "visual": "B1 | Java | 3",
+            "output": ""
+          },
+          {
+            "label": "Validate",
+            "visual": "Three valid fields.",
+            "output": ""
+          },
+          {
+            "label": "Outcome",
+            "visual": "Construct BookData",
+            "output": "Accepted"
+          }
+        ],
+        "labels": [
+          "Split",
+          "Validate",
+          "Outcome"
+        ]
+      },
+      {
+        "steps": [
+          {
+            "visual": "Predict, submit, then step through the simulation.",
+            "output": ""
+          },
+          {
+            "label": "Split",
+            "visual": "B2 | Math | 0",
+            "output": ""
+          },
+          {
+            "label": "Validate",
+            "visual": "Zero is nonnegative.",
+            "output": ""
+          },
+          {
+            "label": "Outcome",
+            "visual": "Construct BookData",
+            "output": "Accepted"
+          }
+        ],
+        "labels": [
+          "Split",
+          "Validate",
+          "Outcome"
+        ]
+      },
+      {
+        "steps": [
+          {
+            "visual": "Predict, submit, then step through the simulation.",
+            "output": ""
+          },
+          {
+            "label": "Split",
+            "visual": "B1 | Java | ",
+            "output": ""
+          },
+          {
+            "label": "Validate",
+            "visual": "Empty copies field.",
+            "output": ""
+          },
+          {
+            "label": "Outcome",
+            "visual": "Reject row",
+            "output": "Rejected"
+          }
+        ],
+        "labels": [
+          "Split",
+          "Validate",
+          "Outcome"
+        ]
+      },
+      {
+        "steps": [
+          {
+            "visual": "Predict, submit, then step through the simulation.",
+            "output": ""
+          },
+          {
+            "label": "Split",
+            "visual": "B1 | \"Java |  volume 1\" | 3",
+            "output": ""
+          },
+          {
+            "label": "Validate",
+            "visual": "Quoted commas outside restricted format.",
+            "output": ""
+          },
+          {
+            "label": "Outcome",
+            "visual": "Reject row",
+            "output": "Rejected"
+          }
+        ],
+        "labels": [
+          "Split",
+          "Validate",
+          "Outcome"
+        ]
+      },
+      {
+        "steps": [
+          {
+            "visual": "Predict, submit, then step through the simulation.",
+            "output": ""
+          },
+          {
+            "label": "Split",
+            "visual": "B1 | Java | -1",
+            "output": ""
+          },
+          {
+            "label": "Validate",
+            "visual": "Negative copies violate rules.",
+            "output": ""
+          },
+          {
+            "label": "Outcome",
+            "visual": "Reject row",
+            "output": "Rejected"
+          }
+        ],
+        "labels": [
+          "Split",
+          "Validate",
+          "Outcome"
+        ]
+      }
+    ]
+  },
+  {
+    "code": [
+      "// Parse JSON, validate required properties,",
+      "// then map to a BookData object."
+    ],
+    "models": [
+      {
+        "steps": [
+          {
+            "visual": "Predict, submit, then step through the simulation.",
+            "output": ""
+          },
+          {
+            "label": "Read JSON",
+            "visual": "{\"id\":\"B1\",\"title\":\"Java\",\"copies\":3}",
+            "output": ""
+          },
+          {
+            "label": "Validate schema",
+            "visual": "All required fields valid.",
+            "output": ""
+          },
+          {
+            "label": "Outcome",
+            "visual": "Map to Java object",
+            "output": "Accepted"
+          }
+        ],
+        "labels": [
+          "Read JSON",
+          "Validate schema",
+          "Outcome"
+        ]
+      },
+      {
+        "steps": [
+          {
+            "visual": "Predict, submit, then step through the simulation.",
+            "output": ""
+          },
+          {
+            "label": "Read JSON",
+            "visual": "{\"id\":\"B1\",\"copies\":3}",
+            "output": ""
+          },
+          {
+            "label": "Validate schema",
+            "visual": "Missing title.",
+            "output": ""
+          },
+          {
+            "label": "Outcome",
+            "visual": "Reject before mapping",
+            "output": "Rejected"
+          }
+        ],
+        "labels": [
+          "Read JSON",
+          "Validate schema",
+          "Outcome"
+        ]
+      },
+      {
+        "steps": [
+          {
+            "visual": "Predict, submit, then step through the simulation.",
+            "output": ""
+          },
+          {
+            "label": "Read JSON",
+            "visual": "{\"id\":\"B1\",\"title\":\"Java\",\"copies\":-1}",
+            "output": ""
+          },
+          {
+            "label": "Validate schema",
+            "visual": "Negative count.",
+            "output": ""
+          },
+          {
+            "label": "Outcome",
+            "visual": "Reject before mapping",
+            "output": "Rejected"
+          }
+        ],
+        "labels": [
+          "Read JSON",
+          "Validate schema",
+          "Outcome"
+        ]
+      },
+      {
+        "steps": [
+          {
+            "visual": "Predict, submit, then step through the simulation.",
+            "output": ""
+          },
+          {
+            "label": "Read JSON",
+            "visual": "{\"id\":\"B1\",\"title\":\"Java\",\"copies\":\"3\"}",
+            "output": ""
+          },
+          {
+            "label": "Validate schema",
+            "visual": "String is not numeric JSON.",
+            "output": ""
+          },
+          {
+            "label": "Outcome",
+            "visual": "Reject before mapping",
+            "output": "Rejected"
+          }
+        ],
+        "labels": [
+          "Read JSON",
+          "Validate schema",
+          "Outcome"
+        ]
+      }
+    ]
+  }
+]

@@ -7,8 +7,10 @@ const week05 = require('../lib/javaWeek05Feedback');
 const week06 = require('../lib/javaWeek06Feedback');
 const week07 = require('../lib/javaWeek07Feedback');
 const week08 = require('../lib/javaWeek08Feedback');
-const weeks = { '02': week02, '03': week03, '04': week04, '05': week05, '06': week06, '07': week07, '08': week08 };
+const week09 = require('../lib/javaWeek09Feedback');
+const weeks = { '02': week02, '03': week03, '04': week04, '05': week05, '06': week06, '07': week07, '08': week08, '09': week09 };
 const models = {
+  '09': () => import('../private/learning/java-week09-model.mjs'),
   '02': () => import('../../js/learning/java-week02-model.mjs'),
   '03': () => import('../../js/learning/java-week03-model.mjs'),
   '04': () => import('../../js/learning/java-week04-model.mjs'),
@@ -18,7 +20,7 @@ const models = {
   '05': () => import('../../js/learning/java-week05-model.mjs'),
 };
 
-const isExperiment = id => /^java21-w(?:02-i0[1-8]|03-i0[1-9]|04-i0[1-8]|05-i0[1-8]|06-i0[1-8]|07-i0[1-8]|08-i0[1-8])$/.test(id);
+const isExperiment = id => /^java21-w(?:02-i0[1-8]|03-i0[1-9]|04-i0[1-8]|05-i0[1-8]|06-i0[1-8]|07-i0[1-8]|08-i0[1-8]|09-i0[1-8])$/.test(id);
 const scoped = "user_id = ? AND course_id = 'java21' AND content_version = '1.0' AND activity_id = ?";
 const columns = 'revision, action, value, snapshot, mastered_at';
 const scope = req => [req.user.id, req.params.activityId];
@@ -39,13 +41,13 @@ async function legacyMastery(req) {
 async function experimentState(req, row) {
   const result = publicState(row);
   const week = req.params.activityId.slice(8, 10);
-  if (!['06', '07', '08'].includes(week)) return result;
+  if (!['06', '07', '08', '09'].includes(week)) return result;
   const { labs } = await models[week]();
   const snapshot = result.snapshot || { state: { scenario: 0, step: 0 }, passed: false, feedback: null };
   const { scenario, step } = snapshot.state;
   const model = labs[Number(req.params.activityId.at(-1)) - 1].build(scenario);
   const lastStep = model.steps.length - 1;
-  return { ...result, snapshot: { ...snapshot, view: { code: model.code, frame: model.steps[Math.min(step, lastStep)], lastStep } } };
+  return { ...result, snapshot: { ...snapshot, view: { code: model.code, frame: model.steps[Math.min(step, lastStep)], lastStep, labels: model.labels } } };
 }
 
 async function read(req, res) {

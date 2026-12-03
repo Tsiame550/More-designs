@@ -525,7 +525,7 @@ function practice(block, { saved, update, serverPractice }, node) {
     }
     const criteria = element('ul');
     criteria.append(...record.feedback.criteria.map(item => element('li', item)));
-    feedback.append(element('h3', 'Review criteria'), criteria);
+    if (criteria.children.length) feedback.append(element('h3', 'Review criteria'), criteria);
     const { results } = record.feedback;
     if (results?.length) {
       feedback.append(element('p', results.filter(result => result.correct).length + ' / ' + results.length + ' checks correct'));
@@ -565,6 +565,10 @@ function practice(block, { saved, update, serverPractice }, node) {
         showSelfReview(earned);
       }), score);
       feedback.append(element('p', 'Compare your work with the model and mark the criteria it meets. This score is your own review.'), rubric);
+    }
+    if (record.feedback.courseGradeWeight != null) {
+      feedback.append(element('p', 'Course grade contribution: ' + record.feedback.courseGradeContribution
+        + ' of ' + record.feedback.courseGradeWeight + ' percentage points'));
     }
     if (record.feedback.reviewedAt) feedback.append(element('p', 'Instructor score: ' + record.feedback.earned + ' / ' + record.feedback.maxPoints),
       element('p', record.feedback.reviewNote));
@@ -650,7 +654,7 @@ function javaLessonCode(block) {
 }
 
 export function renderBlock(block, context) {
-  if (['week02-lab', 'week03-lab', 'week04-lab', 'week05-lab', 'week06-lab', 'week07-lab', 'week08-lab'].includes(block.componentType)) return renderCourseExperiment(block, context);
+  if (['week02-lab', 'week03-lab', 'week04-lab', 'week05-lab', 'week06-lab', 'week07-lab', 'week08-lab', 'week09-lab'].includes(block.componentType)) return renderCourseExperiment(block, context);
   if (block.componentType === 'week01-lab') return renderWeek01Lab(block, context);
   if (block.type === 'figure') return figure(block);
   if (block.type === 'table') return table(block.caption, block.headers, block.rows);
