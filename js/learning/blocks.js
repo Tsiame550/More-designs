@@ -60,14 +60,31 @@ function figure(block) {
     play.textContent = playing ? 'Show still image' : 'Play animation';
   });
   play.hidden = !block.animation || motion.matches;
-  node.append(image, element('figcaption', block.caption));
+  const viewport = element('div');
+  viewport.className = 'learning-figure-viewport';
+  viewport.append(image);
+  node.append(viewport, element('figcaption', block.caption));
   if (block.showEquivalent !== false) node.append(element('p', block.equivalent));
   node.append(play);
   const zoom = button('Enlarge figure', () => {
     const enlarged = node.classList.toggle('learning-figure-large');
     zoom.textContent = enlarged ? 'Fit figure' : 'Enlarge figure';
+    if (enlarged) {
+      viewport.tabIndex = 0;
+      viewport.setAttribute('role', 'region');
+      viewport.setAttribute('aria-label', 'Enlarged figure. Scroll sideways to see the full image.');
+      scrollHint.hidden = false;
+    } else {
+      viewport.removeAttribute('tabindex');
+      viewport.removeAttribute('role');
+      viewport.removeAttribute('aria-label');
+      viewport.scrollLeft = 0;
+      scrollHint.hidden = true;
+    }
   });
-  node.append(zoom);
+  const scrollHint = element('span', ' Scroll sideways to see the full figure.');
+  scrollHint.hidden = true;
+  node.append(zoom, scrollHint);
   return node;
 }
 

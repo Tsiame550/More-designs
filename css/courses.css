@@ -76,7 +76,8 @@
 [data-learning-engine] mark { background: #e5d5ff; }
 [data-learning-engine] figure { margin: 18px 0; }
 [data-learning-engine] figure img { display: block; max-width: 100%; max-height: 360px; }
-[data-learning-engine] .learning-figure-large img { width: 100%; max-height: none; object-fit: contain; }
+[data-learning-engine] .learning-figure-large .learning-figure-viewport { overflow-x: auto; }
+[data-learning-engine] .learning-figure-large img { width: 150%; max-width: none; max-height: none; height: auto; }
 [data-learning-engine] textarea { display: block; width: 100%; font: 1rem monospace; }
 [data-learning-engine] label:has(textarea) { display: block; }
 [data-learning-engine] button { min-height: 44px; padding: 6px 12px; margin: 4px 4px 4px 0; font: inherit; }
