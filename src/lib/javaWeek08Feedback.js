@@ -1,5 +1,7 @@
 const { privateReader } = require('./javaWeek02Feedback');
 
+const approvedFeedback = require('../private/learning/java-week08-feedback.json');
+
 const prefix = 'java21-w08-';
 const isPractice = id => /^java21-w08-(?:c(?:0[1-9]|10)|p0[1-9]|lab01|a01|t01)$/.test(id);
 const isCoding = id => /^java21-w08-(?:p0[1-689]|lab01|a01)$/.test(id);
@@ -18,6 +20,7 @@ function answerKey() {
     let scenarios = 0;
     for (const item of data.records) {
       const id = prefix + item.id.toLowerCase();
+      const feedback = approvedFeedback[id];
       if (id !== item.qualifiedId || typeof item.answer !== 'string' || typeof item.explanation !== 'string'
           || entries.has(id)) return null;
       if (item.kind === 'scenario' && /^I0[1-8]$/.test(item.id)) {
@@ -25,12 +28,14 @@ function answerKey() {
           && typeof scenario.answer === 'string' && typeof scenario.explanation === 'string')) return null;
         scenarios += item.scenarios.length;
         entries.set(id, {
-          scenarios: item.scenarios,
+          scenarios: item.scenarios.map(scenario => ({
+            ...scenario, explanation: feedback?.[scenario.index] ?? scenario.explanation,
+          })),
           numeric: ['I04', 'I08'].includes(item.id),
           insensitive: ['I03', 'I07'].includes(item.id),
         });
       } else if (item.kind === 'mcq' && /^(?:Q(?:0[1-9]|10)|E(?:0[1-9]|[12]\d|30))$/.test(item.id) && /^[A-D]$/.test(item.answer)) {
-        entries.set(id, { modelAnswer: { optionId: item.answer }, feedback: item.explanation });
+        entries.set(id, { modelAnswer: { optionId: item.answer }, feedback: feedback ?? item.explanation, answerRevision: '2.0' });
       } else if (isPractice(id) && ['exact', 'rubric', 'code'].includes(item.kind)) {
         const criteria = item.criteria?.length ? item.criteria : ['Matches the expected result'];
         entries.set(id, {
@@ -38,11 +43,11 @@ function answerKey() {
           id,
           modelAnswer: item.answer,
           alternatives: item.acceptedAlternatives || [],
-          feedback: item.explanation,
+          feedback: feedback ?? item.explanation,
           criteria,
           criterionWeights: rubricWeights[item.id] || criteria.map(() => 1 / criteria.length),
           masteryThreshold: .8,
-          answerRevision: '1.0',
+          answerRevision: '2.0',
         });
       } else return null;
     }

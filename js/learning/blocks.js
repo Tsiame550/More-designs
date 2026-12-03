@@ -517,8 +517,9 @@ function practice(block, { saved, update, serverPractice }, node) {
     const example = Array.isArray(model) ? model.join('\n')
       : typeof model === 'object' ? Object.entries(model).map(([label, value]) =>
         label + ': ' + (Array.isArray(value) ? value.join(', ') : value)).join('\n') : model;
-    feedback.append(element('h3', record.feedback.status), element('h3', 'Your response'), code(record.response),
-      element('p', record.feedback.explanation), element('h3', 'Model answer'), code(example));
+    feedback.append(element('h3', record.feedback.status), element('h3', 'Your response'), code(record.response));
+    if (record.feedback.explanation) feedback.append(element('p', record.feedback.explanation));
+    if (model != null) feedback.append(element('h3', 'Model answer'), code(example));
     if (record.feedback.modelSource) {
       feedback.append(element('h3', 'Reference implementation'), code(record.feedback.modelSource));
     }

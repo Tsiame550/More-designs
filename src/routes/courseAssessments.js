@@ -119,6 +119,12 @@ const practice = '/java21/1.0/:activityId/responses';
 const practiceFields = `submission_id AS id, submitted_at AS at, response, source,
   CASE WHEN instructor_review IS NULL THEN feedback ELSE feedback || (instructor_review - 'reviewerId') END AS feedback`;
 
+function learnerSubmission(activityId, submission) {
+  if (!activityId.startsWith('java21-w08-') || submission?.feedback?.status !== 'Pending review') return submission;
+  const { modelAnswer, modelSource, explanation, ...feedback } = submission.feedback;
+  return { ...submission, feedback };
+}
+
 router.get(practice, requireAuth, async (req, res, next) => {
   if (courseExperiments.isExperiment(req.params.activityId)) {
     try { return await courseExperiments.read(req, res); } catch (error) { return next(error); }
@@ -134,7 +140,7 @@ router.get(practice, requireAuth, async (req, res, next) => {
          AND feedback @> '{"mastered":true}'::jsonb`, scope(req));
       return res.json({ submission, masteredAt: mastery.mastered_at });
     }
-    return res.json({ submission });
+    return res.json({ submission: learnerSubmission(req.params.activityId, submission) });
   } catch (error) {
     next(error);
   }
@@ -186,7 +192,7 @@ router.post(practice, requireAuth, blockImpersonateWrites, async (req, res, next
     if (saved.response !== response || saved.source !== source) {
       return res.status(409).json({ error: 'This submission ID is already used for a different response.' });
     }
-    return res.json({ submission: saved });
+    return res.json({ submission: learnerSubmission(req.params.activityId, saved) });
   } catch (error) {
     next(error);
   }

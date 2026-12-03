@@ -8,24 +8,53 @@ export const java21Week08 = {
       "title": "Java 21 | Week 08 — Interfaces, Enums and Design Principles",
       "blocks": [
         {
-          "id": "java21-w08-intro-b1",
+          "id": "java21-w08-intro-clarity-1",
           "type": "prose",
           "contentVersion": "1.0",
-          "text": "Serious Track · Volume II: Object-Oriented Programming · Student edition",
+          "text": "MORE Education · Volume II: Object-Oriented Programming · Clarity-First Edition",
           "format": "lesson-markdown"
         },
         {
-          "id": "java21-w08-intro-b2",
-          "type": "prose",
+          "id": "java21-w08-intro-clarity-2",
+          "type": "heading",
           "contentVersion": "1.0",
-          "text": "In Week 7 you learned to use a common superclass to represent related objects. This week we separate what an object promises to do from how it does it. We will use interfaces, restricted type families, named choices, composition and design patterns to build software that can change without forcing unrelated code to change. By the end you can design a small system, draw its class diagram, justify your design choices and implement them in Java 21.",
+          "text": "Welcome to Week 08",
+          "level": 2,
           "format": "lesson-markdown"
         },
         {
-          "id": "java21-w08-intro-b3",
+          "id": "java21-w08-intro-clarity-3",
           "type": "prose",
           "contentVersion": "1.0",
-          "text": "**Prerequisites:** Weeks 1–7; especially constructors, encapsulation, arrays, methods, overriding, abstract classes and polymorphism. Plan 3 hours of lessons, 2 hours of lab, 2 hours of practice, 30 minutes for the weekly quiz and 1–2 hours of assignment work. Allow additional time for the mid-course examination. Examples are independent snippets unless labelled as part of a preceding example. Complete programs are supplied in examples/. Experiments are deterministic simulations, not a Java compiler.",
+          "text": "Last week we learned to build related classes and call different versions of a method. This week we ask a new question: how can different classes agree to provide the same operation, even when they do not share a special parent class?",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-intro-clarity-4",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "We will also learn how to give Java a fixed list of choices, draw a design before writing code and organize programs so that small changes do not break unrelated parts.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-intro-clarity-5",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "By the end of the week, you should be able to explain your design choices, draw a class diagram and build a small parking lot program using Java 21.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-intro-clarity-6",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "**Before you begin:** Review Weeks 1–7, especially constructors, encapsulation, arrays, methods, overriding, abstract classes and polymorphism. Plan 3 hours for lessons, 2 for the lab, 2 for practice, 30 minutes for the quiz and 1–2 hours for the assignment. Give yourself additional time for the mid-course examination. Take longer when you need to.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-intro-clarity-7",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "**How to use the examples:** Code snippets are separate examples unless we say they continue an earlier one. Lines marked Inside main belong inside the main method of a class. Complete runnable programs are in `examples/`. The interactive experiments show a model of Java's behavior; they are not a live Java compiler.",
           "format": "lesson-markdown"
         },
         {
@@ -66,41 +95,169 @@ export const java21Week08 = {
         }
       ],
       "contentVersion": "1.0",
-      "countsTowardMastery": false
+      "countsTowardMastery": false,
+      "presentation": "guided-reading"
     },
     {
       "id": "java21-w08-l01-s01",
       "title": "Interfaces: promise before implementation",
       "blocks": [
         {
-          "id": "java21-w08-l01-s01-b1",
-          "type": "prose",
+          "id": "java21-w08-l01-s01-clarity-1",
+          "type": "heading",
           "contentVersion": "1.0",
-          "text": "Imagine a checkout that can accept a fictional voucher or classroom credit. Both must answer the same question: can this payment be accepted? The checkout should not have to know the private details of each method. A **contract** is a promise about what an operation accepts, returns and guarantees. An **interface** is a Java type that can declare a common set of operations without requiring the implementing classes to share a superclass. The keyword `implements` declares that a class fulfills an interface. A concrete class must implement its abstract methods (unless it inherits a suitable implementation).",
+          "text": "Why should two different objects follow the same rules?",
+          "level": 2,
           "format": "lesson-markdown"
         },
         {
-          "id": "java21-w08-l01-s01-b2",
+          "id": "java21-w08-l01-s01-clarity-2",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Imagine a school event. Each visitor receives a ticket. We need to print the ticket and read its number. Later we might want to print a receipt or a student card too.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l01-s01-clarity-3",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "A ticket, receipt and student card are different things. But each can provide a way to print information. We do not need to make all of them subclasses of Ticket just to share that ability.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l01-s01-clarity-4",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "First, agree on what the operation should do. For example, a printing operation takes no arguments and returns text. A promise about what an operation accepts, returns and guarantees is called a **contract**.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l01-s01-clarity-5",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "An **interface** is a Java type that can describe a set of operations that different classes agree to provide. It lets us separate what an operation must do from how a class does it.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l01-s01-clarity-6",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "Start with two small interfaces",
+          "level": 2,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l01-s01-clarity-7",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Study the following example. The first interface describes printing. The second describes reading an ID (an identifier, or value used to identify something).",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l01-s01-clarity-8",
           "type": "code",
           "contentVersion": "1.0",
           "text": "interface Printable {\n    String print();\n}\ninterface Identified {\n    int id();\n}\nclass Ticket implements Printable, Identified {\n    public String print() { return \"Ticket\"; }\n    public int id() { return 42; }\n}\n// Inside main:\nTicket ticket = new Ticket();\nPrintable p = ticket;\nIdentified i = ticket;\nSystem.out.println(p.print());\nSystem.out.println(i.id());",
-          "language": "Java"
+          "language": "Java",
+          "highlight": true
         },
         {
-          "id": "java21-w08-l01-s01-b3",
+          "id": "java21-w08-l01-s01-clarity-9",
           "type": "prose",
           "contentVersion": "1.0",
-          "text": "Output: Ticket, then 42 on the next line. Interface abstract methods are implicitly public and abstract; the implementations must be public. The two references point to the same object, but the declared type limits the accessible operations: `p.id()` does not compile because Printable does not declare id. Java permits a class to implement multiple interfaces, although it may extend only one class. An interface can extend more than one interface. You cannot directly instantiate an interface. A class can implement the same contract in a different way; clients can use the interface type rather than a concrete implementation. This is polymorphism without needing a common application superclass.",
+          "text": "Look at `String print();`. It gives Java the method's name, return type and parameter list. There are no instructions inside braces. A method declared without an implementation like this is an **abstract method**. The semicolon ends its declaration.",
           "format": "lesson-markdown"
         },
         {
-          "id": "java21-w08-l01-s01-b4",
+          "id": "java21-w08-l01-s01-clarity-10",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Java treats these interface methods as `public abstract` even though those words are not written. A class that provides an implementation must make it public.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l01-s01-clarity-11",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "The word `implements` means the class agrees to follow the interface. Ticket agrees to follow both contracts. Its print method returns the text `Ticket`, while its id method returns the number 42. A concrete class (a class we can create objects from) must provide all the required abstract methods, unless it already inherits suitable implementations.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l01-s01-clarity-12",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "One object, two ways to refer to it",
+          "level": 2,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l01-s01-clarity-13",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "In `main`, the first instruction creates one Ticket object. The next two instructions copy its reference into `p` and `i`. Remember from Week 6: copying a reference does not create a second object.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l01-s01-clarity-14",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "The expected output is:",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l01-s01-clarity-15",
+          "type": "code",
+          "contentVersion": "1.0",
+          "text": "Ticket\n42",
+          "language": "Text",
+          "highlight": false
+        },
+        {
+          "id": "java21-w08-l01-s01-clarity-16",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Why does `p.print()` work? Java sees that `p` is declared as Printable, which promises a print method. The actual Ticket object provides the instructions that run.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l01-s01-clarity-17",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Why does `p.id()` fail to compile? Although the object is a Ticket, the declared type of `p` is Printable. Printable does not declare `id()`. The compiler checks which operations are allowed using the declared type. If the call is allowed, Java then uses the actual object to choose the overriding instance method, as we learned in Week 7.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l01-s01-clarity-18",
           "type": "figure",
           "contentVersion": "1.0",
-          "src": "/img/courses/java21/week08/i01.svg",
+          "src": "/img/courses/java21/week08-clarity/i01.svg",
+          "fallbackSrc": "/img/courses/java21/week08-clarity/i01.png",
           "alt": "One object fulfills two interfaces.",
           "caption": "One object fulfills two interfaces.",
-          "equivalent": "One object fulfills two interfaces."
+          "equivalent": "One object fulfills two interfaces.",
+          "showEquivalent": false
+        },
+        {
+          "id": "java21-w08-l01-s01-clarity-19",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "The diagram shows that Ticket implements both interfaces. In our example, p and i refer to the same Ticket object, but their declared types offer different sets of allowed operations.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l01-s01-clarity-20",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "Try it yourself",
+          "level": 2,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l01-s01-clarity-21",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Choose each interface and predict the result. Try the call that the interface does not allow. Notice whether Java would reject it before running the program or display a result after running it.",
+          "format": "lesson-markdown"
         },
         {
           "id": "java21-w08-i01",
@@ -122,6 +279,35 @@ export const java21Week08 = {
           "acceptanceTests": [
             "Previous restores the prior state."
           ]
+        },
+        {
+          "id": "java21-w08-l01-s01-clarity-23",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "Go a little deeper",
+          "level": 2,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l01-s01-clarity-24",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "A class can extend only one direct superclass, but it can implement several interfaces. An interface can also extend more than one interface. You cannot create an object using `new Printable()` by itself. You need a class that provides the promised behavior (later in this week you will see a short way to write a one-off class).",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l01-s01-clarity-25",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Different classes can follow the same contract and provide different instructions. This gives us polymorphism without needing a common application superclass. The word **implementation** means the actual instructions that carry out a promised operation.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l01-s01-clarity-26",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "A part of the program that uses an interface is often called a **client** of that interface. Here the client is code, not necessarily a person or an internet application.",
+          "format": "lesson-markdown"
         },
         {
           "id": "java21-w08-c01",
@@ -151,31 +337,107 @@ export const java21Week08 = {
           "text": "Interfaces: promise before implementation"
         }
       ],
-      "contentVersion": "1.0"
+      "contentVersion": "1.0",
+      "presentation": "guided-reading"
     },
     {
       "id": "java21-w08-l01-s02",
       "title": "Default and static methods",
       "blocks": [
         {
-          "id": "java21-w08-l01-s02-b1",
-          "type": "prose",
+          "id": "java21-w08-l01-s02-clarity-1",
+          "type": "heading",
           "contentVersion": "1.0",
-          "text": "Adding a new abstract operation to a widely implemented interface can break existing implementations. A **default method** supplies a body that implementing classes may inherit or override. A static interface method belongs to the interface itself; call it through the interface name. Interfaces cannot hold per-object instance fields; fields declared there are public static final constants. They can declare private helper methods with bodies (including private static helpers), to share implementation within the interface.",
+          "text": "What if many classes need the same starting behavior?",
+          "level": 2,
           "format": "lesson-markdown"
         },
         {
-          "id": "java21-w08-l01-s02-b2",
+          "id": "java21-w08-l01-s02-clarity-2",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Imagine we have ten classes that all need a label. Most should return the word General. One special class needs to return Special.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l01-s02-clarity-3",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "We could require every class to write its own label method. But adding a new abstract method to an interface that many classes already implement may cause those classes to stop compiling until they provide the new method.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l01-s02-clarity-4",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Java gives us another option. A **default method** is an interface method that already has instructions. A class may use those instructions or replace them with its own version.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l01-s02-clarity-5",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "A **static interface method** is different. Like the static members we studied in Week 6, it belongs to the type itself. We call it using the interface name, not an object.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l01-s02-clarity-6",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "See both kinds of method",
+          "level": 2,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l01-s02-clarity-7",
           "type": "code",
           "contentVersion": "1.0",
           "text": "interface Labeled {\n    default String label() { return \"General\"; }\n    static String category() { return \"Learning\"; }\n}\nclass Basic implements Labeled {}\nclass Special implements Labeled {\n    public String label() { return \"Special\"; }\n}\n// Inside main:\nSystem.out.println(new Basic().label());\nSystem.out.println(new Special().label());\nSystem.out.println(Labeled.category());",
-          "language": "Java"
+          "language": "Java",
+          "highlight": true
         },
         {
-          "id": "java21-w08-l01-s02-b3",
+          "id": "java21-w08-l01-s02-clarity-8",
           "type": "prose",
           "contentVersion": "1.0",
-          "text": "Output: General, Special, Learning. A static method is not inherited as an instance method. If two unrelated interfaces supply conflicting defaults with the same signature, the class must resolve the conflict explicitly. For example, if Left and Right both define default label(), a class implementing both can define `public String label() { return Left.super.label(); }`. A suitable superclass instance method takes priority over a default; among related interfaces the more specific default generally wins. Do not use defaults to conceal complicated state management. Their purpose is to provide sensible shared behavior.",
+          "text": "The word `default` comes before `String label()`. The braces contain the instructions that return General.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l01-s02-clarity-9",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Basic does not write a label method. It uses the default one. Special writes a public label method of its own, so it overrides the default. The category method is static. We call it as `Labeled.category()`; it does not become an instance method in Basic or Special.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l01-s02-clarity-10",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Expected output:",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l01-s02-clarity-11",
+          "type": "code",
+          "contentVersion": "1.0",
+          "text": "General\nSpecial\nLearning",
+          "language": "Text",
+          "highlight": false
+        },
+        {
+          "id": "java21-w08-l01-s02-clarity-12",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "Follow the method selection",
+          "level": 2,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l01-s02-clarity-13",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Try the inherited default, the overridden method and the static method. Before running each simulation, predict the text that will appear. Ask yourself whether the method belongs to a class object or the interface itself.",
           "format": "lesson-markdown"
         },
         {
@@ -198,6 +460,64 @@ export const java21Week08 = {
           "acceptanceTests": [
             "Previous restores the prior state."
           ]
+        },
+        {
+          "id": "java21-w08-l01-s02-clarity-15",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "What if two interfaces offer the same default?",
+          "level": 2,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l01-s02-clarity-16",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Suppose unrelated interfaces Left and Right both provide a default method named `label()` with the same signature (the method name and parameter types). A class implementing both would have two competing sets of instructions.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l01-s02-clarity-17",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Java does not choose one at random. The class must override the conflicting method. It may write its own instructions, or, when Left is a direct superinterface, choose its default explicitly with `public String label() { return Left.super.label(); }`.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l01-s02-clarity-18",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "A suitable inherited instance method from a superclass takes priority over an interface default. If one interface extends another, its more specific default generally takes priority. These rules keep method selection predictable.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l01-s02-clarity-19",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "What can an interface store?",
+          "level": 2,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l01-s02-clarity-20",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "An interface does not have separate fields for each object. A field declared in an interface is a constant: Java treats it as `public static final`. It belongs to the type, and its reference or primitive value cannot be reassigned.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l01-s02-clarity-21",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Interfaces can also contain private helper methods with bodies, including private static helpers. These help the interface share instructions internally. They are not public operations that implementing classes or clients can call directly.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l01-s02-clarity-22",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Use defaults when a shared behavior makes sense. They are not a way to hide complicated changes to object state. If different classes need different behavior, let them provide it.",
+          "format": "lesson-markdown"
         },
         {
           "id": "java21-w08-c02",
@@ -226,31 +546,114 @@ export const java21Week08 = {
           "text": "Default and static methods"
         }
       ],
-      "contentVersion": "1.0"
+      "contentVersion": "1.0",
+      "presentation": "guided-reading"
     },
     {
       "id": "java21-w08-l01-s03",
       "title": "Sealed classes and interfaces",
       "blocks": [
         {
-          "id": "java21-w08-l01-s03-b1",
-          "type": "prose",
+          "id": "java21-w08-l01-s03-clarity-1",
+          "type": "heading",
           "contentVersion": "1.0",
-          "text": "Sometimes you want a family of types to be deliberately closed to arbitrary additions. A **sealed type** restricts its direct subtypes to a known set. Use `sealed` and `permits`. A permitted direct subtype must declare itself `final` (no further subclasses), `sealed` (further controlled subtypes) or `non-sealed` (opens the branch again), unless it is implicitly final, such as a record. For a named module, direct permitted subtypes must be in the same module; in the unnamed module, they must be in the same package. In this course, place the declarations in one file or package.",
+          "text": "Sometimes the possible answers are known in advance",
+          "level": 2,
           "format": "lesson-markdown"
         },
         {
-          "id": "java21-w08-l01-s03-b2",
-          "type": "code",
-          "contentVersion": "1.0",
-          "text": "sealed interface Result permits Success, Failure {}\nrecord Success(int score) implements Result {}\nrecord Failure(String reason) implements Result {}\n// Inside a method:\nstatic String describe(Result r) {\n    return switch (r) {\n        case Success s -> \"Score: \" + s.score();\n        case Failure f -> \"Error: \" + f.reason();\n    };\n}",
-          "language": "Java"
-        },
-        {
-          "id": "java21-w08-l01-s03-b3",
+          "id": "java21-w08-l01-s03-clarity-2",
           "type": "prose",
           "contentVersion": "1.0",
-          "text": "The compiler knows the two possible direct implementations, so this switch expression covers all non-null Result values. An unhandled null selector still throws NullPointerException; add `case null` if null is an allowed input. A new `class Pending implements Result` is rejected unless the permitted list is deliberately changed. A non-sealed branch permits further types beneath that branch; sealing does not automatically mean every descendant is known. Use a sealed type when the domain is genuinely closed, not merely because you want to prevent other developers from extending your code.",
+          "text": "Think of a program that checks a student's submission. For this example, it reports exactly one of two results: success with a score, or failure with a reason.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l01-s03-clarity-3",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "A normal interface lets other suitable classes implement it. That is useful when we expect new kinds of behavior. Here, however, we want to tell Java that our result family has only the direct types we list.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l01-s03-clarity-4",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "A **sealed type** is a class or interface that restricts which types may directly extend or implement it. The word `sealed` turns on this restriction. The word `permits` lists the allowed direct subtypes (more specific types).",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l01-s03-clarity-5",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "Describe the possible results",
+          "level": 2,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l01-s03-clarity-6",
+          "type": "code",
+          "contentVersion": "1.0",
+          "text": "sealed interface Result permits Success, Failure {}\nrecord Success(int score) implements Result {}\nrecord Failure(String reason) implements Result {}\n// Inside a class, outside other methods:\nstatic String describe(Result r) {\n    return switch (r) {\n        case Success s -> \"Score: \" + s.score();\n        case Failure f -> \"Error: \" + f.reason();\n    };\n}",
+          "language": "Java",
+          "highlight": true
+        },
+        {
+          "id": "java21-w08-l01-s03-clarity-7",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "The first line says that Result allows Success and Failure as direct implementations. Success stores an integer score; Failure stores a String reason. These are records, which we learned about in Week 6. Records are implicitly final: Java does not allow another class to extend a record.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l01-s03-clarity-8",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Place the `describe` method inside a class, not inside another method. The `describe` method takes a Result reference. The switch checks the actual type. When the object is a Success, `s` refers to that Success and we can read `s.score()`. When it is a Failure, `f` refers to that Failure and we can read `f.reason()`.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l01-s03-clarity-9",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "For example, `describe(new Success(7))` returns `Score: 7`. The call `describe(new Failure(\"Missing\"))` returns `Error: Missing`.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l01-s03-clarity-10",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Notice that we did not write a default case. The compiler knows the two allowed direct types, and both are covered. A switch that covers all required possibilities is called **exhaustive**. This switch covers every non-null Result object.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l01-s03-clarity-11",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "What about null?",
+          "level": 2,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l01-s03-clarity-12",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "The value `null` means a reference identifies no object. It is not a third Result implementation. With the switch written above, passing null causes a `NullPointerException`. This is a runtime failure, not a third output message. If null is a valid input in your design, add a `case null` branch and decide what it should return.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l01-s03-clarity-13",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "Predict a result",
+          "level": 2,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l01-s03-clarity-14",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Use each of the three scenarios in the experiment. Follow the chosen switch branch and observe the difference between a returned String and an exception.",
           "format": "lesson-markdown"
         },
         {
@@ -273,6 +676,42 @@ export const java21Week08 = {
           "acceptanceTests": [
             "Previous restores the prior state."
           ]
+        },
+        {
+          "id": "java21-w08-l01-s03-clarity-16",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "How far does sealing reach?",
+          "level": 2,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l01-s03-clarity-17",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Suppose we try to declare `class Pending implements Result` without changing the permitted list. The compiler rejects it. To allow Pending, the design must deliberately include it and meet the sealing rules.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l01-s03-clarity-18",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Every permitted direct subtype must say what happens next: `final` stops further subclasses; `sealed` restricts its own direct subtypes; `non-sealed` opens that branch to further extension. A record already counts as final, so it does not need to repeat that word. A non-sealed branch means we cannot assume that every future descendant of Result is known individually.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l01-s03-clarity-19",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "There is also a location rule. A **module** is a named grouping of Java packages with rules about which other modules it needs or exposes. We are not creating modules in these exercises. If a sealed type belongs to a named module, its permitted direct subtypes must belong to that module. Without a named module they must be in the same package. Keep the examples in the same file or package for now.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l01-s03-clarity-20",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Choose a sealed family when the subject you are modeling genuinely has a controlled set of choices, not just to prevent someone from extending your code.",
+          "format": "lesson-markdown"
         },
         {
           "id": "java21-w08-c03",
@@ -302,41 +741,141 @@ export const java21Week08 = {
           "text": "Sealed classes and interfaces"
         }
       ],
-      "contentVersion": "1.0"
+      "contentVersion": "1.0",
+      "presentation": "guided-reading"
     },
     {
       "id": "java21-w08-l02-s01",
       "title": "Enums with fields and behavior",
       "blocks": [
         {
-          "id": "java21-w08-l02-s01-b1",
-          "type": "prose",
+          "id": "java21-w08-l02-s01-clarity-1",
+          "type": "heading",
           "contentVersion": "1.0",
-          "text": "A parking lot has a small fixed set of vehicle categories. Raw strings such as \"CAR\" and \"car\" may represent the same intention but are different values. An **enum** (enumeration) is a Java type containing a fixed set of named instances. Use it for categories that have a defined set of alternatives. Each enum constant is an object of that enum type. It can have fields, a constructor and methods. Enum constructors cannot be public or protected and are invoked only for the declared constants.",
+          "text": "How do we prevent invalid choices?",
+          "level": 2,
           "format": "lesson-markdown"
         },
         {
-          "id": "java21-w08-l02-s01-b2",
+          "id": "java21-w08-l02-s01-clarity-2",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Imagine a parking lot that accepts cars, motorcycles and vans. We could store these categories as Strings. But `\"CAR\"` and `\"car\"` are different Strings. A typing mistake such as `\"CR\"` might become another value unless we check it.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l02-s01-clarity-3",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Instead, we can give Java a fixed list of allowed choices. An **enum** (short for enumeration) is a type with a fixed set of named instances. Each named choice is called an **enum constant**. It is an object of that enum type.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l02-s01-clarity-4",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "Give each choice its own information",
+          "level": 2,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l02-s01-clarity-5",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "The parking lot uses fictional classroom units. A car costs 20 units per hour, a motorcycle costs 10, and a van costs 30. We want each choice to remember its rate, not repeat these numbers in every part of the program.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l02-s01-clarity-6",
           "type": "code",
           "contentVersion": "1.0",
           "text": "enum VehicleKind {\n    CAR(20), MOTORCYCLE(10), VAN(30);\n    private final int hourlyUnits;\n    VehicleKind(int hourlyUnits) {\n        this.hourlyUnits = hourlyUnits;\n    }\n    int hourlyUnits() { return hourlyUnits; }\n}\n// Inside main:\nVehicleKind kind = VehicleKind.VAN;\nSystem.out.println(kind.hourlyUnits() * 2);\nString zone = switch (kind) {\n    case CAR, VAN -> \"Large\";\n    case MOTORCYCLE -> \"Small\";\n};\nSystem.out.println(zone);",
-          "language": "Java"
+          "language": "Java",
+          "highlight": true
         },
         {
-          "id": "java21-w08-l02-s01-b3",
+          "id": "java21-w08-l02-s01-clarity-7",
           "type": "prose",
           "contentVersion": "1.0",
-          "text": "Output: 60, then Large. Values here are fictional classroom units, not real pricing. `VehicleKind.values()` returns an array of all constants in declaration order. `VehicleKind.valueOf(\"CAR\")` returns CAR; unknown names throw IllegalArgumentException. Match external text deliberately, and do not rely on the declaration order (ordinal) as a persistent database identifier. `==` works for enum constants because each constant has a unique instance. A switch expression over every enum constant can omit default. If a new category is added, update the switch deliberately.",
+          "text": "The first line declares VehicleKind. The next line lists its three constants. The numbers in parentheses are arguments to the constructor. Java uses them to give each constant its starting value.",
           "format": "lesson-markdown"
         },
         {
-          "id": "java21-w08-l02-s01-b4",
+          "id": "java21-w08-l02-s01-clarity-8",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "The field `hourlyUnits` is private and final. The constructor stores the supplied number in that field. The method `hourlyUnits()` returns it. Enum constructors cannot be public or protected. They are used to create the listed constants, not extra objects through `new` in our own code.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l02-s01-clarity-9",
           "type": "figure",
           "contentVersion": "1.0",
-          "src": "/img/courses/java21/week08/i04.svg",
+          "src": "/img/courses/java21/week08-clarity/i04.svg",
+          "fallbackSrc": "/img/courses/java21/week08-clarity/i04.png",
           "alt": "Enum constants carry their own rate.",
           "caption": "Enum constants carry their own rate.",
-          "equivalent": "Enum constants carry their own rate."
+          "equivalent": "Enum constants carry their own rate.",
+          "showEquivalent": false
+        },
+        {
+          "id": "java21-w08-l02-s01-clarity-10",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Read the diagram as three separate objects of the same type. Each carries a different number.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l02-s01-clarity-11",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "Work out a fee and choose a zone",
+          "level": 2,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l02-s01-clarity-12",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "In main, `VehicleKind.VAN` selects the van constant. Calling its method returns 30. Two hours cost `30 * 2`, or 60 fictional units.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l02-s01-clarity-13",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "The switch uses the enum value, not its name as text. CAR and VAN share the Large zone. MOTORCYCLE uses Small.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l02-s01-clarity-14",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Expected output:",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l02-s01-clarity-15",
+          "type": "code",
+          "contentVersion": "1.0",
+          "text": "60\nLarge",
+          "language": "Text",
+          "highlight": false
+        },
+        {
+          "id": "java21-w08-l02-s01-clarity-16",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "Experiment with the choices",
+          "level": 2,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l02-s01-clarity-17",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Try the car, motorcycle and van scenarios. Predict the numeric charge first, then follow the steps that calculate it and select the zone.",
+          "format": "lesson-markdown"
         },
         {
           "id": "java21-w08-i04",
@@ -358,6 +897,35 @@ export const java21Week08 = {
           "acceptanceTests": [
             "Previous restores the prior state."
           ]
+        },
+        {
+          "id": "java21-w08-l02-s01-clarity-19",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "Useful enum operations",
+          "level": 2,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l02-s01-clarity-20",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "`VehicleKind.values()` gives us an array of all the constants in the order they are declared. `VehicleKind.valueOf(\"CAR\")` finds the constant named CAR. The spelling and capital letters must match; an unknown name throws `IllegalArgumentException` (Java reports an unacceptable argument). Check text from outside your program before using it.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l02-s01-clarity-21",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "You may also compare enum constants using `==`, because each constant represents its unique instance. The method `ordinal()` gives the constant's position in the declaration, starting from zero. Do not use that position as a permanent identifier in stored data: moving or inserting a constant can change the numbers.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l02-s01-clarity-22",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Our switch covers all three choices, so no default branch is needed. If we add another category, update the switch and its tests deliberately.",
+          "format": "lesson-markdown"
         },
         {
           "id": "java21-w08-c04",
@@ -386,31 +954,143 @@ export const java21Week08 = {
           "text": "Enums with fields and behavior"
         }
       ],
-      "contentVersion": "1.0"
+      "contentVersion": "1.0",
+      "presentation": "guided-reading"
     },
     {
       "id": "java21-w08-l02-s02",
       "title": "Composition over inheritance",
       "blocks": [
         {
-          "id": "java21-w08-l02-s02-b1",
-          "type": "prose",
+          "id": "java21-w08-l02-s02-clarity-1",
+          "type": "heading",
           "contentVersion": "1.0",
-          "text": "An object can hold a reference to another object and ask it to do work. This is **composition** in the broad programming sense: combining objects to obtain behavior, rather than inheriting that behavior. **Delegation** is forwarding a responsibility to another object. A Report has a formatter; a Report is not a formatter. A formatter can be replaced without changing the Report class if both implement the same contract.",
+          "text": "Does a report need to be a formatter?",
+          "level": 2,
           "format": "lesson-markdown"
         },
         {
-          "id": "java21-w08-l02-s02-b2",
+          "id": "java21-w08-l02-s02-clarity-2",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Imagine a school report that displays the word Java. One teacher wants it displayed as `[Java]`. Another wants plain text, `Java`.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l02-s02-clarity-3",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "In Week 7 we learned about inheritance. Before extending a class, we asked whether the new type really is a kind of the old type. A report is not a formatter. It uses a formatter to prepare its text.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l02-s02-clarity-4",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "When we combine objects by keeping references to other objects and using their behavior, we call this **composition** in the broad programming sense. Passing a task to another object is called **delegation**. A report delegates the formatting task to a formatter.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l02-s02-clarity-5",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "Separate the report from the formatting rule",
+          "level": 2,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l02-s02-clarity-6",
           "type": "code",
           "contentVersion": "1.0",
           "text": "interface Formatter { String format(String text); }\nclass Brackets implements Formatter {\n    public String format(String text) { return \"[\" + text + \"]\"; }\n}\nclass Plain implements Formatter {\n    public String format(String text) { return text; }\n}\nclass Report {\n    private final Formatter formatter;\n    Report(Formatter formatter) {\n        this.formatter = java.util.Objects.requireNonNull(formatter);\n    }\n    String render(String title) { return formatter.format(title); }\n}\n// In main:\nReport report = new Report(new Brackets());\nSystem.out.println(report.render(\"Java\"));",
-          "language": "Java"
+          "language": "Java",
+          "highlight": true
         },
         {
-          "id": "java21-w08-l02-s02-b3",
+          "id": "java21-w08-l02-s02-clarity-7",
           "type": "prose",
           "contentVersion": "1.0",
-          "text": "Output: [Java]. `requireNonNull` rejects a null reference immediately; this protects the contract. The Report constructor receives its collaborator rather than choosing the class itself. Providing a needed object from outside is called dependency injection; here it is ordinary constructor code, no framework required. Composition is not a rule against inheritance: if a Student really can be used wherever a Person is expected, inheritance may be appropriate. Prefer composition when the relationship is has-a, when behavior must vary independently, or when inheritance would expose inappropriate operations. In formal UML, composition has a stricter ownership meaning than this broad programming use; we distinguish that later.",
+          "text": "The interface Formatter promises a method called format. It receives text and returns text.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l02-s02-clarity-8",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Brackets implements that contract by putting square brackets around the supplied text. Plain implements it by returning the original text.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l02-s02-clarity-9",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Report stores a reference declared as Formatter. Its constructor receives an object that follows the interface. The call `Objects.requireNonNull` checks that the reference is not null. If it is null, Java reports a failure immediately instead of letting Report silently hold an unusable formatter.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l02-s02-clarity-10",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "The `render` method asks the stored formatter to do the work. It does not need an if statement to find out which formatter it has.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l02-s02-clarity-11",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "Follow the request",
+          "level": 2,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l02-s02-clarity-12",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "When we write `new Report(new Brackets())`, Java first creates the Brackets object. The constructor of Report receives its reference. Calling `render(\"Java\")` then calls `format(\"Java\")` on that object.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l02-s02-clarity-13",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Expected output:",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l02-s02-clarity-14",
+          "type": "code",
+          "contentVersion": "1.0",
+          "text": "[Java]",
+          "language": "Text",
+          "highlight": false
+        },
+        {
+          "id": "java21-w08-l02-s02-clarity-15",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "If we supply a Plain object instead, the same render method returns `Java`. We have changed how the text looks without changing Report's instructions.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l02-s02-clarity-16",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Providing an object that a class needs from outside the class is called **dependency injection**. The needed object is a dependency. In our example we provide it through the constructor, so this is constructor injection. No special software or framework is needed.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l02-s02-clarity-17",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "Try both formatters",
+          "level": 2,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l02-s02-clarity-18",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Use the experiment to choose a formatter and predict the output. Watch the report pass its title to the chosen formatter. The report itself stays the same.",
           "format": "lesson-markdown"
         },
         {
@@ -433,6 +1113,35 @@ export const java21Week08 = {
           "acceptanceTests": [
             "Previous restores the prior state."
           ]
+        },
+        {
+          "id": "java21-w08-l02-s02-clarity-20",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "When should we prefer composition?",
+          "level": 2,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l02-s02-clarity-21",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Use inheritance when the relationship is genuinely is-a and the more specific class can be used where the general class is expected. A Student can be a Person. Use composition when the relationship is has-a or when a behavior needs to change separately. It also helps avoid inheriting operations that do not make sense for your class.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l02-s02-clarity-22",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Do not treat this as a rule that inheritance is always wrong. Choose the relationship that accurately describes the problem.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l02-s02-clarity-23",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Later in this lesson we will draw UML diagrams. The word composition in UML has a stricter meaning about ownership. A report that receives an independently created formatter is not necessarily the strong owner of that formatter.",
+          "format": "lesson-markdown"
         },
         {
           "id": "java21-w08-c05",
@@ -462,31 +1171,181 @@ export const java21Week08 = {
           "text": "Composition over inheritance"
         }
       ],
-      "contentVersion": "1.0"
+      "contentVersion": "1.0",
+      "presentation": "guided-reading"
     },
     {
       "id": "java21-w08-l02-s03",
       "title": "Nested, inner, local and anonymous classes",
       "blocks": [
         {
-          "id": "java21-w08-l02-s03-b1",
-          "type": "prose",
+          "id": "java21-w08-l02-s03-clarity-1",
+          "type": "heading",
           "contentVersion": "1.0",
-          "text": "A **nested class** is a class declared within another class. A static nested class does not require an enclosing object. A non-static member class is an **inner class** and has an enclosing instance whose members it may access. A **local class** is a named class declared inside a block, such as a method body; its name is available only within its scope. An **anonymous class** is a class with no declared name, created in an expression that extends a class or implements an interface. It is useful for a small, one-off implementation.",
+          "text": "Can a class contain another class?",
+          "level": 2,
           "format": "lesson-markdown"
         },
         {
-          "id": "java21-w08-l02-s03-b2",
+          "id": "java21-w08-l02-s03-clarity-2",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "So far we have usually written classes beside each other. Sometimes a small class is useful only inside another class. Java lets us declare it there instead of putting it at the top level of a file.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l02-s03-clarity-3",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "A **nested class** is a class declared inside another class or interface. Here we study four ways to place a class inside a larger piece of code.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l02-s03-clarity-4",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "Read the example in parts",
+          "level": 2,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l02-s03-clarity-5",
           "type": "code",
           "contentVersion": "1.0",
           "text": "class Outer {\n    private int number = 7;\n    static class Helper { int twice(int n) { return n * 2; } }\n    class Inner { int read() { return number; } }\n    int localExample() {\n        int base = 3;\n        class Local { int value() { return base + 1; } }\n        return new Local().value();\n    }\n    Printable anonymousExample() {\n        return new Printable() {\n            public String print() { return \"One-off\"; }\n        };\n    }\n}\n// With the Printable interface from lesson 8.1, in main:\nOuter o = new Outer();\nSystem.out.println(new Outer.Helper().twice(4));\nSystem.out.println(o.new Inner().read());\nSystem.out.println(o.localExample());\nSystem.out.println(o.anonymousExample().print());",
-          "language": "Java"
+          "language": "Java",
+          "highlight": true
         },
         {
-          "id": "java21-w08-l02-s03-b3",
+          "id": "java21-w08-l02-s03-clarity-6",
           "type": "prose",
           "contentVersion": "1.0",
-          "text": "Output: 8, 7, 4, One-off. The static Helper is constructed with the outer class name; Inner is constructed using an outer object. Local and anonymous classes can capture local variables only if final or effectively final (assigned once and never reassigned). That restriction applies to local variables, not to mutable fields of referenced objects. Avoid nesting many levels: a top-level class is often clearer. In Week 11 we will learn lambdas, a concise alternative for some one-method interface implementations.",
+          "text": "Start with Outer. It has a private field called number, with the value 7. Inside Outer we have different kinds of class declarations.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l02-s03-clarity-7",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "1. Static nested class",
+          "level": 2,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l02-s03-clarity-8",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Helper is declared with `static`. It belongs to the surrounding type, not to a particular Outer object. Its method takes a number and doubles it.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l02-s03-clarity-9",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "`new Outer.Helper()` creates a Helper without creating an Outer object. Calling `twice(4)` returns 8. Helper cannot directly read a particular Outer's instance field unless it has a reference to that object.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l02-s03-clarity-10",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "2. Non-static member inner class",
+          "level": 2,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l02-s03-clarity-11",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Inner is not declared static. It is a **member inner class**, meaning each Inner object is associated with an enclosing Outer object. It can read the field number from that enclosing object.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l02-s03-clarity-12",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "First we create `Outer o = new Outer();`. Then `o.new Inner()` creates an Inner attached to o. Calling read returns 7. The unusual placement of `new` tells Java which outer object to use.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l02-s03-clarity-13",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "3. Local class",
+          "level": 2,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l02-s03-clarity-14",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "A **local class** is a named class declared inside a block, for example inside a method. Local is declared inside `localExample`. Its name is available only in that part of the program (its scope).",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l02-s03-clarity-15",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "The method creates a local variable called base, with the value 3. Local's value method reads base and adds one. `new Local().value()` returns 4.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l02-s03-clarity-16",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Notice that the method is reading a local variable from outside the Local class. This is called **capturing** a variable. Java allows local and anonymous classes to capture local variables that are final or effectively final. Effectively final means that after receiving its value, the variable is never reassigned. This rule applies to the local variable itself, not to every field of an object it may refer to.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l02-s03-clarity-17",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "4. Anonymous class",
+          "level": 2,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l02-s03-clarity-18",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Sometimes we need a class for just one small task. An **anonymous class** has no declared class name. We create it in an expression that extends a class or implements an interface.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l02-s03-clarity-19",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "The expression `new Printable() { ... }` creates an object of a new, unnamed class that implements Printable. We are not directly creating an interface object. The instructions in the braces provide its required print method. It returns `One-off`.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l02-s03-clarity-20",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "Put the results together",
+          "level": 2,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l02-s03-clarity-21",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "The four calls in main display:",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l02-s03-clarity-22",
+          "type": "code",
+          "contentVersion": "1.0",
+          "text": "8\n7\n4\nOne-off",
+          "language": "Text",
+          "highlight": false
+        },
+        {
+          "id": "java21-w08-l02-s03-clarity-23",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Try all four cases in the experiment. Watch which objects exist, which values they read and which method produces the result.",
           "format": "lesson-markdown"
         },
         {
@@ -509,6 +1368,28 @@ export const java21Week08 = {
           "acceptanceTests": [
             "Previous restores the prior state."
           ]
+        },
+        {
+          "id": "java21-w08-l02-s03-clarity-25",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "Choose a readable design",
+          "level": 2,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l02-s03-clarity-26",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Nesting is helpful when a class belongs closely to a surrounding type or a small operation. It is not required just because Java allows it. Several layers of nesting can make a program harder to follow. An ordinary top-level class may be clearer.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l02-s03-clarity-27",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "In Week 11, we will learn lambdas, a shorter way to supply behavior for some interfaces with one abstract method. For now, focus on how the anonymous class provides the implementation.",
+          "format": "lesson-markdown"
         },
         {
           "id": "java21-w08-c06",
@@ -537,31 +1418,215 @@ export const java21Week08 = {
           "text": "Nested, inner, local and anonymous classes"
         }
       ],
-      "contentVersion": "1.0"
+      "contentVersion": "1.0",
+      "presentation": "guided-reading"
     },
     {
       "id": "java21-w08-l03-s01",
       "title": "SOLID, DRY and KISS",
       "blocks": [
         {
-          "id": "java21-w08-l03-s01-b1",
-          "type": "prose",
+          "id": "java21-w08-l03-s01-clarity-1",
+          "type": "heading",
           "contentVersion": "1.0",
-          "text": "A **design principle** is a guideline for deciding how to organize responsibilities. SOLID is an acronym for five related principles, not a checklist that guarantees good code. Use them when they solve an actual change or testing problem.",
+          "text": "Why do programs become difficult to change?",
+          "level": 2,
           "format": "lesson-markdown"
         },
         {
-          "id": "java21-w08-l03-s01-b2",
+          "id": "java21-w08-l03-s01-clarity-2",
           "type": "prose",
           "contentVersion": "1.0",
-          "text": "- **Single Responsibility (SRP):** a module should have one reason to change, meaning a coherent responsibility to its stakeholders. A parking fee calculator should calculate fees; a separate receipt formatter can control presentation. Merely counting methods does not measure responsibility.\n- **Open/Closed (OCP):** design stable code so that likely variations can be added without repeatedly editing that stable code. A checkout accepting a PaymentStrategy can support another implementation without rewriting checkout logic. Existing code may still need to change when requirements change.\n- **Liskov Substitution (LSP):** an implementation of a type should honor the type's behavioral promises. If the contract says a valid payment returns an acceptance result, a subtype must not unexpectedly reject every valid request by throwing an unsupported-operation error. Inheritance alone does not guarantee substitutability.\n- **Interface Segregation (ISP):** clients should not depend on operations they do not need. Separate Printable from Identified if some classes need only one operation. Avoid forcing unrelated types to implement meaningless methods.\n- **Dependency Inversion (DIP):** high-level rules and low-level details should depend on suitable abstractions, not on each other's concrete classes. Report depends on Formatter, and concrete formatters implement that abstraction. Constructor injection is one technique, not the definition of the principle.",
+          "text": "Imagine you write a parking lot program. At first the program only calculates a fee. Later, you add receipts, vehicle categories and different ways to calculate fees. Each new requirement forces you to edit several unrelated methods. A small change starts breaking working features.",
           "format": "lesson-markdown"
         },
         {
-          "id": "java21-w08-l03-s01-b3",
+          "id": "java21-w08-l03-s01-clarity-3",
           "type": "prose",
           "contentVersion": "1.0",
-          "text": "**DRY (Don't Repeat Yourself)** means represent important knowledge or rules once rather than maintain independent copies. For example, keep the fee formula in one method instead of duplicating it across menu options. Similar-looking code that expresses different business rules may not be duplication. **KISS (Keep It Simple)** means choose the simplest design that meets the requirements. Avoid inventing a hierarchy of five interfaces for a single stable calculation. A good refactoring changes structure while preserving observable behavior; tests help verify that behavior. Start with a simple design, identify a real source of change, and apply a principle to that source.",
+          "text": "The goal of good design is to organize code so that we can understand it, test it and change the right part when requirements change.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l03-s01-clarity-4",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "A **design principle** is a guideline for making decisions about how responsibilities are divided. It is not a Java keyword or a rule that the compiler automatically enforces.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l03-s01-clarity-5",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "SOLID is a name made from the first letters of five design principles. Learn what problem each one solves before memorizing its name.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l03-s01-clarity-6",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "S — Single Responsibility Principle (SRP)",
+          "level": 2,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l03-s01-clarity-7",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Imagine one class calculates a parking fee and also decides how the receipt should look. Changing the receipt layout should not affect the calculation.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l03-s01-clarity-8",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "We can put the fee calculation in one place and the receipt formatting in another. Each has its own reason to change. This is the **Single Responsibility Principle**. A module (a piece of the design, such as a class) should have one coherent responsibility to the people or parts of the system it serves.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l03-s01-clarity-9",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "This does not mean each class must have just one method. Several methods may support the same responsibility.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l03-s01-clarity-10",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "O — Open/Closed Principle (OCP)",
+          "level": 2,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l03-s01-clarity-11",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Our checkout needs to accept different fictional payment strategies. If it depends on PaymentStrategy, we can add another implementation without rewriting the checkout method each time.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l03-s01-clarity-12",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "The **Open/Closed Principle** encourages us to make stable code open to likely extensions but closed to repeated changes for those extensions. It does not mean code can never be edited. New requirements can still require changes. Start with the parts that are likely to vary.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l03-s01-clarity-13",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "L — Liskov Substitution Principle (LSP)",
+          "level": 2,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l03-s01-clarity-14",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Suppose a type promises that valid requests will produce a result. Another class implements the type but throws an unsupported-operation error for every valid request. Code using the promised behavior will no longer work as expected.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l03-s01-clarity-15",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "The **Liskov Substitution Principle** says that a more specific type must respect the behavior promised by the more general type. Code that expects the general type should still work when it receives a suitable subtype. Merely using `extends` or `implements` does not guarantee this. The instructions must respect the contract too.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l03-s01-clarity-16",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "I — Interface Segregation Principle (ISP)",
+          "level": 2,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l03-s01-clarity-17",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Remember Printable and Identified. Some objects only need to print, and other objects only need to provide an identifier. If we combine unrelated operations into a single large interface, classes might have to implement methods they do not need.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l03-s01-clarity-18",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "The **Interface Segregation Principle** says that clients should not depend on operations they do not need. Separate contracts when they represent genuinely different needs. Do not split every individual method into a separate interface without a reason.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l03-s01-clarity-19",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "D — Dependency Inversion Principle (DIP)",
+          "level": 2,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l03-s01-clarity-20",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Recall Report. It stores a Formatter, not a Brackets field. Brackets and Plain both implement Formatter. This means the report's main rules do not depend directly on a particular formatting implementation.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l03-s01-clarity-21",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "The **Dependency Inversion Principle** says that high-level rules and low-level implementation details should depend on suitable abstractions instead of depending directly on each other's concrete classes. An abstraction describes the part of a type that the rest of the program needs to know. Formatter is the abstraction in this example.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l03-s01-clarity-22",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Constructor injection is one way to supply the implementation. It is not the definition of DIP itself.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l03-s01-clarity-23",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "Two more useful guidelines",
+          "level": 2,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l03-s01-clarity-24",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "**DRY** means Don't Repeat Yourself. Imagine the same fee formula is written in both the menu and the receipt. If the rate changes and we update only one copy, the two screens may disagree. Keep the important rule in one authoritative place and call it from both places. Similar-looking code that represents different rules is not necessarily duplication.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l03-s01-clarity-25",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "**KISS** means Keep It Simple. Use the simplest design that meets the actual needs. If a small stable calculation only needs one method, there is no reason to invent five new interfaces for it.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l03-s01-clarity-26",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "Improve a design without changing what it does",
+          "level": 2,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l03-s01-clarity-27",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Changing the structure of code while keeping its visible behavior the same is called **refactoring**. For example, move a repeated fee calculation into one method. Run the same test inputs before and after the change. The answers should stay the same.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l03-s01-clarity-28",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Good principles help solve a real problem. They are not a competition to see who can create the most classes. Identify a reason to change, select a useful principle and test that the program still behaves correctly.",
           "format": "lesson-markdown"
         },
         {
@@ -591,34 +1656,147 @@ export const java21Week08 = {
           "text": "SOLID, DRY and KISS"
         }
       ],
-      "contentVersion": "1.0"
+      "contentVersion": "1.0",
+      "presentation": "guided-reading"
     },
     {
       "id": "java21-w08-l03-s02",
       "title": "UML class diagrams",
       "blocks": [
         {
-          "id": "java21-w08-l03-s02-b1",
-          "type": "prose",
+          "id": "java21-w08-l03-s02-clarity-1",
+          "type": "heading",
           "contentVersion": "1.0",
-          "text": "**UML (Unified Modeling Language)** is a standard visual notation for describing software designs. A class diagram shows types, their fields, methods and relationships. A rectangle may have three compartments: name, attributes and operations. A plus sign means public, minus means private, hash means protected, tilde means package access. `-rate: int` means a private integer field; `+fee(hours: int): int` describes a public operation returning int. UML is not Java syntax. Interfaces can be marked «interface».",
+          "text": "Why draw a design before writing the code?",
+          "level": 2,
           "format": "lesson-markdown"
         },
         {
-          "id": "java21-w08-l03-s02-b2",
+          "id": "java21-w08-l03-s02-clarity-2",
           "type": "prose",
           "contentVersion": "1.0",
-          "text": "A solid line with a hollow triangle toward a superclass means generalization (inheritance). A dashed line with a hollow triangle toward an interface means realization (implementation). A plain association line expresses a connection between instances; an arrow may show navigation direction. A filled diamond at the whole end expresses strong ownership (composition); a hollow diamond denotes shared aggregation, whose exact semantics depend on the model. Do not label every field with a filled diamond: a shared or independently owned collaborator is usually an association. **Multiplicity** states how many instances may be linked: `1`, `0..1`, `0..*`, or `1..*`. For example, a ParkingLot owns several slots in our simplified design; a slot holds zero or one vehicle. Vehicles can exist independently of slots, so that latter link is an association, not strong ownership.",
+          "text": "Imagine explaining the parking lot to another developer. You could read every class aloud, but it would be hard to remember how all the classes connect.",
           "format": "lesson-markdown"
         },
         {
-          "id": "java21-w08-l03-s02-b3",
+          "id": "java21-w08-l03-s02-clarity-3",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "A drawing can show the main types and their relationships before we write their instructions. **UML** stands for Unified Modeling Language. It is a standard way to draw software designs. A UML **class diagram** shows classes, interfaces, fields, methods and the links between them.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l03-s02-clarity-4",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "Read a class box",
+          "level": 2,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l03-s02-clarity-5",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "A class box may contain three sections: the name at the top, its attributes (fields) in the middle and its operations (methods) at the bottom. For example, `-rate: int` means a private field named rate of type int. `+fee(hours: int): int` means a public method named fee that takes an int called hours and returns an int.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l03-s02-clarity-6",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "The symbols show access: `+` public, `-` private, `#` protected, and `~` package access. These are drawing symbols, not the way we write a field in Java. An interface may be marked «interface».",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l03-s02-clarity-7",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "Read the lines between types",
+          "level": 2,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l03-s02-clarity-8",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Generalization is the UML name for an inheritance relationship. Draw a solid line with a hollow triangle pointing toward the superclass.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l03-s02-clarity-9",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Realization is the UML name for implementing an interface. Draw a dashed line with a hollow triangle pointing toward the interface.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l03-s02-clarity-10",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "An association is a link between objects. A plain line can show this connection, and an arrow can show which direction a reference allows us to navigate.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l03-s02-clarity-11",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "A filled diamond at the whole end of a line represents strong ownership, called **composition** in UML. A hollow diamond shows shared aggregation, a weaker whole-part relationship whose exact meaning depends on the model. Do not use a filled diamond for every reference field. If an object can exist independently or be shared, a plain association is often a more accurate choice.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l03-s02-clarity-12",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "How many objects can be connected?",
+          "level": 2,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l03-s02-clarity-13",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "**Multiplicity** describes how many objects may be linked at one end of a relationship. Read `1` as exactly one, `0..1` as zero or one, `0..*` as zero or more, and `1..*` as one or more.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l03-s02-clarity-14",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Consider our parking lot: a lot owns its parking slots in this simplified model. Each slot may hold one vehicle or be empty. A vehicle can exist without a slot. The slot-to-vehicle link is therefore an association, not strong ownership.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l03-s02-clarity-15",
           "type": "figure",
           "contentVersion": "1.0",
-          "src": "/img/courses/java21/week08/uml.svg",
+          "src": "/img/courses/java21/week08-clarity/uml.svg",
+          "fallbackSrc": "/img/courses/java21/week08-clarity/uml.png",
           "alt": "Parking lot class diagram with multiplicities and interface realization.",
           "caption": "Parking lot class diagram with multiplicities and interface realization.",
-          "equivalent": "Parking lot class diagram with multiplicities and interface realization."
+          "equivalent": "Parking lot class diagram with multiplicities and interface realization.",
+          "showEquivalent": false
+        },
+        {
+          "id": "java21-w08-l03-s02-clarity-16",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Start reading from ParkingLot. Find Slot and follow the line to Vehicle. Look at the number beside Vehicle. Next, find FeePolicy and StandardFee. The dashed line and hollow triangle show that StandardFee implements the FeePolicy interface.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l03-s02-clarity-17",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "Draw only what helps the reader",
+          "level": 2,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l03-s02-clarity-18",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "UML is a model, not an executable program. We use it to plan the system and communicate decisions. If the code changes, update the diagram to match. In your assignment, include meaningful fields, methods, links and multiplicities, not just boxes with names.",
+          "format": "lesson-markdown"
         },
         {
           "id": "java21-w08-c08",
@@ -647,62 +1825,177 @@ export const java21Week08 = {
           "text": "UML class diagrams"
         }
       ],
-      "contentVersion": "1.0"
+      "contentVersion": "1.0",
+      "presentation": "guided-reading"
     },
     {
       "id": "java21-w08-l04-s01",
       "title": "Strategy and Factory",
       "blocks": [
         {
-          "id": "java21-w08-l04-s01-b1",
-          "type": "prose",
+          "id": "java21-w08-l04-s01-clarity-1",
+          "type": "heading",
           "contentVersion": "1.0",
-          "text": "A **design pattern** is a named, reusable approach to a recurring design problem, not a library you must install. A **Strategy** encapsulates a replaceable behavior behind an interface. The client delegates to the selected strategy. This is the basis of our payment lab; all payments are simulated, with no real credentials, network or money.",
+          "text": "A reusable way to solve a familiar problem",
+          "level": 2,
           "format": "lesson-markdown"
         },
         {
-          "id": "java21-w08-l04-s01-b2",
+          "id": "java21-w08-l04-s01-clarity-2",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Software developers often face similar design problems. For example, how can one piece of code use several different behaviors without knowing every class in advance?",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l04-s01-clarity-3",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "A **design pattern** is a named, reusable approach to a problem that appears repeatedly. It is not a package to install or a guarantee that the design is good. We choose a pattern when it helps solve the problem we actually have.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l04-s01-clarity-4",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "Strategy: choose a behavior",
+          "level": 2,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l04-s01-clarity-5",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Imagine a classroom checkout. It can accept a voucher of 1 to 50 fictional units or classroom credit of 1 to 100. No actual payment, account or network is involved.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l04-s01-clarity-6",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "We want Checkout to ask one question: can this amount be accepted? Each type of payment should decide for itself. A **Strategy** is a replaceable behavior provided behind a common contract.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l04-s01-clarity-7",
           "type": "code",
           "contentVersion": "1.0",
           "text": "interface PaymentStrategy { boolean pay(int units); }\nclass Voucher implements PaymentStrategy {\n    public boolean pay(int units) { return units > 0 && units <= 50; }\n}\nclass ClassroomCredit implements PaymentStrategy {\n    public boolean pay(int units) { return units > 0 && units <= 100; }\n}\nclass Checkout {\n    boolean checkout(PaymentStrategy strategy, int units) {\n        return java.util.Objects.requireNonNull(strategy).pay(units);\n    }\n}\n// In main:\nCheckout c = new Checkout();\nSystem.out.println(c.checkout(new Voucher(), 60));\nSystem.out.println(c.checkout(new ClassroomCredit(), 60));",
-          "language": "Java"
+          "language": "Java",
+          "highlight": true
         },
         {
-          "id": "java21-w08-l04-s01-b3",
+          "id": "java21-w08-l04-s01-clarity-8",
           "type": "prose",
           "contentVersion": "1.0",
-          "text": "Output: false, true. The checkout knows the contract, not the limits of each strategy. Test the same client with both strategies and with zero, negative and boundary amounts. The examples are stateless simulations of acceptance, not real payment processing.",
+          "text": "PaymentStrategy is the interface. Its pay method accepts an integer and returns a boolean. Voucher and ClassroomCredit implement the same method but use different limits.",
           "format": "lesson-markdown"
         },
         {
-          "id": "java21-w08-l04-s01-b4",
+          "id": "java21-w08-l04-s01-clarity-9",
           "type": "prose",
           "contentVersion": "1.0",
-          "text": "A **factory** centralizes creation of objects. The simple factory below translates a named choice into a strategy. This is a common construction idiom; it is distinct from the formal Factory Method pattern, where subclasses override a creation operation.",
+          "text": "Checkout receives a PaymentStrategy and an amount. It checks that the reference is not null, then delegates the decision to that strategy's pay method. Checkout does not compare the amount to 50 or 100 itself.",
           "format": "lesson-markdown"
         },
         {
-          "id": "java21-w08-l04-s01-b5",
+          "id": "java21-w08-l04-s01-clarity-10",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "For an amount of 60, Voucher returns false because 60 exceeds its limit. ClassroomCredit returns true because 60 is between 1 and 100. The output is:",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l04-s01-clarity-11",
+          "type": "code",
+          "contentVersion": "1.0",
+          "text": "false\ntrue",
+          "language": "Text",
+          "highlight": false
+        },
+        {
+          "id": "java21-w08-l04-s01-clarity-12",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "We can use the same checkout method with different strategies. This is polymorphism applied to a design problem. The simulations are stateless: they only return acceptance or rejection and do not store or transfer money.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l04-s01-clarity-13",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "Factory: choose which object to create",
+          "level": 2,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l04-s01-clarity-14",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "We now know how to use a strategy. But another part of our program must decide whether to create a Voucher or a ClassroomCredit object. If we repeat that creation decision in many places, changing it will be harder.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l04-s01-clarity-15",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "A **factory** is a place in the design that takes responsibility for creating objects. The following simple factory receives a named choice and returns a PaymentStrategy.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l04-s01-clarity-16",
           "type": "code",
           "contentVersion": "1.0",
           "text": "enum PaymentKind { VOUCHER, CREDIT }\nclass PaymentFactory {\n    static PaymentStrategy create(PaymentKind kind) {\n        return switch (kind) {\n            case VOUCHER -> new Voucher();\n            case CREDIT -> new ClassroomCredit();\n        };\n    }\n}",
-          "language": "Java"
+          "language": "Java",
+          "highlight": true
         },
         {
-          "id": "java21-w08-l04-s01-b6",
+          "id": "java21-w08-l04-s01-clarity-17",
           "type": "prose",
           "contentVersion": "1.0",
-          "text": "A caller can now choose `PaymentFactory.create(PaymentKind.CREDIT)` and pass the returned interface reference to checkout. The factory owns the mapping; the client owns the use of the result. A new choice requires updating the simple factory; it does not magically eliminate all edits. When the creation is trivial and no client needs to choose among types, a direct constructor is often simpler.",
+          "text": "PaymentKind is an enum, so callers choose VOUCHER or CREDIT. The create method checks the choice with a switch and creates the matching object. Its declared return type is PaymentStrategy. The caller does not need to know the detailed class to use its pay method.",
           "format": "lesson-markdown"
         },
         {
-          "id": "java21-w08-l04-s01-b7",
+          "id": "java21-w08-l04-s01-clarity-18",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "A caller can write `PaymentFactory.create(PaymentKind.CREDIT)` and give the returned reference to Checkout. The factory chooses the object; Checkout uses the object. These are separate jobs.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l04-s01-clarity-19",
           "type": "figure",
           "contentVersion": "1.0",
-          "src": "/img/courses/java21/week08/i07.svg",
+          "src": "/img/courses/java21/week08-clarity/i07.svg",
+          "fallbackSrc": "/img/courses/java21/week08-clarity/i07.png",
           "alt": "Strategy and factory delegation.",
           "caption": "Strategy and factory delegation.",
-          "equivalent": "Strategy and factory delegation."
+          "equivalent": "Strategy and factory delegation.",
+          "showEquivalent": false
+        },
+        {
+          "id": "java21-w08-l04-s01-clarity-20",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Trace the request in the diagram. First an object is selected and created. Next Checkout calls the common interface and the chosen implementation makes the decision.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l04-s01-clarity-21",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "Try the different limits",
+          "level": 2,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l04-s01-clarity-22",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Use the four experiment configurations. Predict whether each amount will be accepted. Check a value exactly at a limit and one above it. Notice that both strategies reject zero and negative values.",
+          "format": "lesson-markdown"
         },
         {
           "id": "java21-w08-i07",
@@ -724,6 +2017,35 @@ export const java21Week08 = {
           "acceptanceTests": [
             "Previous restores the prior state."
           ]
+        },
+        {
+          "id": "java21-w08-l04-s01-clarity-24",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "When is the pattern useful?",
+          "level": 2,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l04-s01-clarity-25",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "A new payment choice may require adding a class, a new enum constant and a branch to the simple factory. The checkout can stay unchanged if the contract still fits. The pattern does not remove every future edit; it puts changes in a more appropriate place.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l04-s01-clarity-26",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "The example is a simple factory, a common way to organize creation. It is different from the formal Factory Method pattern, in which subclasses override a creation operation. We only need the simple factory here.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l04-s01-clarity-27",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "If a class is easy to create and there is no choice to make, calling its constructor directly may be clearer. Do not add a factory just to use the name of a pattern.",
+          "format": "lesson-markdown"
         },
         {
           "id": "java21-w08-c09",
@@ -753,52 +2075,158 @@ export const java21Week08 = {
           "text": "Strategy and Factory"
         }
       ],
-      "contentVersion": "1.0"
+      "contentVersion": "1.0",
+      "presentation": "guided-reading"
     },
     {
       "id": "java21-w08-l04-s02",
       "title": "Singleton and Observer",
       "blocks": [
         {
-          "id": "java21-w08-l04-s02-b1",
-          "type": "prose",
+          "id": "java21-w08-l04-s02-clarity-1",
+          "type": "heading",
           "contentVersion": "1.0",
-          "text": "A **Singleton** is a design that provides one instance within its intended scope and a way to obtain it. An enum with one constant is a simple Java implementation.",
+          "text": "Singleton: one shared instance within a scope",
+          "level": 2,
           "format": "lesson-markdown"
         },
         {
-          "id": "java21-w08-l04-s02-b2",
+          "id": "java21-w08-l04-s02-clarity-2",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Imagine a small classroom program that needs the same read-only configuration in several places. We may want one object that can be found from different parts of the program.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l04-s02-clarity-3",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "A **Singleton** is a design that provides one instance within its intended scope and a way to obtain it. Java lets us use an enum containing one constant to demonstrate this idea.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l04-s02-clarity-4",
           "type": "code",
           "contentVersion": "1.0",
           "text": "enum Configuration {\n    INSTANCE;\n    String theme() { return \"light\"; }\n}\n// In main:\nSystem.out.println(Configuration.INSTANCE == Configuration.INSTANCE);",
-          "language": "Java"
+          "language": "Java",
+          "highlight": true
         },
         {
-          "id": "java21-w08-l04-s02-b3",
+          "id": "java21-w08-l04-s02-clarity-5",
           "type": "prose",
           "contentVersion": "1.0",
-          "text": "Output: true. This represents one enum constant per defining class loader (a mechanism that loads classes); it is not a guarantee of one object across different JVMs or servers. Shared mutable singleton state can make tests interfere with one another and create concurrency problems. Prefer ordinary objects passed to clients when you do not need a single shared instance.",
+          "text": "The enum has one constant named INSTANCE. Both sides of the comparison refer to the same enum constant, so the program displays `true`. The theme method returns light.",
           "format": "lesson-markdown"
         },
         {
-          "id": "java21-w08-l04-s02-b4",
+          "id": "java21-w08-l04-s02-clarity-6",
           "type": "prose",
           "contentVersion": "1.0",
-          "text": "An **Observer** is an object that subscribes to notifications from another object (the subject). The subject stores observers behind a common interface and calls them when an event occurs. This decouples a change from the different reactions to it.",
+          "text": "This does not mean there is only one copy across every computer or server. Java uses software called a **class loader** to load classes. The constant is unique within its defining class loader. Different JVMs, or separate defining loaders, can have their own instances.",
           "format": "lesson-markdown"
         },
         {
-          "id": "java21-w08-l04-s02-b5",
+          "id": "java21-w08-l04-s02-clarity-7",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Shared objects that can change may cause trouble: one test can leave a value that affects another test, or two parts of a program may change it at the same time. Week 12 will study concurrency (work that can overlap). Use ordinary objects passed to clients unless a shared instance really is needed.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l04-s02-clarity-8",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "Observer: tell interested objects when something happens",
+          "level": 2,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l04-s02-clarity-9",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Imagine a school notice board. Two classrooms want to receive a message whenever the board publishes a new notice. A third classroom may join later. The board should not need a new method for each classroom.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l04-s02-clarity-10",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "An **event** is something that happens in the program, such as publishing a notice. An **observer** or listener is an object that asks to be told when an event happens. The object that sends the notifications is called the **subject**. Asking to receive notifications is called subscribing; removing that request is called unsubscribing.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l04-s02-clarity-11",
           "type": "code",
           "contentVersion": "1.0",
           "text": "interface Listener { void changed(String message); }\nclass NoticeBoard {\n    private final java.util.ArrayList<Listener> listeners = new java.util.ArrayList<>();\n    void subscribe(Listener l) { listeners.add(java.util.Objects.requireNonNull(l)); }\n    void unsubscribe(Listener l) { listeners.remove(l); }\n    void publish(String message) {\n        for (Listener l : new java.util.ArrayList<>(listeners)) {\n            l.changed(message);\n        }\n    }\n}",
-          "language": "Java"
+          "language": "Java",
+          "highlight": true
         },
         {
-          "id": "java21-w08-l04-s02-b6",
+          "id": "java21-w08-l04-s02-clarity-12",
           "type": "prose",
           "contentVersion": "1.0",
-          "text": "For the experiment, create two anonymous Listener implementations named a and b: their changed methods print \"A: \" or \"B: \" followed by the message. See ObserverDemo.java for the complete program. The copied list makes this simple synchronous example tolerate a listener subscribing or unsubscribing during notification; those changes affect future publications. Each registration receives one callback; decide whether duplicates should be disallowed in a real design. If a listener throws an exception, this example stops notifying subsequent listeners; production code needs an explicit failure policy. This is not a thread-safe event system. Week 12 will address concurrency. Use explicit subscribe/unsubscribe to control who receives future events. A direct method call is simpler when only one fixed client needs notification.",
+          "text": "Listener promises a method named changed, which receives a message. NoticeBoard holds an ArrayList of Listener references. When subscribe is called, the reference is added after a null check. When unsubscribe is called, the first matching registration is removed.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l04-s02-clarity-13",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "The publish method makes a copy of the current list and goes through that copy one element at a time. It calls changed on each listener. A method called in response to an event is called a **callback**.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l04-s02-clarity-14",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "Walk through two publications",
+          "level": 2,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l04-s02-clarity-15",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Create two anonymous Listener implementations, a and b, as shown in the complete `examples/ObserverDemo.java` program. Each prints its own prefix followed by the received message. Subscribe both. Publish Ready, remove b, then publish Again.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l04-s02-clarity-16",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "The notice part of the output is:",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l04-s02-clarity-17",
+          "type": "code",
+          "contentVersion": "1.0",
+          "text": "A: Ready\nB: Ready\nA: Again",
+          "language": "Text",
+          "highlight": false
+        },
+        {
+          "id": "java21-w08-l04-s02-clarity-18",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "The first publication reaches both listeners. The second reaches only a, because b was removed. The board does not need to know what each listener does with its message; it only calls the common method.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l04-s02-clarity-19",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "Try changing subscriptions",
+          "level": 2,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l04-s02-clarity-20",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Choose a scenario, predict the number of callbacks on the next publication and follow the notification steps. Try removing one listener and then removing both.",
           "format": "lesson-markdown"
         },
         {
@@ -821,6 +2249,42 @@ export const java21Week08 = {
           "acceptanceTests": [
             "Previous restores the prior state."
           ]
+        },
+        {
+          "id": "java21-w08-l04-s02-clarity-22",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "Important design choices",
+          "level": 2,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l04-s02-clarity-23",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Why copy the list before publishing? A listener may add or remove a subscription while its callback is running. Going through a copied list means those changes affect later publications, rather than changing the list being visited now. The copy holds the same listener references; it does not create new listener objects.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l04-s02-clarity-24",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "This simple example is synchronous: publish calls the listeners directly and waits for each call to return. Each registration receives a callback, so if you add the same listener twice, it may be called twice. Decide whether duplicate registrations are allowed in a real design.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l04-s02-clarity-25",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "If a listener throws an exception (a failure reported while code is running), this example stops before notifying later listeners. Real applications need an explicit rule about handling such failures. We will study exceptions next week. This is also not a thread-safe event system: it does not guarantee correct behavior when several threads use the board at the same time. We will learn those ideas in Week 12.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-l04-s02-clarity-26",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Observer is useful when the set of interested objects can change. If just one fixed object needs to be told, a direct method call may be simpler.",
+          "format": "lesson-markdown"
         },
         {
           "id": "java21-w08-c10",
@@ -850,17 +2314,101 @@ export const java21Week08 = {
           "text": "Singleton and Observer"
         }
       ],
-      "contentVersion": "1.0"
+      "contentVersion": "1.0",
+      "presentation": "guided-reading"
     },
     {
       "id": "java21-w08-lab",
       "title": "Guided laboratory — Strategy payment system (LAB01)",
       "blocks": [
         {
-          "id": "java21-w08-lab-b1",
+          "id": "java21-w08-lab-clarity-1",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "What will you build?",
+          "level": 2,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-lab-clarity-2",
           "type": "prose",
           "contentVersion": "1.0",
-          "text": "Build a console-only simulation. No real payment details or external services. Create PaymentStrategy with boolean pay(int units), Voucher (1–50 inclusive), ClassroomCredit (1–100 inclusive), PaymentKind and PaymentFactory, and Checkout with checkout(PaymentStrategy, int). Use the code in lesson 8.4 as a starting point; create a separate main to exercise both strategies. Step 1: implement each strategy; test 0 and its maximum. Step 2: add the factory switch and verify it creates the chosen class. Step 3: delegate through Checkout without branching on the concrete type. Step 4: run the following cases: voucher 50 true, voucher 51 false, credit 100 true, credit 101 false, both zero and negative false. Step 5: explain where a third strategy would be added and which existing code would remain unchanged. Submit the Java files and a short explanation. Marking: behavior 50%, interface and delegation 25%, boundary tests 15%, clarity 10%.",
+          "text": "You will build a console-only classroom program that decides whether a fictional amount is accepted. It does not handle real money, account details or external services. The goal is to practise interfaces, delegation and choosing objects.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-lab-clarity-3",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "Step 1 — Create the shared contract",
+          "level": 3,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-lab-clarity-4",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Declare PaymentStrategy with `boolean pay(int units)`. Create Voucher and ClassroomCredit. Voucher accepts amounts from 1 to 50, including both endpoints. ClassroomCredit accepts 1 to 100. Both reject zero and negative numbers.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-lab-clarity-5",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "Step 2 — Choose an object",
+          "level": 3,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-lab-clarity-6",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Create the PaymentKind enum and PaymentFactory. Use a switch to return the appropriate strategy. Verify that each choice returns an object of the expected class.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-lab-clarity-7",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "Step 3 — Use the selected object",
+          "level": 3,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-lab-clarity-8",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Create Checkout with `checkout(PaymentStrategy, int)`. Pass a strategy and an amount. The method must delegate to pay rather than check which concrete class it received. Write a separate main method that tries both strategies. Use Lesson 8.4 as a starting point.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-lab-clarity-9",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "Step 4 — Test your rules",
+          "level": 3,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-lab-clarity-10",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "| Strategy | Amount | Expected result |\n|---|---:|---|\n| Voucher | 50 | true |\n| Voucher | 51 | false |\n| ClassroomCredit | 100 | true |\n| ClassroomCredit | 101 | false |\n| Both | 0 | false |\n| Both | negative | false |",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-lab-clarity-11",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "Step 5 — Explain your design",
+          "level": 3,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-lab-clarity-12",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Where would you add a third strategy? Which existing code can remain unchanged? Submit your Java files and a short explanation. The marks are: correct behavior 50%, interface and delegation 25%, boundary tests 15%, clarity 10%.",
           "format": "lesson-markdown"
         },
         {
@@ -896,24 +2444,137 @@ export const java21Week08 = {
           "text": "Guided laboratory — Strategy payment system (LAB01)"
         }
       ],
-      "contentVersion": "1.0"
+      "contentVersion": "1.0",
+      "presentation": "guided-reading"
     },
     {
       "id": "java21-w08-assignment",
       "title": "Weekly assignment — Parking lot system (A01)",
       "blocks": [
         {
-          "id": "java21-w08-assignment-b1",
-          "type": "prose",
+          "id": "java21-w08-assignment-clarity-1",
+          "type": "heading",
           "contentVersion": "1.0",
-          "text": "Draw a UML diagram first, then implement your design. Use only Weeks 1–8. Model VehicleKind (CAR 20, MOTORCYCLE 10, VAN 30 fictional units per hour), Vehicle with unique nonblank identifier and kind, Slot with id and at most one Vehicle, and ParkingLot with a fixed number of slots. Include a FeePolicy interface with `int fee(VehicleKind kind, int hours)` and StandardFee implementing it; accept hours 1–24. ParkingLot receives a FeePolicy in its constructor. Use an array or ArrayList. A vehicle may occupy at most one slot; reject duplicate identifiers and full capacity without changing state. `park(Vehicle)` returns boolean; `leave(String id, int hours)` returns fee or -1 for not found/invalid hours; on failure leave state unchanged. `available()` returns free spaces. Null/blank identifiers and null kind are invalid; reject them at construction. Use a fictional identifier, never actual plate numbers. No database or GUI required. Diagram must show fields, methods, multiplicities and interface realization. Describe the broad has-a relationships and distinguish association from strong ownership.",
+          "text": "Understand the problem first",
+          "level": 2,
           "format": "lesson-markdown"
         },
         {
-          "id": "java21-w08-assignment-b2",
+          "id": "java21-w08-assignment-clarity-2",
           "type": "prose",
           "contentVersion": "1.0",
-          "text": "Example for capacity 2: park CAR A → true; park MOTORCYCLE B → true; park VAN C → false; available → 0; leave A after 2 hours → 40; available → 1; leave A again → -1. Test duplicates, empty lot, full lot, invalid hours and all enum rates. Submission: UML diagram, runnable source, sample output, tests and README. Rubric: functional behavior 40%, abstraction and encapsulation 25%, UML correctness 20%, tests and clarity 15%. Use case-sensitive identifiers after trimming whitespace; reject duplicates within this normalized set. The reference implementation is private until reviewed; equivalent designs are acceptable if they meet the stated behavior.",
+          "text": "A parking lot has a fixed number of parking spaces. Each space can hold at most one vehicle. When a vehicle leaves, the program calculates a fee and frees the space. We will use fictional units and identifiers such as A and B, not actual plate numbers. You do not need a database or graphical interface. Use only Weeks 1–8.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-assignment-clarity-3",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "Step 1 — Draw the class diagram",
+          "level": 3,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-assignment-clarity-4",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Plan VehicleKind, Vehicle, Slot, ParkingLot and FeePolicy. Show their fields, methods and relationships. Include multiplicities and the interface realization arrow. Explain which links are ordinary has-a relationships and which represent strong ownership. A lot owns its slots; a vehicle can exist without a slot.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-assignment-clarity-5",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "Step 2 — Create the types",
+          "level": 3,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-assignment-clarity-6",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "VehicleKind has three choices: CAR (20 units per hour), MOTORCYCLE (10), VAN (30). Vehicle holds a nonblank, unique identifier and a kind. Reject null or blank identifiers and null kinds in the constructor. Trim whitespace around an identifier and compare the resulting text with case-sensitive comparisons. A Slot has an ID and either no Vehicle or one Vehicle. ParkingLot holds a fixed number of slots, using an array or ArrayList.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-assignment-clarity-7",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "Step 3 — Keep the fee rule separate",
+          "level": 3,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-assignment-clarity-8",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Write FeePolicy with `int fee(VehicleKind kind, int hours)`. Implement StandardFee. The allowed hours are 1 through 24. The standard fee is the rate multiplied by hours. Give ParkingLot its FeePolicy through its constructor.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-assignment-clarity-9",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "Step 4 — Implement parking and leaving",
+          "level": 3,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-assignment-clarity-10",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "`park(Vehicle)` returns true when it parks the vehicle. If the identifier is already parked or no free slot remains, return false and leave the lot unchanged. A vehicle may occupy at most one slot.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-assignment-clarity-11",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "`leave(String id, int hours)` returns the fee and frees the slot if the vehicle is found and the hours are valid. Return -1 for an unknown ID or invalid hours; leave the state unchanged when an operation fails. `available()` returns the number of free slots.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-assignment-clarity-12",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "Step 5 — Check a complete example",
+          "level": 3,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-assignment-clarity-13",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Start with two empty spaces. Follow each operation in order, not as separate examples.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-assignment-clarity-14",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "| Operation | Expected result |\n|---|---|\n| Park CAR A | true |\n| Park MOTORCYCLE B | true |\n| Park VAN C | false |\n| Count available spaces | 0 |\n| Leave A after 2 hours | 40 |\n| Count available spaces | 1 |\n| Leave A again | -1 |",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-assignment-clarity-15",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Why does the third park fail? Both slots are already full. Why does the second leave fail? A is no longer parked. Test duplicates, an empty lot, a full lot, invalid hours and all enum rates. Make sure failed operations do not accidentally change the number of free spaces.",
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-assignment-clarity-16",
+          "type": "heading",
+          "contentVersion": "1.0",
+          "text": "Step 6 — Submit your work",
+          "level": 3,
+          "format": "lesson-markdown"
+        },
+        {
+          "id": "java21-w08-assignment-clarity-17",
+          "type": "prose",
+          "contentVersion": "1.0",
+          "text": "Submit a UML diagram, runnable source files, sample output, tests and a README explaining how to run the program. The rubric is unchanged: functional behavior 40%, abstraction and encapsulation 25%, UML correctness 20%, tests and clarity 15%. Equivalent designs are accepted when they meet these requirements. The reference implementation is private until reviewed.",
           "format": "lesson-markdown"
         },
         {
@@ -949,14 +2610,15 @@ export const java21Week08 = {
           "text": "Weekly assignment — Parking lot system (A01)"
         }
       ],
-      "contentVersion": "1.0"
+      "contentVersion": "1.0",
+      "presentation": "guided-reading"
     },
     {
       "id": "java21-w08-review",
       "title": "Review and assessment",
       "blocks": [
         {
-          "id": "java21-w08-review-b1",
+          "id": "java21-w08-review-clarity-1",
           "type": "prose",
           "contentVersion": "1.0",
           "text": "Complete the nine practice tasks, ten-question quiz, teach-back and mid-course examination supplied in questions.json. Every submitted answer receives a correct result or rubric-based feedback. For the graded quiz and exam, answers are revealed only after the whole assessment is submitted. The mid-course exam is worth 10% of the course grade as specified in the syllabus. The weekly mastery target remains 80%; the overall course passing grade remains 70% with capstone submission. Revisit failed concepts and try again using the existing platform rules.",
@@ -990,7 +2652,8 @@ export const java21Week08 = {
           "text": "Review and assessment"
         }
       ],
-      "contentVersion": "1.0"
+      "contentVersion": "1.0",
+      "presentation": "guided-reading"
     },
     {
       "id": "java21-w08-practice",
@@ -1193,7 +2856,8 @@ export const java21Week08 = {
           "text": "Practice set"
         }
       ],
-      "contentVersion": "1.0"
+      "contentVersion": "1.0",
+      "presentation": "guided-reading"
     },
     {
       "id": "java21-w08-quiz",
@@ -1470,14 +3134,15 @@ export const java21Week08 = {
           "text": "Weekly quiz"
         }
       ],
-      "contentVersion": "1.0"
+      "contentVersion": "1.0",
+      "presentation": "guided-reading"
     },
     {
       "id": "java21-w08-exam",
       "title": "Mid-course examination — 30 questions",
       "blocks": [
         {
-          "id": "java21-w08-exam-b1",
+          "id": "java21-w08-exam-clarity-1",
           "type": "prose",
           "contentVersion": "1.0",
           "text": "Proposed duration: 90 minutes. 30 one-point items; submit the entire exam before viewing results. Covers Weeks 1–8. This exam contributes 10% to the overall course grade.",
@@ -1503,7 +3168,8 @@ export const java21Week08 = {
         }
       ],
       "contentVersion": "1.0",
-      "countsTowardMastery": false
+      "countsTowardMastery": false,
+      "presentation": "guided-reading"
     }
   ],
   "groups": [
