@@ -41,6 +41,12 @@ const week06 = new Set([
   'diagrams/axes.png', 'diagrams/composition.png', 'diagrams/flow.png', 'diagrams/measure.png',
   'diagrams/position.png', 'diagrams/tracks.png',
 ]);
+const week07 = new Set([
+  'index.html', 'questions.json', 'practical-files.json', 'lab-files.zip', 'placement.json',
+  'interactive/week07.js', 'interactive/style.css',
+  'diagrams/breakpoints.png', 'diagrams/contrast.png', 'diagrams/hierarchy.png',
+  'diagrams/type.png', 'diagrams/viewport.png', 'diagrams/wireframe.png',
+]);
 const types = { '.html': 'text/html', '.mjs': 'text/javascript', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.zip': 'application/zip', '.png': 'image/png', '.mp4': 'video/mp4', '.wav': 'audio/wav', '.vtt': 'text/vtt; charset=utf-8' };
 
 function sendMedia(request, response, file, body) {
@@ -80,7 +86,7 @@ export async function handlePreviewRequest(request, response) {
   const url = new URL(request.url, origin);
   const path = url.pathname;
   if (path.startsWith('/week01/api/')) return week01Assessment(request, response, url, origin);
-  const apiWeek = /^\/(week0[23456])\/api\//.exec(path)?.[1];
+  const apiWeek = /^\/(week0[234567])\/api\//.exec(path)?.[1];
   if (apiWeek) {
     try {
       const { assessmentRoute } = await import('./' + apiWeek + '/verify.mjs');
@@ -100,6 +106,7 @@ export async function handlePreviewRequest(request, response) {
   else if (path.startsWith('/week04/') && week04.has(asset)) file = resolve(root, 'week04', asset);
   else if (path.startsWith('/week05/') && week05.has(asset)) file = resolve(root, 'week05', asset);
   else if (path.startsWith('/week06/') && week06.has(asset)) file = resolve(root, 'week06', asset);
+  else if (path.startsWith('/week07/') && week07.has(asset)) file = resolve(root, 'week07', asset);
   else if (path === '/lab.css' || scripts.has(path.slice(1))) file = resolve(root, path.slice(1));
   else if (/^\/shared\/[a-z\d.-]+\.(?:css|m?js)$/i.test(path)) file = resolve(shared, path.slice('/shared/'.length));
   try {

@@ -1,0 +1,20 @@
+.wd7-lab { border: 1px solid #b7ccc4; border-radius: 12px; padding: 16px; margin-block: 20px; color: #243b39; background: #f8fbfa; font: 16px/1.5 system-ui,sans-serif; min-width: 0; }
+.wd7-lab * { box-sizing: border-box; }
+.wd7-lab h4 { font-size: 1.2rem; margin: 0 0 12px; }
+.wd7-eyebrow { color: #47685d; font-size: 0.72rem; font-weight: 700; letter-spacing: .08em; }
+.wd7-controls { display: grid; grid-template-columns: minmax(0,1fr); gap: 10px; }
+.wd7-lab label { display: block; font-weight: 600; }
+.wd7-lab label > span { display: block; margin-bottom: 4px; }
+.wd7-lab label > span > .wd7-value { float: right; font-weight: 400; }
+.wd7-lab input[type=range], .wd7-lab select { display: block; width: 100%; max-width: 100%; accent-color: #16766d; }
+.wd7-lab input[type=checkbox] { accent-color: #16766d; }
+.wd7-lab select, .wd7-lab button { font: inherit; padding: 8px 10px; color: #243b39; border: 1px solid #799b90; background: white; border-radius: 6px; }
+.wd7-lab button { cursor: pointer; }
+.wd7-lab :focus-visible { outline: 3px solid #16766d; outline-offset: 3px; }
+.wd7-stage { width: 100%; min-width: 0; margin-top: 14px; border: 1px solid #b7ccc4; border-radius: 8px; overflow: hidden; background: white; }
+.wd7-stage iframe { display: block; width: 100%; height: 340px; border: 0; }
+.wd7-lab pre { background: #172b37; color: #e5eff5; padding: 12px; border-radius: 8px; font: .82rem/1.5 ui-monospace,monospace; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; }
+.wd7-feedback { border-inline-start: 3px solid #16766d; padding-inline-start: 10px; }
+@media (prefers-color-scheme: dark) { .wd7-lab { background: #192c29; color: #e5f3ed; border-color: #5c8174; } .wd7-eyebrow { color: #b6d9c9; } .wd7-lab select,.wd7-lab button { background:#243e37;color:#e5f3ed; } }
+
+.wd7-stage{overflow:auto}.wd7-stage iframe{max-width:none; height:420px}.wd7-lab output{display:block;font-weight:400}

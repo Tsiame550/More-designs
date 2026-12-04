@@ -7,6 +7,8 @@ const packages = [
     archiveActivities: ['L01', 'R01', 'T01', 'M01'], placement: true },
   { number: '06', title: 'Positioning, Flexbox and Grid', runtime: 'WebWeek06',
     archiveActivities: ['L01', 'R01', 'T01', 'M01'], placement: true },
+  { number: '07', title: 'Responsive Design and UI Design Principles', runtime: 'WebWeek07',
+    archiveActivities: ['L01', 'R01', 'T01', 'M01'], placement: true, privateRubrics: true },
 ];
 
 async function requireAsset(base, path) {
@@ -46,7 +48,7 @@ async function loadWeek(pkg, createAssessmentRenderer, contentVersion) {
     requireAsset(base, 'questions.json').then(response => response.json()),
     pkg.number !== '01' ? requireAsset(base, 'practical-files.json').then(response => response.json()) : {},
     pkg.media ? requireAsset(base, pkg.media).then(response => response.text()) : null,
-    (pkg.project || pkg.archiveActivities) ? requireAsset(base, 'rubrics.json').then(response => response.json()) : {},
+    (pkg.project || (pkg.archiveActivities && !pkg.privateRubrics)) ? requireAsset(base, 'rubrics.json').then(response => response.json()) : {},
     pkg.placement ? requireAsset(base, 'placement.json').then(response => response.json()) : null,
   ]);
   if (pkg.number === '01') await import('/week01/interactive/models.js');

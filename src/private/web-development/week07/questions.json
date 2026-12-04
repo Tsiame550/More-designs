@@ -1,0 +1,443 @@
+{
+  "week": "webdev-w07",
+  "records": [
+    {
+      "id": "C01",
+      "qualifiedId": "webdev-w07-c01",
+      "kind": "choice",
+      "question": "What determines CSS layout viewport width?",
+      "points": 1,
+      "options": [
+        "Available layout width in CSS pixels",
+        "Phone brand",
+        "Image width",
+        "Advertised physical screen pixels only"
+      ]
+    },
+    {
+      "id": "C02",
+      "qualifiedId": "webdev-w07-c02",
+      "kind": "choice",
+      "question": "A 360px viewport has an 800px fixed panel. What should you inspect?",
+      "points": 1,
+      "options": [
+        "Only screen brand",
+        "Only heading color",
+        "Only image format",
+        "Document scroll width compared with viewport width"
+      ]
+    },
+    {
+      "id": "C03",
+      "qualifiedId": "webdev-w07-c03",
+      "kind": "choice",
+      "question": "Does min-width: 600px match at exactly 600px?",
+      "points": 1,
+      "options": [
+        "Only above 1000px",
+        "Yes",
+        "No",
+        "Only on phones"
+      ]
+    },
+    {
+      "id": "C04",
+      "qualifiedId": "webdev-w07-c04",
+      "kind": "choice",
+      "question": "At 1000px both shown media queries match. Why does the later three-column rule win?",
+      "points": 1,
+      "options": [
+        "The browser picks randomly",
+        "The HTML changes",
+        "Equal cascade priority and specificity; later order",
+        "Media queries add ID specificity"
+      ]
+    },
+    {
+      "id": "C05",
+      "qualifiedId": "webdev-w07-c05",
+      "kind": "choice",
+      "question": "Which is the best way to group related text?",
+      "points": 1,
+      "options": [
+        "Remove all whitespace",
+        "Use color alone",
+        "Give everything the same emphasis",
+        "Use proximity, alignment and meaningful headings"
+      ]
+    },
+    {
+      "id": "C06",
+      "qualifiedId": "webdev-w07-c06",
+      "kind": "choice",
+      "question": "16px body text with line-height 1.6 produces which line-box height?",
+      "points": 1,
+      "options": [
+        "16px",
+        "1.6px",
+        "32px",
+        "25.6px"
+      ]
+    },
+    {
+      "id": "C07",
+      "qualifiedId": "webdev-w07-c07",
+      "kind": "choice",
+      "question": "What ordinary-text contrast ratio generally meets WCAG AA?",
+      "points": 1,
+      "options": [
+        "Exactly 1:1",
+        "Any two different hues",
+        "At least 2:1",
+        "At least 4.5:1"
+      ]
+    },
+    {
+      "id": "C08",
+      "qualifiedId": "webdev-w07-c08",
+      "kind": "choice",
+      "question": "Which method makes an error understandable without relying on color?",
+      "points": 1,
+      "options": [
+        "A visible descriptive error message",
+        "Red alone",
+        "Remove the label",
+        "A blank border"
+      ]
+    },
+    {
+      "id": "P01",
+      "qualifiedId": "webdev-w07-p01",
+      "kind": "choice",
+      "question": "What does the viewport meta declaration do?",
+      "points": 1,
+      "options": [
+        "Makes every grid responsive by itself",
+        "Prevents all overflow",
+        "Sets appropriate starting layout width and scale on mobile",
+        "Sets hardware resolution"
+      ]
+    },
+    {
+      "id": "P02",
+      "qualifiedId": "webdev-w07-p02",
+      "kind": "choice",
+      "question": "At 360px, what is 92% of a 360px containing block?",
+      "points": 1,
+      "options": [
+        "92px",
+        "288px",
+        "331.2px",
+        "360px"
+      ]
+    },
+    {
+      "id": "P03",
+      "qualifiedId": "webdev-w07-p03",
+      "kind": "choice",
+      "question": "What is the purpose of max-width on a fluid content area?",
+      "points": 1,
+      "options": [
+        "Cap its growth on wide screens",
+        "Hide overflow",
+        "Change the DOM",
+        "Force a fixed size at all widths"
+      ]
+    },
+    {
+      "id": "P04",
+      "qualifiedId": "webdev-w07-p04",
+      "kind": "choice",
+      "question": "At 999px, with the given 600 and 1000 breakpoints, how many columns appear?",
+      "points": 1,
+      "options": [
+        "One",
+        "Four",
+        "Two",
+        "Three"
+      ]
+    },
+    {
+      "id": "P05",
+      "qualifiedId": "webdev-w07-p05",
+      "kind": "choice",
+      "question": "At 1200px and a 16px root, what does clamp(1.75rem, 1.2rem + 2vw, 3rem) return?",
+      "points": 1,
+      "options": [
+        "48px",
+        "28px",
+        "43.2px",
+        "24px"
+      ]
+    },
+    {
+      "id": "P06",
+      "qualifiedId": "webdev-w07-p06",
+      "kind": "choice",
+      "question": "What does ch measure in CSS?",
+      "points": 1,
+      "options": [
+        "Viewport height",
+        "Exactly one average character",
+        "Physical inches",
+        "Advance width of the zero glyph"
+      ]
+    },
+    {
+      "id": "P07",
+      "qualifiedId": "webdev-w07-p07",
+      "kind": "choice",
+      "question": "Why test a long label?",
+      "points": 1,
+      "options": [
+        "It changes the breakpoint syntax",
+        "It can reveal wrapping, sizing and overflow problems",
+        "It makes every layout identical",
+        "It guarantees accessibility"
+      ]
+    },
+    {
+      "id": "P08",
+      "qualifiedId": "webdev-w07-p08",
+      "kind": "choice",
+      "question": "What is the purpose of a wireframe?",
+      "points": 1,
+      "options": [
+        "Guarantee accessibility",
+        "Replace HTML testing",
+        "Choose only a color palette",
+        "Plan structure and priority before final styling"
+      ]
+    },
+    {
+      "id": "Q01",
+      "qualifiedId": "webdev-w07-q01",
+      "kind": "choice",
+      "question": "Which layout adapts smoothly between breakpoint widths?",
+      "points": 1,
+      "options": [
+        "Fixed 800px panel",
+        "Absolute coordinates for every card",
+        "Fixed desktop screenshot",
+        "Fluid layout"
+      ]
+    },
+    {
+      "id": "Q02",
+      "qualifiedId": "webdev-w07-q02",
+      "kind": "choice",
+      "question": "What is a mobile-first approach?",
+      "points": 1,
+      "options": [
+        "Use one fixed desktop width",
+        "Always remove desktop content",
+        "Base narrow layout, then enhance when space permits",
+        "Detect phone brand in JavaScript"
+      ]
+    },
+    {
+      "id": "Q03",
+      "qualifiedId": "webdev-w07-q03",
+      "kind": "choice",
+      "question": "Which property helps a long unbroken word fit?",
+      "points": 1,
+      "options": [
+        "position: fixed",
+        "z-index: 99",
+        "overflow: hidden",
+        "overflow-wrap: anywhere"
+      ]
+    },
+    {
+      "id": "Q04",
+      "qualifiedId": "webdev-w07-q04",
+      "kind": "choice",
+      "question": "What does a min-width query of 600px test?",
+      "points": 1,
+      "options": [
+        "Whether a card is 600px wide",
+        "Whether font size is 600px",
+        "Whether physical screen is exactly 600px",
+        "Whether viewport width is at least 600 CSS px"
+      ]
+    },
+    {
+      "id": "Q05",
+      "qualifiedId": "webdev-w07-q05",
+      "kind": "choice",
+      "question": "What distinguishes semantic from visual hierarchy?",
+      "points": 1,
+      "options": [
+        "Visual styling replaces semantics",
+        "Semantic structure communicates meaning; visual hierarchy guides attention",
+        "Large text creates an HTML heading",
+        "They are always identical"
+      ]
+    },
+    {
+      "id": "Q06",
+      "qualifiedId": "webdev-w07-q06",
+      "kind": "choice",
+      "question": "What is the black/white opaque sRGB contrast ratio?",
+      "points": 1,
+      "options": [
+        "4.5:1",
+        "21:1",
+        "3:1",
+        "1:1"
+      ]
+    },
+    {
+      "id": "Q07",
+      "qualifiedId": "webdev-w07-q07",
+      "kind": "choice",
+      "question": "A measured ordinary-text contrast ratio is 4.49:1. Does it meet 4.5:1?",
+      "points": 1,
+      "options": [
+        "Yes if the text is blue",
+        "Yes after rounding",
+        "Always",
+        "No"
+      ]
+    },
+    {
+      "id": "Q08",
+      "qualifiedId": "webdev-w07-q08",
+      "kind": "choice",
+      "question": "What is a useful method to check keyboard usability?",
+      "points": 1,
+      "options": [
+        "Inspect colors only",
+        "Use a mouse only",
+        "Disable outlines",
+        "Tab through controls and inspect visible focus"
+      ]
+    },
+    {
+      "id": "Q09",
+      "qualifiedId": "webdev-w07-q09",
+      "kind": "choice",
+      "question": "Which is a legitimate repair for an overflowing panel?",
+      "points": 1,
+      "options": [
+        "Remove important content",
+        "Hide document overflow regardless of content",
+        "Make text invisible",
+        "Fluid width and a maximum, with wrapping"
+      ]
+    },
+    {
+      "id": "Q10",
+      "qualifiedId": "webdev-w07-q10",
+      "kind": "choice",
+      "question": "Why does a contrast test alone not prove accessibility?",
+      "points": 1,
+      "options": [
+        "A passing ratio replaces user testing",
+        "It tests all criteria",
+        "Other requirements such as keyboard use and reflow need testing",
+        "Contrast always implies semantic markup"
+      ]
+    },
+    {
+      "id": "L01",
+      "qualifiedId": "webdev-w07-l01",
+      "kind": "rubric",
+      "question": "Submit the guided workshop landing page with the requested viewport, zoom and long-text evidence.",
+      "points": 12,
+      "criteria": [
+        {
+          "description": "Semantic content and clear primary action",
+          "points": 3
+        },
+        {
+          "description": "Mobile-first flexible layout and measured breakpoints",
+          "points": 3
+        },
+        {
+          "description": "Readable type, contrast and keyboard evidence",
+          "points": 3
+        },
+        {
+          "description": "Long-content, zoom and Git evidence",
+          "points": 3
+        }
+      ]
+    },
+    {
+      "id": "R01",
+      "qualifiedId": "webdev-w07-r01",
+      "kind": "rubric",
+      "question": "Repair the three visual defects and explain before/after measurements.",
+      "points": 12,
+      "criteria": [
+        {
+          "description": "Fixed width repaired without hiding content",
+          "points": 3
+        },
+        {
+          "description": "Control height and focus improved",
+          "points": 3
+        },
+        {
+          "description": "Heading hierarchy and long text improved",
+          "points": 3
+        },
+        {
+          "description": "Before/after measurements and explanation",
+          "points": 3
+        }
+      ]
+    },
+    {
+      "id": "T01",
+      "qualifiedId": "webdev-w07-t01",
+      "kind": "rubric",
+      "question": "Create the independent reading-club landing page from your wireframes.",
+      "points": 12,
+      "criteria": [
+        {
+          "description": "Narrow/wide wireframes and semantic page",
+          "points": 3
+        },
+        {
+          "description": "Responsive layout and long-text evidence",
+          "points": 3
+        },
+        {
+          "description": "Contrast, readable type and keyboard evidence",
+          "points": 3
+        },
+        {
+          "description": "Independent design rationale and functional join link",
+          "points": 3
+        }
+      ]
+    },
+    {
+      "id": "M01",
+      "qualifiedId": "webdev-w07-m01",
+      "kind": "rubric",
+      "question": "Refine the existing five-page workshop site; submit evidence and commit summary.",
+      "points": 12,
+      "criteria": [
+        {
+          "description": "All pages preserved, including local-only form",
+          "points": 3
+        },
+        {
+          "description": "Responsive layout and navigation",
+          "points": 3
+        },
+        {
+          "description": "Readable visual hierarchy, focus and target sizing",
+          "points": 3
+        },
+        {
+          "description": "Viewport and long-content evidence plus commit summary",
+          "points": 3
+        }
+      ]
+    }
+  ]
+}
