@@ -1,6 +1,6 @@
 import { node } from './elements.mjs';
 
-export function createAssessmentRenderer(records, { base = '/week01/', attachments = {}, rubrics = {}, archiveActivity } = {}) {
+export function createAssessmentRenderer(records, { base = '/week01/', attachments = {}, rubrics = {}, archiveActivity, archiveActivities = archiveActivity ? [archiveActivity] : [] } = {}) {
   const byId = new Map(records.map(record => [record.id, record]));
   let session;
   const cookieReady = () => session ??= fetch(base + 'api/' + records[0].qualifiedId);
@@ -43,7 +43,7 @@ export function createAssessmentRenderer(records, { base = '/week01/', attachmen
       fields.append(section);
     }
     let archiveInput;
-    if (record.id === archiveActivity) {
+    if (archiveActivities.includes(record.id)) {
       const label = node('label', 'Project ZIP');
       archiveInput = node('input');
       Object.assign(archiveInput, { type: 'file', accept: '.zip,application/zip', required: true });

@@ -3,6 +3,8 @@ const packages = [
   { number: '02', title: 'HTML from First Principles', fixture: 'interactive/fixtures/', runtime: 'WebWeek02' },
   { number: '03', title: 'Semantic HTML, Images and Multimedia', runtime: 'WebWeek03', media: 'lab/media-demo.html' },
   { number: '04', title: 'Forms, Accessibility and Website Structure', runtime: 'WebWeek04', project: 'M01' },
+  { number: '05', title: 'CSS Fundamentals, Cascade and Box Model', runtime: 'WebWeek05',
+    archiveActivities: ['L01', 'R01', 'T01', 'M01'], placement: true },
 ];
 
 async function requireAsset(base, path) {
@@ -23,28 +25,32 @@ export async function loadWebDevelopment() {
     description: 'Learn how the web works and build complete applications.',
     volumes: [{
       id: 'webdev-volume-01', contentVersion, title: 'Volume I · Understanding the Web and HTML',
-      weeks: materials.map(material => material.week),
+      weeks: materials.slice(0, 4).map(material => material.week),
+    }, {
+      id: 'webdev-volume-02', contentVersion, title: 'Volume II · CSS and Professional Web Design',
+      weeks: materials.slice(4).map(material => material.week),
     }],
-    blockRenderers: new Map([['prose', block => {
+    blockRenderers: new Map([['prose', (block, context) => {
       const { nodes, options } = byBlock.get(block.id);
-      return renderReading(nodes, options);
+      return renderReading(nodes, options, context);
     }]]),
   };
 }
 
 async function loadWeek(pkg, createAssessmentRenderer, contentVersion) {
   const base = '/week' + pkg.number + '/';
-  const [source, questions, attachments, mediaSource, rubrics] = await Promise.all([
+  const [source, questions, attachments, mediaSource, rubrics, placements] = await Promise.all([
     requireAsset(base, '').then(response => response.text()),
     requireAsset(base, 'questions.json').then(response => response.json()),
     pkg.number !== '01' ? requireAsset(base, 'practical-files.json').then(response => response.json()) : {},
     pkg.media ? requireAsset(base, pkg.media).then(response => response.text()) : null,
-    pkg.project ? requireAsset(base, 'rubrics.json').then(response => response.json()) : {},
+    (pkg.project || pkg.archiveActivities) ? requireAsset(base, 'rubrics.json').then(response => response.json()) : {},
+    pkg.placement ? requireAsset(base, 'placement.json').then(response => response.json()) : null,
   ]);
   if (pkg.number === '01') await import('/week01/interactive/models.js');
   if (pkg.number === '03') await import('/week03/interactive/assets.js');
   await import(base + 'interactive/week' + pkg.number + '.js');
-  const renderAssessment = createAssessmentRenderer(questions.records, { base, attachments, rubrics, archiveActivity: pkg.project });
+  const renderAssessment = createAssessmentRenderer(questions.records, { base, attachments, rubrics, archiveActivity: pkg.project, archiveActivities: pkg.archiveActivities });
 
   for (const path of ['interactive/style.css', ...(pkg.number === '01' ? ['week.css'] : [])]) {
     const style = document.createElement('link');
@@ -93,13 +99,24 @@ async function loadWeek(pkg, createAssessmentRenderer, contentVersion) {
     (screen ?? introduction).push(node);
   }
 
+  if (placements) {
+    const mounted = [...fragments].flatMap(([id, { nodes }]) =>
+      nodes.filter(node => node.hasAttribute('data-activity')).map(node => ({
+        activity: node.dataset.activity, screen: id.slice(0, -'-reading'.length),
+      })));
+    if (mounted.length !== placements.length || placements.some((item, index) =>
+      item.activity !== mounted[index].activity || item.screen !== mounted[index].screen)) {
+      throw new Error('The Week 05 activity placements do not match the lesson source.');
+    }
+  }
+
   return {
     week: { id: 'webdev-w' + pkg.number, contentVersion, title: pkg.title, groups, lessons },
     fragments,
   };
 }
 
-function renderReading(nodes, { base, pkg, renderAssessment, states, media }) {
+function renderReading(nodes, { base, pkg, renderAssessment, states, media }, context) {
   const content = document.createDocumentFragment();
   for (const node of nodes) {
     if (node.matches('h1, h4')) {
@@ -114,6 +131,25 @@ function renderReading(nodes, { base, pkg, renderAssessment, states, media }) {
   for (const marker of content.querySelectorAll('[data-activity]')) {
     const id = marker.dataset.activity;
     if (pkg.number !== '01') marker.setAttribute('data-week' + pkg.number + '-lab', '');
+    if (pkg.number === '05') {
+      let controller;
+      context.onDispose(() => controller?.destroy());
+      queueMicrotask(() => {
+        if (!marker.isConnected) return;
+        let last = JSON.stringify(context.saved.webLabState ?? {});
+        controller = globalThis[pkg.runtime].mount(marker, id, {
+          initialState: context.saved.webLabState,
+          onState(state) {
+            const next = JSON.stringify(state);
+            if (next !== last) {
+              last = next;
+              context.update({ webLabState: state });
+            }
+          },
+        });
+      });
+      continue;
+    }
     globalThis[pkg.runtime].mount(marker, id, {
       ...(pkg.fixture && { fixtureBase: 'http://' + location.hostname + ':4179' + base + pkg.fixture }),
       initialState: states.get(id),
@@ -141,12 +177,13 @@ function renderReading(nodes, { base, pkg, renderAssessment, states, media }) {
     }
   }
   const guided = [...content.querySelectorAll('h2')].find(heading => /^Guided lab(?:oratory)?\b/.test(heading.textContent));
-  if (guided) {
+  if (guided || (pkg.number === '05' && nodes.some(node => node.dataset.assessment === 'L01'))) {
     const download = document.createElement('a');
     download.href = base + 'lab-files.zip';
     download.download = '';
     download.textContent = 'Download the local laboratory files';
-    guided.after(download);
+    if (guided) guided.after(download);
+    else content.prepend(download);
   }
   return content;
 }

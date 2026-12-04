@@ -191,6 +191,7 @@ export function connectLearningView(page, learner, preview = false, onLessonOpen
   }
 
   const host = page.querySelector('[data-learning-engine]');
+  const disposers = new Set();
   function renderCourse(hash) {
     const [, id, lessonId, extra] = hash.split('/');
     const course = courses.get(id);
@@ -311,6 +312,7 @@ export function connectLearningView(page, learner, preview = false, onLessonOpen
       content.append(renderBlock(block, {
         learner,
         blockRenderers: course.blockRenderers,
+        onDispose: callback => disposers.add(callback),
         saved: progress.entry(lesson, block),
         async serverPractice(method, body) {
           if (method === 'GET' && !globalThis.AccountPages.token()) return { submission: null };
@@ -362,6 +364,8 @@ export function connectLearningView(page, learner, preview = false, onLessonOpen
     sync: (initial = false) => syncProgress(initial && javaProgress
       ? { lessonId: javaProgress.browserProgress().lessonId, write: true, migrate: true } : {}),
     render(hash) {
+      for (const dispose of disposers) dispose();
+      disposers.clear();
       const active = hash.startsWith('#course/');
       host.hidden = !active;
       if (active) renderCourse(hash);

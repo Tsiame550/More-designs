@@ -1,0 +1,393 @@
+{
+  "week": "webdev-w05",
+  "records": [
+    {
+      "id": "C01",
+      "qualifiedId": "webdev-w05-c01",
+      "kind": "choice",
+      "question": "In h1 { color: green; }, what is color?",
+      "points": 1,
+      "options": [
+        "Property",
+        "Selector",
+        "Value",
+        "HTML tag"
+      ]
+    },
+    {
+      "id": "C02",
+      "qualifiedId": "webdev-w05-c02",
+      "kind": "choice",
+      "question": "Which selector matches an element with both notice and compact classes?",
+      "points": 1,
+      "options": [
+        ".notice .compact",
+        ".notice.compact",
+        "#notice",
+        "notice.compact"
+      ]
+    },
+    {
+      "id": "C03",
+      "qualifiedId": "webdev-w05-c03",
+      "kind": "choice",
+      "question": "Two matching normal rules in the same layer have equal specificity. Which wins if no other cascade factor differs?",
+      "points": 1,
+      "options": [
+        "Earlier rule",
+        "Later rule",
+        "Rule with longest value",
+        "Browser chooses randomly"
+      ]
+    },
+    {
+      "id": "C04",
+      "qualifiedId": "webdev-w05-c04",
+      "kind": "choice",
+      "question": "A parent has green text and 24px padding. Its child has no relevant rules. Which property normally inherits?",
+      "points": 1,
+      "options": [
+        "Color",
+        "Padding",
+        "Both",
+        "Neither"
+      ]
+    },
+    {
+      "id": "C05",
+      "qualifiedId": "webdev-w05-c05",
+      "kind": "exact",
+      "question": "A content-box width is 180px, with 16px padding and 2px border on each side. What is the border-box width in CSS pixels?",
+      "points": 1
+    },
+    {
+      "id": "C06",
+      "qualifiedId": "webdev-w05-c06",
+      "kind": "exact",
+      "question": "With border-box width 180px, padding 16px and border 2px per side, what is the content width?",
+      "points": 1
+    },
+    {
+      "id": "C07",
+      "qualifiedId": "webdev-w05-c07",
+      "kind": "exact",
+      "question": "A 16px root font size gives 46rem how many CSS pixels?",
+      "points": 1
+    },
+    {
+      "id": "C08",
+      "qualifiedId": "webdev-w05-c08",
+      "kind": "choice",
+      "question": "Which best describes the Week 05 project goal?",
+      "points": 1,
+      "options": [
+        "Five consistent pages with one stylesheet and retained semantics",
+        "Replace all semantic elements with divs",
+        "Copy a screenshot exactly",
+        "Remove focus outlines"
+      ]
+    },
+    {
+      "id": "P01",
+      "qualifiedId": "webdev-w05-p01",
+      "kind": "choice",
+      "question": "Which link belongs in the head of a page beside styles.css?",
+      "points": 1,
+      "options": [
+        "<link rel=\"stylesheet\" href=\"styles.css\">",
+        "<script src=\"styles.css\"></script>",
+        "<style href=\"styles.css\">",
+        "<a href=\"styles.css\">CSS</a>"
+      ]
+    },
+    {
+      "id": "P02",
+      "qualifiedId": "webdev-w05-p02",
+      "kind": "choice",
+      "question": "Which selector matches paragraphs with class notice?",
+      "points": 1,
+      "options": [
+        "p.notice",
+        ".p notice",
+        "#p.notice",
+        "p .notice"
+      ]
+    },
+    {
+      "id": "P03",
+      "qualifiedId": "webdev-w05-p03",
+      "kind": "choice",
+      "question": "A class rule comes after a matching ID rule. Both set color and are ordinary rules in the same priority group. Which wins?",
+      "points": 1,
+      "options": [
+        "ID rule",
+        "Class rule",
+        "Both equally",
+        "Neither"
+      ]
+    },
+    {
+      "id": "P04",
+      "qualifiedId": "webdev-w05-p04",
+      "kind": "choice",
+      "question": "Normal author declarations: a matching ID in an earlier layer, a matching class in a later layer. Which wins?",
+      "points": 1,
+      "options": [
+        "Earlier ID",
+        "Later class",
+        "Always the ID",
+        "Always the first file"
+      ]
+    },
+    {
+      "id": "P05",
+      "qualifiedId": "webdev-w05-p05",
+      "kind": "exact",
+      "question": "Content-box: width 100px, padding 10px, border 3px, margin 5px on both horizontal sides. What is the horizontal outer extent?",
+      "points": 1
+    },
+    {
+      "id": "P06",
+      "qualifiedId": "webdev-w05-p06",
+      "kind": "exact",
+      "question": "Border-box width 200px, padding 12px, border 2px per side. Content width?",
+      "points": 1
+    },
+    {
+      "id": "P07",
+      "qualifiedId": "webdev-w05-p07",
+      "kind": "choice",
+      "question": "Which property can allow a long unbroken word to wrap without hiding it?",
+      "points": 1,
+      "options": [
+        "overflow-wrap: anywhere",
+        "overflow: hidden",
+        "font-size: 0",
+        "display: none"
+      ]
+    },
+    {
+      "id": "P08",
+      "qualifiedId": "webdev-w05-p08",
+      "kind": "exact",
+      "question": "A containing block is 400px wide; an ordinary child has width: 92% and max-width: 46rem at a 16px root. No other constraints. Used width?",
+      "points": 1
+    },
+    {
+      "id": "Q01",
+      "qualifiedId": "webdev-w05-q01",
+      "kind": "choice",
+      "question": "What is a CSS selector for?",
+      "points": 1,
+      "options": [
+        "Identify matching elements",
+        "Set the page URL",
+        "Store form data",
+        "Create a new HTML document"
+      ]
+    },
+    {
+      "id": "Q02",
+      "qualifiedId": "webdev-w05-q02",
+      "kind": "choice",
+      "question": "Which selector is intended for a reusable class named card?",
+      "points": 1,
+      "options": [
+        ".card",
+        "#card",
+        "card",
+        "class=card"
+      ]
+    },
+    {
+      "id": "Q03",
+      "qualifiedId": "webdev-w05-q03",
+      "kind": "choice",
+      "question": "Which has the greatest specificity among these simple selectors?",
+      "points": 1,
+      "options": [
+        "p",
+        "#message",
+        ".notice",
+        "p.notice"
+      ]
+    },
+    {
+      "id": "Q04",
+      "qualifiedId": "webdev-w05-q04",
+      "kind": "choice",
+      "question": "An inherited parent color and a normal direct child color exist. Which sets the child color?",
+      "points": 1,
+      "options": [
+        "Direct child color",
+        "Parent color always",
+        "Longer selector",
+        "Both simultaneously"
+      ]
+    },
+    {
+      "id": "Q05",
+      "qualifiedId": "webdev-w05-q05",
+      "kind": "choice",
+      "question": "Which normally does not inherit?",
+      "points": 1,
+      "options": [
+        "padding",
+        "color",
+        "font-family",
+        "font-size"
+      ]
+    },
+    {
+      "id": "Q06",
+      "qualifiedId": "webdev-w05-q06",
+      "kind": "exact",
+      "question": "Content-box width 160px, padding 12px and border 2px on each horizontal side. Border-box width?",
+      "points": 1
+    },
+    {
+      "id": "Q07",
+      "qualifiedId": "webdev-w05-q07",
+      "kind": "exact",
+      "question": "Border-box width 240px and margins 10px on each horizontal side. Outer extent?",
+      "points": 1
+    },
+    {
+      "id": "Q08",
+      "qualifiedId": "webdev-w05-q08",
+      "kind": "exact",
+      "question": "At a 20px root, 1.5rem equals how many CSS pixels?",
+      "points": 1
+    },
+    {
+      "id": "Q09",
+      "qualifiedId": "webdev-w05-q09",
+      "kind": "choice",
+      "question": "Why use a max-width on a text column?",
+      "points": 1,
+      "options": [
+        "Limit long lines while allowing smaller widths",
+        "Guarantee the same width on every screen",
+        "Force text to disappear",
+        "Change HTML semantics"
+      ]
+    },
+    {
+      "id": "Q10",
+      "qualifiedId": "webdev-w05-q10",
+      "kind": "choice",
+      "question": "Which is the most useful first action when a color rule is unexpectedly overridden?",
+      "points": 1,
+      "options": [
+        "Inspect the matched and computed styles",
+        "Add !important everywhere",
+        "Remove HTML headings",
+        "Disable the browser stylesheet"
+      ]
+    },
+    {
+      "id": "L01",
+      "qualifiedId": "webdev-w05-l01",
+      "kind": "rubric",
+      "question": "Style your five-page workshop website using a shared stylesheet and submit computed-style and keyboard evidence.",
+      "points": 12,
+      "criteria": [
+        {
+          "description": "Single stylesheet linked correctly on all pages",
+          "points": 3
+        },
+        {
+          "description": "Reusable classes, consistent colors and spacing",
+          "points": 3
+        },
+        {
+          "description": "Readable fluid widths, images and controls",
+          "points": 2
+        },
+        {
+          "description": "Preserved semantics, focus, no-send behavior",
+          "points": 3
+        },
+        {
+          "description": "Computed measurements and local commit or log",
+          "points": 1
+        }
+      ]
+    },
+    {
+      "id": "R01",
+      "qualifiedId": "webdev-w05-r01",
+      "kind": "rubric",
+      "question": "Repair lab/repair.html and repair.css: green text, no box wider than 240px and long reference fully visible.",
+      "points": 10,
+      "criteria": [
+        {
+          "description": "Repair selector conflict without !important",
+          "points": 3
+        },
+        {
+          "description": "Repair outer width with correct sizing",
+          "points": 3
+        },
+        {
+          "description": "Wrap full reference without clipping",
+          "points": 2
+        },
+        {
+          "description": "Explain all three causes with measured evidence",
+          "points": 2
+        }
+      ]
+    },
+    {
+      "id": "T01",
+      "qualifiedId": "webdev-w05-t01",
+      "kind": "rubric",
+      "question": "Build two reading-club cards from the independent brief. Predict and verify widths and a color conflict.",
+      "points": 10,
+      "criteria": [
+        {
+          "description": "Two semantic cards sharing a reusable class",
+          "points": 3
+        },
+        {
+          "description": "200px border box and 172px content at suitable width",
+          "points": 3
+        },
+        {
+          "description": "Long text, narrow width and visible keyboard focus",
+          "points": 2
+        },
+        {
+          "description": "Predict/verify/simplify color conflict",
+          "points": 2
+        }
+      ]
+    },
+    {
+      "id": "M01",
+      "qualifiedId": "webdev-w05-m01",
+      "kind": "rubric",
+      "question": "Submit the Week 05 visual identity milestone with before/after evidence.",
+      "points": 12,
+      "criteria": [
+        {
+          "description": "One shared stylesheet and consistent visual identity",
+          "points": 4
+        },
+        {
+          "description": "Readable type, line height and spacing scale",
+          "points": 3
+        },
+        {
+          "description": "Fluid/max widths and retained accessible markup",
+          "points": 3
+        },
+        {
+          "description": "Before/after and measured explanation",
+          "points": 2
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,78 @@
+{
+  "L01": [
+    {
+      "description": "Single stylesheet linked correctly on all pages",
+      "points": 3
+    },
+    {
+      "description": "Reusable classes, consistent colors and spacing",
+      "points": 3
+    },
+    {
+      "description": "Readable fluid widths, images and controls",
+      "points": 2
+    },
+    {
+      "description": "Preserved semantics, focus, no-send behavior",
+      "points": 3
+    },
+    {
+      "description": "Computed measurements and local commit or log",
+      "points": 1
+    }
+  ],
+  "R01": [
+    {
+      "description": "Repair selector conflict without !important",
+      "points": 3
+    },
+    {
+      "description": "Repair outer width with correct sizing",
+      "points": 3
+    },
+    {
+      "description": "Wrap full reference without clipping",
+      "points": 2
+    },
+    {
+      "description": "Explain all three causes with measured evidence",
+      "points": 2
+    }
+  ],
+  "T01": [
+    {
+      "description": "Two semantic cards sharing a reusable class",
+      "points": 3
+    },
+    {
+      "description": "200px border box and 172px content at suitable width",
+      "points": 3
+    },
+    {
+      "description": "Long text, narrow width and visible keyboard focus",
+      "points": 2
+    },
+    {
+      "description": "Predict/verify/simplify color conflict",
+      "points": 2
+    }
+  ],
+  "M01": [
+    {
+      "description": "One shared stylesheet and consistent visual identity",
+      "points": 4
+    },
+    {
+      "description": "Readable type, line height and spacing scale",
+      "points": 3
+    },
+    {
+      "description": "Fluid/max widths and retained accessible markup",
+      "points": 3
+    },
+    {
+      "description": "Before/after and measured explanation",
+      "points": 2
+    }
+  ]
+}

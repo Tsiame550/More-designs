@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 
 import { DatabaseSync } from 'node:sqlite';
 
-export function createAssessmentRoute({ week, publicRecords, privatePath, database, reviewToken, attachments = {}, archiveActivity }) {
+export function createAssessmentRoute({ week, publicRecords, privatePath, database, reviewToken, attachments = {}, archiveActivity, archiveActivities = archiveActivity ? [archiveActivity] : [] }) {
 
   const privateRecords = privatePath ? JSON.parse(readFileSync(privatePath)).records : [];
   const keys = new Map(privateRecords.map(record => [record.qualifiedId, record]));
@@ -13,17 +13,18 @@ export function createAssessmentRoute({ week, publicRecords, privatePath, databa
   }))) throw new Error('Private assessment inventory does not match the public records');
 
   const storage = new DatabaseSync(database ?? ':memory:');
-  const table = ({ week01: 'week01_attempts', week02: 'web_week02_attempts', week03: 'web_week03_attempts', week04: 'web_week04_attempts' })[week];
+  const table = ({ week01: 'week01_attempts', week02: 'web_week02_attempts', week03: 'web_week03_attempts', week04: 'web_week04_attempts', week05: 'web_week05_attempts' })[week];
   storage.exec(`CREATE TABLE IF NOT EXISTS ${table} (id TEXT PRIMARY KEY, learner TEXT NOT NULL, activity TEXT NOT NULL, data TEXT NOT NULL)`);
   let storeArchive;
   let loadArchive;
-  if (archiveActivity) {
-    storage.exec('CREATE TABLE IF NOT EXISTS week04_project_archives (id TEXT PRIMARY KEY, body BLOB NOT NULL)');
-    storeArchive = storage.prepare('INSERT INTO week04_project_archives VALUES (?, ?)');
-    loadArchive = storage.prepare('SELECT body FROM week04_project_archives WHERE id = ?');
+  if (archiveActivities.length) {
+    const archiveTable = week === 'week05' ? 'week05_project_archives' : 'week04_project_archives';
+    storage.exec(`CREATE TABLE IF NOT EXISTS ${archiveTable} (id TEXT PRIMARY KEY, body BLOB NOT NULL)`);
+    storeArchive = storage.prepare(`INSERT INTO ${archiveTable} VALUES (?, ?)`);
+    loadArchive = storage.prepare(`SELECT body FROM ${archiveTable} WHERE id = ?`);
   }
   const maxArchiveBytes = 8 * 1024 * 1024;
-  const bodyLimit = archiveActivity ? Math.ceil(maxArchiveBytes / 3) * 4 + 96_000
+  const bodyLimit = archiveActivities.length ? Math.ceil(maxArchiveBytes / 3) * 4 + 96_000
     : week === 'week03' ? 240_000 : week === 'week02' ? 96_000 : 32_000;
   const list = storage.prepare(`SELECT data FROM ${table} WHERE learner = ? AND activity = ? ORDER BY rowid`);
   const add = storage.prepare(`INSERT INTO ${table} VALUES (?, ?, ?, ?)`);
@@ -120,7 +121,7 @@ export function createAssessmentRoute({ week, publicRecords, privatePath, databa
       }
       const { answer, files = [], archive } = await input(request);
       let archiveBody;
-      if (activity.id === archiveActivity) {
+      if (archiveActivities.includes(activity.id)) {
         if (typeof archive?.name !== 'string' || !/^[a-z\d_. -]{1,70}\.zip$/i.test(archive.name) ||
             typeof archive.data !== 'string' || !/^[a-z\d+/]+={0,2}$/i.test(archive.data) || archive.data.length % 4) {
           return send(response, 400, { error: 'Attach your fictional project as a ZIP file.' });
