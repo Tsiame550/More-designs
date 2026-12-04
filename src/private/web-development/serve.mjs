@@ -18,7 +18,40 @@ const week02 = new Set([
   'interactive/fixtures/index.html', 'interactive/fixtures/services/index.html',
   'diagrams/document.svg', 'diagrams/element.svg', 'diagrams/parse.svg', 'diagrams/paths.svg', 'diagrams/tree.svg',
 ]);
-const types = { '.html': 'text/html', '.mjs': 'text/javascript', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.zip': 'application/zip' };
+const week03 = new Set([
+  'index.html', 'questions.json', 'practical-files.json', 'lab-files.zip',
+  'interactive/assets.js', 'interactive/week03.js', 'interactive/style.css',
+  'diagrams/alt.svg', 'diagrams/captions.svg', 'diagrams/landmarks.svg', 'diagrams/source.svg', 'diagrams/table.svg',
+  'lab/media-demo.html', 'lab/assets/decoration.png', 'lab/assets/workshop-small.png', 'lab/assets/workshop-wide.png',
+  'lab/assets/welcome.mp4', 'lab/assets/welcome.wav', 'lab/assets/welcome.vtt',
+]);
+const types = { '.html': 'text/html', '.mjs': 'text/javascript', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.zip': 'application/zip', '.png': 'image/png', '.mp4': 'video/mp4', '.wav': 'audio/wav', '.vtt': 'text/vtt; charset=utf-8' };
+
+function sendMedia(request, response, file, body) {
+  const headers = {
+    'Content-Type': types[extname(file)],
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+    'Accept-Ranges': 'bytes',
+  };
+  const range = request.headers.range;
+  if (!range) {
+    response.writeHead(200, { ...headers, 'Content-Length': body.length });
+    return response.end(body);
+  }
+  const match = /^bytes=(\d*)-(\d*)$/.exec(range);
+  const start = match?.[1] ? Number(match[1]) : Math.max(0, body.length - Number(match?.[2]));
+  const end = match?.[1] && match[2] ? Math.min(body.length - 1, Number(match[2])) : body.length - 1;
+  if (!match || !Number.isSafeInteger(start) || start > end) {
+    response.writeHead(416, { ...headers, 'Content-Range': 'bytes */' + body.length });
+    return response.end();
+  }
+  response.writeHead(206, {
+    ...headers, 'Content-Length': end - start + 1,
+    'Content-Range': 'bytes ' + start + '-' + end + '/' + body.length,
+  });
+  return response.end(body.subarray(start, end + 1));
+}
 
 export async function handlePreviewRequest(request, response) {
   const port = request.socket.localPort;
@@ -31,14 +64,15 @@ export async function handlePreviewRequest(request, response) {
   const url = new URL(request.url, origin);
   const path = url.pathname;
   if (path.startsWith('/week01/api/')) return week01Assessment(request, response, url, origin);
-  if (path.startsWith('/week02/api/')) {
+  const apiWeek = /^\/(week0[23])\/api\//.exec(path)?.[1];
+  if (apiWeek) {
     try {
-      const { assessmentRoute } = await import('./week02/verify.mjs');
+      const { assessmentRoute } = await import('./' + apiWeek + '/verify.mjs');
       return assessmentRoute(request, response, url, origin);
     } catch (error) {
-      console.warn('[Week 02 verifier]', error.message);
+      console.warn('[Web Development verifier]', error.message);
       response.writeHead(503, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-      return response.end(JSON.stringify({ error: 'The Week 02 verifier could not load the private assessment bundle.' }));
+      return response.end(JSON.stringify({ error: 'The local verifier could not load the private assessment bundle.' }));
     }
   }
   const asset = path.slice('/week01/'.length) || 'index.html';
@@ -46,13 +80,15 @@ export async function handlePreviewRequest(request, response) {
   if (path === '/') file = resolve(root, 'index.html');
   else if (path.startsWith('/week01/') && week.has(asset)) file = resolve(root, 'week01', asset);
   else if (path.startsWith('/week02/') && week02.has(asset)) file = resolve(root, 'week02', asset);
+  else if (path.startsWith('/week03/') && week03.has(asset)) file = resolve(root, 'week03', asset);
   else if (path === '/lab.css' || scripts.has(path.slice(1))) file = resolve(root, path.slice(1));
   else if (/^\/shared\/[a-z\d.-]+\.(?:css|m?js)$/i.test(path)) file = resolve(shared, path.slice('/shared/'.length));
   try {
     if (!file || request.method !== 'GET') throw new Error('Unknown path');
     const body = await readFile(file);
+    if (['.wav', '.mp4'].includes(extname(file))) return sendMedia(request, response, file, body);
     response.writeHead(200, {
-      'Content-Type': types[extname(file)] + '; charset=utf-8',
+      'Content-Type': types[extname(file)],
       'Cache-Control': 'no-store',
       'X-Content-Type-Options': 'nosniff',
       'Cross-Origin-Opener-Policy': 'same-origin',
@@ -61,6 +97,9 @@ export async function handlePreviewRequest(request, response) {
       } : {}),
       ...(path.startsWith('/week02/interactive/fixtures/') ? {
         'Content-Security-Policy': "default-src 'none'; base-uri 'none'; form-action 'none'; sandbox",
+      } : {}),
+      ...(path === '/week03/lab/media-demo.html' ? {
+        'Content-Security-Policy': "default-src 'none'; media-src 'self'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'",
       } : {}),
       ...(path.startsWith('/week01/lab/') ? {
         'Content-Security-Policy': "default-src 'none'; script-src " + origin + "; style-src " + origin +

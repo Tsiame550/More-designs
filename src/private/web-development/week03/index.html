@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Week 03 · Semantic HTML, Images and Multimedia</title></head>
+<body>
+<main id="week-content">
+<h1>Week 03 — Semantic HTML, Images and Multimedia</h1>
+<p>MORE Education | Web Development: From First Principles to Full Stack</p>
+<p><strong>Volume I · Understanding the Web and HTML</strong></p>
+<p>Last week you built connected pages for a fictional business. This week you will make those pages meaningful to more than one kind of visitor. Some visitors read the screen, some navigate by keyboard, some use software that reads content aloud, and some have a slow connection. A website should communicate its information even when its appearance or media changes.</p>
+<p><strong>Learning outcomes.</strong> Choose elements by purpose; organize landmarks; write useful image alternatives; use local images and responsive sources; provide accessible sound and video; build data tables with explicit headers; inspect and repair semantic markup.</p>
+<p><strong>Before you begin.</strong> Recall elements, attributes, nesting, the head and body, and relative paths from Week 02. Keep your project folder. This week&#39;s website still uses browser defaults; custom visual design begins in Volume II. The controls and styling inside experiments are teaching aids, not required learner CSS.</p>
+<h2>Lesson 01 — Give structure meaning</h2>
+<h3 id="webdev-w03-l01-s01">L01-S01 — A page with meaning</h3>
+<h4>Discover the problem</h4>
+<p>Imagine walking into a workshop. The signs show where to book a repair, where to wait and where to collect a bicycle. Without those signs, the building may still look attractive, but finding the right room is harder.</p>
+<p>On a website, visitors also need a way to find parts of a page. In Week 02, we used headings and paragraphs. We can now describe larger regions too.</p>
+<p><strong>Semantics</strong> means the meaning or purpose of something. <strong>Semantic HTML</strong> uses elements whose meanings match the content they contain. A heading is a heading because of what it introduces, not because its letters are large. A navigation area is navigation because it contains links used to move around a site.</p>
+<p>Consider two fragments. Both can contain exactly the same text and links.</p>
+<pre><code class="language-html">&lt;div&gt;
+  &lt;a href=&quot;index.html&quot;&gt;Home&lt;/a&gt;
+  &lt;a href=&quot;portfolio.html&quot;&gt;Portfolio&lt;/a&gt;
+&lt;/div&gt;
+</code></pre>
+<p>A <code>div</code> is a generic container. It groups content without giving that group a particular semantic meaning. It is useful when we need a group for styling or other purposes. It is not wrong to use a div.</p>
+<pre><code class="language-html">&lt;nav aria-label=&quot;Primary&quot;&gt;
+  &lt;a href=&quot;index.html&quot;&gt;Home&lt;/a&gt;
+  &lt;a href=&quot;portfolio.html&quot;&gt;Portfolio&lt;/a&gt;
+&lt;/nav&gt;
+</code></pre>
+<p>Here <code>nav</code> describes a major navigation area. <code>aria-label</code> supplies a name for it, particularly helpful when more than one navigation area exists. ARIA stands for Accessible Rich Internet Applications; it is a set of attributes that communicates extra accessibility information where native HTML alone is not enough. Prefer native elements first. A label does not turn a div into a working button or a link.</p>
+<p><strong>Assistive technology</strong> is software or hardware that helps someone interact with a computer. For example, a screen reader can announce text, headings, links and regions. A <strong>landmark</strong> is a meaningful page region that assistive technology can often use for navigation. A visitor may jump directly to main content rather than repeatedly listening to a long header.</p>
+<p><img src="diagrams/landmarks.svg" alt="A page divided into header, navigation, main content, related information and footer."></p>
+<h4>Choose the correct element</h4>
+<table>
+<thead>
+<tr>
+<th>Element</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody><tr>
+<td><code>header</code></td>
+<td>Introductory material for a page or section</td>
+</tr>
+<tr>
+<td><code>nav</code></td>
+<td>Major navigation links</td>
+</tr>
+<tr>
+<td><code>main</code></td>
+<td>The dominant, unique content of the page</td>
+</tr>
+<tr>
+<td><code>section</code></td>
+<td>A thematic group of content, usually with a heading</td>
+</tr>
+<tr>
+<td><code>article</code></td>
+<td>A self-contained composition that could make sense independently</td>
+</tr>
+<tr>
+<td><code>aside</code></td>
+<td>Content indirectly related to the surrounding content</td>
+</tr>
+<tr>
+<td><code>footer</code></td>
+<td>Information at the end of a page or section</td>
+</tr>
+<tr>
+<td><code>div</code></td>
+<td>A generic group without a special meaning</td>
+</tr>
+</tbody></table>
+<p>A page should normally have one visible <code>main</code>. Repeated site navigation and copyright information belong outside it. A section about brake checks might contain a heading and a description; a standalone repair story might be an article. Do not choose <code>article</code> simply because a piece of content looks like a rectangular card.</p>
+<p>A header or footer nested inside an article is not necessarily the page-level banner or contentinfo landmark. A named section may be exposed as a region landmark; an unnamed section often is not. An article is meaningful without being a landmark. The precise accessibility tree depends on context and browser behavior.</p>
+<div data-assessment="C01"></div>
+<h3 id="webdev-w03-l01-s02">L01-S02 — Organize the workshop page</h3>
+<h4>Build together</h4>
+<p>Start with the complete document structure from Week 02. Put this markup inside the body. The file <code>portfolio.html</code> will be created in our lab. The jump link uses the fragment syntax we learned last week.</p>
+<pre><code class="language-html">&lt;a href=&quot;#content&quot;&gt;Skip to main content&lt;/a&gt;
+&lt;header&gt;
+  &lt;h1&gt;Metsi Bicycle Workshop&lt;/h1&gt;
+  &lt;nav aria-label=&quot;Primary&quot;&gt;
+    &lt;a href=&quot;index.html&quot;&gt;Home&lt;/a&gt;
+    &lt;a href=&quot;portfolio.html&quot;&gt;Portfolio&lt;/a&gt;
+  &lt;/nav&gt;
+&lt;/header&gt;
+&lt;main id=&quot;content&quot;&gt;
+  &lt;section aria-labelledby=&quot;services-title&quot;&gt;
+    &lt;h2 id=&quot;services-title&quot;&gt;Our services&lt;/h2&gt;
+    &lt;article&gt;
+      &lt;h3&gt;Brake check&lt;/h3&gt;
+      &lt;p&gt;We inspect the braking system.&lt;/p&gt;
+    &lt;/article&gt;
+  &lt;/section&gt;
+  &lt;aside aria-labelledby=&quot;tip-title&quot;&gt;
+    &lt;h2 id=&quot;tip-title&quot;&gt;Related tip&lt;/h2&gt;
+    &lt;p&gt;Ask for a safety check before a long ride.&lt;/p&gt;
+  &lt;/aside&gt;
+&lt;/main&gt;
+&lt;footer&gt;&lt;p&gt;Classroom example only.&lt;/p&gt;&lt;/footer&gt;
+</code></pre>
+<p><code>aria-labelledby</code> points to the ID of existing text that names a region. IDs must be unique within the document. The named services section refers to its visible heading, so the two names remain consistent. The first link lets a keyboard visitor skip the repeated site navigation. In this simple page the target is the main element. In more complex pages, verify actual focus behavior in the supported browsers; a fragment scroll alone does not prove keyboard focus moved correctly.</p>
+<p>A <strong>heading hierarchy</strong> is the organized sequence of heading levels. Our h1 introduces the page, the h2 introduces a major topic, and the h3 introduces a smaller topic inside it. Don&#39;t select a level simply because of its default size. Do not rely on section elements to automatically change heading ranks.</p>
+<div data-activity="I01" id="lab-I01"></div>
+<h4>Investigate what changed</h4>
+<p>Switch between the generic and semantic versions of the same page. Both contain the same visible information. Select a region and compare its element name with its purpose. The tool lists expected native roles for these fixed examples, while the browser renders the actual markup. The list is a teaching explanation, not an actual screen-reader transcript. In developer tools, inspect the Accessibility pane and compare the computed role of main and div. If your browser does not expose that pane, record the element names and use the provided instructor demonstration rather than inventing a result.</p>
+<p>Use Tab to reach the navigation links and Enter to follow them in your own local site. A link with a real href has keyboard behavior supplied by the browser. Later we will learn to design keyboard focus indicators without removing them.</p>
+<div data-assessment="C02"></div>
+<h2>Lesson 02 — Use images responsibly</h2>
+<h3 id="webdev-w03-l02-s01">L02-S01 — Images that still communicate when unseen</h3>
+<h4>Discover the problem</h4>
+<p>A portfolio shows a photograph or illustration of a repaired bicycle. If the image cannot be loaded, or the visitor cannot see it, what information is missing? The answer depends on why the image is there.</p>
+<pre><code class="language-html">&lt;img src=&quot;assets/workshop-wide.png&quot;
+     alt=&quot;A bicycle beside the workshop repair bench&quot;
+     width=&quot;800&quot; height=&quot;450&quot;&gt;
+</code></pre>
+<p><code>img</code> is a void element, so it does not have a closing tag. <code>src</code> identifies the resource to load. <strong>Alternative text</strong>, written in the <code>alt</code> attribute, is a text replacement that communicates an image&#39;s essential purpose. The path is relative to the HTML document, not to the folder you happen to have open in your editor.</p>
+<p>An informative image needs an alternative appropriate to its context. If a bicycle image is used to show a repair bench, the text should communicate that information, not merely say “image” or repeat the filename. An image that acts as the only content of a link should communicate the link&#39;s destination or function. For example, an icon-only link back to the home page could use <code>alt=&quot;Home&quot;</code>.</p>
+<p>A <strong>decorative image</strong> exists only to improve appearance and adds no information. Give it an empty alternative: <code>alt=&quot;&quot;</code>. That tells many assistive technologies to ignore it when it has no other accessible purpose. Omitting the attribute is not equivalent to deliberately marking the image decorative. Browsers and assistive technologies can handle missing alternatives differently; sometimes a filename or other unwanted information is announced. Never use an empty alternative to hide information a visitor needs.</p>
+<p><img src="diagrams/alt.svg" alt="Three image purposes: informative, decorative and functional."></p>
+<div data-activity="I02" id="lab-I02"></div>
+<h4>Figure and caption</h4>
+<p>A <strong>figure</strong> groups self-contained content, such as an illustration, with an optional description. A <code>figcaption</code> is a visible caption for that figure.</p>
+<pre><code class="language-html">&lt;figure&gt;
+  &lt;img src=&quot;assets/workshop-wide.png&quot;
+       alt=&quot;A bicycle beside the workshop repair bench&quot;
+       width=&quot;800&quot; height=&quot;450&quot;&gt;
+  &lt;figcaption&gt;Example: our repair area.&lt;/figcaption&gt;
+&lt;/figure&gt;
+</code></pre>
+<p>A caption is visible to everyone; alt text provides an alternative to the image itself. They can work together without repeating the same sentence unnecessarily. If the surrounding text already explains the important information, choose an appropriate concise alternative based on the full context. A graph with substantial data may require a nearby textual explanation as well.</p>
+<p>Try temporarily renaming the image file in a copy of your project. Reload the page, observe the failed request in the Network panel, then restore the file. Do not assume every browser displays a broken image the same way.</p>
+<div data-assessment="C03"></div>
+<h3 id="webdev-w03-l02-s02">L02-S02 — Choose the right image for the device</h3>
+<h4>Why size matters</h4>
+<p>An image has an <strong>intrinsic size</strong>, its natural dimensions in pixels. The supplied wide workshop image is 800 pixels wide and 450 pixels tall. The smaller version is 400 by 225. Both have the same aspect ratio, the relationship between width and height (16:9).</p>
+<p>The <code>width</code> and <code>height</code> attributes provide dimensions and help browsers reserve the image&#39;s space before it loads. They do not guarantee that the displayed image always uses that size when CSS is applied. We will control fluid sizing in Volume II. Reserving space reduces unexpected movement while images load.</p>
+<p>A <strong>responsive image</strong> can use different resources depending on the viewing conditions. Downloading a huge image for a small screen can waste data. HTML gives the browser options; it can choose an appropriate resource rather than always downloading one large file.</p>
+<pre><code class="language-html">&lt;img src=&quot;assets/workshop-small.png&quot;
+     srcset=&quot;assets/workshop-small.png 400w,
+             assets/workshop-wide.png 800w&quot;
+     sizes=&quot;(max-width: 500px) 400px, 800px&quot;
+     alt=&quot;A bicycle beside the workshop repair bench&quot;
+     width=&quot;800&quot; height=&quot;450&quot;&gt;
+</code></pre>
+<p><code>srcset</code> lists candidate files with descriptors. Here <code>400w</code> describes the actual pixel width of the first candidate. <code>sizes</code> tells the browser the intended display width under different conditions; it is not itself a CSS layout rule. The browser considers the intended slot width, device pixel ratio and other factors, including resources it already has. It may choose a larger candidate than you expect. Do not assume that viewport width alone uniquely determines the selected file.</p>
+<p>A <strong>source</strong> is a possible media resource. The <code>picture</code> element can provide different sources under specified conditions. Its final <code>img</code> supplies the fallback image and the alternative text. The browser examines the sources in order and chooses a matching supported one. Here the small and wide pictures show the same essential content.</p>
+<pre><code class="language-html">&lt;picture&gt;
+  &lt;source media=&quot;(max-width: 500px)&quot;
+          srcset=&quot;assets/workshop-small.png&quot;&gt;
+  &lt;img src=&quot;assets/workshop-wide.png&quot;
+       alt=&quot;A bicycle beside the workshop repair bench&quot;
+       width=&quot;800&quot; height=&quot;450&quot;&gt;
+&lt;/picture&gt;
+</code></pre>
+<p>This example selects a different file for a viewport up to 500 CSS pixels wide. It does not by itself make the image fit the viewport. The experiment adds a trusted instructional <code>max-width: 100%</code> style so we can concentrate on source selection. We&#39;ll learn to write this CSS in Week 07.</p>
+<p><img src="diagrams/source.svg" alt="Browser viewport conditions selecting a small or wide image source."></p>
+<div data-activity="I03" id="lab-I03"></div>
+<p>Change the simulated device width. The preview is a real browser frame whose internal viewport is resized; the selected source is reported by its <code>currentSrc</code> property. Compare 400px and 700px. Then try 500px and 501px to discover the exact boundary. A CSS pixel is a logical browser layout unit, not always one physical screen pixel. The experiment uses fixed local candidate images; it does not measure network speed or guarantee a general srcset choice.</p>
+<h4>Formats and permissions</h4>
+<p>PNG works well for lossless drawings and transparency. JPEG is often useful for photographs. WebP and AVIF can provide efficient compression where supported. SVG represents shapes using vector markup, rather than a grid of pixels; we will study SVG drawing in Week 08. Choose a format based on content, size, quality and compatibility. Check the actual file size instead of assuming one format always wins. Use your own assets, assets licensed for your purpose, or material you have permission to use. A picture being visible on the internet does not automatically give permission to republish it.</p>
+<div data-assessment="C04"></div>
+<h2>Lesson 03 — Sound and moving images</h2>
+<h3 id="webdev-w03-l03-s01">L03-S01 — Give visitors control over media</h3>
+<h4>Discover the problem</h4>
+<p>Suppose the workshop has a short recording explaining how to request a service. We want visitors to decide when it plays, and we want people who cannot hear it to receive the same information.</p>
+<p>The <code>audio</code> element embeds sound. The <code>video</code> element embeds moving images, possibly with sound. <code>controls</code> is a boolean attribute: its presence enables the browser&#39;s built-in media controls. Writing <code>controls=&quot;false&quot;</code> still makes the attribute present. Remove it to disable the built-in controls, but do not remove accessible controls without supplying an equally usable alternative.</p>
+<pre><code class="language-html">&lt;audio controls preload=&quot;metadata&quot;&gt;
+  &lt;source src=&quot;assets/welcome.wav&quot; type=&quot;audio/wav&quot;&gt;
+  Your browser does not support embedded audio.
+&lt;/audio&gt;
+&lt;p&gt;&lt;a href=&quot;assets/welcome.wav&quot;&gt;Download the audio&lt;/a&gt;&lt;/p&gt;
+</code></pre>
+<p>The <code>source</code> element identifies a possible file and its format. A browser can try alternatives in order, if supplied. <code>preload=&quot;metadata&quot;</code> is a hint to load information such as duration rather than necessarily the full media. The browser may make its own loading decisions. A fallback link outside the media element remains available even when the player supports the element but cannot play a particular resource.</p>
+<pre><code class="language-html">&lt;video controls preload=&quot;metadata&quot; width=&quot;480&quot; height=&quot;270&quot;
+       poster=&quot;assets/workshop-wide.png&quot;&gt;
+  &lt;source src=&quot;assets/welcome.mp4&quot; type=&quot;video/mp4&quot;&gt;
+  &lt;track kind=&quot;captions&quot; src=&quot;assets/welcome.vtt&quot;
+         srclang=&quot;en&quot; label=&quot;English&quot; default&gt;
+  Your browser does not support embedded video.
+&lt;/video&gt;
+</code></pre>
+<p><code>poster</code> identifies a still image shown before playback when supported. <code>track</code> supplies timed text. <code>srclang</code> identifies the language; <code>label</code> supplies the displayed name. The <code>default</code> attribute indicates a default track preference. The browser may respect the user&#39;s own caption settings instead.</p>
+<p>Avoid autoplay for ordinary content. It can surprise users, use unnecessary data and interfere with other audio. The supplied fixture is short, original and uses a generated spoken voice. The drawing is static while the voice speaks; no essential visual information changes during playback. It demonstrates the media controls, not cinematic production.</p>
+<div data-assessment="C05"></div>
+<h3 id="webdev-w03-l03-s02">L03-S02 — Make media understandable without sound</h3>
+<h4>Captions versus transcripts</h4>
+<p>A <strong>caption</strong> is text synchronized with a video that conveys spoken words and relevant non-speech sounds. Subtitles often focus on dialogue or translation; captions include important sound information when needed. A <strong>transcript</strong> is a readable text record of media content, independent of playback. If essential visual events are not explained by the audio, provide appropriate description too.</p>
+<p>WebVTT is a text format for timed cues. A cue specifies the start and end time and the text displayed during that interval. The actual <code>welcome.vtt</code> supplied with the lab uses the measured audio duration. Here is a small illustrative example of the format:</p>
+<pre><code class="language-text">WEBVTT
+
+00:00:00.000 --&gt; 00:00:03.000
+Welcome to the workshop.
+
+00:00:03.000 --&gt; 00:00:06.000
+Choose a service before booking.
+</code></pre>
+<p><img src="diagrams/captions.svg" alt="Timed caption cues aligned to a short video timeline."></p>
+<p>The lab&#39;s full transcript appears next to the player: “Welcome to the workshop. Choose a service before booking.” That information remains readable without downloading the media or enabling captions. No real business or personal information is required.</p>
+<p>Open <code>media-demo.html</code> through the supplied local server rather than relying on opening files directly. Some browsers restrict local caption track loading. Start playback, pause it, seek near the middle and enable captions. Compare the caption timing and the transcript. If the browser cannot decode the MP4, try the downloadable WAV audio and read the transcript; record the codec limitation rather than claiming video playback passed. The server must provide the correct content type for the VTT file. Media format (container) and codec (method used to encode audio/video) are different. MP4 does not guarantee that every browser supports its encoded streams.</p>
+<p>Use keyboard Tab and native controls where supported; confirm whether you can pause and adjust volume. Never depend solely on spoken instructions for a graded task. Use small assets to respect data costs, and check permission to publish sound, footage and illustrations. All assets in the lab were created for this course.</p>
+<div data-assessment="C06"></div>
+<h2>Lesson 04 — Present structured data</h2>
+<h3 id="webdev-w03-l04-s01">L04-S01 — When information belongs in a table</h3>
+<h4>Discover the problem</h4>
+<p>The workshop opens at different times on different days. If we write all the times in a single paragraph, comparing days becomes difficult. A <strong>data table</strong> organizes related values in rows and columns. A <strong>table header</strong> identifies what a row or column represents.</p>
+<pre><code class="language-html">&lt;table&gt;
+  &lt;caption&gt;Workshop opening hours&lt;/caption&gt;
+  &lt;thead&gt;
+    &lt;tr&gt;
+      &lt;th scope=&quot;col&quot;&gt;Day&lt;/th&gt;
+      &lt;th scope=&quot;col&quot;&gt;Opens&lt;/th&gt;
+      &lt;th scope=&quot;col&quot;&gt;Closes&lt;/th&gt;
+    &lt;/tr&gt;
+  &lt;/thead&gt;
+  &lt;tbody&gt;
+    &lt;tr&gt;
+      &lt;th scope=&quot;row&quot;&gt;Monday&lt;/th&gt;
+      &lt;td&gt;08:00&lt;/td&gt;
+      &lt;td&gt;17:00&lt;/td&gt;
+    &lt;/tr&gt;
+    &lt;tr&gt;
+      &lt;th scope=&quot;row&quot;&gt;Saturday&lt;/th&gt;
+      &lt;td&gt;09:00&lt;/td&gt;
+      &lt;td&gt;13:00&lt;/td&gt;
+    &lt;/tr&gt;
+  &lt;/tbody&gt;
+&lt;/table&gt;
+</code></pre>
+<p>The table contains a caption naming its purpose. <code>thead</code> groups header rows and <code>tbody</code> groups body rows. <code>tr</code> is a row, <code>th</code> is a header cell and <code>td</code> is a data cell. <code>scope=&quot;col&quot;</code> identifies a column header. <code>scope=&quot;row&quot;</code> identifies a row header. The text 09:00 becomes meaningful through both Saturday and Opens. Bold text in a td is not a substitute for a header cell.</p>
+<p><img src="diagrams/table.svg" alt="A table with the Saturday row header and Opens column header connected to the cell 09:00."></p>
+<div data-activity="I04" id="lab-I04"></div>
+<p>Select a time cell and identify its row and column headers. The laboratory uses real HTML tables and inspects header elements and scope attributes. It shows explicit associations for its simple rectangular fixture; it is not a complete algorithm for complex tables with spans or a screen-reader transcript. Toggle the deliberately ambiguous version and compare the available header information. Use your browser&#39;s accessibility tools to inspect columnheader, rowheader and cell roles where supported.</p>
+<p>Do not use tables to arrange the overall website layout. Tables communicate relationships between data, while CSS provides tools to lay out unrelated elements. We will learn Flexbox and Grid in Week 06. Complex tables may require additional explicit header associations, but a simple table with clear row and column headers is usually easier to use.</p>
+<div data-assessment="C07"></div>
+<h3 id="webdev-w03-l04-s02">L04-S02 — Bring the ideas together</h3>
+<h4>Guided lab: create a service portfolio</h4>
+<p>Use the downloadable <code>lab/</code> folder. Start the included Python server from that folder using <code>python serve.py</code> (or <code>py serve.py</code> on Windows). It binds to your own computer at port 8765; open <code>http://127.0.0.1:8765/</code>. Stop it with Ctrl+C when finished. Do not expose the classroom server to other devices. The server serves only the lab folder. Keep answer keys outside it. You can also open the HTML documents directly for non-media exercises. The project is intentionally unstyled; use no custom JavaScript.</p>
+<ol>
+<li>Examine <code>index.html</code>, <code>portfolio.html</code>, <code>information.html</code> and the supplied local assets. Add a descriptive title, page header, navigation, main content and footer to each page. Use a skip link and logical heading order. Give different navigation regions meaningful names if needed.</li>
+<li>On the portfolio page, write two meaningful service descriptions. Use a figure containing a local image and visible caption. Write appropriate alternative text. Add a decorative image with an empty alt only if it adds no information. Use the supplied small and wide files in a picture element; retain the fallback img with width, height and alt.</li>
+<li>On the information page, add the supplied audio and video with native controls, a captions track and the full transcript. Provide a download link. Add a simple opening-hours table with caption, header row, row headers, and data cells. Use fictional data only.</li>
+<li>Open all pages and follow the navigation using the keyboard. Inspect the accessibility tree if available. Inspect the image resources and currentSrc in developer tools. Try playback, pause, captions and the transcript; record any unsupported codec or accessibility-tool limitation. Confirm the table header associations. Submit the HTML files and a short evidence note describing actual observations, not just screenshots.</li>
+</ol>
+<div data-assessment="LAB01"></div>
+<h4>Break and repair</h4>
+<p>Open <code>lab/repair.html</code>. Its navigation and dominant content are generic divs with no clear landmarks; an informative image lacks alt text; and its table uses ordinary data cells as headings. Copy it to <code>repaired.html</code>, keep the original unchanged, and repair these problems. Add appropriate heading levels, caption and explicit table scopes. The content describes the supplied workshop illustration. Verify the actual rendered content and explain why the changes improve meaning even if the appearance barely changes. No custom ARIA roles are needed to replace native HTML elements.</p>
+<div data-assessment="R01"></div>
+<div data-assessment="C08"></div>
+<h2 id="webdev-w03-practice">Independent practice</h2>
+<p>Attempt these eight questions before checking feedback. Use a local browser and the supplied assets as needed. Explain your reasoning in addition to choosing the syntax.</p>
+<div data-assessment="P01"></div>
+<div data-assessment="P02"></div>
+<div data-assessment="P03"></div>
+<div data-assessment="P04"></div>
+<div data-assessment="P05"></div>
+<div data-assessment="P06"></div>
+<div data-assessment="P07"></div>
+<div data-assessment="P08"></div>
+<h2 id="webdev-w03-quiz">Weekly quiz</h2>
+<p>Ten questions, one point each. The proposed mastery target is 8/10, subject to approval. Review feedback and retry when needed; a quiz pass alone does not demonstrate practical ability.</p>
+<div data-assessment="Q01"></div>
+<div data-assessment="Q02"></div>
+<div data-assessment="Q03"></div>
+<div data-assessment="Q04"></div>
+<div data-assessment="Q05"></div>
+<div data-assessment="Q06"></div>
+<div data-assessment="Q07"></div>
+<div data-assessment="Q08"></div>
+<div data-assessment="Q09"></div>
+<div data-assessment="Q10"></div>
+<h2 id="webdev-w03-mastery">Mastery demonstration and project milestone</h2>
+<h4>Build from unfamiliar content</h4>
+<p>A fictional community garden needs a page describing its weekly activities, a gallery with one informative and one decorative image, a list of navigation links and a schedule of opening hours. Choose the appropriate elements yourself. Explain which regions are landmarks, why each image alternative was selected, and how the header cells describe a selected schedule value. Demonstrate keyboard navigation and a functioning link. Use original or permitted local assets and no personal information. The instructor will accept alternative valid implementations.</p>
+<div data-assessment="T01"></div>
+<h4>Project 01 — Portfolio and structured information</h4>
+<p>Continue your own Week 02 fictional business. Add a portfolio or gallery page and a structured information page. Use meaningful landmarks, working relative navigation, a figure, an informative image with suitable alt, a responsive image example, and a data table with headers. Include a captioned media fixture or a local audio recording with a transcript; if recording is unavailable, reuse the supplied media as a clearly labelled learning example. Keep your previous pages and save the whole folder for Week 04. Explain your choices. Do not publish the site yet.</p>
+<div data-assessment="M01"></div>
+<p><strong>Next week:</strong> Forms, accessibility and website structure. We will learn how to collect information, label controls and complete the first volume project.</p>
+</main>
+</body>
+</html>

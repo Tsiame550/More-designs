@@ -1,0 +1,30 @@
+[
+  {
+    "activity": "I01",
+    "screen": "webdev-w03-l01-s02",
+    "marker": "[INTERACTION:I01]",
+    "mode": "actual-browser",
+    "mount": "WebWeek03.mount"
+  },
+  {
+    "activity": "I02",
+    "screen": "webdev-w03-l02-s01",
+    "marker": "[INTERACTION:I02]",
+    "mode": "actual-browser",
+    "mount": "WebWeek03.mount"
+  },
+  {
+    "activity": "I03",
+    "screen": "webdev-w03-l02-s02",
+    "marker": "[INTERACTION:I03]",
+    "mode": "actual-browser",
+    "mount": "WebWeek03.mount"
+  },
+  {
+    "activity": "I04",
+    "screen": "webdev-w03-l04-s01",
+    "marker": "[INTERACTION:I04]",
+    "mode": "actual-browser",
+    "mount": "WebWeek03.mount"
+  }
+]

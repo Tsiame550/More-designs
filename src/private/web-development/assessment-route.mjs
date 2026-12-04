@@ -13,7 +13,7 @@ export function createAssessmentRoute({ week, publicRecords, privatePath, databa
   }))) throw new Error('Private assessment inventory does not match the public records');
 
   const storage = new DatabaseSync(database ?? ':memory:');
-  const table = week === 'week01' ? 'week01_attempts' : 'web_week02_attempts';
+  const table = ({ week01: 'week01_attempts', week02: 'web_week02_attempts', week03: 'web_week03_attempts' })[week];
   storage.exec(`CREATE TABLE IF NOT EXISTS ${table} (id TEXT PRIMARY KEY, learner TEXT NOT NULL, activity TEXT NOT NULL, data TEXT NOT NULL)`);
   const list = storage.prepare(`SELECT data FROM ${table} WHERE learner = ? AND activity = ? ORDER BY rowid`);
   const add = storage.prepare(`INSERT INTO ${table} VALUES (?, ?, ?, ?)`);
@@ -29,7 +29,7 @@ export function createAssessmentRoute({ week, publicRecords, privatePath, databa
     let body = '';
     for await (const chunk of request) {
       body += chunk;
-      if (body.length > (week === 'week02' ? 96_000 : 32_000)) throw new Error('Submission too large');
+      if (body.length > (week === 'week03' ? 240_000 : week === 'week02' ? 96_000 : 32_000)) throw new Error('Submission too large');
     }
     return JSON.parse(body);
   }
@@ -105,7 +105,7 @@ export function createAssessmentRoute({ week, publicRecords, privatePath, databa
         file?.label !== labels[index] ||
         typeof file?.name !== 'string' || !/^[a-z\d_. -]{1,70}\.html?$/i.test(file.name) ||
         typeof file.source !== 'string' || file.source.length > 12_000
-      ) || (files.length && (week !== 'week02' || activity.kind !== 'rubric'))) {
+      ) || (files.length && activity.kind !== 'rubric')) {
         return send(response, 400, { error: 'Attach the requested HTML files of at most 12,000 characters each.' });
       }
       if (typeof answer !== 'string' || !answer.trim() || answer.length > 5000 ||

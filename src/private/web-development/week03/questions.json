@@ -1,0 +1,341 @@
+{
+  "week": "webdev-w03",
+  "records": [
+    {
+      "id": "C01",
+      "qualifiedId": "webdev-w03-c01",
+      "kind": "choice",
+      "question": "Which element describes major navigation links?",
+      "points": 1,
+      "options": [
+        "div",
+        "nav",
+        "aside",
+        "footer"
+      ]
+    },
+    {
+      "id": "C02",
+      "qualifiedId": "webdev-w03-c02",
+      "kind": "exact",
+      "question": "Which element contains the unique dominant page content? Give the tag name.",
+      "points": 1
+    },
+    {
+      "id": "C03",
+      "qualifiedId": "webdev-w03-c03",
+      "kind": "choice",
+      "question": "An image adds only decoration. Which alternative is suitable?",
+      "points": 1,
+      "options": [
+        "Omit alt",
+        "alt=\"image\"",
+        "alt=\"\"",
+        "alt=\"decoration.png\""
+      ]
+    },
+    {
+      "id": "C04",
+      "qualifiedId": "webdev-w03-c04",
+      "kind": "exact",
+      "question": "In the supplied picture example, at 501 CSS pixels which resource is selected?",
+      "points": 1
+    },
+    {
+      "id": "C05",
+      "qualifiedId": "webdev-w03-c05",
+      "kind": "choice",
+      "question": "How do you enable native playback controls?",
+      "points": 1,
+      "options": [
+        "controls",
+        "autoplay",
+        "src",
+        "poster"
+      ]
+    },
+    {
+      "id": "C06",
+      "qualifiedId": "webdev-w03-c06",
+      "kind": "choice",
+      "question": "Which is a text record readable without playing media?",
+      "points": 1,
+      "options": [
+        "Poster",
+        "Transcript",
+        "Codec",
+        "Source"
+      ]
+    },
+    {
+      "id": "C07",
+      "qualifiedId": "webdev-w03-c07",
+      "kind": "exact",
+      "question": "Which scope value identifies a row header?",
+      "points": 1
+    },
+    {
+      "id": "C08",
+      "qualifiedId": "webdev-w03-c08",
+      "kind": "choice",
+      "question": "Which evidence best demonstrates a repair?",
+      "points": 1,
+      "options": [
+        "A screenshot only",
+        "A matching filename",
+        "Working navigation, meaningful elements and verified table headers",
+        "More divs"
+      ]
+    },
+    {
+      "id": "P01",
+      "qualifiedId": "webdev-w03-p01",
+      "kind": "choice",
+      "question": "A standalone repair story could make sense on its own. Which element fits?",
+      "points": 1,
+      "options": [
+        "article",
+        "nav",
+        "footer",
+        "div"
+      ]
+    },
+    {
+      "id": "P02",
+      "qualifiedId": "webdev-w03-p02",
+      "kind": "choice",
+      "question": "A section groups a major topic. What helps communicate its topic?",
+      "points": 1,
+      "options": [
+        "A logical heading",
+        "A random id",
+        "A second main",
+        "An empty paragraph"
+      ]
+    },
+    {
+      "id": "P03",
+      "qualifiedId": "webdev-w03-p03",
+      "kind": "exact",
+      "question": "An image is the sole content of a link to the home page. Give a concise alternative.",
+      "points": 1
+    },
+    {
+      "id": "P04",
+      "qualifiedId": "webdev-w03-p04",
+      "kind": "choice",
+      "question": "What does the sizes attribute describe?",
+      "points": 1,
+      "options": [
+        "The intended image slot width",
+        "The file format",
+        "The alt text",
+        "The audio duration"
+      ]
+    },
+    {
+      "id": "P05",
+      "qualifiedId": "webdev-w03-p05",
+      "kind": "exact",
+      "question": "At 500 CSS pixels, which file does the supplied picture select?",
+      "points": 1
+    },
+    {
+      "id": "P06",
+      "qualifiedId": "webdev-w03-p06",
+      "kind": "choice",
+      "question": "Which element supplies timed captions for a video?",
+      "points": 1,
+      "options": [
+        "source",
+        "track",
+        "caption",
+        "figcaption"
+      ]
+    },
+    {
+      "id": "P07",
+      "qualifiedId": "webdev-w03-p07",
+      "kind": "choice",
+      "question": "Which element gives a table its visible descriptive title?",
+      "points": 1,
+      "options": [
+        "th",
+        "caption",
+        "thead",
+        "tr"
+      ]
+    },
+    {
+      "id": "P08",
+      "qualifiedId": "webdev-w03-p08",
+      "kind": "choice",
+      "question": "For the Saturday 13:00 value in the example, which headers give context?",
+      "points": 1,
+      "options": [
+        "Saturday and Closes",
+        "Monday and Opens",
+        "Day and Opens",
+        "13:00 and Day"
+      ]
+    },
+    {
+      "id": "Q01",
+      "qualifiedId": "webdev-w03-q01",
+      "kind": "choice",
+      "question": "What does semantic HTML communicate?",
+      "points": 1,
+      "options": [
+        "Purpose of content",
+        "Only font size",
+        "Only color",
+        "Network speed"
+      ]
+    },
+    {
+      "id": "Q02",
+      "qualifiedId": "webdev-w03-q02",
+      "kind": "choice",
+      "question": "Which element groups indirectly related material?",
+      "points": 1,
+      "options": [
+        "aside",
+        "main",
+        "nav",
+        "source"
+      ]
+    },
+    {
+      "id": "Q03",
+      "qualifiedId": "webdev-w03-q03",
+      "kind": "choice",
+      "question": "What is a div?",
+      "points": 1,
+      "options": [
+        "A generic container",
+        "A named landmark in all cases",
+        "A link",
+        "A table header"
+      ]
+    },
+    {
+      "id": "Q04",
+      "qualifiedId": "webdev-w03-q04",
+      "kind": "choice",
+      "question": "Why provide width and height on an image?",
+      "points": 1,
+      "options": [
+        "Help reserve its space",
+        "Disable captions",
+        "Force a download",
+        "Replace alt"
+      ]
+    },
+    {
+      "id": "Q05",
+      "qualifiedId": "webdev-w03-q05",
+      "kind": "choice",
+      "question": "Where is alt written in a picture element?",
+      "points": 1,
+      "options": [
+        "On img",
+        "On every source",
+        "On picture",
+        "On figcaption"
+      ]
+    },
+    {
+      "id": "Q06",
+      "qualifiedId": "webdev-w03-q06",
+      "kind": "choice",
+      "question": "Which is true about srcset?",
+      "points": 1,
+      "options": [
+        "The browser considers candidate widths and viewing conditions",
+        "It always selects the smallest file",
+        "It replaces alt",
+        "It is CSS"
+      ]
+    },
+    {
+      "id": "Q07",
+      "qualifiedId": "webdev-w03-q07",
+      "kind": "choice",
+      "question": "What happens with controls=\"false\"?",
+      "points": 1,
+      "options": [
+        "Controls are enabled because the attribute exists",
+        "Controls are disabled",
+        "Playback always starts",
+        "The video cannot load"
+      ]
+    },
+    {
+      "id": "Q08",
+      "qualifiedId": "webdev-w03-q08",
+      "kind": "choice",
+      "question": "What do captions communicate?",
+      "points": 1,
+      "options": [
+        "Timed speech and relevant sounds",
+        "Only the filename",
+        "The page title",
+        "Only table headings"
+      ]
+    },
+    {
+      "id": "Q09",
+      "qualifiedId": "webdev-w03-q09",
+      "kind": "choice",
+      "question": "Which cell element represents a table header?",
+      "points": 1,
+      "options": [
+        "td",
+        "tr",
+        "th",
+        "tbody"
+      ]
+    },
+    {
+      "id": "Q10",
+      "qualifiedId": "webdev-w03-q10",
+      "kind": "choice",
+      "question": "Which technique should arrange a website layout?",
+      "points": 1,
+      "options": [
+        "CSS layout",
+        "Data tables for all regions",
+        "Repeated line breaks",
+        "Empty table cells"
+      ]
+    },
+    {
+      "id": "LAB01",
+      "qualifiedId": "webdev-w03-lab01",
+      "kind": "rubric",
+      "question": "Build and demonstrate the three-page service portfolio.",
+      "points": 12
+    },
+    {
+      "id": "R01",
+      "qualifiedId": "webdev-w03-r01",
+      "kind": "rubric",
+      "question": "Repair the supplied ambiguous HTML page.",
+      "points": 10
+    },
+    {
+      "id": "T01",
+      "qualifiedId": "webdev-w03-t01",
+      "kind": "rubric",
+      "question": "Create an unfamiliar community garden page and teach back its semantics.",
+      "points": 10
+    },
+    {
+      "id": "M01",
+      "qualifiedId": "webdev-w03-m01",
+      "kind": "rubric",
+      "question": "Extend your fictional business with portfolio and information pages.",
+      "points": 10
+    }
+  ]
+}

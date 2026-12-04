@@ -1,6 +1,7 @@
 const packages = [
   { number: '01', title: 'How the Internet and Web Work', fixture: 'lab/', runtime: 'WebWeek01' },
   { number: '02', title: 'HTML from First Principles', fixture: 'interactive/fixtures/', runtime: 'WebWeek02' },
+  { number: '03', title: 'Semantic HTML, Images and Multimedia', runtime: 'WebWeek03', media: 'lab/media-demo.html' },
 ];
 
 async function requireAsset(base, path) {
@@ -32,12 +33,14 @@ export async function loadWebDevelopment() {
 
 async function loadWeek(pkg, createAssessmentRenderer, contentVersion) {
   const base = '/week' + pkg.number + '/';
-  const [source, questions, attachments] = await Promise.all([
+  const [source, questions, attachments, mediaSource] = await Promise.all([
     requireAsset(base, '').then(response => response.text()),
     requireAsset(base, 'questions.json').then(response => response.json()),
-    pkg.number === '02' ? requireAsset(base, 'practical-files.json').then(response => response.json()) : {},
+    pkg.number !== '01' ? requireAsset(base, 'practical-files.json').then(response => response.json()) : {},
+    pkg.media ? requireAsset(base, pkg.media).then(response => response.text()) : null,
   ]);
   if (pkg.number === '01') await import('/week01/interactive/models.js');
+  if (pkg.number === '03') await import('/week03/interactive/assets.js');
   await import(base + 'interactive/week' + pkg.number + '.js');
   const renderAssessment = createAssessmentRenderer(questions.records, { base, attachments });
 
@@ -47,7 +50,8 @@ async function loadWeek(pkg, createAssessmentRenderer, contentVersion) {
     style.href = base + path;
     document.head.append(style);
   }
-  const options = { base, pkg, renderAssessment, states: new Map() };
+  const media = mediaSource && new DOMParser().parseFromString(mediaSource, 'text/html').querySelector('main section');
+  const options = { base, pkg, renderAssessment, states: new Map(), media };
   const material = new DOMParser().parseFromString(source, 'text/html').querySelector('#week-content');
   const groups = [];
   const fragments = new Map();
@@ -93,7 +97,7 @@ async function loadWeek(pkg, createAssessmentRenderer, contentVersion) {
   };
 }
 
-function renderReading(nodes, { base, pkg, renderAssessment, states }) {
+function renderReading(nodes, { base, pkg, renderAssessment, states, media }) {
   const content = document.createDocumentFragment();
   for (const node of nodes) {
     if (node.matches('h1, h4')) {
@@ -107,15 +111,28 @@ function renderReading(nodes, { base, pkg, renderAssessment, states }) {
   for (const image of content.querySelectorAll('img')) image.src = base + image.getAttribute('src');
   for (const marker of content.querySelectorAll('[data-activity]')) {
     const id = marker.dataset.activity;
-    if (pkg.number === '02') marker.dataset.week02Lab = '';
+    if (pkg.number !== '01') marker.setAttribute('data-week' + pkg.number + '-lab', '');
     globalThis[pkg.runtime].mount(marker, id, {
-      fixtureBase: 'http://' + location.hostname + ':4179' + base + pkg.fixture,
+      ...(pkg.fixture && { fixtureBase: 'http://' + location.hostname + ':4179' + base + pkg.fixture }),
       initialState: states.get(id),
       onState: state => states.set(id, state),
     });
   }
   for (const marker of content.querySelectorAll('[data-assessment]')) renderAssessment(marker);
-  const guided = [...content.querySelectorAll('h2')].find(heading => heading.textContent.startsWith('Guided laboratory'));
+  if (media) {
+    const instruction = [...content.querySelectorAll('p')].find(paragraph =>
+      paragraph.textContent.startsWith('Open media-demo.html through the supplied local server'));
+    if (instruction) {
+      const demo = document.importNode(media, true);
+      for (const [tag, attribute] of [['source', 'src'], ['track', 'src'], ['video', 'poster'], ['a', 'href']]) {
+        for (const node of demo.querySelectorAll(tag + '[' + attribute + ']')) {
+          node.setAttribute(attribute, new URL(node.getAttribute(attribute), new URL(base + pkg.media, location.origin)).href);
+        }
+      }
+      instruction.after(demo);
+    }
+  }
+  const guided = [...content.querySelectorAll('h2')].find(heading => /^Guided lab(?:oratory)?\b/.test(heading.textContent));
   if (guided) {
     const download = document.createElement('a');
     download.href = base + 'lab-files.zip';
