@@ -1,0 +1,18 @@
+.wd6-lab { border: 1px solid #b7ccc4; border-radius: 12px; padding: 16px; margin-block: 20px; color: #243b39; background: #f8fbfa; font: 16px/1.5 system-ui,sans-serif; min-width: 0; }
+.wd6-lab * { box-sizing: border-box; }
+.wd6-lab h4 { font-size: 1.2rem; margin: 0 0 12px; }
+.wd6-eyebrow { color: #47685d; font-size: 0.72rem; font-weight: 700; letter-spacing: .08em; }
+.wd6-controls { display: grid; grid-template-columns: minmax(0,1fr); gap: 10px; }
+.wd6-lab label { display: block; font-weight: 600; }
+.wd6-lab label > span { display: block; margin-bottom: 4px; }
+.wd6-lab label > span > .wd6-value { float: right; font-weight: 400; }
+.wd6-lab input[type=range], .wd6-lab select { display: block; width: 100%; max-width: 100%; accent-color: #16766d; }
+.wd6-lab input[type=checkbox] { accent-color: #16766d; }
+.wd6-lab select, .wd6-lab button { font: inherit; padding: 8px 10px; color: #243b39; border: 1px solid #799b90; background: white; border-radius: 6px; }
+.wd6-lab button { cursor: pointer; }
+.wd6-lab :focus-visible { outline: 3px solid #16766d; outline-offset: 3px; }
+.wd6-stage { width: 100%; min-width: 0; margin-top: 14px; border: 1px solid #b7ccc4; border-radius: 8px; overflow: hidden; background: white; }
+.wd6-stage iframe { display: block; width: 100%; height: 340px; border: 0; }
+.wd6-lab pre { background: #172b37; color: #e5eff5; padding: 12px; border-radius: 8px; font: .82rem/1.5 ui-monospace,monospace; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; }
+.wd6-feedback { border-inline-start: 3px solid #16766d; padding-inline-start: 10px; }
+@media (prefers-color-scheme: dark) { .wd6-lab { background: #192c29; color: #e5f3ed; border-color: #5c8174; } .wd6-eyebrow { color: #b6d9c9; } .wd6-lab select,.wd6-lab button { background:#243e37;color:#e5f3ed; } }

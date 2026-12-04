@@ -1,0 +1,415 @@
+{
+  "week": "webdev-w06",
+  "records": [
+    {
+      "id": "C01",
+      "qualifiedId": "webdev-w06-c01",
+      "kind": "choice",
+      "question": "Which box normally begins on a new line in horizontal writing mode?",
+      "points": 1,
+      "options": [
+        "Block",
+        "Inline",
+        "Both always",
+        "Neither"
+      ]
+    },
+    {
+      "id": "C02",
+      "qualifiedId": "webdev-w06-c02",
+      "kind": "choice",
+      "question": "Which positioning value moves a box visually but preserves its original space?",
+      "points": 1,
+      "options": [
+        "absolute",
+        "relative",
+        "fixed",
+        "static"
+      ]
+    },
+    {
+      "id": "C03",
+      "qualifiedId": "webdev-w06-c03",
+      "kind": "choice",
+      "question": "With flex-direction: column, which property distributes spare vertical main-axis space?",
+      "points": 1,
+      "options": [
+        "align-items",
+        "justify-content",
+        "gap only",
+        "z-index"
+      ]
+    },
+    {
+      "id": "C04",
+      "qualifiedId": "webdev-w06-c04",
+      "kind": "exact",
+      "question": "A 420px row has three 100px bases, two 10px gaps and grow factors 1, 2, 1. With no constraints, what are the final item widths in order?",
+      "points": 1
+    },
+    {
+      "id": "C05",
+      "qualifiedId": "webdev-w06-c05",
+      "kind": "exact",
+      "question": "A 432px grid has one 12px gap and tracks 1fr 2fr. With no minimum constraints, what are the widths in order?",
+      "points": 1
+    },
+    {
+      "id": "C06",
+      "qualifiedId": "webdev-w06-c06",
+      "kind": "choice",
+      "question": "In a two-column explicit grid, which declaration makes a card span both columns?",
+      "points": 1,
+      "options": [
+        "grid-column: 1 / 2",
+        "grid-column: 1 / -1",
+        "grid-row: 1",
+        "gap: 2px"
+      ]
+    },
+    {
+      "id": "C07",
+      "qualifiedId": "webdev-w06-c07",
+      "kind": "choice",
+      "question": "Which layout is a sensible starting choice for a matrix of cards that share column lines?",
+      "points": 1,
+      "options": [
+        "Grid",
+        "Absolute positioning",
+        "Fixed positioning",
+        "Inline text"
+      ]
+    },
+    {
+      "id": "C08",
+      "qualifiedId": "webdev-w06-c08",
+      "kind": "choice",
+      "question": "A long title causes horizontal overflow. What should you do first?",
+      "points": 1,
+      "options": [
+        "Delete text",
+        "Hide all overflow",
+        "Inspect the item minimum size and wrapping",
+        "Add a larger z-index"
+      ]
+    },
+    {
+      "id": "P01",
+      "qualifiedId": "webdev-w06-p01",
+      "kind": "choice",
+      "question": "Which property determines whether children use Flexbox or Grid?",
+      "points": 1,
+      "options": [
+        "display",
+        "color",
+        "left",
+        "font-weight"
+      ]
+    },
+    {
+      "id": "P02",
+      "qualifiedId": "webdev-w06-p02",
+      "kind": "choice",
+      "question": "A badge should sit at the top-right of its card. Which setup is appropriate?",
+      "points": 1,
+      "options": [
+        "Card relative; badge absolute",
+        "Card fixed; all children fixed",
+        "Badge static with right: 0",
+        "Every element absolute"
+      ]
+    },
+    {
+      "id": "P03",
+      "qualifiedId": "webdev-w06-p03",
+      "kind": "choice",
+      "question": "Why might relative positioning cause overlap?",
+      "points": 1,
+      "options": [
+        "Other boxes still use the original flow position",
+        "It deletes siblings",
+        "It resets HTML",
+        "It increases font size"
+      ]
+    },
+    {
+      "id": "P04",
+      "qualifiedId": "webdev-w06-p04",
+      "kind": "choice",
+      "question": "Which property enables extra flex lines?",
+      "points": 1,
+      "options": [
+        "flex-wrap: wrap",
+        "align-items: center",
+        "position: sticky",
+        "grid-column: 1"
+      ]
+    },
+    {
+      "id": "P05",
+      "qualifiedId": "webdev-w06-p05",
+      "kind": "exact",
+      "question": "A row is 360px wide with three equal 100px bases, two 15px gaps and equal positive grow factors. What is each final width? Assume no constraints.",
+      "points": 1
+    },
+    {
+      "id": "P06",
+      "qualifiedId": "webdev-w06-p06",
+      "kind": "exact",
+      "question": "A 600px grid has three equal tracks and two 15px gaps. What is each track width if there are no constraints?",
+      "points": 1
+    },
+    {
+      "id": "P07",
+      "qualifiedId": "webdev-w06-p07",
+      "kind": "choice",
+      "question": "Which property lets an unbroken reference wrap when needed?",
+      "points": 1,
+      "options": [
+        "overflow-wrap: anywhere",
+        "z-index: 99",
+        "position: fixed",
+        "text-decoration: none"
+      ]
+    },
+    {
+      "id": "P08",
+      "qualifiedId": "webdev-w06-p08",
+      "kind": "choice",
+      "question": "Which method keeps a sticky heading in flow while allowing it to stick during scrolling?",
+      "points": 1,
+      "options": [
+        "position: sticky with a useful inset",
+        "position: fixed",
+        "display: none",
+        "position: absolute"
+      ]
+    },
+    {
+      "id": "Q01",
+      "qualifiedId": "webdev-w06-q01",
+      "kind": "choice",
+      "question": "Does changing an HTML heading to display: inline change its semantic meaning?",
+      "points": 1,
+      "options": [
+        "No",
+        "Yes, into a paragraph",
+        "Yes, into a button",
+        "Only on mobile"
+      ]
+    },
+    {
+      "id": "Q02",
+      "qualifiedId": "webdev-w06-q02",
+      "kind": "choice",
+      "question": "An absolute box is removed from normal flow. What happens to later in-flow siblings?",
+      "points": 1,
+      "options": [
+        "They lay out without reserving the absolute box’s space",
+        "They always disappear",
+        "They reserve its original height",
+        "They become fixed"
+      ]
+    },
+    {
+      "id": "Q03",
+      "qualifiedId": "webdev-w06-q03",
+      "kind": "choice",
+      "question": "In a normal row Flexbox container, what is the cross axis?",
+      "points": 1,
+      "options": [
+        "Vertical",
+        "Horizontal",
+        "Always diagonal",
+        "The border"
+      ]
+    },
+    {
+      "id": "Q04",
+      "qualifiedId": "webdev-w06-q04",
+      "kind": "choice",
+      "question": "Which property sets the space between adjacent flex or grid items?",
+      "points": 1,
+      "options": [
+        "gap",
+        "padding",
+        "z-index",
+        "font-size"
+      ]
+    },
+    {
+      "id": "Q05",
+      "qualifiedId": "webdev-w06-q05",
+      "kind": "choice",
+      "question": "What does flex-grow: 2 mean?",
+      "points": 1,
+      "options": [
+        "A relative growth factor",
+        "Exactly 2 pixels wide",
+        "Twice the final width in every case",
+        "Two new items"
+      ]
+    },
+    {
+      "id": "Q06",
+      "qualifiedId": "webdev-w06-q06",
+      "kind": "choice",
+      "question": "What does repeat(3, 1fr) describe?",
+      "points": 1,
+      "options": [
+        "Three flexible tracks",
+        "Three pixels",
+        "Three rows regardless of property",
+        "One track repeated in HTML"
+      ]
+    },
+    {
+      "id": "Q07",
+      "qualifiedId": "webdev-w06-q07",
+      "kind": "choice",
+      "question": "Why might min-width: 0 help a row flex item?",
+      "points": 1,
+      "options": [
+        "It allows shrinking below the automatic minimum",
+        "It removes the item",
+        "It fixes the scroll position",
+        "It guarantees all text wraps"
+      ]
+    },
+    {
+      "id": "Q08",
+      "qualifiedId": "webdev-w06-q08",
+      "kind": "choice",
+      "question": "Which is true about a child with a huge z-index?",
+      "points": 1,
+      "options": [
+        "It may still be constrained by its stacking context",
+        "It always appears above everything",
+        "It becomes a grid container",
+        "It no longer has a parent"
+      ]
+    },
+    {
+      "id": "Q09",
+      "qualifiedId": "webdev-w06-q09",
+      "kind": "choice",
+      "question": "Which is a sensible first layout for a long article of paragraphs?",
+      "points": 1,
+      "options": [
+        "Normal flow",
+        "Absolute coordinates for each line",
+        "Fixed positioning for every paragraph",
+        "A six-column grid for each word"
+      ]
+    },
+    {
+      "id": "Q10",
+      "qualifiedId": "webdev-w06-q10",
+      "kind": "choice",
+      "question": "When visually reordering flex items, what must be checked?",
+      "points": 1,
+      "options": [
+        "Meaningful DOM reading and keyboard order",
+        "Only color",
+        "Only file size",
+        "Nothing"
+      ]
+    },
+    {
+      "id": "L01",
+      "qualifiedId": "webdev-w06-l01",
+      "kind": "rubric",
+      "question": "Build and inspect the workshop header and service grid using the guided lab.",
+      "points": 12,
+      "criteria": [
+        {
+          "description": "Wrapping Flexbox header and navigation",
+          "points": 3
+        },
+        {
+          "description": "Flexible card grid with appropriate gaps",
+          "points": 3
+        },
+        {
+          "description": "Measurements at three widths and long-content test",
+          "points": 3
+        },
+        {
+          "description": "Semantic order, keyboard check and explanation",
+          "points": 3
+        }
+      ]
+    },
+    {
+      "id": "R01",
+      "qualifiedId": "webdev-w06-r01",
+      "kind": "rubric",
+      "question": "Repair overlapping absolute cards and the overflowing flex reference. Record before/after evidence.",
+      "points": 10,
+      "criteria": [
+        {
+          "description": "Cards in flow without overlap; next heading below",
+          "points": 4
+        },
+        {
+          "description": "Reference fully readable without horizontal overflow",
+          "points": 3
+        },
+        {
+          "description": "Explain both causes with measurements",
+          "points": 3
+        }
+      ]
+    },
+    {
+      "id": "T01",
+      "qualifiedId": "webdev-w06-t01",
+      "kind": "rubric",
+      "question": "Build the independent reading-club layout. Show three equal tracks at 720px with 12px gaps and responsive behavior.",
+      "points": 12,
+      "criteria": [
+        {
+          "description": "Normal flow and four descriptive links in wrapping toolbar",
+          "points": 3
+        },
+        {
+          "description": "Three equal 232px tracks at 720px with fewer tracks when narrow",
+          "points": 3
+        },
+        {
+          "description": "Six cards, safe badge placement, long title and no page overflow at 390px",
+          "points": 3
+        },
+        {
+          "description": "Visible focus, correct order and explanation",
+          "points": 3
+        }
+      ]
+    },
+    {
+      "id": "M01",
+      "qualifiedId": "webdev-w06-m01",
+      "kind": "rubric",
+      "question": "Submit the Week 06 business site layout milestone with measurements, screenshots and explanations.",
+      "points": 12,
+      "criteria": [
+        {
+          "description": "Shared wrapping header and navigation",
+          "points": 3
+        },
+        {
+          "description": "Flexible service-card layout",
+          "points": 3
+        },
+        {
+          "description": "Long-content and two-width evidence",
+          "points": 3
+        },
+        {
+          "description": "Preserved semantics, focus and rationale",
+          "points": 3
+        }
+      ]
+    }
+  ]
+}

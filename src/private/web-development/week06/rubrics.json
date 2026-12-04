@@ -1,0 +1,70 @@
+{
+  "L01": [
+    {
+      "description": "Wrapping Flexbox header and navigation",
+      "points": 3
+    },
+    {
+      "description": "Flexible card grid with appropriate gaps",
+      "points": 3
+    },
+    {
+      "description": "Measurements at three widths and long-content test",
+      "points": 3
+    },
+    {
+      "description": "Semantic order, keyboard check and explanation",
+      "points": 3
+    }
+  ],
+  "R01": [
+    {
+      "description": "Cards in flow without overlap; next heading below",
+      "points": 4
+    },
+    {
+      "description": "Reference fully readable without horizontal overflow",
+      "points": 3
+    },
+    {
+      "description": "Explain both causes with measurements",
+      "points": 3
+    }
+  ],
+  "T01": [
+    {
+      "description": "Normal flow and four descriptive links in wrapping toolbar",
+      "points": 3
+    },
+    {
+      "description": "Three equal 232px tracks at 720px with fewer tracks when narrow",
+      "points": 3
+    },
+    {
+      "description": "Six cards, safe badge placement, long title and no page overflow at 390px",
+      "points": 3
+    },
+    {
+      "description": "Visible focus, correct order and explanation",
+      "points": 3
+    }
+  ],
+  "M01": [
+    {
+      "description": "Shared wrapping header and navigation",
+      "points": 3
+    },
+    {
+      "description": "Flexible service-card layout",
+      "points": 3
+    },
+    {
+      "description": "Long-content and two-width evidence",
+      "points": 3
+    },
+    {
+      "description": "Preserved semantics, focus and rationale",
+      "points": 3
+    }
+  ]
+}

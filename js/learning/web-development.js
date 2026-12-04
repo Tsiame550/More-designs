@@ -5,6 +5,8 @@ const packages = [
   { number: '04', title: 'Forms, Accessibility and Website Structure', runtime: 'WebWeek04', project: 'M01' },
   { number: '05', title: 'CSS Fundamentals, Cascade and Box Model', runtime: 'WebWeek05',
     archiveActivities: ['L01', 'R01', 'T01', 'M01'], placement: true },
+  { number: '06', title: 'Positioning, Flexbox and Grid', runtime: 'WebWeek06',
+    archiveActivities: ['L01', 'R01', 'T01', 'M01'], placement: true },
 ];
 
 async function requireAsset(base, path) {
@@ -106,7 +108,7 @@ async function loadWeek(pkg, createAssessmentRenderer, contentVersion) {
       })));
     if (mounted.length !== placements.length || placements.some((item, index) =>
       item.activity !== mounted[index].activity || item.screen !== mounted[index].screen)) {
-      throw new Error('The Week 05 activity placements do not match the lesson source.');
+      throw new Error('The activity placements do not match the lesson source.');
     }
   }
 
@@ -131,7 +133,7 @@ function renderReading(nodes, { base, pkg, renderAssessment, states, media }, co
   for (const marker of content.querySelectorAll('[data-activity]')) {
     const id = marker.dataset.activity;
     if (pkg.number !== '01') marker.setAttribute('data-week' + pkg.number + '-lab', '');
-    if (pkg.number === '05') {
+    if (pkg.placement) {
       let controller;
       context.onDispose(() => controller?.destroy());
       queueMicrotask(() => {
@@ -177,7 +179,7 @@ function renderReading(nodes, { base, pkg, renderAssessment, states, media }, co
     }
   }
   const guided = [...content.querySelectorAll('h2')].find(heading => /^Guided lab(?:oratory)?\b/.test(heading.textContent));
-  if (guided || (pkg.number === '05' && nodes.some(node => node.dataset.assessment === 'L01'))) {
+  if (guided || (pkg.placement && nodes.some(node => node.dataset.assessment === 'L01'))) {
     const download = document.createElement('a');
     download.href = base + 'lab-files.zip';
     download.download = '';

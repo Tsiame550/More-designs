@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Week 06 · CSS Layout</title></head>
+<body>
+<main id="week-content">
+<h1>Week 06 — Positioning, Flexbox and Grid</h1>
+<p>MORE Education · Volume II · CSS and Professional Web Design</p>
+<p><strong>Prerequisite:</strong> Week 05: selectors, sizing and the box model. Keep your styled five-page workshop site. Make a local commit before changing its layout. This week we arrange the same meaningful content, not replace it. By the end you should be able to explain normal flow, position small elements deliberately, arrange items along an axis, build tracks in two dimensions and choose the simplest layout for a given problem.</p>
+<p><strong>Learning routine:</strong> Predict first, change a single setting, inspect the actual result, then explain it. Use the browser's developer tools to inspect the layout panel, computed styles and element dimensions. The labs use trusted finite examples, not a general learner-code runner.</p>
+<h2>Lesson 01 — Understand layout flow</h2>
+<h3 id="webdev-w06-l01-s01">L01-S01 — Where does a box go naturally?</h3>
+<h4>Discover the problem</h4>
+<p>Imagine placing three sheets of paper on a desk. If each sheet fills the width of the desk, you place the next sheet below it. Small notes, however, can sit beside one another until you run out of space. A browser needs rules for arranging boxes too. Before asking CSS to move a box, understand where it would go without special instructions.</p>
+<p><strong>Normal flow</strong> is the ordinary layout of content when it is not taken out of flow or arranged by a special layout mechanism. A <strong>block</strong> box normally starts on a new line in the usual horizontal writing mode; a block with automatic width often fills the available width. An <strong>inline</strong> box participates in a line of text; it can wrap with the line. For example, headings and paragraphs normally generate block boxes, while a <code>strong</code> element normally generates an inline box. The HTML meaning does not change when CSS changes the display behavior.</p>
+<pre class="html"><code>&lt;p&gt;Our &lt;strong&gt;brake checks&lt;/strong&gt; are available.&lt;/p&gt;
+&lt;p&gt;Ask about tyre repairs.&lt;/p&gt;</code></pre>
+<pre class="css"><code>p { display: block; }
+strong { display: inline; }</code></pre>
+<p>The <code>display</code> property determines how a box participates in layout and, for some values, how its children are laid out. A non-replaced inline element such as <code>strong</code> does not accept an ordinary CSS width and height the way a block box does. <code>inline-block</code> participates in a line like an inline box but can be sized like a block. Images are an important exception: they are replaced elements (their content comes from a resource), and can have explicit dimensions even when inline. Do not assume that all inline boxes behave identically.</p>
+<figure>
+<img src="diagrams/flow.png" alt="Block boxes, inline text and inline-block boxes." />
+<figcaption aria-hidden="true">Block boxes, inline text and inline-block boxes.</figcaption>
+</figure>
+<p>Try changing a short <code>span</code> from <code>inline</code> to <code>block</code> in developer tools. Observe whether nearby text stays beside it. Then try <code>inline-block</code> with width: 100px. If text grows longer, it may need another line. Leave enough space for real content; avoid fixing every height.</p>
+<div data-assessment="C01"></div>
+<h4>The containing block</h4>
+<p>A <strong>containing block</strong> is a rectangle used as a reference for certain sizes and positions of an element. For a normal block, its width is commonly based on the content area of its block container. For absolutely positioned boxes, the reference is often a positioned ancestor's padding box. An ancestor is an element higher in the document tree. Different layout and positioning rules can establish different containing blocks. In the examples below, we deliberately set <code>position: relative</code> on the parent so it is the reference for its absolute child.</p>
+<h3 id="webdev-w06-l01-s02">L01-S02 — Move a box without guessing</h3>
+<h4>Five positioning modes</h4>
+<p>The <code>position</code> property selects a positioning method. The offsets <code>top</code>, <code>right</code>, <code>bottom</code> and <code>left</code> specify how a positioned box is placed or shifted. The default, <code>static</code>, follows normal flow and ignores these offsets. <code>relative</code> keeps its original space and visually shifts the box. This can cause overlap because neighbors still use the original space. <code>absolute</code> removes the box from normal flow and places it relative to its containing block. It does not push later siblings down. These rules explain why absolute positioning is useful for a small badge or overlay but usually a poor choice for arranging a whole page.</p>
+<pre class="html"><code>&lt;article class=&quot;card&quot;&gt;
+  &lt;h2&gt;Brake checks&lt;/h2&gt;
+  &lt;p&gt;Inspect brake performance.&lt;/p&gt;
+  &lt;span class=&quot;badge&quot;&gt;Popular&lt;/span&gt;
+&lt;/article&gt;</code></pre>
+<pre class="css"><code>.card { position: relative; padding: 1rem; padding-top: 3rem; }
+.badge { position: absolute; top: .5rem; right: .5rem; }</code></pre>
+<p>We reserve room inside this example card so that the badge does not cover the heading. The badge uses the parent as its reference, not an arbitrary page coordinate. If you remove <code>position: relative</code>, the reference can change to another ancestor or the initial containing block. Some properties such as transforms can also establish a containing block; we will examine transforms in Week 08.</p>
+<figure>
+<img src="diagrams/position.png" alt="Relative offsets preserve space; absolute positioning removes space." />
+<figcaption aria-hidden="true">Relative offsets preserve space; absolute positioning removes space.</figcaption>
+</figure>
+<p><code>fixed</code> typically uses the viewport (the visible area of the document) as its containing block and stays in the same place during scrolling. It also leaves normal flow. Certain ancestors, including transformed ancestors, can change this reference. <code>sticky</code> keeps its normal flow space but can stick at an inset such as <code>top: 0</code> while scrolling, within its relevant containing block and scroll container. A scroll container is a box through which overflowing content can scroll. A sticky element needs a useful inset and enough space to move; overflow on an ancestor may change which container it sticks within. Do not confuse sticky and fixed.</p>
+<p><strong>Stacking</strong> describes which boxes appear in front when they overlap. <code>z-index</code> can set a stacking level for positioned elements and certain flex or grid items. Higher values can appear above lower ones within the same stacking context, a group of boxes that stack together. A child cannot necessarily escape its parent's stacking context with an enormous number. Use small meaningful values and avoid overlaps where possible. Fixed or sticky headers must not hide keyboard focus or important content.</p>
+<h4>Predict, observe, explain</h4>
+<p>The positioning lab has a fixed sample parent, three boxes and a scrollable preview. Predict the third box's position before changing the middle box from relative to absolute. Set top and left to zero; identify the origin. Scroll in fixed and sticky modes and observe the browser's measured coordinates. Turn off the positioned parent for absolute mode, then compare the reference. Try the stacking toggle when boxes overlap. No arbitrary code is evaluated.</p>
+<div data-activity="I01"></div>
+<div data-assessment="C02"></div>
+<h2>Lesson 02 — One-dimensional arrangement</h2>
+<h3 id="webdev-w06-l02-s01">L02-S01 — Arrange a group of items</h3>
+<h4>Why Flexbox exists</h4>
+<p>A workshop navigation bar has a brand name and several links. The brand may be long; a visitor may use a narrow window; adding another link should not require calculating every coordinate again. <strong>Flexbox</strong>, short for flexible box layout, is a CSS layout system for arranging a group of items along one main direction at a time. A <strong>flex container</strong> is an element with <code>display: flex</code>; its in-flow direct children become <strong>flex items</strong>. A paragraph deep inside a child does not become an item of the outer container just because an ancestor uses Flexbox.</p>
+<pre class="html"><code>&lt;nav class=&quot;nav-links&quot; aria-label=&quot;Primary&quot;&gt;
+  &lt;a href=&quot;index.html&quot;&gt;Home&lt;/a&gt;
+  &lt;a href=&quot;services.html&quot;&gt;Services&lt;/a&gt;
+  &lt;a href=&quot;contact.html&quot;&gt;Contact&lt;/a&gt;
+&lt;/nav&gt;</code></pre>
+<pre class="css"><code>.nav-links {
+  display: flex;
+  flex-direction: row;
+  gap: 1rem;
+  flex-wrap: wrap;
+  align-items: center;
+}</code></pre>
+<p>The <strong>main axis</strong> is the direction items are laid out. The <strong>cross axis</strong> is perpendicular to it. In the usual left-to-right horizontal writing mode, <code>row</code> makes the main axis horizontal, while <code>column</code> makes it vertical. <code>row-reverse</code> and <code>column-reverse</code> reverse the visual direction; they do not reverse document reading or keyboard order. Avoid using visual reordering to fix a confusing document structure. Keep the meaningful order in HTML.</p>
+<figure>
+<img src="diagrams/axes.png" alt="Main and cross axes in row and column directions." />
+<figcaption aria-hidden="true">Main and cross axes in row and column directions.</figcaption>
+</figure>
+<p><code>justify-content</code> distributes available space along the main axis. <code>align-items</code> aligns items along the cross axis. <code>gap</code> creates space between items (and between lines when wrapping); it does not create outer padding. If the items already occupy the available main-axis space, there may be no extra space for <code>justify-content</code> to distribute. <code>space-between</code> puts remaining space between items, not at the outer edges. <code>center</code> places the group around the center. <code>align-items: stretch</code> can stretch items with automatic cross sizes, subject to their size constraints. Explicit cross sizes can prevent stretching.</p>
+<div data-assessment="C03"></div>
+<h3 id="webdev-w06-l02-s02">L02-S02 — Allow items to grow, shrink and wrap</h3>
+<h4>Understand flexible sizes</h4>
+<p>A <strong>flex basis</strong> is the initial main-axis size used during flexible layout. <code>flex-grow</code> is a ratio for distributing positive free space; <code>flex-shrink</code> participates in distributing negative free space when items are too large. Shrink calculations also depend on the flex base sizes. <code>flex: 1 1 120px</code> combines growth, shrink and basis. A growth factor of 1 does not mean an item is 1 pixel wide.</p>
+<p>Suppose the inner width of a row is 420px. Three items each have a basis of 100px, with no padding or borders, and two gaps of 10px. Their total initial extent is 320px. There is 100px left. If their grow factors are 1, 2 and 1, their extra widths are 25px, 50px and 25px. Final widths are 125px, 150px and 125px. Verify by adding the two gaps: 420px. This simplified calculation assumes no minimum or maximum constraints and no other competing sizes.</p>
+<pre class="css"><code>.row { display: flex; gap: 10px; }
+.item { flex: 1 1 100px; min-width: 0; }
+.item:nth-child(2) { flex-grow: 2; }</code></pre>
+<p>Flex items often have an automatic minimum size that prevents them from shrinking below their content's minimum size. A long unbroken reference can force the row wider. <code>min-width: 0</code> allows a horizontal flex item to shrink; <code>overflow-wrap: anywhere</code> permits a long word to break when necessary. Both may be needed. In a vertical main axis, <code>min-height: 0</code> is sometimes relevant instead. Do not hide the problem with <code>overflow: hidden</code> if it would cut off important text.</p>
+<p><code>flex-wrap: nowrap</code> tries to keep items on one line. <code>wrap</code> allows items to form new lines when they cannot fit. Each line distributes free space independently. This is not the same as Grid, which establishes aligned rows and columns. If a wrapped container has spare cross-axis space, <code>align-content</code> can distribute its lines; <code>align-items</code> aligns items within their line.</p>
+<h4>Predict, observe, explain</h4>
+<p>Use the Flexbox panel to change direction, justification, alignment, gap, wrapping, container width and growth/shrink factors. First select no growth and compare <code>center</code> and <code>space-between</code>; then turn on growth and ask why the visible effect changes. Narrow the row and compare wrapping with shrinking. Test the long-reference toggle, then enable the text repair and compare overflow measurements. Inspect each actual item rectangle, not only the generated code. The panel uses a trusted sample rendered with real CSS.</p>
+<div data-activity="I02"></div>
+<div data-assessment="C04"></div>
+<h2>Lesson 03 — Two-dimensional arrangement</h2>
+<h3 id="webdev-w06-l03-s01">L03-S01 — Build tracks, not coordinates</h3>
+<h4>Discover the difference</h4>
+<p>A service portfolio needs three cards in the top row and three in the next. We want their columns to align. With wrapping Flexbox, each row distributes its remaining width independently. Grid lets us describe shared column and row structures. <strong>CSS Grid</strong> is a layout system that arranges items along two dimensions. A <strong>grid track</strong> is the space between two adjacent grid lines; a track is a row or a column. A <strong>grid line</strong> is a boundary of a track. A cell is the intersection of a row and a column. A grid item can occupy one or several cells.</p>
+<pre class="html"><code>&lt;ul class=&quot;services&quot;&gt;
+  &lt;li&gt;Brake checks&lt;/li&gt;&lt;li&gt;Tyre repairs&lt;/li&gt;
+  &lt;li&gt;Chain adjustments&lt;/li&gt;&lt;li&gt;Wheel alignment&lt;/li&gt;
+&lt;/ul&gt;</code></pre>
+<pre class="css"><code>.services {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 12px;
+}</code></pre>
+<p><code>grid-template-columns</code> defines the column tracks. <code>fr</code> is a flexible fraction of the available space allocated to flexible tracks after other sizes and gaps are accounted for. For a 432px content box with one 12px gap, 420px remains. If no minimum constraints interfere, 1fr and 2fr yield 140px and 280px. It is not a percentage of the entire grid. <code>grid-template-rows</code> explicitly defines rows. Additional items can create implicit rows automatically. <code>grid-auto-rows: minmax(64px, auto)</code> gives such rows a minimum while allowing their content to grow.</p>
+<figure>
+<img src="diagrams/tracks.png" alt="Grid lines, tracks, cells and a gap." />
+<figcaption aria-hidden="true">Grid lines, tracks, cells and a gap.</figcaption>
+</figure>
+<p><code>repeat(3, 1fr)</code> is shorthand for three identical track definitions. Bare <code>1fr</code> has an automatic minimum that can be influenced by the content. <code>minmax(0, 1fr)</code> gives the flexible track an explicit zero minimum, but content may still overflow unless it can wrap. For flexible cards we often use <code>repeat(auto-fit, minmax(min(100%, 14rem), 1fr))</code>. <code>auto-fit</code> creates as many tracks as can fit and collapses unused tracks; the minimum uses the smaller of the available width and 14rem so a narrow screen does not force a card wider than its container. We will study full responsive design next week. Today, inspect how a track changes when available width changes.</p>
+<div data-assessment="C05"></div>
+<h3 id="webdev-w06-l03-s02">L03-S02 — Place items across the tracks</h3>
+<h4>Grid placement</h4>
+<p>Grid auto-placement usually puts items in document order, filling rows in the default flow. We can also explicitly place an item by grid lines. In a two-column grid there are three vertical grid lines. <code>grid-column: 1 / 3</code> begins at line 1 and ends at line 3, covering two tracks and the gap. <code>grid-column: 1 / -1</code> covers the explicit grid from its first to last line. <code>span 2</code> occupies two tracks from the resolved start. Avoid visual placement that separates a keyboard sequence from the reading order.</p>
+<pre class="css"><code>.services {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  grid-auto-rows: minmax(64px, auto);
+}
+.featured { grid-column: 1 / -1; }</code></pre>
+<p>A card with more text should be allowed to grow vertically. Fixed row heights may cause overflowing content. Use auto or minimum sizes for real text, and test a long title. <code>justify-items</code> aligns items in their grid areas on the inline axis, while <code>align-items</code> works on the block axis. In the normal horizontal writing mode those correspond to horizontal and vertical alignment. <code>justify-content</code> and <code>align-content</code> instead distribute the track group when spare space exists. A grid with fractions that already fill its container may have none.</p>
+<h4>Predict, observe, explain</h4>
+<p>Use the Grid builder to compare two equal tracks, 1fr/2fr, fixed-plus-flexible tracks, three tracks and automatic fit. Change width and gap, and compare measured track sizes with your prediction. Toggle a featured card spanning every explicit column. Inspect its width and the next item's row. Add a longer title and compare wrapping. Explain why two items in different rows can align to the same grid lines. The reported sizes come from computed styles and actual item rectangles.</p>
+<div data-activity="I03"></div>
+<div data-assessment="C06"></div>
+<h2>Lesson 04 — Compose layouts</h2>
+<h3 id="webdev-w06-l04-s01">L04-S01 — Choose the tool by the problem</h3>
+<h4>A page is a collection of smaller layout problems</h4>
+<p>The workshop site has a header, navigation, main content, service cards and footer. These regions do not all need the same layout. The header can use Flexbox so a brand and navigation group share one row when space permits. The navigation itself can wrap its links. A list of service cards can use Grid to align columns. A page of paragraphs can stay in normal flow. A small badge can use absolute positioning if we reserve enough space around it. The HTML remains a meaningful document: do not replace links with generic boxes or remove headings to make alignment easier.</p>
+<figure>
+<img src="diagrams/composition.png" alt="One page combines flow, Flexbox and Grid." />
+<figcaption aria-hidden="true">One page combines flow, Flexbox and Grid.</figcaption>
+</figure>
+<pre class="css"><code>header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+header nav { display: flex; flex-wrap: wrap; gap: .75rem; }
+.service-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 1rem;
+  list-style: none;
+  padding: 0;
+}
+.service-card { min-width: 0; overflow-wrap: anywhere; }</code></pre>
+<p>The class is on the list containing the service cards, not on every individual card. Grid affects its direct children. A flex parent can contain a grid child; that child is a flex item and a grid container at the same time. The document's natural order still matters. A small screen may not have room for the brand and links side by side. Wrapping is a useful first response. Do not shrink the text until it becomes hard to read. We will use deliberate breakpoints and more responsive design decisions in Week 07.</p>
+<h4>Choose and justify</h4>
+<p>The layout choice challenge offers four briefs: an article, a toolbar, a card matrix and a badge. Predict the best starting layout and explain why. Apply each option to the trusted browser sample. Examine whether the requested alignment is achieved. More than one layout tool can sometimes work; the feedback explains a sensible starting choice, not a universal ban on alternatives. Read the brief before clicking the choice.</p>
+<div data-activity="I04"></div>
+<div data-assessment="C07"></div>
+<h3 id="webdev-w06-l04-s02">L04-S02 — Build, break and repair</h3>
+<h4>Guided laboratory: responsive-ready header and service grid</h4>
+<ol type="1">
+<li>Open the five-page website from Week 05. If you do not have it, use <code>lab/</code>, which contains the Week 05 reference style as a fallback. Open the local server using <code>python serve.py</code> inside that folder. Use only fictional classroom data. Do not enable real form submission.</li>
+<li>Examine the existing header and navigation. Check that the links have descriptive text, the active page still has <code>aria-current="page"</code>, and the skip link remains usable. Add the header and navigation Flexbox rules above to the shared <code>styles.css</code>. Keep the existing colors, focus rules and form safety policy.</li>
+<li>Add <code>class="service-grid"</code> to the service list on <code>services.html</code>. Add a distinct heading or meaningful description for each service if needed. Keep it a list. Apply the Grid rules above. Do not absolutely position every card.</li>
+<li>Open developer tools, select the header and service list and inspect the flex and grid overlays. At 1440, 768 and 390 CSS pixels, record the service list's content width, actual number of columns and the first two card widths. Grid gaps occupy real space, so compare the sum of widths plus gaps to the available width. If there is one column, record the second card on the next row instead.</li>
+<li>Replace one service description with a longer fictional description and one reference with an unbroken string. Check whether every character is visible and whether the page has horizontal overflow. Fix the local content issue without clipping or deleting content. Confirm all links are reachable using Tab and visible focus. Restore a sensible description after testing.</li>
+<li>Record screenshots and a short explanation of which region uses flow, flex and grid and why. Commit your changes locally. Do not publish the site yet. The fallback reference does not replace your own earlier project.</li>
+</ol>
+<figure>
+<img src="diagrams/measure.png" alt="Inspect actual rectangles and choose a layout by content." />
+<figcaption aria-hidden="true">Inspect actual rectangles and choose a layout by content.</figcaption>
+</figure>
+<div data-assessment="L01"></div>
+<h4>Break and repair</h4>
+<p>Open <code>lab/repair.html</code>. The first example uses absolute positioning for three cards, causing overlap and removing them from normal flow. The second has a horizontal flex item containing a long unbroken reference. Predict why it overflows. Repair the first with normal flow or Grid, ensuring the cards do not overlap and the next section begins below them. Repair the second by allowing the item to shrink and the full text to wrap. Do not merely cover the overlap with a larger z-index, hide content or rely on a single screen width. Record measured rectangles and horizontal overflow before and after.</p>
+<div data-assessment="R01"></div>
+<h4>Independent mastery demonstration</h4>
+<p>Build a new reading-club page from this brief, not by copying the workshop solution. It needs a heading and short introduction in normal flow, a navigation toolbar with four descriptive links that wraps when needed, and six book-category cards in an aligned grid. At a 720px available grid width, use three equal tracks with 12px gaps; predict each track's width before measuring. At a narrower width, allow fewer columns using a flexible layout. Add a small “New” label to one card without hiding its text. Use a meaningful HTML order, a long title, visible focus and no horizontal page overflow at 390px. Explain each layout choice and provide measurements. An accessible alternative implementation meeting the brief is welcome.</p>
+<div data-assessment="T01"></div>
+<h4>Project milestone — Arrange the business site</h4>
+<p>Submit the next version of your five-page website with a shared wrapping navigation layout, a service-card grid, retained semantic structure and tested long content. Provide before/after screenshots, measured widths at two or more screen sizes, a keyboard check and a brief reason for each layout choice. This is a milestone toward Project 2, not another major project grade. Preserve your earlier work and save this version for Week 07.</p>
+<div data-assessment="C08"></div>
+<div data-assessment="M01"></div>
+<h2 id="webdev-w06-practice">Practice — Apply what you learned</h2>
+<p>Predict each result, then verify it in the browser. Explain mismatches rather than guessing.</p>
+<div data-assessment="P01"></div>
+<div data-assessment="P02"></div>
+<div data-assessment="P03"></div>
+<div data-assessment="P04"></div>
+<div data-assessment="P05"></div>
+<div data-assessment="P06"></div>
+<div data-assessment="P07"></div>
+<div data-assessment="P08"></div>
+<h2 id="webdev-w06-quiz">Weekly quiz — Mastery checkpoint</h2>
+<p>Ten one-point questions. Proposed mastery target: 8/10 plus required practical evidence. The approved platform policy controls progression; review feedback and retry where allowed.</p>
+<div data-assessment="Q01"></div>
+<div data-assessment="Q02"></div>
+<div data-assessment="Q03"></div>
+<div data-assessment="Q04"></div>
+<div data-assessment="Q05"></div>
+<div data-assessment="Q06"></div>
+<div data-assessment="Q07"></div>
+<div data-assessment="Q08"></div>
+<div data-assessment="Q09"></div>
+<div data-assessment="Q10"></div>
+<p><strong>Teach back:</strong> Explain the difference between relative and absolute positioning, identify the two Flexbox axes in row and column, calculate a simple fractional grid, and choose a layout method for a new page. Next week we make deliberate responsive and visual design decisions.</p>
+</main>
+</body>
+</html>
