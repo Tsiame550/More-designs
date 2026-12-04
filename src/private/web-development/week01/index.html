@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Week 01 · How the Internet and Web Work</title>
+<link rel="stylesheet" href="/lab.css">
+<link rel="stylesheet" href="interactive/style.css">
+<link rel="stylesheet" href="week.css">
+<script src="interactive/models.js" defer></script>
+<script src="interactive/week01.js" defer></script>
+<script type="module" src="page.mjs"></script>
+</head>
+<body>
+<header class="site-header"><span>MORE Education</span><a href="/">Preparation Studio</a></header>
+<main id="week-content">
+<h1>Week 01 — How the Internet and Web Work</h1>
+<p>MORE Education | Web Development: From First Principles to Full Stack</p>
+<p><strong>Volume I · Understanding the Web and HTML</strong></p>
+<p>You open a website. Within seconds a page appears. Where did it come from? Why does it have an address? How does the browser know which computer to contact? This week we will follow the journey behind that familiar experience. You do not need to write a program yet.</p>
+<p><strong>Learning outcomes.</strong> Explain the difference between a network, the Internet and the Web; identify the parts of a web address; explain DNS and caching; read a simple HTTP conversation; distinguish HTML, CSS and JavaScript; investigate a missing resource using a real browser.</p>
+<p><strong>Before you begin:</strong> Know how to open a browser and locate files in a folder. Use the supplied classroom examples. All diagrams use fictional devices and reserved example addresses. No public scanning, external testing or account credentials are required.</p>
+<h2>Lesson 01 — The connected world</h2>
+<h3 id="webdev-w01-l01-s01">L01-S01 — When two computers need to communicate</h3>
+<h4>Discover the problem</h4>
+<p>Imagine a small school library. A librarian has a computer containing the list of books. Another computer at the front desk needs to read that list. The two computers cannot simply read each other&#39;s memory. They need a connection and agreed rules for exchanging information.</p>
+<p>A <strong>network</strong> is a group of connected devices that can exchange information. The connection might use a cable or wireless signals. A local network connects devices within a limited area, such as a home or classroom. Devices may include computers, phones and equipment that forwards information between networks.</p>
+<p>A <strong>router</strong> is a device that forwards information toward another network. Think of a junction where a delivery can be sent in the right direction. It does not need to understand the meaning of a library book list to forward its data.</p>
+<p>The <strong>Internet</strong> is a worldwide system of interconnected networks. A school can have a working local network even when its Internet connection is unavailable. A phone connected to a home Wi-Fi network is not necessarily connected to the Internet: the local wireless connection and the connection to other networks are different things.</p>
+<p>The <strong>Web</strong>, or World Wide Web, is a system of linked resources that programs can request using agreed web communication rules. A web page is one kind of resource. The Web normally uses the Internet, but the Internet also carries other services. Email, for example, can use communication rules other than those used to load a web page. A web page can also be served inside a local network without access to the public Internet.</p>
+<p><img src="diagrams/network.svg" alt="A school network and a home network connected through other networks."></p>
+<h4>A useful distinction</h4>
+<table>
+<thead>
+<tr>
+<th>Idea</th>
+<th>What it describes</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Local network</td>
+<td>Connected devices in a limited area</td>
+<td>A laptop and a library computer</td>
+</tr>
+<tr>
+<td>Internet</td>
+<td>Many interconnected networks</td>
+<td>A home network reaching another country</td>
+</tr>
+<tr>
+<td>Web</td>
+<td>Linked resources and their request/response system</td>
+<td>A library catalogue page</td>
+</tr>
+<tr>
+<td>Browser</td>
+<td>A program that requests and presents web resources</td>
+<td>The program displaying this lesson</td>
+</tr>
+</tbody></table>
+<p>A browser is not the Internet. It is one application that uses networks to obtain web resources. A search engine is a service that helps people discover pages; it is not the network itself. If you already know the address of a page, you can usually enter it directly without searching for it.</p>
+<div data-assessment="C01"></div>
+<h3 id="webdev-w01-l01-s02">L01-S02 — Follow a message across a network</h3>
+<h4>Why addresses and smaller pieces matter</h4>
+<p>Imagine sending a long message through several delivery junctions. Each delivery needs information about where it should go. On an Internet Protocol network, an <strong>IP address</strong> is a numeric address used to identify a network interface for communication. It is not necessarily a permanent identifier for a person, a device or a website. Many websites can share an IP address, and an address can change over time.</p>
+<p>An IP address may be written like <code>192.0.2.10</code> (IPv4) or <code>2001:db8::10</code> (IPv6). These examples are reserved for documentation. You do not need to memorize address calculations this week.</p>
+<p>A <strong>packet</strong> is a unit of data carried across a network, with control information used to deliver it. Information can be divided into multiple units. Routers forward packets toward destinations; individual packets need not always take the same path. Other communication mechanisms may reorder data or recover missing data. Not every protocol promises reliable delivery. A diagram with one message and three junctions is a simplified model, not a recording of Internet traffic.</p>
+<div data-activity="I01" id="lab-I01"></div>
+<p>Predict what changes when the fictional destination moves to another network. Run the model. Notice that the source and destination remain the meaningful endpoints while the intermediate route changes. An interrupted connection is different from a server responding that a page does not exist; we will see this difference in Lesson 03.</p>
+<h4>Think like a developer</h4>
+<p>A developer building a website needs to understand that the browser, network and server can fail independently. A page that fails to load is not automatically evidence of broken HTML. We first identify which part of the journey failed.</p>
+<div data-assessment="C02"></div>
+<h2>Lesson 02 — From a name to an address</h2>
+<h3 id="webdev-w01-l02-s01">L02-S01 — Read a web address</h3>
+<p>Imagine the school library has hundreds of documents. Knowing the library&#39;s building address is not enough to identify the opening-hours notice. We also need to identify the particular document.</p>
+<p>A <strong>URL</strong> (Uniform Resource Locator) is an address identifying a resource and how it can be accessed. A resource can be a document, picture or other information. Consider this fictional URL:</p>
+<p><code>https://library.example:8443/books?topic=web#hours</code></p>
+<p>The <strong>scheme</strong> (<code>https</code>) identifies the access scheme. A <strong>host</strong> (<code>library.example</code>) identifies the destination by name in this example. A <strong>domain name</strong> is a human-readable name within the domain name system. A host can also be an IP address. A <strong>port</strong> is a number that identifies a communication endpoint on the destination system; <code>8443</code> is explicit here. When an HTTPS URL does not specify a port, the usual default is 443. The <strong>path</strong> (<code>/books</code>) identifies a resource within the service. It need not correspond to a real file on disk. A <strong>query</strong> (<code>topic=web</code>) supplies additional information to the resource. A <strong>fragment</strong> (<code>hours</code>) identifies a part or location within the resource for client-side use; it is normally not sent in the HTTP request.</p>
+<p><img src="diagrams/url.svg" alt="An annotated example URL, showing scheme, host, port, path, query and fragment."></p>
+<p>A domain is only one part of a URL. If two URLs have the same host and different paths, they can request different resources from the same service. A query can affect which information the server returns, while changing only a fragment can move the browser within an already loaded document.</p>
+<div data-activity="I02" id="lab-I02"></div>
+<h4>Try a prediction</h4>
+<p>Select the opening-hours fragment and then select a different query. Observe which part belongs to the request and which part remains on the client. A browser may avoid another network request when only the fragment changes.</p>
+<div data-assessment="C03"></div>
+<h3 id="webdev-w01-l02-s02">L02-S02 — How a name becomes an IP address</h3>
+<p>A name is easier to remember than a numeric address. But the network needs an address to deliver information. The <strong>Domain Name System (DNS)</strong> is a distributed naming system that allows programs to look up records associated with names. A record may contain an IPv4 address (an A record) or an IPv6 address (an AAAA record), among other information.</p>
+<p>A <strong>DNS resolver</strong> is a service that helps find the requested records. In a typical lookup, a browser or operating system first checks whether it already has a usable answer. If not, it asks a resolver. The resolver may already have an answer, or it can consult other DNS servers. A root server can refer it toward the appropriate top-level domain servers, which can refer it toward the authoritative servers responsible for the domain. An <strong>authoritative DNS server</strong> provides records for the names it is responsible for. The resolver returns the relevant answer. Real DNS can involve aliases, several addresses, errors and additional steps.</p>
+<p>A <strong>cache</strong> is stored information used again to avoid repeating work. DNS records have a time-to-live (TTL), which helps determine how long a cached answer can be reused. If a record expires, a resolver may need to look it up again. DNS does not download the web page. It helps locate the destination before a web request can be made. A name lookup can fail even when the network works.</p>
+<p><img src="diagrams/dns.svg" alt="A simplified DNS lookup, with cache check and authoritative answer."></p>
+<div data-activity="I03" id="lab-I03"></div>
+<p>The tool uses fictional records and a simulated clock. Try a first visit, a repeated visit and an unknown name. The cache changes the number of lookup steps, not the meaning of the URL. A DNS failure produces no successful address lookup; it is not an HTTP 404 response.</p>
+<div data-assessment="C04"></div>
+<h2>Lesson 03 — A conversation between programs</h2>
+<h3 id="webdev-w01-l03-s01">L03-S01 — Ask and answer using HTTP</h3>
+<p>Imagine a student asks the librarian for the opening-hours notice. The student is the requester and the librarian provides the information. Programs also need a shared way to express requests and responses.</p>
+<p>A <strong>client</strong> is a program requesting a service. A <strong>server</strong> is a program providing a service to clients. The terms describe roles, not necessarily separate physical machines. In this course your browser will often be the client and a web application will be the server. A server may obtain information from a file, a database or another program.</p>
+<p><strong>HTTP</strong> (Hypertext Transfer Protocol) defines the semantics of web requests and responses. A protocol is an agreed set of rules for communication. <strong>HTTPS</strong> uses HTTP over a protected connection (commonly TLS; HTTP/3 uses QUIC with TLS). TLS helps protect information in transit from reading or alteration and helps authenticate the server to the client. It does not prove the site&#39;s claims are truthful or that its application is free of mistakes.</p>
+<p>Here is an illustrative HTTP/1.1 request. We use readable text to understand its parts; newer HTTP versions may encode the same ideas differently.</p>
+<pre><code class="language-http">GET /hours HTTP/1.1
+Host: library.example
+Accept: text/html
+</code></pre>
+<p>A <strong>method</strong> describes the intended operation. <code>GET</code> requests a representation of a resource. The request target identifies what the client wants. A <strong>header</strong> is named information describing the request or response, such as <code>Host</code> or <code>Accept</code>. A request can also carry a <strong>body</strong>, its content, when appropriate. This GET example has no body.</p>
+<p>A response might look like this (illustrative; actual framing headers omitted):</p>
+<pre><code class="language-http">HTTP/1.1 200 OK
+Content-Type: text/html
+
+&lt;h1&gt;Library hours&lt;/h1&gt;
+</code></pre>
+<p>The <strong>status code</strong> is a number indicating the outcome of the HTTP request. <code>Content-Type</code> describes the type of content. The response body contains the representation returned to the browser. The client and server exchange information, not a screenshot of the server&#39;s screen.</p>
+<p><img src="diagrams/http.svg" alt="An HTTP request and response between a browser and a server."></p>
+<div data-activity="I04" id="lab-I04"></div>
+<div data-assessment="C05"></div>
+<h3 id="webdev-w01-l03-s02">L03-S02 — Understand successful and failed requests</h3>
+<h4>Three outcomes you will meet repeatedly</h4>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Meaning</th>
+<th>Example</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>200 OK</td>
+<td>Request succeeded</td>
+<td>The hours document was returned</td>
+</tr>
+<tr>
+<td>404 Not Found</td>
+<td>The server did not find the requested resource, or is unwilling to reveal it</td>
+<td>An incorrect local page address</td>
+</tr>
+<tr>
+<td>500 Internal Server Error</td>
+<td>The server encountered an unexpected problem</td>
+<td>A fictional catalogue service failed while processing a request</td>
+</tr>
+</tbody></table>
+<p>Notice that 404 and 500 are actual HTTP responses. They mean that some server responded. A failed DNS lookup or an unreachable server can prevent an HTTP response altogether. A 200 response is not a guarantee that the content is accurate or that every linked image will load.</p>
+<p>A page is not one indivisible object. The initial document can return 200 while a requested image returns 404. The browser can still show text from the document. You will reproduce exactly this case in the guided lab.</p>
+<h4>Hosting and HTTPS</h4>
+<p><strong>Hosting</strong> means providing a place and service where a website&#39;s resources or application can be made available. In this course we begin on your own computer. <code>localhost</code> commonly refers to the same computer, not a public website. A local web server can listen for browser requests on a chosen port. A public host normally needs a suitable domain configuration, secure transport and correctly configured application services. We will learn deployment much later, after learning to build and test applications.</p>
+<p>Never conclude that a website is safe only because its address begins with HTTPS. Protected transport and trustworthy content are different questions.</p>
+<div data-assessment="C06"></div>
+<h2>Lesson 04 — From response to visible page</h2>
+<h3 id="webdev-w01-l04-s01">L04-S01 — Structure, appearance and behavior</h3>
+<p>Suppose our library wants a welcome page with a heading, a picture, a short paragraph and a button. There are three different jobs to do.</p>
+<p><strong>HTML</strong> (HyperText Markup Language) describes the structure and meaning of web content. It can describe a heading, paragraph, image or button. HTML is a markup language: it marks content so that the browser can understand its role. We learn its syntax next week.</p>
+<p><strong>CSS</strong> (Cascading Style Sheets) describes presentation, including colors, spacing, text size and layout. The browser can apply default presentation even when a page provides no custom CSS.</p>
+<p><strong>JavaScript</strong> is a programming language that can add behavior to a page. For example, a program can respond to a button press by updating a message. Browsers already provide some behavior, such as following a link or typing into a text field, without JavaScript.</p>
+<p>Here is a small example. Do not memorize its syntax yet. Focus on which file has which responsibility.</p>
+<pre><code class="language-html">&lt;h1&gt;Welcome to the library&lt;/h1&gt;
+&lt;link rel=&quot;stylesheet&quot; href=&quot;style.css&quot;&gt;
+&lt;button type=&quot;button&quot; id=&quot;welcome&quot;&gt;Say hello&lt;/button&gt;
+&lt;script src=&quot;app.js&quot; defer&gt;&lt;/script&gt;
+</code></pre>
+<pre><code class="language-css">h1 { color: teal; }
+</code></pre>
+<pre><code class="language-javascript">document.querySelector(&#39;#welcome&#39;).addEventListener(&#39;click&#39;, () =&gt; {
+  document.querySelector(&#39;h1&#39;).textContent = &#39;Hello, reader!&#39;;
+});
+</code></pre>
+<p><img src="diagrams/layers.svg" alt="HTML supplies content and structure; CSS supplies custom presentation; JavaScript can update behavior and content."></p>
+<h4>How a browser assembles the page</h4>
+<p>The browser reads HTML and constructs an internal representation of the document. As it encounters references to other resources, it may request CSS, scripts, images and fonts. It uses the document and styles to calculate how things should look and where to place them, then displays the result. JavaScript can change the document and cause updates. Real browsers often overlap these operations, use caches and make requests in parallel. They do not always wait for every resource before displaying something.</p>
+<div data-activity="I05" id="lab-I05"></div>
+<div data-assessment="C07"></div>
+<h3 id="webdev-w01-l04-s02">L04-S02 — Investigate a real local page</h3>
+<h4>Meet your browser&#39;s developer tools</h4>
+<p>Developer tools are features built into browsers that help developers inspect and investigate web pages. The <strong>Network panel</strong> displays resource requests observed by the browser and information such as their status codes and content types. The <strong>Elements panel</strong> displays the browser&#39;s document structure. The <strong>Console</strong> displays messages and errors, among other information. You do not need to type commands into the Console this week.</p>
+<div data-activity="I06" id="lab-I06"></div>
+<p>The previous experiment uses the real bundled local HTML, CSS, SVG image and JavaScript. Only predefined classroom files are loaded. Try the normal page, the plain page and the broken image page. Observe what still works when a resource is missing.</p>
+<h4>Guided laboratory — Trace the library website</h4>
+<ol>
+<li>Extract the package. From its root folder, run <code>python lab/serve.py</code>. If Windows uses the Python launcher, run <code>py lab/serve.py</code>. The script binds only to your own computer and serves the bundled lab folder. Stop it with Ctrl+C when finished. If Python is unavailable, use the instructor-provided local fixture or the course&#39;s restricted preview; ask for assistance.</li>
+<li>Open <code>http://127.0.0.1:8765/</code> in your browser. This address refers to your own computer. Do not publish this simple classroom server to the Internet.</li>
+<li>Open Developer Tools using the browser menu (typically More tools &gt; Developer tools). Select Network. Reload the page with the panel open. The exact UI can vary by browser.</li>
+<li>Find <code>index.html</code> or the root request, <code>style.css</code>, <code>assets/library.svg</code> and <code>app.js</code>. Record their status codes and classify each resource by its job. Extra browser requests, cached responses and timing differences are normal.</li>
+<li>Click the Say hello button. Record what changes. Inspect the heading in the Elements panel.</li>
+<li>Visit <code>http://127.0.0.1:8765/plain.html</code>. Compare appearance and button behavior. Explain which references have been omitted.</li>
+<li>Visit <code>http://127.0.0.1:8765/broken.html</code>, reload with Network open, and find the missing image request. Compare its status with the document&#39;s status. Then visit <code>/missing-page.html</code> on the same local server and record the document status.</li>
+<li>Stop the server and revisit the local address. Observe that a connection failure differs from a 404 response. Restart only if you need to continue. Do not test unrelated systems.</li>
+</ol>
+<h4>Break and repair</h4>
+<p>Make a copy of <code>broken.html</code> named <code>repaired.html</code> in the lab folder. In the copy, change the image reference from <code>assets/missing.svg</code> to <code>assets/library.svg</code>. Reload your copy using the local server. Verify that the image appears and its request succeeds. Do not change the original fixture: it is needed for other learners and tests.</p>
+<div data-assessment="LAB01"></div>
+<div data-assessment="R01"></div>
+<div data-assessment="C08"></div>
+<h2 id="webdev-w01-practice">Independent practice</h2>
+<p>Complete the following tasks before opening the quiz. Explain your reasoning aloud or in writing. A correct guess is not the same as understanding.</p>
+<div data-assessment="P01"></div>
+<div data-assessment="P02"></div>
+<div data-assessment="P03"></div>
+<div data-assessment="P04"></div>
+<div data-assessment="P05"></div>
+<div data-assessment="P06"></div>
+<div data-assessment="P07"></div>
+<div data-assessment="P08"></div>
+<h2 id="webdev-w01-quiz">Weekly quiz</h2>
+<p>Ten questions, one point each. Your instructor will confirm mastery policy; the proposed target is eight correct answers. Retry after reviewing the explanations. These questions do not by themselves prove the practical outcomes.</p>
+<div data-assessment="Q01"></div>
+<div data-assessment="Q02"></div>
+<div data-assessment="Q03"></div>
+<div data-assessment="Q04"></div>
+<div data-assessment="Q05"></div>
+<div data-assessment="Q06"></div>
+<div data-assessment="Q07"></div>
+<div data-assessment="Q08"></div>
+<div data-assessment="Q09"></div>
+<div data-assessment="Q10"></div>
+<h2 id="webdev-w01-mastery">Mastery demonstration and project milestone</h2>
+<h4>Teach back the website journey</h4>
+<p>Without copying the diagrams, explain the journey from a fictional website URL to the visible page. Include the browser, DNS, address, connection, HTTP request and response, additional resources and the separate jobs of HTML, CSS and JavaScript. Include a case where the document is successful but an image is missing. It is acceptable to show parallel resource loading rather than a strictly linear sequence. A later lesson will revisit this model in more detail.</p>
+<div data-assessment="T01"></div>
+<h4>Project 01 — Plan a fictional business</h4>
+<p>Your first major project will become a multi-page website by the end of Week 04. Today you only need to plan it. Invent a business, community service or fictional organization. Write a one-page brief naming its audience, the information visitors need, at least three proposed pages, and a useful action a visitor should be able to take. Include a rough content outline. No real personal information, accounts or published website are necessary. Save the brief for Week 02.</p>
+<div data-assessment="M01"></div>
+<p><strong>Next week:</strong> Create your first HTML document and organize information using meaningful elements. You will use the browser and local files that you investigated today.</p>
+</main>
+</body>
+</html>

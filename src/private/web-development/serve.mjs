@@ -2,16 +2,34 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { resolve, extname } from 'node:path';
+import { assessmentRoute } from './week01/verify.mjs';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
 const shared = resolve(root, '../../../js/learning');
 const scripts = new Set(['course.mjs', 'framework.mjs', 'studio.mjs', 'prototypes.mjs', 'main.mjs', 'preview.mjs', 'lesson-blocks.mjs']);
-const types = { '.html': 'text/html', '.mjs': 'text/javascript', '.js': 'text/javascript', '.css': 'text/css' };
+const week = new Set([
+  'index.html', 'page.mjs', 'week.css', 'questions.json', 'lab-files.zip',
+  'interactive/models.js', 'interactive/week01.js', 'interactive/style.css',
+  'diagrams/dns.svg', 'diagrams/http.svg', 'diagrams/layers.svg', 'diagrams/network.svg', 'diagrams/url.svg',
+  'lab/index.html', 'lab/plain.html', 'lab/broken.html', 'lab/style.css', 'lab/app.js', 'lab/assets/library.svg',
+]);
+const port = Number(process.env.WEB_PREP_PORT ?? 4179);
+const host = '127.0.0.1:' + port;
+const origin = 'http://' + host;
+const types = { '.html': 'text/html', '.mjs': 'text/javascript', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.zip': 'application/zip' };
 
 createServer(async (request, response) => {
-  const path = new URL(request.url, 'http://localhost').pathname;
+  if (request.headers.host !== host) {
+    response.writeHead(403);
+    return response.end();
+  }
+  const url = new URL(request.url, origin);
+  const path = url.pathname;
+  if (path.startsWith('/week01/api/')) return assessmentRoute(request, response, url, origin);
+  const asset = path.slice('/week01/'.length) || 'index.html';
   let file;
   if (path === '/') file = resolve(root, 'index.html');
+  else if (path.startsWith('/week01/') && week.has(asset)) file = resolve(root, 'week01', asset);
   else if (path === '/lab.css' || scripts.has(path.slice(1))) file = resolve(root, path.slice(1));
   else if (/^\/shared\/[a-z\d.-]+\.(?:css|m?js)$/i.test(path)) file = resolve(shared, path.slice('/shared/'.length));
   try {
@@ -22,12 +40,16 @@ createServer(async (request, response) => {
       'Cache-Control': 'no-store',
       'X-Content-Type-Options': 'nosniff',
       'Cross-Origin-Opener-Policy': 'same-origin',
+      ...(path.startsWith('/week01/lab/') ? {
+        'Content-Security-Policy': "default-src 'none'; script-src " + origin + "; style-src " + origin +
+          "; img-src " + origin + "; base-uri 'none'; form-action 'none'; sandbox allow-scripts",
+      } : {}),
     });
     response.end(body);
   } catch {
     response.writeHead(404);
     response.end();
   }
-}).listen(Number(process.env.WEB_PREP_PORT ?? 4179), '127.0.0.1', () => {
+}).listen(port, '127.0.0.1', () => {
   console.log('Web Development preparation harness listening on loopback');
 });

@@ -1,0 +1,333 @@
+{
+  "week": "webdev-w01",
+  "records": [
+    {
+      "id": "C01",
+      "qualifiedId": "webdev-w01-c01",
+      "kind": "choice",
+      "question": "Which describes the Internet?",
+      "points": 1,
+      "options": [
+        "A browser",
+        "Interconnected networks",
+        "A single website",
+        "A search engine"
+      ]
+    },
+    {
+      "id": "C02",
+      "qualifiedId": "webdev-w01-c02",
+      "kind": "exact",
+      "question": "What forwards packets toward another network?",
+      "points": 1
+    },
+    {
+      "id": "C03",
+      "qualifiedId": "webdev-w01-c03",
+      "kind": "choice",
+      "question": "Which component of https://library.example/books#hours normally stays with the client?",
+      "points": 1,
+      "options": [
+        "Host",
+        "Scheme",
+        "Path",
+        "Fragment"
+      ]
+    },
+    {
+      "id": "C04",
+      "qualifiedId": "webdev-w01-c04",
+      "kind": "choice",
+      "question": "Does DNS return the web page itself?",
+      "points": 1,
+      "options": [
+        "Yes",
+        "No"
+      ]
+    },
+    {
+      "id": "C05",
+      "qualifiedId": "webdev-w01-c05",
+      "kind": "choice",
+      "question": "Which HTTP method requests a representation of a resource?",
+      "points": 1,
+      "options": [
+        "GET",
+        "DELETE",
+        "PATCH",
+        "POST"
+      ]
+    },
+    {
+      "id": "C06",
+      "qualifiedId": "webdev-w01-c06",
+      "kind": "choice",
+      "question": "The document is 200 but the image is 404. Can the document text still appear?",
+      "points": 1,
+      "options": [
+        "Yes",
+        "No"
+      ]
+    },
+    {
+      "id": "C07",
+      "qualifiedId": "webdev-w01-c07",
+      "kind": "choice",
+      "question": "Which language describes presentation, including layout and spacing?",
+      "points": 1,
+      "options": [
+        "HTML",
+        "CSS",
+        "JavaScript",
+        "DNS"
+      ]
+    },
+    {
+      "id": "C08",
+      "qualifiedId": "webdev-w01-c08",
+      "kind": "exact",
+      "question": "Which browser tool lists the status of resource requests?",
+      "points": 1
+    },
+    {
+      "id": "P01",
+      "qualifiedId": "webdev-w01-p01",
+      "kind": "choice",
+      "question": "A school shares local files but has no Internet. Does its local network still exist?",
+      "points": 1,
+      "options": [
+        "Yes",
+        "No"
+      ]
+    },
+    {
+      "id": "P02",
+      "qualifiedId": "webdev-w01-p02",
+      "kind": "choice",
+      "question": "Which term means a unit of data carried across a network?",
+      "points": 1,
+      "options": [
+        "Packet",
+        "Domain",
+        "Page",
+        "Browser"
+      ]
+    },
+    {
+      "id": "P03",
+      "qualifiedId": "webdev-w01-p03",
+      "kind": "exact",
+      "question": "Identify the host in https://school.example:8443/events?day=mon#time.",
+      "points": 1
+    },
+    {
+      "id": "P04",
+      "qualifiedId": "webdev-w01-p04",
+      "kind": "exact",
+      "question": "What is the explicit port in that address?",
+      "points": 1
+    },
+    {
+      "id": "P05",
+      "qualifiedId": "webdev-w01-p05",
+      "kind": "choice",
+      "question": "A cached DNS answer is still usable. Must the resolver consult the root server for every visit?",
+      "points": 1,
+      "options": [
+        "Yes",
+        "No"
+      ]
+    },
+    {
+      "id": "P06",
+      "qualifiedId": "webdev-w01-p06",
+      "kind": "choice",
+      "question": "The service encounters an unexpected error while processing a request. Which of 200, 404 or 500 best fits?",
+      "points": 1,
+      "options": [
+        "200",
+        "404",
+        "500"
+      ]
+    },
+    {
+      "id": "P07",
+      "qualifiedId": "webdev-w01-p07",
+      "kind": "choice",
+      "question": "A page is served with no custom stylesheet. Can it still display text?",
+      "points": 1,
+      "options": [
+        "Yes",
+        "No"
+      ]
+    },
+    {
+      "id": "P08",
+      "qualifiedId": "webdev-w01-p08",
+      "kind": "choice",
+      "question": "Which is a transport-level protection rather than proof that site content is truthful?",
+      "points": 1,
+      "options": [
+        "HTTPS",
+        "A heading",
+        "A CSS rule",
+        "An image"
+      ]
+    },
+    {
+      "id": "Q01",
+      "qualifiedId": "webdev-w01-q01",
+      "kind": "choice",
+      "question": "Which is a program that displays web pages?",
+      "points": 1,
+      "options": [
+        "Router",
+        "Browser",
+        "DNS record",
+        "Packet"
+      ]
+    },
+    {
+      "id": "Q02",
+      "qualifiedId": "webdev-w01-q02",
+      "kind": "choice",
+      "question": "A domain name and a complete URL are always the same thing.",
+      "points": 1,
+      "options": [
+        "True",
+        "False"
+      ]
+    },
+    {
+      "id": "Q03",
+      "qualifiedId": "webdev-w01-q03",
+      "kind": "choice",
+      "question": "What is the path in https://library.example/books?topic=web#hours?",
+      "points": 1,
+      "options": [
+        "/books",
+        "topic=web",
+        "hours",
+        "library.example"
+      ]
+    },
+    {
+      "id": "Q04",
+      "qualifiedId": "webdev-w01-q04",
+      "kind": "choice",
+      "question": "Which record type normally contains an IPv6 address?",
+      "points": 1,
+      "options": [
+        "A",
+        "AAAA",
+        "HTTP",
+        "HTML"
+      ]
+    },
+    {
+      "id": "Q05",
+      "qualifiedId": "webdev-w01-q05",
+      "kind": "choice",
+      "question": "Which component is responsible for records for its domain?",
+      "points": 1,
+      "options": [
+        "Browser toolbar",
+        "Authoritative DNS server",
+        "CSS",
+        "HTTP body"
+      ]
+    },
+    {
+      "id": "Q06",
+      "qualifiedId": "webdev-w01-q06",
+      "kind": "choice",
+      "question": "What does HTTP 404 mean?",
+      "points": 1,
+      "options": [
+        "No Internet connection",
+        "Resource not found",
+        "Success",
+        "CSS is disabled"
+      ]
+    },
+    {
+      "id": "Q07",
+      "qualifiedId": "webdev-w01-q07",
+      "kind": "choice",
+      "question": "Which status indicates a successful request?",
+      "points": 1,
+      "options": [
+        "200",
+        "404",
+        "500"
+      ]
+    },
+    {
+      "id": "Q08",
+      "qualifiedId": "webdev-w01-q08",
+      "kind": "choice",
+      "question": "What does HTTPS help protect?",
+      "points": 1,
+      "options": [
+        "All website claims",
+        "Data in transit",
+        "All application logic",
+        "Every downloaded file forever"
+      ]
+    },
+    {
+      "id": "Q09",
+      "qualifiedId": "webdev-w01-q09",
+      "kind": "choice",
+      "question": "Which technology can change a heading when a button is pressed?",
+      "points": 1,
+      "options": [
+        "DNS",
+        "JavaScript",
+        "IP",
+        "Hosting"
+      ]
+    },
+    {
+      "id": "Q10",
+      "qualifiedId": "webdev-w01-q10",
+      "kind": "choice",
+      "question": "An image request fails after the HTML returns 200. What is the best conclusion?",
+      "points": 1,
+      "options": [
+        "HTML never loaded",
+        "Requests can have different outcomes",
+        "DNS always failed",
+        "All CSS must be invalid"
+      ]
+    },
+    {
+      "id": "LAB01",
+      "qualifiedId": "webdev-w01-lab01",
+      "kind": "rubric",
+      "question": "Submit a Network panel observation log and explain the normal, plain and broken local pages.",
+      "points": 10
+    },
+    {
+      "id": "R01",
+      "qualifiedId": "webdev-w01-r01",
+      "kind": "rubric",
+      "question": "Repair the broken image in a copy of the file and submit evidence.",
+      "points": 5
+    },
+    {
+      "id": "T01",
+      "qualifiedId": "webdev-w01-t01",
+      "kind": "rubric",
+      "question": "Explain the whole website journey in your own words, including a missing image.",
+      "points": 10
+    },
+    {
+      "id": "M01",
+      "qualifiedId": "webdev-w01-m01",
+      "kind": "rubric",
+      "question": "Write a brief for your fictional business or organization website.",
+      "points": 10
+    }
+  ]
+}

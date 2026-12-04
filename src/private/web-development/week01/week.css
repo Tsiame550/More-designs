@@ -1,0 +1,19 @@
+#week-content { width: min(100% - 2rem, 50rem); }
+#week-content > h2 { border-top: 1px solid #b9cbc9; margin-top: 2.5rem; padding-top: 1.25rem; }
+#week-content > h3 { margin-top: 1.8rem; scroll-margin-top: 1rem; }
+#week-content > h4 { margin: 1.3rem 0 .4rem; }
+#week-content img { display: block; height: auto; max-width: 100%; }
+#week-content pre, #week-content code { overflow-wrap: anywhere; }
+#week-content pre { white-space: pre-wrap; }
+#week-content table { width: 100%; border-collapse: collapse; overflow-wrap: anywhere; }
+#week-content td, #week-content th { text-align: left; border-bottom: 1px solid #b9cbc9; padding: .45rem; }
+.site-header a { color: inherit; }
+.week-navigation { margin: 1rem 0; display: grid; gap: .45rem; }
+.week-assessment { border: 0; border-left: 3px solid #246c6c; background: #eaf4f2; padding: 1rem; margin: 1.25rem 0; }
+.week-assessment fieldset { min-width: 0; border: 0; margin: 0; padding: 0; }
+.week-assessment legend { font-weight: 700; }
+.week-assessment label:has(input[type=radio]) { display: flex; gap: .5rem; align-items: center; margin: .25rem 0; }
+.week-assessment input[type=radio] { min-height: auto; }
+.week-assessment textarea { margin-bottom: .5rem; }
+.week-assessment [role=status] { margin-top: .6rem; }
+.week-assessment li { overflow-wrap: anywhere; }
