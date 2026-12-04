@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Week 09 · JavaScript Fundamentals</title></head>
+<body>
+<main id="week-content">
+<h1>Week 09 — JavaScript Fundamentals</h1>
+<p>MORE Education · Volume III · JavaScript and Browser Programming</p>
+<p><strong>Prerequisites:</strong> Week 08, HTML and CSS. No previous programming experience assumed. <strong>Suggested effort:</strong> 8–12 hours. This week uses fictional inventory and task data. Keep your Volume II website; start a separate dashboard folder. We will connect the dashboard to HTML in Week 11. Today the console is our working area.</p>
+<h2>Lesson 01 — Give a page behavior</h2>
+<h3 id="webdev-w09-l01-s01">L01-S01 — From instructions to results</h3>
+<p>In the workshop website you built, HTML described the content and CSS described its presentation. Suppose the workshop has seven spare bicycle chains and uses two during a repair. We want the computer to calculate how many remain. HTML and CSS are not designed to express general calculations and decisions. JavaScript is a programming language that can describe these operations.</p>
+<p>A <strong>program</strong> is a set of instructions that a computer can execute. A <strong>statement</strong> is an instruction in a program. An <strong>expression</strong> is code that produces a value. A <strong>value</strong> is a piece of information, such as the number 7 or the text &quot;Available&quot;. In <code>7 - 2</code>, both numbers are values and the entire expression produces the value 5. An <strong>operator</strong> is a symbol that performs an operation, such as subtraction.</p>
+<p>The <strong>console</strong> is a tool that displays messages and errors from a program. In a browser, open Developer Tools and choose Console. If you cannot access Developer Tools, use the trusted course example runner. Type the following example yourself; do not paste unfamiliar code into a console.</p>
+<pre><code class="language-js">console.log(7 - 2);
+console.log(&quot;Repair complete&quot;);
+</code></pre>
+<p><code>console.log</code> is a built-in operation that displays information in the console. Parentheses contain the information to display. Quotation marks identify text; they are not normally printed as part of the text. The semicolon marks the end of a statement. JavaScript can insert semicolons in many situations, but use explicit semicolons in this course to keep instructions clear.</p>
+<p>Expected output:</p>
+<pre><code class="language-text">5
+Repair complete
+</code></pre>
+<p><img src="diagrams/responsibilities.svg" alt="Three responsibilities of the web technologies."></p>
+<p>JavaScript can run in browsers and in other environments such as Node.js. A browser provides special operations for interacting with a page; Node.js provides different operations. Both understand core JavaScript. This week, we use core language features. Do not confuse JavaScript with Java: they are different languages.</p>
+<p>JavaScript follows rules for deciding which operator is evaluated first. Multiplication and division have higher precedence than addition and subtraction. Parentheses let us explicitly group operations. For example, <code>2 + 3 * 4</code> produces 14, because 3 times 4 is 12, then 2 is added. <code>(2 + 3) * 4</code> produces 20. Predict first, then verify in the expression evaluator below.</p>
+<div data-activity="I01" id="lab-I01"></div>
+<p>Try the grouped and ungrouped expressions, then compare adding a number to text with converting the text into a number first. For every result, explain which operation occurred and why. The tool uses fixed, trusted expressions, not arbitrary code entered into the page.</p>
+<div data-assessment="C01"></div>
+<div data-assessment="C02"></div>
+<h3 id="webdev-w09-l01-s02">L01-S02 — Remember and change information</h3>
+<p>Suppose you need the number of spare chains several times. Repeating <code>7</code> in different places is not useful if the stock later changes. We need a name through which we can access a value. A <strong>variable</strong> is a named binding to a value. A binding is the association between a name and its current value. We can create a variable using <code>let</code>.</p>
+<pre><code class="language-js">let stock = 7;
+const used = 2;
+stock = stock - used;
+console.log(stock);
+</code></pre>
+<p>The first statement declares the binding <code>stock</code> and initializes it with 7. Declaring means creating the name; initializing means providing its initial value. The second declares <code>used</code> with <code>const</code>. A <code>const</code> binding must be initialized and cannot be reassigned. A <code>let</code> binding can be reassigned. Do not confuse this with making every possible value immutable: when we learn objects in Week 10, a const binding can still refer to an object whose properties change.</p>
+<p>The third statement is an <strong>assignment</strong>: <code>=</code> stores the value of the expression on its right into the binding on its left. JavaScript reads the old stock (7), subtracts used (2), then stores 5 in stock. It is not an algebraic equation claiming that stock equals stock minus two at the same time.</p>
+<p><img src="diagrams/assignment.svg" alt="Before and after assignment."></p>
+<p>Names are case-sensitive: <code>stock</code> and <code>Stock</code> are different. Choose names that describe a responsibility, such as <code>remaining</code> instead of <code>x</code>. Use camelCase for names with multiple words, such as <code>spareChains</code>. Start with <code>const</code> when the binding will not be reassigned; use <code>let</code> when a later statement must change it.</p>
+<div data-activity="I02" id="lab-I02"></div>
+<p>Predict the value of stock after each statement. Step forward until the console prints the result. Reset and change the starting stock. Notice how the right-hand side reads existing values before assignment takes place. The trace is a conceptual stepper driven by real, fixed JavaScript operations; it does not reveal actual memory addresses.</p>
+<p>Try this independently:</p>
+<pre><code class="language-js">let completed = 2;
+completed = completed + 1;
+completed += 2;
+console.log(completed);
+</code></pre>
+<p><code>+=</code> adds the right-hand value and assigns the result back. Explain the final value without using the console, then run the example to check. Incrementing by one can also be written as <code>completed++</code>; we will use this in loops. When a program reads a name before it has been declared and initialized with let or const, it can fail. Declare your variables before reading them.</p>
+<div data-assessment="C03"></div>
+<div data-assessment="C04"></div>
+<h2>Lesson 02 — Represent information</h2>
+<h3 id="webdev-w09-l02-s01">L02-S01 — Choose a value type</h3>
+<p>A stock count and a customer-facing message represent different kinds of information. A <strong>type</strong> describes what kind of value something is and which operations make sense for it. JavaScript determines the type from the value, not from a permanently declared variable type. A variable declared with let may later hold a different kind of value, although unexpected changes often make programs harder to understand.</p>
+<pre><code class="language-js">const stock = 7;
+const label = &quot;Brake pads&quot;;
+const available = true;
+const selectedItem = null;
+let note;
+console.log(typeof stock);
+console.log(typeof label);
+console.log(typeof available);
+console.log(typeof note);
+</code></pre>
+<p>A <strong>number</strong> represents numeric values. A <strong>string</strong> represents text. A <strong>Boolean</strong> has exactly two values, <code>true</code> and <code>false</code>. These are not strings. <code>null</code> can express an intentional absence of a value; <code>undefined</code> often means that a value has not been provided. The variable note was declared but not given a value. The <code>typeof</code> operator produces a string describing a value&#39;s type. The output is <code>number</code>, <code>string</code>, <code>boolean</code>, <code>undefined</code>, each on its own line. A historical JavaScript quirk is that <code>typeof null</code> produces <code>&quot;object&quot;</code>; null is still its own primitive value. A primitive is a basic value that is not an object. Other primitive types exist, but they are outside this week&#39;s focus.</p>
+<p><img src="diagrams/types.svg" alt="Same visible characters, different values."></p>
+<p>Strings may use single or double quotation marks. A <strong>template literal</strong> is a string written with backticks; it can insert an expression using <code>${...}</code>.</p>
+<pre><code class="language-js">const item = &quot;Chains&quot;;
+const count = 5;
+console.log(`${item}: ${count} remaining`);
+</code></pre>
+<p>Output: <code>Chains: 5 remaining</code>. The expressions inside the placeholders are evaluated and inserted into the text. Notice that <code>count</code> remains a number, even though the resulting message is a string.</p>
+<p>JavaScript numbers use floating-point representation. This is a way of representing numbers with limited precision. Some decimal fractions cannot be represented exactly; <code>0.1 + 0.2</code> is approximately 0.3, but not exactly equal to the stored value of 0.3. For our integer inventory examples, keep values small and whole. For calculations involving money, professional software needs a deliberate representation and rounding policy; we will not calculate prices in this lab.</p>
+<div data-assessment="P01"></div>
+<div data-assessment="P02"></div>
+<h3 id="webdev-w09-l02-s02">L02-S02 — Conversion and comparison</h3>
+<p>A value typed into an ordinary HTML input is normally read as a string. You already saw form data in Week 04. If a user enters 7 and we add 2 without conversion, JavaScript may combine the characters instead of adding numbers.</p>
+<pre><code class="language-js">console.log(&quot;7&quot; + 2);         // &quot;72&quot; (string)
+console.log(Number(&quot;7&quot;) + 2); // 9 (number)
+</code></pre>
+<p><strong>Conversion</strong> changes a value into another type. <code>Number(...)</code> attempts to produce a number. <code>String(...)</code> produces a string. Joining strings together is called <strong>concatenation</strong>. The <code>+</code> operator can perform numerical addition or string concatenation, depending on its operands. An operand is a value an operator acts on.</p>
+<pre><code class="language-js">console.log(Number(&quot;bicycle&quot;)); // NaN
+console.log(Number(&quot;&quot;));        // 0
+console.log(8 / 0);             // Infinity
+console.log(Number.isFinite(8 / 0)); // false
+</code></pre>
+<p><code>NaN</code> means Not-a-Number and is a special number value representing an invalid numeric result. <code>Infinity</code> is also a number value, but is not finite. <code>Number.isFinite</code> checks that a value is a number and is finite without converting it. <code>Number.isInteger</code> checks that it is a number representing a whole integer. Empty and whitespace-only text convert to zero; do not accidentally treat an empty input as a meaningful zero. We can check this before conversion. <code>trim()</code> removes whitespace from the beginning and end of a string. Methods and functions will be explained deeply in Week 10.</p>
+<pre><code class="language-js">const raw = &quot; 7 &quot;;
+const quantity = Number(raw);
+const valid = raw.trim() !== &quot;&quot; &amp;&amp;
+  Number.isInteger(quantity) &amp;&amp; quantity &gt;= 0;
+console.log(valid); // true
+</code></pre>
+<p>Here <code>!==</code> means not strictly equal, <code>&amp;&amp;</code> means AND, and <code>&gt;=</code> means greater than or equal to. We will examine each in the next lesson. We only accept nonempty text that converts to a nonnegative integer; this simple classroom check accepts scientific notation such as <code>1e2</code>. If requirements demand decimal digits only, add a separate format rule later. Limit quantities to the inventory range before using them to control work.</p>
+<p>Strict equality, <code>===</code>, compares values without performing type conversion. <code>7 === &quot;7&quot;</code> is false. Loose equality, <code>==</code>, can convert operands before comparing them. Use strict equality by default; do not rely on surprising implicit conversions. <code>NaN === NaN</code> is false; use <code>Number.isNaN</code> to check NaN. The expression evaluator includes these examples. Return to it, select a case, and predict both value and type.</p>
+<div data-assessment="C05"></div>
+<div data-assessment="C06"></div>
+<div data-assessment="P03"></div>
+<div data-assessment="P04"></div>
+<h2>Lesson 03 — Make decisions</h2>
+<h3 id="webdev-w09-l03-s01">L03-S01 — Choose a path</h3>
+<p>A workshop needs to tell visitors whether an item is available. A <strong>condition</strong> is an expression that is evaluated to decide which action to take. Comparison operators such as <code>&gt;</code>, <code>&lt;</code>, <code>&gt;=</code>, <code>&lt;=</code>, <code>===</code> and <code>!==</code> produce Boolean values. <code>5 &gt; 0</code> is true. <code>0 &gt; 0</code> is false.</p>
+<pre><code class="language-js">const stock = 5;
+if (stock &gt; 0) {
+  console.log(&quot;Available&quot;);
+} else {
+  console.log(&quot;Unavailable&quot;);
+}
+</code></pre>
+<p>An <code>if</code> statement executes its block when the condition is truthy. A <strong>block</strong> is a group of statements enclosed in curly braces. <code>else</code> runs when the condition is falsy. Truthy and falsy describe how values behave when used as conditions. For example, 0, an empty string, null, undefined, NaN and false are falsy; the string <code>&quot;false&quot;</code> is truthy because it is nonempty. Use explicit comparisons when the intended meaning matters.</p>
+<p>A <strong>branch</strong> is one path the program can follow. An <code>else if</code> chain tests conditions from top to bottom and executes only the first matching branch. Order matters.</p>
+<pre><code class="language-js">const remaining = 2;
+if (remaining === 0) {
+  console.log(&quot;Unavailable&quot;);
+} else if (remaining &lt;= 2) {
+  console.log(&quot;Low stock&quot;);
+} else {
+  console.log(&quot;Available&quot;);
+}
+</code></pre>
+<p>The zero test must come before the low-stock test. Otherwise zero would satisfy <code>remaining &lt;= 2</code> and incorrectly be called low stock. The example assumes a nonnegative integer. Validate first when the input is not trusted.</p>
+<p><img src="diagrams/decision.svg" alt="Decision paths for stock."></p>
+<div data-activity="I03" id="lab-I03"></div>
+<p>Select a stock amount and requested quantity. Predict which condition is reached first. Test zero stock, exact available quantity, and an invalid negative quantity. Explain why the validation branch must come first. The tool evaluates the actual trusted JavaScript conditions and reveals only the executed path.</p>
+<div data-assessment="C07"></div>
+<div data-assessment="P05"></div>
+<h3 id="webdev-w09-l03-s02">L03-S02 — Combine decisions</h3>
+<p>Sometimes several conditions must be true together. <strong>Logical operators</strong> combine or negate conditions. AND (<code>&amp;&amp;</code>) requires both conditions to be truthy; OR (<code>||</code>) requires at least one; NOT (<code>!</code>) reverses truthiness. JavaScript&#39;s <code>&amp;&amp;</code> and <code>||</code> return an operand rather than necessarily a Boolean, so when learning, combine explicit comparisons to obtain clear Boolean results.</p>
+<pre><code class="language-js">const stock = 5;
+const requested = 3;
+const allowed = Number.isInteger(requested) &amp;&amp;
+  requested &gt; 0 &amp;&amp; requested &lt;= stock;
+console.log(allowed); // true
+</code></pre>
+<p>JavaScript evaluates AND from left to right, stopping when it encounters a falsy operand. This is called <strong>short-circuit evaluation</strong>. OR stops at the first truthy operand. Parentheses help clarify how conditions are grouped. For example <code>(stock === 0 || stock === 1) &amp;&amp; requested &gt; 0</code> tests the stock condition as a group before checking the request. Prefer readable expressions over clever shortcuts.</p>
+<p><img src="diagrams/logic.svg" alt="AND and OR for Boolean operands."></p>
+<p>When checking one value against several exact alternatives, a <code>switch</code> can be useful. A <code>case</code> describes a possible matching value. JavaScript matches cases using strict equality. <code>break</code> exits the switch; without it execution can continue into the next case. <code>default</code> handles no match.</p>
+<pre><code class="language-js">const category = &quot;brakes&quot;;
+switch (category) {
+  case &quot;brakes&quot;:
+    console.log(&quot;Brake inspection&quot;);
+    break;
+  case &quot;tyres&quot;:
+    console.log(&quot;Tyre inspection&quot;);
+    break;
+  default:
+    console.log(&quot;Unknown category&quot;);
+}
+</code></pre>
+<p>Use if/else for ranges and compound conditions. Use switch when it makes several exact choices clearer. Do not use assignment (<code>=</code>) where you mean comparison (<code>===</code>). The expression <code>if (stock = 0)</code> changes stock and tests the assigned value 0, which is falsy. That is a valid statement in JavaScript but a logic error in this scenario. For the repair exercise, identify the unintended state change as well as the wrong output.</p>
+<div data-assessment="P06"></div>
+<div data-assessment="P07"></div>
+<h2>Lesson 04 — Repeat work</h2>
+<h3 id="webdev-w09-l04-s01">L04-S01 — Follow a bounded loop</h3>
+<p>Imagine checking five fictional task slots. Writing five nearly identical statements is possible, but what if there are twenty? A <strong>loop</strong> repeats a block while its conditions allow it. An <strong>iteration</strong> is one execution of that block. We will keep all examples small and bounded so they finish quickly.</p>
+<pre><code class="language-js">for (let i = 1; i &lt;= 4; i++) {
+  console.log(`Slot ${i}`);
+}
+</code></pre>
+<p>A <code>for</code> loop has three main parts inside its parentheses. The initialization runs once (<code>let i = 1</code>). The condition (<code>i &lt;= 4</code>) is checked before each iteration. If true, the body runs. The update (<code>i++</code>) then increases i by one. The program returns to check the condition again. The output is Slot 1, Slot 2, Slot 3, Slot 4, each on a new line. When i becomes 5 the condition is false, so no Slot 5 is printed.</p>
+<p><img src="diagrams/loop.svg" alt="The execution cycle of a for loop."></p>
+<p>A <strong>counter</strong> is a variable that keeps track of repetitions. An <strong>accumulator</strong> is a variable that combines results over repeated steps. Start it with an appropriate initial value, usually zero for a sum.</p>
+<pre><code class="language-js">let total = 0;
+for (let i = 1; i &lt;= 4; i++) {
+  total += i;
+}
+console.log(total); // 10
+</code></pre>
+<p>Write down a trace table with columns i, total before, total after. For i=1, total changes from 0 to 1. For i=2 it changes from 1 to 3. Continue until termination. The loop condition is checked one final time when i=5, but the body does not run.</p>
+<div data-activity="I04" id="lab-I04"></div>
+<p>Use the bounded loop stepper to follow initialization, test, body and update separately. Compare <code>i &lt; limit</code> with <code>i &lt;= limit</code>. Predict how many times each runs from i=0. Observe an empty loop when the limit is zero and the comparison is exclusive. The tool has fixed bounds and cannot execute arbitrary text.</p>
+<div data-assessment="C08"></div>
+<div data-assessment="P08"></div>
+<h3 id="webdev-w09-l04-s02">L04-S02 — Termination and debugging</h3>
+<p>A <code>while</code> loop repeats a block while a condition remains truthy. It is useful when the stopping condition is more natural than a fixed iteration count. Our examples still have predictable limits.</p>
+<pre><code class="language-js">let remaining = 3;
+while (remaining &gt; 0) {
+  console.log(remaining);
+  remaining--;
+}
+console.log(&quot;Done&quot;);
+</code></pre>
+<p>Output: 3, 2, 1, Done, each on its own line. The decrement <code>--</code> reduces the number by one. Without it, remaining would never change and the loop would not terminate. Do not run deliberately non-terminating programs. For unfamiliar loops, first trace on paper and use a bounded test. An <strong>off-by-one error</strong> occurs when a boundary causes one too many or one too few iterations. For four zero-based slots the valid indexes are 0, 1, 2, 3, not 4. Zero-based means numbering begins at zero; arrays will use this in Week 10.</p>
+<p>A <strong>bug</strong> is a defect in a program. Debugging means investigating and fixing it. A <strong>syntax error</strong> occurs when the source does not follow the language grammar, such as a missing closing brace. A <strong>runtime error</strong> occurs while execution is taking place, such as reading an unknown variable (ReferenceError) or assigning again to a const binding (TypeError). A <strong>logic error</strong> occurs when the program runs but produces unintended behavior. A browser debugger is a tool that lets you pause execution and inspect values. A breakpoint is a chosen location where execution pauses. Open Developer Tools, find Sources, and set a breakpoint on the body of the bounded loop in a local trusted file. Step over each statement and compare the observed values with your trace table. You can also insert a <code>debugger;</code> statement in a local example; it pauses when a debugger is available and configured to stop. Remove temporary debugging statements when done.</p>
+<p><img src="diagrams/debugging.svg" alt="Three kinds of problems and a repair sequence."></p>
+<p>When debugging, first reproduce the problem with a small input. Write the expected result before inspecting actual results. Locate the first difference in the trace. Change one thing, run again and verify boundary cases. A program that prints the expected result for only one input is not necessarily correct.</p>
+<div data-assessment="Q01"></div>
+<div data-assessment="Q02"></div>
+<div data-assessment="Q03"></div>
+<div data-assessment="Q04"></div>
+<div data-assessment="Q05"></div>
+<div data-assessment="Q06"></div>
+<div data-assessment="Q07"></div>
+<div data-assessment="Q08"></div>
+<div data-assessment="Q09"></div>
+<div data-assessment="Q10"></div>
+<h2 id="webdev-w09-guided">Guided laboratory — Fictional inventory summary</h2>
+<p>Create a local <code>inventory.js</code> file. The supplied starter has hard-coded counts: 7 chains, 2 requested, low-stock threshold 2, and 4 numbered inspection slots. Run using <code>node inventory.js</code> if Node.js is already installed, or inspect and run the trusted example in the course studio. If using a browser, load your own reviewed local script and inspect the console. Do not enter real customer information. The starter contains TODO comments rather than an official solution. Implement validation before subtracting. If the request is invalid or exceeds stock, do not change stock. Otherwise calculate remaining, classify zero as Unavailable, 1–2 as Low stock, and 3 or more as Available. Print a template-literal summary, and use a bounded loop to print slots 1–4. Compare expected outputs: for 7 and 2, <code>Chains: 5 remaining (Available)</code>; for 2 and 2, <code>Chains: 0 remaining (Unavailable)</code>; for 1 and 2, <code>Request rejected</code>. Test negative and fractional requests too. Submit your source, a trace for one accepted and one rejected request, and output evidence. The provided data are counts only, not prices.</p>
+<div data-assessment="L01"></div>
+<h2 id="webdev-w09-repair">Break and repair — Three defects</h2>
+<p>Open <code>repair.js</code>. It deliberately contains an assignment used as a condition, text concatenation where arithmetic is needed, and an off-by-one loop. Before running, predict the incorrect outputs. Repair each independently, explain its cause, and record expected vs actual outputs. Use at least one zero-boundary case. Do not introduce a non-terminating loop.</p>
+<div data-assessment="R01"></div>
+<h2 id="webdev-w09-mastery">Independent mastery demonstration — Reading club</h2>
+<p>Without copying the inventory solution, write a small script for a fictional reading club. Use a nonnegative integer <code>bookCount</code> and a requested positive integer. Reject invalid or unavailable requests. Otherwise report the remaining books, using <code>Empty</code> for zero, <code>Few</code> for one or two, and <code>Ready</code> for more than two. Print exactly three reading session labels (1 through 3) with a bounded loop. Demonstrate an exact-stock request, a rejected request and a low-stock case. Explain the type of each value and how the loop terminates. Submit source and evidence; a different correct implementation is acceptable.</p>
+<div data-assessment="T01"></div>
+<h2 id="webdev-w09-milestone">Project milestone — Start a task dashboard</h2>
+<p>Create a separate folder for your future task dashboard. Keep the Volume II website unchanged. Use hard-coded data <code>totalTasks = 8</code>, <code>completedTasks = 3</code>, <code>dailySlots = 4</code> and <code>title = &quot;Study dashboard&quot;</code>. Validate that total and completed are nonnegative integers and completed does not exceed total. For this milestone cap total and daily slots at 100. Calculate remaining tasks, classify the state as <code>Complete</code> when remaining is zero or <code>In progress</code> otherwise, and display a clear text summary with a template literal. Print numbered daily slots using a bounded loop. Demonstrate empty, complete, partial and invalid counts. Do not introduce arrays, functions, DOM updates, storage or network calls yet; those belong in later weeks. Keep your source and notes for Week 10. Explain how these values could later be displayed in a web interface.</p>
+<div data-assessment="M01"></div>
+<h2 id="webdev-w09-review">Review and mastery gate</h2>
+<p>Explain these ideas aloud without looking at the notes: statement versus expression; let versus const; assignment versus strict equality; number versus string; validation and condition order; initialization, condition, body and update; termination and error categories. Review mistakes before retaking the quiz. The proposed mastery threshold is 8/10 plus practical evidence, not an approved final grading rule. Preserve work and attempt history. In Week 10 we will organize repeated logic into functions and model collections using arrays and objects.</p>
+</main>
+</body>
+</html>

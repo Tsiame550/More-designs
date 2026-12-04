@@ -1,0 +1,447 @@
+{
+  "week": "webdev-w09",
+  "records": [
+    {
+      "id": "C01",
+      "qualifiedId": "webdev-w09-c01",
+      "kind": "choice",
+      "question": "Which code is an expression that produces a number?",
+      "points": 1,
+      "options": [
+        "7 - 2",
+        "else",
+        "const",
+        "let stock;"
+      ]
+    },
+    {
+      "id": "C02",
+      "qualifiedId": "webdev-w09-c02",
+      "kind": "choice",
+      "question": "What is the result of (2 + 3) * 4?",
+      "points": 1,
+      "options": [
+        "9",
+        "14",
+        "24",
+        "20"
+      ]
+    },
+    {
+      "id": "C03",
+      "qualifiedId": "webdev-w09-c03",
+      "kind": "choice",
+      "question": "Which keyword declares a binding that may be reassigned?",
+      "points": 1,
+      "options": [
+        "typeof",
+        "let",
+        "const",
+        "if"
+      ]
+    },
+    {
+      "id": "C04",
+      "qualifiedId": "webdev-w09-c04",
+      "kind": "choice",
+      "question": "After let stock = 7; stock = stock - 2; what is stock?",
+      "points": 1,
+      "options": [
+        "undefined",
+        "9",
+        "5",
+        "7"
+      ]
+    },
+    {
+      "id": "C05",
+      "qualifiedId": "webdev-w09-c05",
+      "kind": "choice",
+      "question": "What is the result of \"7\" + 2?",
+      "points": 1,
+      "options": [
+        "72 (number)",
+        "NaN",
+        "9 (number)",
+        "\"72\" (string)"
+      ]
+    },
+    {
+      "id": "C06",
+      "qualifiedId": "webdev-w09-c06",
+      "kind": "choice",
+      "question": "What does 7 === \"7\" produce?",
+      "points": 1,
+      "options": [
+        "true",
+        "7",
+        "undefined",
+        "false"
+      ]
+    },
+    {
+      "id": "C07",
+      "qualifiedId": "webdev-w09-c07",
+      "kind": "choice",
+      "question": "If remaining is zero, which branch should be checked first?",
+      "points": 1,
+      "options": [
+        "remaining > 2",
+        "remaining = 0",
+        "remaining <= 2",
+        "remaining === 0"
+      ]
+    },
+    {
+      "id": "C08",
+      "qualifiedId": "webdev-w09-c08",
+      "kind": "choice",
+      "question": "How many iterations does for (let i = 0; i < 4; i++) run?",
+      "points": 1,
+      "options": [
+        "4",
+        "3",
+        "0",
+        "5"
+      ]
+    },
+    {
+      "id": "P01",
+      "qualifiedId": "webdev-w09-p01",
+      "kind": "choice",
+      "question": "Which value is a Boolean?",
+      "points": 1,
+      "options": [
+        "\"false\"",
+        "0",
+        "false",
+        "null"
+      ]
+    },
+    {
+      "id": "P02",
+      "qualifiedId": "webdev-w09-p02",
+      "kind": "choice",
+      "question": "What is typeof null in JavaScript?",
+      "points": 1,
+      "options": [
+        "\"undefined\"",
+        "\"boolean\"",
+        "\"object\"",
+        "\"null\""
+      ]
+    },
+    {
+      "id": "P03",
+      "qualifiedId": "webdev-w09-p03",
+      "kind": "choice",
+      "question": "What does Number(\" \") produce?",
+      "points": 1,
+      "options": [
+        "0",
+        "undefined",
+        "1",
+        "NaN"
+      ]
+    },
+    {
+      "id": "P04",
+      "qualifiedId": "webdev-w09-p04",
+      "kind": "choice",
+      "question": "How can you detect NaN without comparing it to itself?",
+      "points": 1,
+      "options": [
+        "value === NaN",
+        "value === 0",
+        "Number.isNaN(value)",
+        "value === null"
+      ]
+    },
+    {
+      "id": "P05",
+      "qualifiedId": "webdev-w09-p05",
+      "kind": "choice",
+      "question": "Stock=2, requested=2. What is the remaining classification?",
+      "points": 1,
+      "options": [
+        "Available",
+        "Low stock",
+        "Unavailable",
+        "Invalid request"
+      ]
+    },
+    {
+      "id": "P06",
+      "qualifiedId": "webdev-w09-p06",
+      "kind": "choice",
+      "question": "What is (5 > 0) && (6 <= 5)?",
+      "points": 1,
+      "options": [
+        "6",
+        "true",
+        "5",
+        "false"
+      ]
+    },
+    {
+      "id": "P07",
+      "qualifiedId": "webdev-w09-p07",
+      "kind": "choice",
+      "question": "Which statement exits a switch after a matched case?",
+      "points": 1,
+      "options": [
+        "typeof",
+        "break",
+        "const",
+        "case"
+      ]
+    },
+    {
+      "id": "P08",
+      "qualifiedId": "webdev-w09-p08",
+      "kind": "choice",
+      "question": "Starting at i=0, with i <= 3 and i++, how many iterations occur?",
+      "points": 1,
+      "options": [
+        "5",
+        "2",
+        "3",
+        "4"
+      ]
+    },
+    {
+      "id": "Q01",
+      "qualifiedId": "webdev-w09-q01",
+      "kind": "choice",
+      "question": "What is printed by console.log(3 + 2 * 5)?",
+      "points": 1,
+      "options": [
+        "25",
+        "10",
+        "15",
+        "13"
+      ]
+    },
+    {
+      "id": "Q02",
+      "qualifiedId": "webdev-w09-q02",
+      "kind": "choice",
+      "question": "After let n = 2; n += 3; n++; what is n?",
+      "points": 1,
+      "options": [
+        "2",
+        "5",
+        "6",
+        "3"
+      ]
+    },
+    {
+      "id": "Q03",
+      "qualifiedId": "webdev-w09-q03",
+      "kind": "choice",
+      "question": "Which declaration is invalid without an initializer?",
+      "points": 1,
+      "options": [
+        "const count = 0;",
+        "let count = 0;",
+        "let count;",
+        "const count;"
+      ]
+    },
+    {
+      "id": "Q04",
+      "qualifiedId": "webdev-w09-q04",
+      "kind": "choice",
+      "question": "What does Number(\"8\") + 1 produce?",
+      "points": 1,
+      "options": [
+        "81 (number)",
+        "NaN",
+        "\"81\" (string)",
+        "9 (number)"
+      ]
+    },
+    {
+      "id": "Q05",
+      "qualifiedId": "webdev-w09-q05",
+      "kind": "choice",
+      "question": "Which value is truthy?",
+      "points": 1,
+      "options": [
+        "undefined",
+        "\"false\"",
+        "0",
+        "false"
+      ]
+    },
+    {
+      "id": "Q06",
+      "qualifiedId": "webdev-w09-q06",
+      "kind": "choice",
+      "question": "Stock=5, requested=6. What should happen?",
+      "points": 1,
+      "options": [
+        "Accept because request is positive",
+        "Reject and preserve stock",
+        "Classify as low stock",
+        "Subtract and store -1"
+      ]
+    },
+    {
+      "id": "Q07",
+      "qualifiedId": "webdev-w09-q07",
+      "kind": "choice",
+      "question": "What does !(3 === 3) produce?",
+      "points": 1,
+      "options": [
+        "3",
+        "true",
+        "undefined",
+        "false"
+      ]
+    },
+    {
+      "id": "Q08",
+      "qualifiedId": "webdev-w09-q08",
+      "kind": "choice",
+      "question": "What is the final total after summing i from 1 through 3?",
+      "points": 1,
+      "options": [
+        "0",
+        "3",
+        "4",
+        "6"
+      ]
+    },
+    {
+      "id": "Q09",
+      "qualifiedId": "webdev-w09-q09",
+      "kind": "choice",
+      "question": "What happens when the initial while condition is false?",
+      "points": 1,
+      "options": [
+        "The condition is ignored",
+        "The body runs once",
+        "The program must throw",
+        "The body runs zero times"
+      ]
+    },
+    {
+      "id": "Q10",
+      "qualifiedId": "webdev-w09-q10",
+      "kind": "choice",
+      "question": "A valid program runs but prints one extra slot. What type of defect is this?",
+      "points": 1,
+      "options": [
+        "Network error",
+        "Syntax error",
+        "Logic error",
+        "ReferenceError"
+      ]
+    },
+    {
+      "id": "L01",
+      "qualifiedId": "webdev-w09-l01",
+      "kind": "rubric",
+      "question": "Submit the fictional inventory calculation and trace.",
+      "points": 12,
+      "criteria": [
+        {
+          "description": "Validates integer stock and positive request before subtracting",
+          "points": 3
+        },
+        {
+          "description": "Rejects excess requests without changing stock",
+          "points": 2
+        },
+        {
+          "description": "Correct remaining and three classifications",
+          "points": 3
+        },
+        {
+          "description": "Four exact slot labels and bounded loop",
+          "points": 2
+        },
+        {
+          "description": "Accepted/rejected traces and explanation",
+          "points": 2
+        }
+      ]
+    },
+    {
+      "id": "R01",
+      "qualifiedId": "webdev-w09-r01",
+      "kind": "rubric",
+      "question": "Repair all three JavaScript defects and explain causes.",
+      "points": 12,
+      "criteria": [
+        {
+          "description": "Assignment replaced with appropriate strict comparison",
+          "points": 3
+        },
+        {
+          "description": "Input converted before arithmetic",
+          "points": 3
+        },
+        {
+          "description": "Exactly four zero-based slots",
+          "points": 3
+        },
+        {
+          "description": "Before/after evidence and explanation",
+          "points": 3
+        }
+      ]
+    },
+    {
+      "id": "T01",
+      "qualifiedId": "webdev-w09-t01",
+      "kind": "rubric",
+      "question": "Create an independent reading-club solution.",
+      "points": 12,
+      "criteria": [
+        {
+          "description": "Validates inputs and rejects excessive requests",
+          "points": 3
+        },
+        {
+          "description": "Three correct remaining classifications",
+          "points": 3
+        },
+        {
+          "description": "Exactly three bounded session labels",
+          "points": 3
+        },
+        {
+          "description": "Three test cases and clear type/termination explanation",
+          "points": 3
+        }
+      ]
+    },
+    {
+      "id": "M01",
+      "qualifiedId": "webdev-w09-m01",
+      "kind": "rubric",
+      "question": "Start the text-only task dashboard.",
+      "points": 12,
+      "criteria": [
+        {
+          "description": "Validates totals and bounds",
+          "points": 3
+        },
+        {
+          "description": "Calculates remaining and correct state",
+          "points": 3
+        },
+        {
+          "description": "Bounded slot output and readable summary",
+          "points": 3
+        },
+        {
+          "description": "Four evidence cases and retained source/notes",
+          "points": 3
+        }
+      ]
+    }
+  ]
+}

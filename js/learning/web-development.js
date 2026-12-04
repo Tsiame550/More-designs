@@ -11,6 +11,8 @@ const packages = [
     archiveActivities: ['L01', 'R01', 'T01', 'M01'], placement: true, privateRubrics: true },
   { number: '08', title: 'Animations, Transitions, SVG and Design Systems', runtime: 'WebWeek08',
     archiveActivities: ['L01', 'R01', 'T01', 'M01'], placement: true, privateRubrics: true },
+  { number: '09', title: 'JavaScript Fundamentals', runtime: 'WebWeek09',
+    archiveActivities: ['L01', 'R01', 'T01', 'M01'], placement: true, privateRubrics: true },
 ];
 
 async function requireAsset(base, path) {
@@ -34,7 +36,10 @@ export async function loadWebDevelopment() {
       weeks: materials.slice(0, 4).map(material => material.week),
     }, {
       id: 'webdev-volume-02', contentVersion, title: 'Volume II · CSS and Professional Web Design',
-      weeks: materials.slice(4).map(material => material.week),
+      weeks: materials.slice(4, 8).map(material => material.week),
+    }, {
+      id: 'webdev-volume-03', contentVersion, title: 'Volume III · JavaScript and Browser Programming',
+      weeks: materials.slice(8).map(material => material.week),
     }],
     blockRenderers: new Map([['prose', (block, context) => {
       const { nodes, options } = byBlock.get(block.id);
