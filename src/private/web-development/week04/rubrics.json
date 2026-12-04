@@ -1,0 +1,86 @@
+{
+  "LAB01": [
+    {
+      "description": "Visible labels, unique ids and useful names",
+      "points": 3
+    },
+    {
+      "description": "Appropriate controls and native constraints",
+      "points": 3
+    },
+    {
+      "description": "Help does not submit; valid preview is local only",
+      "points": 3
+    },
+    {
+      "description": "Keyboard-only demonstration and error cases",
+      "points": 3
+    }
+  ],
+  "R01": [
+    {
+      "description": "Associate visible label with input",
+      "points": 3
+    },
+    {
+      "description": "Replace ambiguous link text",
+      "points": 2
+    },
+    {
+      "description": "Explicit help and submit button types",
+      "points": 3
+    },
+    {
+      "description": "Verify valid local receipt and keyboard access",
+      "points": 2
+    }
+  ],
+  "T01": [
+    {
+      "description": "Correct controls and constraints",
+      "points": 3
+    },
+    {
+      "description": "Keyboard demonstration",
+      "points": 3
+    },
+    {
+      "description": "Explain included data",
+      "points": 2
+    },
+    {
+      "description": "Explain client versus server validation",
+      "points": 2
+    }
+  ],
+  "M01": [
+    {
+      "description": "Five connected page roles, consistent descriptive navigation, unique titles",
+      "points": 20
+    },
+    {
+      "description": "Semantic structure, language, headings and skip link",
+      "points": 15
+    },
+    {
+      "description": "Meaningful images, data table and accessible media",
+      "points": 15
+    },
+    {
+      "description": "Usable no-send form with correct controls and native validation",
+      "points": 20
+    },
+    {
+      "description": "Keyboard navigation, focus and documented test cases",
+      "points": 15
+    },
+    {
+      "description": "Organized files and meaningful local commit or approved change log",
+      "points": 10
+    },
+    {
+      "description": "Independent explanation and honest limitations",
+      "points": 5
+    }
+  ]
+}

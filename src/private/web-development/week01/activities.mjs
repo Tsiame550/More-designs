@@ -1,6 +1,6 @@
 import { node } from './elements.mjs';
 
-export function createAssessmentRenderer(records, { base = '/week01/', attachments = {} } = {}) {
+export function createAssessmentRenderer(records, { base = '/week01/', attachments = {}, rubrics = {}, archiveActivity } = {}) {
   const byId = new Map(records.map(record => [record.id, record]));
   let session;
   const cookieReady = () => session ??= fetch(base + 'api/' + records[0].qualifiedId);
@@ -34,6 +34,22 @@ export function createAssessmentRenderer(records, { base = '/week01/', attachmen
       fields.append(label);
       return { name, input };
     });
+    const criteria = rubrics[record.id];
+    if (criteria?.length) {
+      const section = node('section');
+      const list = node('ul');
+      for (const item of criteria) list.append(node('li', item.description + ' (' + item.points + ' points)'));
+      section.append(node('h3', 'Review criteria'), list);
+      fields.append(section);
+    }
+    let archiveInput;
+    if (record.id === archiveActivity) {
+      const label = node('label', 'Project ZIP');
+      archiveInput = node('input');
+      Object.assign(archiveInput, { type: 'file', accept: '.zip,application/zip', required: true });
+      label.append(archiveInput);
+      fields.append(label, node('p', 'Include your fictional website and local assets. In your response, include your test report and local Git commit or approved change log. ZIP limit: 8 MiB.'));
+    }
     const submit = node('button', 'Submit response');
     submit.disabled = true;
     const status = node('p');
@@ -60,9 +76,13 @@ export function createAssessmentRenderer(records, { base = '/week01/', attachmen
           for (const file of attempt.files) submitted.append(node('p', file.label + ' · ' + file.name), node('pre', file.source));
           row.append(submitted);
         }
+        if (attempt.archive) row.append(node('p', 'Submitted project: ' + attempt.archive.name));
         if (attempt.criteria) {
           const feedback = node('ul');
-          for (const criterion of attempt.criteria) feedback.append(node('li', criterion.feedback + ' (' + criterion.score + ' points)'));
+          for (const [index, criterion] of attempt.criteria.entries()) {
+            const heading = criteria?.[index]?.description;
+            feedback.append(node('li', (heading ? heading + ' — ' : '') + criterion.feedback + ' (' + criterion.score + ' points)'));
+          }
           row.append(feedback);
         }
         history.append(row);
@@ -90,8 +110,20 @@ export function createAssessmentRenderer(records, { base = '/week01/', attachmen
           if (source.length > 12_000) throw new Error('Each HTML file must be at most 12,000 characters.');
           return { label, name: file.name, source };
         }));
+        let archive;
+        if (archiveInput) {
+          const file = archiveInput.files[0];
+          if (!file || file.size > 8 * 1024 * 1024) throw new Error('Select a ZIP file up to 8 MiB.');
+          const data = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = () => resolve(reader.result.split(',')[1]);
+            reader.onerror = () => reject(new Error('Could not read the project ZIP.'));
+            reader.readAsDataURL(file);
+          });
+          archive = { name: file.name, data };
+        }
         const response = await fetch(endpoint, {
-          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ answer, files }),
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ answer, files, archive }),
         });
         const data = await response.json();
         if (!response.ok) throw new Error(data.error);

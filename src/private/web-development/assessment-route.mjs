@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 
 import { DatabaseSync } from 'node:sqlite';
 
-export function createAssessmentRoute({ week, publicRecords, privatePath, database, reviewToken, attachments = {} }) {
+export function createAssessmentRoute({ week, publicRecords, privatePath, database, reviewToken, attachments = {}, archiveActivity }) {
 
   const privateRecords = privatePath ? JSON.parse(readFileSync(privatePath)).records : [];
   const keys = new Map(privateRecords.map(record => [record.qualifiedId, record]));
@@ -13,8 +13,18 @@ export function createAssessmentRoute({ week, publicRecords, privatePath, databa
   }))) throw new Error('Private assessment inventory does not match the public records');
 
   const storage = new DatabaseSync(database ?? ':memory:');
-  const table = ({ week01: 'week01_attempts', week02: 'web_week02_attempts', week03: 'web_week03_attempts' })[week];
+  const table = ({ week01: 'week01_attempts', week02: 'web_week02_attempts', week03: 'web_week03_attempts', week04: 'web_week04_attempts' })[week];
   storage.exec(`CREATE TABLE IF NOT EXISTS ${table} (id TEXT PRIMARY KEY, learner TEXT NOT NULL, activity TEXT NOT NULL, data TEXT NOT NULL)`);
+  let storeArchive;
+  let loadArchive;
+  if (archiveActivity) {
+    storage.exec('CREATE TABLE IF NOT EXISTS week04_project_archives (id TEXT PRIMARY KEY, body BLOB NOT NULL)');
+    storeArchive = storage.prepare('INSERT INTO week04_project_archives VALUES (?, ?)');
+    loadArchive = storage.prepare('SELECT body FROM week04_project_archives WHERE id = ?');
+  }
+  const maxArchiveBytes = 8 * 1024 * 1024;
+  const bodyLimit = archiveActivity ? Math.ceil(maxArchiveBytes / 3) * 4 + 96_000
+    : week === 'week03' ? 240_000 : week === 'week02' ? 96_000 : 32_000;
   const list = storage.prepare(`SELECT data FROM ${table} WHERE learner = ? AND activity = ? ORDER BY rowid`);
   const add = storage.prepare(`INSERT INTO ${table} VALUES (?, ?, ?, ?)`);
   const find = storage.prepare(`SELECT data FROM ${table} WHERE id = ?`);
@@ -29,7 +39,7 @@ export function createAssessmentRoute({ week, publicRecords, privatePath, databa
     let body = '';
     for await (const chunk of request) {
       body += chunk;
-      if (body.length > (week === 'week03' ? 240_000 : week === 'week02' ? 96_000 : 32_000)) throw new Error('Submission too large');
+      if (body.length > bodyLimit) throw new Error('Submission too large');
     }
     return JSON.parse(body);
   }
@@ -37,7 +47,7 @@ export function createAssessmentRoute({ week, publicRecords, privatePath, databa
   function equivalent(value, expected) {
     const a = value.trim();
     const b = expected.trim();
-    if (/[/:?#]/.test(b)) return a === b;
+    if (/[/:?#=]/.test(b)) return a === b;
     return a.toLowerCase() === b.toLowerCase();
   }
 
@@ -63,6 +73,15 @@ export function createAssessmentRoute({ week, publicRecords, privatePath, databa
           const attempt = JSON.parse(row.data);
           const key = keys.get(attempt.activity);
           if (key?.kind !== 'rubric') return send(response, 404, { error: 'Rubric attempt not found.' });
+          if (url.searchParams.has('download')) {
+            const archive = attempt.archive && loadArchive?.get(attempt.id);
+            if (!archive) return send(response, 404, { error: 'Project archive not found.' });
+            response.writeHead(200, {
+              'Content-Type': 'application/zip', 'Content-Disposition': 'attachment; filename="project.zip"',
+              'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
+            });
+            return response.end(archive.body);
+          }
           return send(response, 200, { attempt, criteria: key.criteria });
         }
         if (request.method !== 'POST') return send(response, 405, { error: 'Submit a review.' });
@@ -99,7 +118,20 @@ export function createAssessmentRoute({ week, publicRecords, privatePath, databa
       if (request.method === 'GET') {
         return send(response, 200, list.all(learner, activity.qualifiedId).map(row => JSON.parse(row.data)));
       }
-      const { answer, files = [] } = await input(request);
+      const { answer, files = [], archive } = await input(request);
+      let archiveBody;
+      if (activity.id === archiveActivity) {
+        if (typeof archive?.name !== 'string' || !/^[a-z\d_. -]{1,70}\.zip$/i.test(archive.name) ||
+            typeof archive.data !== 'string' || !/^[a-z\d+/]+={0,2}$/i.test(archive.data) || archive.data.length % 4) {
+          return send(response, 400, { error: 'Attach your fictional project as a ZIP file.' });
+        }
+        archiveBody = Buffer.from(archive.data, 'base64');
+        if (archiveBody.length < 4 || archiveBody.length > maxArchiveBytes || archiveBody.readUInt32LE(0) !== 0x04034b50) {
+          return send(response, 400, { error: 'Choose a non-empty ZIP file up to 8 MiB.' });
+        }
+      } else if (archive != null) {
+        return send(response, 400, { error: 'This activity does not accept project archives.' });
+      }
       const labels = attachments[activity.id] ?? [];
       if (!Array.isArray(files) || files.length !== labels.length || files.some((file, index) =>
         file?.label !== labels[index] ||
@@ -122,7 +154,20 @@ export function createAssessmentRoute({ week, publicRecords, privatePath, databa
         explanation: pending ? 'Your response is saved for instructor review.' : key.explanation,
       };
       if (files.length) attempt.files = files.map(({ label, name, source }) => ({ label, name, source }));
-      add.run(attempt.id, learner, activity.qualifiedId, JSON.stringify(attempt));
+      if (archiveBody) {
+        attempt.archive = { name: archive.name, bytes: archiveBody.length };
+        storage.exec('BEGIN');
+        try {
+          storeArchive.run(attempt.id, archiveBody);
+          add.run(attempt.id, learner, activity.qualifiedId, JSON.stringify(attempt));
+          storage.exec('COMMIT');
+        } catch (error) {
+          storage.exec('ROLLBACK');
+          throw error;
+        }
+      } else {
+        add.run(attempt.id, learner, activity.qualifiedId, JSON.stringify(attempt));
+      }
       return send(response, 201, attempt);
     } catch (error) {
       if (error instanceof SyntaxError || error.message === 'Submission too large') {

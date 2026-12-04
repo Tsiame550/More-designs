@@ -2,6 +2,7 @@ const packages = [
   { number: '01', title: 'How the Internet and Web Work', fixture: 'lab/', runtime: 'WebWeek01' },
   { number: '02', title: 'HTML from First Principles', fixture: 'interactive/fixtures/', runtime: 'WebWeek02' },
   { number: '03', title: 'Semantic HTML, Images and Multimedia', runtime: 'WebWeek03', media: 'lab/media-demo.html' },
+  { number: '04', title: 'Forms, Accessibility and Website Structure', runtime: 'WebWeek04', project: 'M01' },
 ];
 
 async function requireAsset(base, path) {
@@ -33,16 +34,17 @@ export async function loadWebDevelopment() {
 
 async function loadWeek(pkg, createAssessmentRenderer, contentVersion) {
   const base = '/week' + pkg.number + '/';
-  const [source, questions, attachments, mediaSource] = await Promise.all([
+  const [source, questions, attachments, mediaSource, rubrics] = await Promise.all([
     requireAsset(base, '').then(response => response.text()),
     requireAsset(base, 'questions.json').then(response => response.json()),
     pkg.number !== '01' ? requireAsset(base, 'practical-files.json').then(response => response.json()) : {},
     pkg.media ? requireAsset(base, pkg.media).then(response => response.text()) : null,
+    pkg.project ? requireAsset(base, 'rubrics.json').then(response => response.json()) : {},
   ]);
   if (pkg.number === '01') await import('/week01/interactive/models.js');
   if (pkg.number === '03') await import('/week03/interactive/assets.js');
   await import(base + 'interactive/week' + pkg.number + '.js');
-  const renderAssessment = createAssessmentRenderer(questions.records, { base, attachments });
+  const renderAssessment = createAssessmentRenderer(questions.records, { base, attachments, rubrics, archiveActivity: pkg.project });
 
   for (const path of ['interactive/style.css', ...(pkg.number === '01' ? ['week.css'] : [])]) {
     const style = document.createElement('link');
@@ -115,7 +117,13 @@ function renderReading(nodes, { base, pkg, renderAssessment, states, media }) {
     globalThis[pkg.runtime].mount(marker, id, {
       ...(pkg.fixture && { fixtureBase: 'http://' + location.hostname + ':4179' + base + pkg.fixture }),
       initialState: states.get(id),
-      onState: state => states.set(id, state),
+      onState: state => {
+        if (pkg.number === '04') {
+          delete state.note;
+          delete state.email;
+        }
+        states.set(id, state);
+      },
     });
   }
   for (const marker of content.querySelectorAll('[data-assessment]')) renderAssessment(marker);

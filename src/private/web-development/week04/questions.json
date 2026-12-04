@@ -1,0 +1,347 @@
+{
+  "week": "webdev-w04",
+  "records": [
+    {
+      "id": "C01",
+      "qualifiedId": "webdev-w04-c01",
+      "kind": "choice",
+      "question": "What must a label’s for attribute match?",
+      "points": 1,
+      "options": [
+        "The input id",
+        "The input name",
+        "The input value",
+        "The page title"
+      ]
+    },
+    {
+      "id": "C02",
+      "qualifiedId": "webdev-w04-c02",
+      "kind": "choice",
+      "question": "An unchecked checkbox named extra has value yes. What entry does it contribute?",
+      "points": 1,
+      "options": [
+        "extra=yes",
+        "extra=no",
+        "No entry",
+        "extra=empty"
+      ]
+    },
+    {
+      "id": "C03",
+      "qualifiedId": "webdev-w04-c03",
+      "kind": "choice",
+      "question": "Where do ordinary GET form entries go?",
+      "points": 1,
+      "options": [
+        "URL query",
+        "Only the page title",
+        "Request body only",
+        "A new HTML element"
+      ]
+    },
+    {
+      "id": "C04",
+      "qualifiedId": "webdev-w04-c04",
+      "kind": "choice",
+      "question": "Quantity must be 1–3. A user types 4. Which validity flag applies?",
+      "points": 1,
+      "options": [
+        "rangeOverflow",
+        "rangeUnderflow",
+        "valueMissing",
+        "typeMismatch"
+      ]
+    },
+    {
+      "id": "C05",
+      "qualifiedId": "webdev-w04-c05",
+      "kind": "exact",
+      "question": "Which key combination normally moves focus backward?",
+      "points": 1
+    },
+    {
+      "id": "C06",
+      "qualifiedId": "webdev-w04-c06",
+      "kind": "choice",
+      "question": "Which control has native keyboard activation?",
+      "points": 1,
+      "options": [
+        "button",
+        "div with only a click handler",
+        "span",
+        "paragraph"
+      ]
+    },
+    {
+      "id": "C07",
+      "qualifiedId": "webdev-w04-c07",
+      "kind": "choice",
+      "question": "Which type prevents an ordinary Help button from submitting a form?",
+      "points": 1,
+      "options": [
+        "button",
+        "submit",
+        "reset",
+        "email"
+      ]
+    },
+    {
+      "id": "C08",
+      "qualifiedId": "webdev-w04-c08",
+      "kind": "choice",
+      "question": "What does git commit record?",
+      "points": 1,
+      "options": [
+        "A snapshot of staged changes",
+        "An automatic public upload",
+        "A browser screenshot",
+        "Every file on the computer"
+      ]
+    },
+    {
+      "id": "P01",
+      "qualifiedId": "webdev-w04-p01",
+      "kind": "exact",
+      "question": "For <input id=\"code\" name=\"booking\" value=\"A12\">, give the submitted entry as key=value.",
+      "points": 1
+    },
+    {
+      "id": "P02",
+      "qualifiedId": "webdev-w04-p02",
+      "kind": "choice",
+      "question": "Which field is omitted from FormData?",
+      "points": 1,
+      "options": [
+        "Disabled named input",
+        "Enabled empty named text input",
+        "Checked named checkbox",
+        "Selected named option"
+      ]
+    },
+    {
+      "id": "P03",
+      "qualifiedId": "webdev-w04-p03",
+      "kind": "choice",
+      "question": "Which element names a group of related radio buttons inside a fieldset?",
+      "points": 1,
+      "options": [
+        "legend",
+        "title",
+        "caption",
+        "footer"
+      ]
+    },
+    {
+      "id": "P04",
+      "qualifiedId": "webdev-w04-p04",
+      "kind": "exact",
+      "question": "What is the URL-encoded form value for the text brake check?",
+      "points": 1
+    },
+    {
+      "id": "P05",
+      "qualifiedId": "webdev-w04-p05",
+      "kind": "choice",
+      "question": "Which is true about POST?",
+      "points": 1,
+      "options": [
+        "It commonly sends data in the request body",
+        "It always encrypts data",
+        "It automatically saves a booking",
+        "It makes validation unnecessary"
+      ]
+    },
+    {
+      "id": "P06",
+      "qualifiedId": "webdev-w04-p06",
+      "kind": "choice",
+      "question": "Why should a focus indicator stay visible?",
+      "points": 1,
+      "options": [
+        "It shows the active control",
+        "It encrypts inputs",
+        "It replaces labels",
+        "It changes HTTP method"
+      ]
+    },
+    {
+      "id": "P07",
+      "qualifiedId": "webdev-w04-p07",
+      "kind": "choice",
+      "question": "Which link is most descriptive?",
+      "points": 1,
+      "options": [
+        "View repair portfolio",
+        "Click here",
+        "More",
+        "Link"
+      ]
+    },
+    {
+      "id": "P08",
+      "qualifiedId": "webdev-w04-p08",
+      "kind": "exact",
+      "question": "Which Git command displays staged changes before a commit?",
+      "points": 1
+    },
+    {
+      "id": "Q01",
+      "qualifiedId": "webdev-w04-q01",
+      "kind": "choice",
+      "question": "Which attribute identifies the submitted key?",
+      "points": 1,
+      "options": [
+        "name",
+        "id",
+        "class",
+        "placeholder"
+      ]
+    },
+    {
+      "id": "Q02",
+      "qualifiedId": "webdev-w04-q02",
+      "kind": "choice",
+      "question": "Which is the best primary identification for a text field?",
+      "points": 1,
+      "options": [
+        "Visible associated label",
+        "Placeholder alone",
+        "Color alone",
+        "No label"
+      ]
+    },
+    {
+      "id": "Q03",
+      "qualifiedId": "webdev-w04-q03",
+      "kind": "choice",
+      "question": "What does required check?",
+      "points": 1,
+      "options": [
+        "A value must be supplied according to the control rules",
+        "Email mailbox existence",
+        "Server authorization",
+        "All application rules"
+      ]
+    },
+    {
+      "id": "Q04",
+      "qualifiedId": "webdev-w04-q04",
+      "kind": "choice",
+      "question": "For min=1 max=3 step=1, which value is invalid because of the increment?",
+      "points": 1,
+      "options": [
+        "1.5",
+        "1",
+        "2",
+        "3"
+      ]
+    },
+    {
+      "id": "Q05",
+      "qualifiedId": "webdev-w04-q05",
+      "kind": "choice",
+      "question": "Which statement about browser validation is correct?",
+      "points": 1,
+      "options": [
+        "A real server must validate independently",
+        "It proves authorization",
+        "It encrypts data",
+        "It replaces server checks"
+      ]
+    },
+    {
+      "id": "Q06",
+      "qualifiedId": "webdev-w04-q06",
+      "kind": "choice",
+      "question": "Which attribute supplies the document language?",
+      "points": 1,
+      "options": [
+        "lang",
+        "name",
+        "method",
+        "action"
+      ]
+    },
+    {
+      "id": "Q07",
+      "qualifiedId": "webdev-w04-q07",
+      "kind": "choice",
+      "question": "Which is a keyboard trap?",
+      "points": 1,
+      "options": [
+        "Focus cannot leave a component normally",
+        "A button activates with Enter",
+        "Tab advances focus",
+        "A focus indicator is visible"
+      ]
+    },
+    {
+      "id": "Q08",
+      "qualifiedId": "webdev-w04-q08",
+      "kind": "choice",
+      "question": "What is a local Git commit?",
+      "points": 1,
+      "options": [
+        "Local history record",
+        "A deployment",
+        "An email submission",
+        "An image file"
+      ]
+    },
+    {
+      "id": "Q09",
+      "qualifiedId": "webdev-w04-q09",
+      "kind": "choice",
+      "question": "Why use type=\"button\" for a help control inside a form?",
+      "points": 1,
+      "options": [
+        "Avoid unintended submission",
+        "Require all inputs",
+        "Make it a link",
+        "Disable focus"
+      ]
+    },
+    {
+      "id": "Q10",
+      "qualifiedId": "webdev-w04-q10",
+      "kind": "choice",
+      "question": "What does a limited DOM accessibility checker establish?",
+      "points": 1,
+      "options": [
+        "Only the checks it actually performs",
+        "Complete accessibility",
+        "All screen-reader behavior",
+        "Full server security"
+      ]
+    },
+    {
+      "id": "LAB01",
+      "qualifiedId": "webdev-w04-lab01",
+      "kind": "rubric",
+      "question": "Complete the local no-send contact page and provide test evidence.",
+      "points": 12
+    },
+    {
+      "id": "R01",
+      "qualifiedId": "webdev-w04-r01",
+      "kind": "rubric",
+      "question": "Repair lab/repair.html without changing intended content.",
+      "points": 10
+    },
+    {
+      "id": "T01",
+      "qualifiedId": "webdev-w04-t01",
+      "kind": "rubric",
+      "question": "Build a fictional reading club form independently and explain its behavior.",
+      "points": 10
+    },
+    {
+      "id": "M01",
+      "qualifiedId": "webdev-w04-m01",
+      "kind": "rubric",
+      "question": "Submit Project 1: accessible multi-page fictional business site.",
+      "points": 100
+    }
+  ]
+}
