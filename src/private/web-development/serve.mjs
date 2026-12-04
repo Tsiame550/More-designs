@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { resolve, extname } from 'node:path';
 import { assessmentRoute } from './week01/verify.mjs';
 
@@ -13,11 +13,11 @@ const week = new Set([
   'diagrams/dns.svg', 'diagrams/http.svg', 'diagrams/layers.svg', 'diagrams/network.svg', 'diagrams/url.svg',
   'lab/index.html', 'lab/plain.html', 'lab/broken.html', 'lab/style.css', 'lab/app.js', 'lab/assets/library.svg',
 ]);
-const port = Number(process.env.WEB_PREP_PORT ?? 4179);
-const hosts = new Set(['127.0.0.1:' + port, 'localhost:' + port]);
 const types = { '.html': 'text/html', '.mjs': 'text/javascript', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.zip': 'application/zip' };
 
-createServer(async (request, response) => {
+async function handlePreviewRequest(request, response) {
+  const port = request.socket.localPort;
+  const hosts = new Set(['127.0.0.1:' + port, 'localhost:' + port]);
   if (!hosts.has(request.headers.host)) {
     response.writeHead(403);
     return response.end();
@@ -53,6 +53,20 @@ createServer(async (request, response) => {
     response.writeHead(404);
     response.end();
   }
-}).listen(port, '127.0.0.1', () => {
-  console.log('Web Development preparation harness listening on loopback');
-});
+}
+
+export function startPreview(port = 4179) {
+  return new Promise((resolve, reject) => {
+    const server = createServer(handlePreviewRequest);
+    server.once('error', reject);
+    server.listen(port, '127.0.0.1', () => {
+      server.removeListener('error', reject);
+      console.log('Web Development preparation harness listening on loopback');
+      resolve(server);
+    });
+  });
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
+  await startPreview(Number(process.env.WEB_PREP_PORT ?? 4179));
+}

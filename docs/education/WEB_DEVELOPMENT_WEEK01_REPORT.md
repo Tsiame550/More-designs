@@ -58,6 +58,6 @@ The harness is unpublished and the verification sessions use local cookies. Befo
 
 ## Courses catalog entry
 
-The Courses page includes a permanent Web Development row. On localhost or 127.0.0.1, choose the row to open the embedded Week 01 view. Keep the preparation harness running on its default port 4179 beside the Courses server. On hosted sites the row displays Planned and provides no lesson access.
+The Courses page includes a permanent Web Development row. On localhost or 127.0.0.1, choose the row to open the embedded Week 01 view. The usual `npm run server` starts and stops the loopback preview automatically outside production. The preview uses port 4179 internally. Configure the private answer-key path in the environment before starting the app if you need assessment verification. On hosted sites the row displays Planned and provides no lesson access.
 
 A Chromium smoke test exercised the localhost catalog with the application frontend, opened Week 01 inside the Courses page, submitted a correct response with the local verifier, and returned to the catalog. It also checked that Java 21 still appears and that the hosted catalog markup displays Planned.

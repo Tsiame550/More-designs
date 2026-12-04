@@ -721,6 +721,7 @@ async function start() {
   }
 
   server.listen(PORT, /** Complete server.listen; run startTrashPurgeScheduler and require. */ () => {
+    require('./src/private/web-development/attach-preview').attachPreview(server);
     startTrashPurgeScheduler();
     // The API checks alert state even when the background worker is offline.
     // A second process may also run this check safely: active alert records
