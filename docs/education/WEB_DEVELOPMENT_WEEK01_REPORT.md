@@ -55,3 +55,9 @@ WEEK01_SCREENSHOTS=/path/to/screenshots \
 ## Release limits
 
 The harness is unpublished and the verification sessions use local cookies. Before any production use, complete authenticated progress and draft sync, trusted grading and audit trails, instructor identity and permissions, certificate policy, deployment isolation, and staging checks. The lab runs supplied code only. Full assistive-technology and cross-browser verification remain open. No Week 02 content was authored.
+
+## Courses catalog entry
+
+The Courses page includes a permanent Web Development row. On localhost or 127.0.0.1, choose the row to open the embedded Week 01 view. Keep the preparation harness running on its default port 4179 beside the Courses server. On hosted sites the row displays Planned and provides no lesson access.
+
+A Chromium smoke test exercised the localhost catalog with the application frontend, opened Week 01 inside the Courses page, submitted a correct response with the local verifier, and returned to the catalog. It also checked that Java 21 still appears and that the hosted catalog markup displays Planned.

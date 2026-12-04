@@ -14,15 +14,15 @@ const week = new Set([
   'lab/index.html', 'lab/plain.html', 'lab/broken.html', 'lab/style.css', 'lab/app.js', 'lab/assets/library.svg',
 ]);
 const port = Number(process.env.WEB_PREP_PORT ?? 4179);
-const host = '127.0.0.1:' + port;
-const origin = 'http://' + host;
+const hosts = new Set(['127.0.0.1:' + port, 'localhost:' + port]);
 const types = { '.html': 'text/html', '.mjs': 'text/javascript', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.zip': 'application/zip' };
 
 createServer(async (request, response) => {
-  if (request.headers.host !== host) {
+  if (!hosts.has(request.headers.host)) {
     response.writeHead(403);
     return response.end();
   }
+  const origin = 'http://' + request.headers.host;
   const url = new URL(request.url, origin);
   const path = url.pathname;
   if (path.startsWith('/week01/api/')) return assessmentRoute(request, response, url, origin);
@@ -40,6 +40,9 @@ createServer(async (request, response) => {
       'Cache-Control': 'no-store',
       'X-Content-Type-Options': 'nosniff',
       'Cross-Origin-Opener-Policy': 'same-origin',
+      ...(asset === 'index.html' && path.startsWith('/week01/') ? {
+        'Content-Security-Policy': 'frame-ancestors http://localhost:* http://127.0.0.1:*',
+      } : {}),
       ...(path.startsWith('/week01/lab/') ? {
         'Content-Security-Policy': "default-src 'none'; script-src " + origin + "; style-src " + origin +
           "; img-src " + origin + "; base-uri 'none'; form-action 'none'; sandbox allow-scripts",

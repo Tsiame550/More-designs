@@ -73,6 +73,13 @@
       <input class="catalog-search" type="search" aria-label="Search courses" placeholder="Search courses" autocomplete="off" data-course-search hidden>
       <p class="catalog-search-status" role="status" data-course-search-status></p>
       <ul class="catalog-list" data-course-directory>
+        <li>
+          <div class="catalog-row" data-web-development-card>
+            <span class="catalog-icon catalog-icon-green" aria-hidden="true">WD</span>
+            <span class="catalog-details"><span data-course-name>Web Development: From First Principles to Full Stack</span><span class="catalog-description">Learn how the web works and build complete applications.</span></span>
+            <span class="catalog-status" data-web-development-status>Planned</span>
+          </div>
+        </li>
         <li class="catalog-row">
           <span class="catalog-icon catalog-icon-blue" aria-hidden="true">C++</span>
           <span class="catalog-details"><span data-course-name>C++</span><span class="catalog-description">Learn C++ fundamentals, from functions to classes.</span></span>
@@ -122,6 +129,11 @@
       </div>
       <p data-editor-status role="status"></p>
       <iframe class="course-editor-preview" title="HTML and CSS preview" sandbox="" hidden></iframe>
+    </section>
+    <section class="course-catalog" data-web-development-preview hidden aria-labelledby="web-development-title">
+      <a href="/courses">Back to courses</a>
+      <h1 id="web-development-title">Web Development: From First Principles to Full Stack</h1>
+      <iframe class="web-development-preview" title="Week 01 course preview"></iframe>
     </section>
     <section data-learning-engine hidden></section>
     <noscript><p>Enable JavaScript to open lessons and save your progress.</p></noscript>

@@ -444,3 +444,5 @@
   .guided-reading { font-size: 1rem; }
   .courses-main .guided-reading > h2 { font-size: 1.25rem; margin-top: 28px; }
 }
+
+.web-development-preview { display: block; width: 100%; min-height: 75vh; border: 1px solid var(--border, #d0d5dd); }
