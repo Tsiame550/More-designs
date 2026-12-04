@@ -23,4 +23,21 @@ async function attachPreview(appServer) {
   }
 }
 
-module.exports = { attachPreview };
+async function localWeekPreview(request, response, next) {
+  if (!request.path.startsWith('/week01/')) return next();
+  if (request.path.startsWith('/week01/lab/')) return response.sendStatus(404);
+  if (process.env.NODE_ENV === 'production' ||
+      !['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(request.socket.remoteAddress)) {
+    return response.sendStatus(404);
+  }
+  try {
+    const { handlePreviewRequest } = await import('./serve.mjs');
+    return await handlePreviewRequest(request, response);
+  } catch (error) {
+    console.warn('[Web Development preview]', error.message);
+    if (!response.headersSent) return response.sendStatus(503);
+    response.end();
+  }
+}
+
+module.exports = { attachPreview, localWeekPreview };

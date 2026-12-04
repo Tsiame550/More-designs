@@ -8,14 +8,14 @@ const root = fileURLToPath(new URL('.', import.meta.url));
 const shared = resolve(root, '../../../js/learning');
 const scripts = new Set(['course.mjs', 'framework.mjs', 'studio.mjs', 'prototypes.mjs', 'main.mjs', 'preview.mjs', 'lesson-blocks.mjs']);
 const week = new Set([
-  'index.html', 'page.mjs', 'week.css', 'questions.json', 'lab-files.zip',
+  'index.html', 'page.mjs', 'activities.mjs', 'elements.mjs', 'week.css', 'questions.json', 'lab-files.zip',
   'interactive/models.js', 'interactive/week01.js', 'interactive/style.css',
   'diagrams/dns.svg', 'diagrams/http.svg', 'diagrams/layers.svg', 'diagrams/network.svg', 'diagrams/url.svg',
   'lab/index.html', 'lab/plain.html', 'lab/broken.html', 'lab/style.css', 'lab/app.js', 'lab/assets/library.svg',
 ]);
 const types = { '.html': 'text/html', '.mjs': 'text/javascript', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.zip': 'application/zip' };
 
-async function handlePreviewRequest(request, response) {
+export async function handlePreviewRequest(request, response) {
   const port = request.socket.localPort;
   const hosts = new Set(['127.0.0.1:' + port, 'localhost:' + port]);
   if (!hosts.has(request.headers.host)) {

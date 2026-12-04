@@ -49,23 +49,27 @@ async function loadCoursePreview() {
   }
 }
 
+async function loadLocalWebDevelopment() {
+  if (!['localhost', '127.0.0.1'].includes(location.hostname)) return null;
+  try {
+    const { loadWebDevelopment } = await import('./learning/web-development.js');
+    return await loadWebDevelopment();
+  } catch (error) {
+    console.warn('Web Development preview unavailable:', error.message);
+    return null;
+  }
+}
+
 const page = document.querySelector('[data-courses]');
 if (page) {
-  const local = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
-  const webDevelopment = page.querySelector('[data-web-development-preview]');
-  if (local) {
-    const card = page.querySelector('[data-web-development-card]');
-    const control = document.createElement('a');
-    control.href = '#web-development';
-    control.className = card.className + ' catalog-link';
-    card.querySelector('[data-web-development-status]').textContent = 'Local preview';
-    control.append(...card.childNodes);
-    card.replaceWith(control);
+  const [{ key, user }, preview, webDevelopment] = await Promise.all([loadCourseAccount(), loadCoursePreview(), loadLocalWebDevelopment()]);
+  if (webDevelopment) {
+    page.querySelector('[data-web-development-card]').closest('li').remove();
+    if (location.hash === '#web-development') history.replaceState(null, '', '#course/web-development');
   }
-  const [{ key, user }, preview] = await Promise.all([loadCourseAccount(), loadCoursePreview()]);
   const studentCard = user && connectStudentCard(globalThis.AccountPages, user);
   const renderCodeEditor = connectCodeEditors(key, user);
-  const learningView = connectLearningView(page, key, preview, () => studentCard?.startLesson(), user && globalThis.AccountPages);
+  const learningView = connectLearningView(page, key, preview, () => studentCard?.startLesson(), user && globalThis.AccountPages, webDevelopment ? [webDevelopment] : []);
   function render() {
     const hash = location.hash;
     const engineActive = learningView.render(hash);
@@ -74,13 +78,7 @@ if (page) {
     const nav = document.querySelector(editing ? '[data-nav-code]' : learning ? '[data-nav-learning]' : '[data-nav-catalog]');
     document.querySelector('.courses-header nav > a[aria-current], [data-nav-code][aria-current]')?.removeAttribute('aria-current');
     nav.setAttribute('aria-current', 'page');
-    const showWebDevelopment = local && hash === '#web-development';
-    webDevelopment.hidden = !showWebDevelopment;
-    if (showWebDevelopment) {
-      const frame = webDevelopment.querySelector('iframe');
-      if (!frame.hasAttribute('src')) frame.src = 'http://' + location.hostname + ':4179/week01/';
-    }
-    const showCatalog = !learning && !engineActive && !editing && !showWebDevelopment;
+    const showCatalog = !learning && !engineActive && !editing;
     page.querySelector('[data-catalog]').hidden = !showCatalog;
     if (showCatalog) learningView.renderResume({ compact: true });
     page.querySelector('[data-learning]').hidden = !learning;

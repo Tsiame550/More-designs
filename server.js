@@ -139,6 +139,7 @@ async function start() {
     allowedHeaders: ['Content-Type','Authorization','X-Share-Token','X-Admin-Token','X-Admin-Api-Key','X-Reader-Grant','X-Access-Grant','X-Access-Code'],
   }));
 
+  app.use(require('./src/private/web-development/attach-preview').localWeekPreview);
   app.use(express.json({ limit: '10mb' }));
   app.use(express.urlencoded({ extended: true }));
   app.use(cookieParser());

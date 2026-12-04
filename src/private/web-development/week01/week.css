@@ -17,3 +17,8 @@
 .week-assessment textarea { margin-bottom: .5rem; }
 .week-assessment [role=status] { margin-top: .6rem; }
 .week-assessment li { overflow-wrap: anywhere; }
+
+.web-development-reading img { display: block; max-width: 100%; height: auto; }
+.web-development-reading table { width: 100%; border-collapse: collapse; }
+.web-development-reading th, .guided-reading td { text-align: start; padding: .45rem; border-bottom: 1px solid var(--border, #b9cbc9); }
+.web-development-reading pre { overflow: auto; }

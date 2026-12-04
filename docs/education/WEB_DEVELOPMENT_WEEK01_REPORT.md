@@ -58,6 +58,12 @@ The harness is unpublished and the verification sessions use local cookies. Befo
 
 ## Courses catalog entry
 
-The Courses page includes a permanent Web Development row. On localhost or 127.0.0.1, choose the row to open the embedded Week 01 view. The usual `npm run server` starts and stops the loopback preview automatically outside production. The preview uses port 4179 internally. Configure the private answer-key path in the environment before starting the app if you need assessment verification. On hosted sites the row displays Planned and provides no lesson access.
+The Courses page includes a permanent Web Development row. On localhost or 127.0.0.1, choose the row to open the same course overview used by Java 21. Start or continue from the overview, and navigate the Week 01 teaching, practice, quiz and mastery screens with the shared outline and screen controls. The usual `npm run server` starts and stops the loopback preview automatically outside production. The preview uses port 4179 internally. Configure the private answer-key path in the environment before starting the app if you need assessment verification. On hosted sites the row displays Planned and provides no lesson access.
 
 A Chromium smoke test exercised the localhost catalog with the application frontend, opened Week 01 inside the Courses page, submitted a correct response with the local verifier, and returned to the catalog. It also checked that Java 21 still appears and that the hosted catalog markup displays Planned.
+
+The current design uses the Java 21 course renderer directly. The old catalog preview URL redirects to the course overview. Browser tests traversed all eleven screens, counted the six activities, five diagrams and thirty assessments, submitted an answer, activated the real fixture button, checked mobile layout, and opened the Java 21 overview. The separate Week 01 reference integration suite still passes. The full-page preview frame was removed. The isolated classroom fixture retains its sandboxed frame.
+
+- [Course overview](week01-screenshots/overview-1440.png)
+- [Desktop lesson](week01-screenshots/lesson-1440.png)
+- [Mobile lesson](week01-screenshots/lesson-390.png)

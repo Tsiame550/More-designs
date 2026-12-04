@@ -19,10 +19,10 @@ function masterySummary(lessons, progress) {
 
 const lessonRoute = (course, lesson) => courseRoute(course) + '/' + lesson.id;
 
-export function connectLearningView(page, learner, preview = false, onLessonOpen, account) {
+export function connectLearningView(page, learner, preview = false, onLessonOpen, account, localCourses = []) {
   const courses = new Map();
   const authorshipErrors = new Map();
-  for (const manifest of publishedCourses) {
+  for (const manifest of [...publishedCourses, ...localCourses]) {
     try {
       const course = validateCourse(manifest);
       if (courses.has(course.id)) throw new Error('Duplicate catalog course ID: ' + course.id);
@@ -60,7 +60,7 @@ export function connectLearningView(page, learner, preview = false, onLessonOpen
     const name = element('span', course.title);
     name.setAttribute('data-course-name', '');
     anchor.className = 'catalog-row catalog-link';
-    const arrow = element('span', '→');
+    const arrow = element('span', course.localPreview ? 'Local preview' : '→');
     arrow.setAttribute('aria-hidden', 'true');
     const icon = element('span', course.catalogIcon || course.title.charAt(0));
     icon.className = 'catalog-icon catalog-icon-blue';
@@ -163,7 +163,9 @@ export function connectLearningView(page, learner, preview = false, onLessonOpen
     const panel = element('div');
     panel.className = 'course-intro';
     panel.append(element('h1', course.title), element('p', course.description));
-    panel.append(element('p', masterySummary(lessons, progress)));
+    if (lessons.some(lesson => lesson.countsTowardMastery !== false)) {
+      panel.append(element('p', masterySummary(lessons, progress)));
+    }
     const last = lessons.find(lesson => lesson.id === progress.lastVisited());
     const resume = (last && isAvailable(course, last, lessons, progress) ? last : null)
       || lessons.find(lesson => lesson.countsTowardMastery !== false && !progress.mastered(lesson) && isAvailable(course, lesson, lessons, progress));
@@ -249,6 +251,7 @@ export function connectLearningView(page, learner, preview = false, onLessonOpen
     outline.append(element('summary', 'Course outline'));
     const content = element('div');
     content.className = 'lesson-content';
+    if (course.localPreview) content.classList.add('web-development-reading');
     if (lesson.presentation === 'guided-reading') content.classList.add('guided-reading');
     layout.append(outline, content);
     host.append(layout);
@@ -307,6 +310,7 @@ export function connectLearningView(page, learner, preview = false, onLessonOpen
     for (const block of lesson.blocks) {
       content.append(renderBlock(block, {
         learner,
+        blockRenderers: course.blockRenderers,
         saved: progress.entry(lesson, block),
         async serverPractice(method, body) {
           if (method === 'GET' && !globalThis.AccountPages.token()) return { submission: null };
