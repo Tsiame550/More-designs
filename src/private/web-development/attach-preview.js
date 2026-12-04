@@ -24,7 +24,7 @@ async function attachPreview(appServer) {
 }
 
 async function localWeekPreview(request, response, next) {
-  if (!/^\/week0[123456789]\//.test(request.path)) return next();
+  if (!/^\/week(?:0[1-9]|10)\//.test(request.path)) return next();
   if (request.path.startsWith('/week01/lab/') || request.path.startsWith('/week02/interactive/fixtures/')) return response.sendStatus(404);
   if (process.env.NODE_ENV === 'production' ||
       !['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(request.socket.remoteAddress)) {

@@ -59,6 +59,14 @@ const week09 = new Set([
   'diagrams/assignment.svg', 'diagrams/debugging.svg', 'diagrams/decision.svg', 'diagrams/logic.svg',
   'diagrams/loop.svg', 'diagrams/responsibilities.svg', 'diagrams/types.svg',
 ]);
+const week10 = new Set([
+  'index.html', 'preview.html', 'questions.json', 'practical-files.json', 'placement.json', 'lab-files.zip',
+  'interactive/week10.js', 'interactive/preview.js', 'interactive/style.css',
+  'interactive/modules/data.mjs', 'interactive/modules/logic.mjs', 'interactive/modules/valid.mjs',
+  'interactive/modules/wrong-name.mjs', 'interactive/modules/missing-file.mjs',
+  'diagrams/array.svg', 'diagrams/function.svg', 'diagrams/modules.svg', 'diagrams/reference.svg',
+  'diagrams/scope.svg', 'diagrams/test.svg', 'diagrams/transform.svg',
+]);
 const types = { '.html': 'text/html', '.mjs': 'text/javascript', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.zip': 'application/zip', '.png': 'image/png', '.mp4': 'video/mp4', '.wav': 'audio/wav', '.vtt': 'text/vtt; charset=utf-8' };
 
 function sendMedia(request, response, file, body) {
@@ -98,7 +106,7 @@ export async function handlePreviewRequest(request, response) {
   const url = new URL(request.url, origin);
   const path = url.pathname;
   if (path.startsWith('/week01/api/')) return week01Assessment(request, response, url, origin);
-  const apiWeek = /^\/(week0[23456789])\/api\//.exec(path)?.[1];
+  const apiWeek = /^\/(week(?:0[2-9]|10))\/api\//.exec(path)?.[1];
   if (apiWeek) {
     try {
       const { assessmentRoute } = await import('./' + apiWeek + '/verify.mjs');
@@ -121,6 +129,7 @@ export async function handlePreviewRequest(request, response) {
   else if (path.startsWith('/week07/') && week07.has(asset)) file = resolve(root, 'week07', asset);
   else if (path.startsWith('/week08/') && week08.has(asset)) file = resolve(root, 'week08', asset);
   else if (path.startsWith('/week09/') && week09.has(asset)) file = resolve(root, 'week09', asset);
+  else if (path.startsWith('/week10/') && week10.has(asset)) file = resolve(root, 'week10', asset);
   else if (path === '/lab.css' || scripts.has(path.slice(1))) file = resolve(root, path.slice(1));
   else if (/^\/shared\/[a-z\d.-]+\.(?:css|m?js)$/i.test(path)) file = resolve(shared, path.slice('/shared/'.length));
   try {
@@ -140,6 +149,9 @@ export async function handlePreviewRequest(request, response) {
       } : {}),
       ...(path === '/week03/lab/media-demo.html' ? {
         'Content-Security-Policy': "default-src 'none'; media-src 'self'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'",
+      } : {}),
+      ...(path === '/week10/preview.html' ? {
+        'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
       } : {}),
       ...(path.startsWith('/week01/lab/') ? {
         'Content-Security-Policy': "default-src 'none'; script-src " + origin + "; style-src " + origin +

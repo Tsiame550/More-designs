@@ -13,6 +13,8 @@ const packages = [
     archiveActivities: ['L01', 'R01', 'T01', 'M01'], placement: true, privateRubrics: true },
   { number: '09', title: 'JavaScript Fundamentals', runtime: 'WebWeek09',
     archiveActivities: ['L01', 'R01', 'T01', 'M01'], placement: true, privateRubrics: true },
+  { number: '10', title: 'Functions, Arrays, Objects and Modules', runtime: 'WebWeek10',
+    archiveActivities: ['L01', 'R01', 'D01', 'M01'], placement: true, privateRubrics: true },
 ];
 
 async function requireAsset(base, path) {
@@ -190,7 +192,7 @@ function renderReading(nodes, { base, pkg, renderAssessment, states, media }, co
       instruction.after(demo);
     }
   }
-  const guided = [...content.querySelectorAll('h2')].find(heading => /^Guided lab(?:oratory)?\b/.test(heading.textContent));
+  const guided = [...content.querySelectorAll('h2, h3')].find(heading => /^Guided lab(?:oratory)?\b/.test(heading.textContent));
   if (guided || (pkg.placement && nodes.some(node => node.dataset.assessment === 'L01'))) {
     const download = document.createElement('a');
     download.href = base + 'lab-files.zip';

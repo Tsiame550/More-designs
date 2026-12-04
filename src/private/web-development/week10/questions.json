@@ -1,0 +1,443 @@
+{
+  "week": "webdev-w10",
+  "records": [
+    {
+      "id": "C01",
+      "qualifiedId": "webdev-w10-c01",
+      "kind": "choice",
+      "question": "In remaining(8, 3), what is 8?",
+      "points": 1,
+      "options": [
+        "An argument",
+        "A return statement",
+        "An array index",
+        "A parameter name"
+      ]
+    },
+    {
+      "id": "C02",
+      "qualifiedId": "webdev-w10-c02",
+      "kind": "choice",
+      "question": "What does double(remaining(8, 3)) return when remaining subtracts and double multiplies by 2?",
+      "points": 1,
+      "options": [
+        "22",
+        "5",
+        "16",
+        "10"
+      ]
+    },
+    {
+      "id": "C03",
+      "qualifiedId": "webdev-w10-c03",
+      "kind": "choice",
+      "question": "A function prints 5 but has no return statement. What does its call return?",
+      "points": 1,
+      "options": [
+        "false",
+        "undefined",
+        "5",
+        "null"
+      ]
+    },
+    {
+      "id": "C04",
+      "qualifiedId": "webdev-w10-c04",
+      "kind": "choice",
+      "question": "Where can a const declared inside a function normally be accessed?",
+      "points": 1,
+      "options": [
+        "From all modules",
+        "Only from the console",
+        "Within its lexical scope",
+        "From every caller"
+      ]
+    },
+    {
+      "id": "C05",
+      "qualifiedId": "webdev-w10-c05",
+      "kind": "choice",
+      "question": "What is the final index of [15, 30, 45]?",
+      "points": 1,
+      "options": [
+        "1",
+        "45",
+        "3",
+        "2"
+      ]
+    },
+    {
+      "id": "C06",
+      "qualifiedId": "webdev-w10-c06",
+      "kind": "choice",
+      "question": "Which method returns the first matching element or undefined?",
+      "points": 1,
+      "options": [
+        "filter",
+        "map",
+        "reduce",
+        "find"
+      ]
+    },
+    {
+      "id": "C07",
+      "qualifiedId": "webdev-w10-c07",
+      "kind": "choice",
+      "question": "What does task.details?.subject ?? \"General\" return when details is missing?",
+      "points": 1,
+      "options": [
+        "false",
+        "An exception",
+        "null",
+        "General"
+      ]
+    },
+    {
+      "id": "C08",
+      "qualifiedId": "webdev-w10-c08",
+      "kind": "choice",
+      "question": "After const alias = original, what does alias === original return for an object?",
+      "points": 1,
+      "options": [
+        "true",
+        "false",
+        "A new object",
+        "undefined"
+      ]
+    },
+    {
+      "id": "P01",
+      "qualifiedId": "webdev-w10-p01",
+      "kind": "choice",
+      "question": "What does (n => n * 2)(6) return?",
+      "points": 1,
+      "options": [
+        "6",
+        "undefined",
+        "12",
+        "36"
+      ]
+    },
+    {
+      "id": "P02",
+      "qualifiedId": "webdev-w10-p02",
+      "kind": "choice",
+      "question": "What does (n => { n * 2; })(6) return?",
+      "points": 1,
+      "options": [
+        "6",
+        "NaN",
+        "undefined",
+        "12"
+      ]
+    },
+    {
+      "id": "P03",
+      "qualifiedId": "webdev-w10-p03",
+      "kind": "choice",
+      "question": "What is [15, 30, 45].map(n => n + 5)?",
+      "points": 1,
+      "options": [
+        "[20, 35, 50]",
+        "[20]",
+        "105",
+        "[15, 30, 45]"
+      ]
+    },
+    {
+      "id": "P04",
+      "qualifiedId": "webdev-w10-p04",
+      "kind": "choice",
+      "question": "What is [15, 30, 45].filter(n => n > 30)?",
+      "points": 1,
+      "options": [
+        "45",
+        "[]",
+        "[45]",
+        "[30, 45]"
+      ]
+    },
+    {
+      "id": "P05",
+      "qualifiedId": "webdev-w10-p05",
+      "kind": "choice",
+      "question": "What is [].reduce((sum, n) => sum + n, 0)?",
+      "points": 1,
+      "options": [
+        "NaN",
+        "undefined",
+        "0",
+        "An exception"
+      ]
+    },
+    {
+      "id": "P06",
+      "qualifiedId": "webdev-w10-p06",
+      "kind": "choice",
+      "question": "Which expression sorts numeric values ascending without changing the original array?",
+      "points": 1,
+      "options": [
+        "values.reverse()",
+        "values.sort((a, b) => a - b)",
+        "values.sort()",
+        "[...values].sort((a, b) => a - b)"
+      ]
+    },
+    {
+      "id": "P07",
+      "qualifiedId": "webdev-w10-p07",
+      "kind": "choice",
+      "question": "What does 0 ?? 5 produce?",
+      "points": 1,
+      "options": [
+        "undefined",
+        "0",
+        "5",
+        "false"
+      ]
+    },
+    {
+      "id": "P08",
+      "qualifiedId": "webdev-w10-p08",
+      "kind": "choice",
+      "question": "Which import matches export function summarize() in logic.mjs?",
+      "points": 1,
+      "options": [
+        "import { summarize } from \"./data.mjs\";",
+        "import summarize from \"./logic.mjs\";",
+        "import { summary } from \"./logic.mjs\";",
+        "import { summarize } from \"./logic.mjs\";"
+      ]
+    },
+    {
+      "id": "Q01",
+      "qualifiedId": "webdev-w10-q01",
+      "kind": "choice",
+      "question": "What is a parameter?",
+      "points": 1,
+      "options": [
+        "A supplied argument value",
+        "A module filename",
+        "A console message",
+        "A function-local name for an input"
+      ]
+    },
+    {
+      "id": "Q02",
+      "qualifiedId": "webdev-w10-q02",
+      "kind": "choice",
+      "question": "What is the result of [2, 4, 6].reduce((s, n) => s + n, 0)?",
+      "points": 1,
+      "options": [
+        "[2, 4, 6]",
+        "6",
+        "12",
+        "0"
+      ]
+    },
+    {
+      "id": "Q03",
+      "qualifiedId": "webdev-w10-q03",
+      "kind": "choice",
+      "question": "What is [2, 4].find(n => n > 9)?",
+      "points": 1,
+      "options": [
+        "false",
+        "0",
+        "[]",
+        "undefined"
+      ]
+    },
+    {
+      "id": "Q04",
+      "qualifiedId": "webdev-w10-q04",
+      "kind": "choice",
+      "question": "Can const tasks = [] be followed by tasks.push(\"Read\")?",
+      "points": 1,
+      "options": [
+        "No, arrays cannot contain text",
+        "Only inside modules",
+        "No, const freezes arrays",
+        "Yes, the array can be mutated"
+      ]
+    },
+    {
+      "id": "Q05",
+      "qualifiedId": "webdev-w10-q05",
+      "kind": "choice",
+      "question": "What does ({ done: true }) === ({ done: true }) return?",
+      "points": 1,
+      "options": [
+        "An exception",
+        "false",
+        "undefined",
+        "true"
+      ]
+    },
+    {
+      "id": "Q06",
+      "qualifiedId": "webdev-w10-q06",
+      "kind": "choice",
+      "question": "If copy = {...original}, what happens when copy.details.minutes changes?",
+      "points": 1,
+      "options": [
+        "The copy is automatically deleted",
+        "The shared nested object changes",
+        "All properties become immutable",
+        "The original never changes"
+      ]
+    },
+    {
+      "id": "Q07",
+      "qualifiedId": "webdev-w10-q07",
+      "kind": "choice",
+      "question": "What is the value of title after const { title } = { title: \"Read\" };?",
+      "points": 1,
+      "options": [
+        "undefined",
+        "title",
+        "{ title: \"Read\" }",
+        "Read"
+      ]
+    },
+    {
+      "id": "Q08",
+      "qualifiedId": "webdev-w10-q08",
+      "kind": "choice",
+      "question": "What does a named import with a nonexistent export cause?",
+      "points": 1,
+      "options": [
+        "A successful call returning zero",
+        "Automatic creation of the missing function",
+        "An empty array",
+        "A module loading/linking failure"
+      ]
+    },
+    {
+      "id": "Q09",
+      "qualifiedId": "webdev-w10-q09",
+      "kind": "choice",
+      "question": "Why supply the tasks array as a function argument?",
+      "points": 1,
+      "options": [
+        "It makes the array immutable",
+        "It prevents every possible error",
+        "It automatically saves the data",
+        "Tests can pass different datasets"
+      ]
+    },
+    {
+      "id": "Q10",
+      "qualifiedId": "webdev-w10-q10",
+      "kind": "choice",
+      "question": "Which is a useful edge case for a task summary?",
+      "points": 1,
+      "options": [
+        "No tests after a successful run",
+        "Only the demonstration input",
+        "An empty array",
+        "Only the longest title"
+      ]
+    },
+    {
+      "id": "L01",
+      "qualifiedId": "webdev-w10-l01",
+      "kind": "rubric",
+      "question": "Submit dashboard filtering, sorting, lookup and summaries.",
+      "points": 12,
+      "criteria": [
+        {
+          "description": "Correct filtering and lookup including missing ID",
+          "points": 3
+        },
+        {
+          "description": "Correct numeric stable sorting without mutation",
+          "points": 3
+        },
+        {
+          "description": "Correct summaries including empty input",
+          "points": 3
+        },
+        {
+          "description": "Validation and representative tests",
+          "points": 3
+        }
+      ]
+    },
+    {
+      "id": "R01",
+      "qualifiedId": "webdev-w10-r01",
+      "kind": "rubric",
+      "question": "Repair the three supplied module/program defects.",
+      "points": 12,
+      "criteria": [
+        {
+          "description": "Restore callback return",
+          "points": 3
+        },
+        {
+          "description": "Preserve original array during sort",
+          "points": 3
+        },
+        {
+          "description": "Correct the named import",
+          "points": 3
+        },
+        {
+          "description": "Before/after execution evidence and explanation",
+          "points": 3
+        }
+      ]
+    },
+    {
+      "id": "D01",
+      "qualifiedId": "webdev-w10-d01",
+      "kind": "rubric",
+      "question": "Create independent reading-club functions.",
+      "points": 12,
+      "criteria": [
+        {
+          "description": "Correct unfinished filter and lookup",
+          "points": 3
+        },
+        {
+          "description": "Correct page totals including zero and empty",
+          "points": 3
+        },
+        {
+          "description": "Validates record contract and tests boundaries",
+          "points": 3
+        },
+        {
+          "description": "Reference explanation and independent nested/outer update as appropriate",
+          "points": 3
+        }
+      ]
+    },
+    {
+      "id": "M01",
+      "qualifiedId": "webdev-w10-m01",
+      "kind": "rubric",
+      "question": "Extend the Week 09 dashboard into reusable modules.",
+      "points": 12,
+      "criteria": [
+        {
+          "description": "Separate fixture, logic and presentation",
+          "points": 3
+        },
+        {
+          "description": "Use filtering, sorting, lookup and summary",
+          "points": 3
+        },
+        {
+          "description": "Add original fictional task and four evidence cases",
+          "points": 3
+        },
+        {
+          "description": "Preserve earlier milestone and meaningful local commit",
+          "points": 3
+        }
+      ]
+    }
+  ]
+}
