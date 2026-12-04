@@ -1,9 +1,9 @@
 import { node } from './elements.mjs';
 
-export function createAssessmentRenderer(records) {
+export function createAssessmentRenderer(records, { base = '/week01/', attachments = {} } = {}) {
   const byId = new Map(records.map(record => [record.id, record]));
   let session;
-  const cookieReady = () => session ??= fetch('/week01/api/' + records[0].qualifiedId);
+  const cookieReady = () => session ??= fetch(base + 'api/' + records[0].qualifiedId);
 
   return function renderAssessment(marker) {
     const record = byId.get(marker.dataset.assessment);
@@ -26,6 +26,14 @@ export function createAssessmentRenderer(records) {
       label.append(response);
       fields.append(label);
     }
+    const sourceInputs = (attachments[record.id] ?? []).map(name => {
+      const label = node('label', name);
+      const input = node('input');
+      Object.assign(input, { type: 'file', accept: '.html,.htm,text/html', required: true });
+      label.append(input);
+      fields.append(label);
+      return { name, input };
+    });
     const submit = node('button', 'Submit response');
     submit.disabled = true;
     const status = node('p');
@@ -36,7 +44,7 @@ export function createAssessmentRenderer(records) {
     details.append(history);
     form.append(fields, submit, status, details);
     marker.replaceWith(form);
-    const endpoint = '/week01/api/' + record.qualifiedId;
+    const endpoint = base + 'api/' + record.qualifiedId;
 
     function describe(attempt) {
       const label = { correct: 'Correct', incorrect: 'Incorrect', partial: 'Partially correct', pending: 'Pending review' }[attempt.status];
@@ -46,6 +54,12 @@ export function createAssessmentRenderer(records) {
       history.replaceChildren();
       for (const attempt of attempts) {
         const row = node('li', attempt.answer + ' — ' + describe(attempt));
+        if (attempt.files?.length) {
+          const submitted = node('details');
+          submitted.append(node('summary', 'Submitted HTML files'));
+          for (const file of attempt.files) submitted.append(node('p', file.label + ' · ' + file.name), node('pre', file.source));
+          row.append(submitted);
+        }
         if (attempt.criteria) {
           const feedback = node('ul');
           for (const criterion of attempt.criteria) feedback.append(node('li', criterion.feedback + ' (' + criterion.score + ' points)'));
@@ -69,8 +83,15 @@ export function createAssessmentRenderer(records) {
       try {
         await cookieReady();
         const answer = new FormData(form).get('answer');
+        const files = await Promise.all(sourceInputs.map(async ({ name: label, input }) => {
+          const file = input.files[0];
+          if (!file || file.size > 48_000) throw new Error('Select an HTML file within the size limit.');
+          const source = await file.text();
+          if (source.length > 12_000) throw new Error('Each HTML file must be at most 12,000 characters.');
+          return { label, name: file.name, source };
+        }));
         const response = await fetch(endpoint, {
-          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ answer }),
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ answer, files }),
         });
         const data = await response.json();
         if (!response.ok) throw new Error(data.error);

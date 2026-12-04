@@ -1,0 +1,303 @@
+{
+  "week": "webdev-w02",
+  "records": [
+    {
+      "id": "C01",
+      "qualifiedId": "webdev-w02-c01",
+      "kind": "exact",
+      "question": "What is the closing tag for a paragraph?",
+      "points": 1
+    },
+    {
+      "id": "C02",
+      "qualifiedId": "webdev-w02-c02",
+      "kind": "exact",
+      "question": "In <p>We repair <strong>bicycles</strong>.</p>, which element is the parent of strong?",
+      "points": 1
+    },
+    {
+      "id": "C03",
+      "qualifiedId": "webdev-w02-c03",
+      "kind": "choice",
+      "question": "Which element contains the document title and character encoding declaration?",
+      "points": 1,
+      "options": [
+        "body",
+        "head",
+        "h1",
+        "p"
+      ]
+    },
+    {
+      "id": "C04",
+      "qualifiedId": "webdev-w02-c04",
+      "kind": "exact",
+      "question": "What does DOM stand for?",
+      "points": 1
+    },
+    {
+      "id": "C05",
+      "qualifiedId": "webdev-w02-c05",
+      "kind": "choice",
+      "question": "Which element groups items whose order matters?",
+      "points": 1,
+      "options": [
+        "ul",
+        "p",
+        "ol",
+        "h2"
+      ]
+    },
+    {
+      "id": "C06",
+      "qualifiedId": "webdev-w02-c06",
+      "kind": "choice",
+      "question": "From /site/services/index.html, which relative href reaches /site/index.html?",
+      "points": 1,
+      "options": [
+        "index.html",
+        "../index.html",
+        "services/index.html",
+        "#home"
+      ]
+    },
+    {
+      "id": "C07",
+      "qualifiedId": "webdev-w02-c07",
+      "kind": "choice",
+      "question": "Does a page looking correct prove the original source is valid HTML?",
+      "points": 1,
+      "options": [
+        "Yes",
+        "No"
+      ]
+    },
+    {
+      "id": "C08",
+      "qualifiedId": "webdev-w02-c08",
+      "kind": "exact",
+      "question": "What browser developer-tools panel exposes the parsed DOM?",
+      "points": 1
+    },
+    {
+      "id": "P01",
+      "qualifiedId": "webdev-w02-p01",
+      "kind": "exact",
+      "question": "What language describes the structure and meaning of page content?",
+      "points": 1
+    },
+    {
+      "id": "P02",
+      "qualifiedId": "webdev-w02-p02",
+      "kind": "exact",
+      "question": "In <p lang=\"en\">Hello.</p>, what is the attribute name?",
+      "points": 1
+    },
+    {
+      "id": "P03",
+      "qualifiedId": "webdev-w02-p03",
+      "kind": "exact",
+      "question": "Which element sets the name normally shown in a browser tab?",
+      "points": 1
+    },
+    {
+      "id": "P04",
+      "qualifiedId": "webdev-w02-p04",
+      "kind": "exact",
+      "question": "What heading level should introduce a subsection directly inside a section headed h2?",
+      "points": 1
+    },
+    {
+      "id": "P05",
+      "qualifiedId": "webdev-w02-p05",
+      "kind": "exact",
+      "question": "Which element belongs directly inside ul to represent an item?",
+      "points": 1
+    },
+    {
+      "id": "P06",
+      "qualifiedId": "webdev-w02-p06",
+      "kind": "exact",
+      "question": "From /site/index.html, which href reaches /site/services/index.html?",
+      "points": 1
+    },
+    {
+      "id": "P07",
+      "qualifiedId": "webdev-w02-p07",
+      "kind": "exact",
+      "question": "A heading has id=\"hours\". Which same-document href jumps to it?",
+      "points": 1
+    },
+    {
+      "id": "P08",
+      "qualifiedId": "webdev-w02-p08",
+      "kind": "choice",
+      "question": "Which is a void element?",
+      "points": 1,
+      "options": [
+        "p",
+        "strong",
+        "meta",
+        "title"
+      ]
+    },
+    {
+      "id": "Q01",
+      "qualifiedId": "webdev-w02-q01",
+      "kind": "choice",
+      "question": "Which best describes HTML?",
+      "points": 1,
+      "options": [
+        "A database",
+        "Markup describing content structure",
+        "A network protocol",
+        "A styling language"
+      ]
+    },
+    {
+      "id": "Q02",
+      "qualifiedId": "webdev-w02-q02",
+      "kind": "choice",
+      "question": "Which nested fragment is correct?",
+      "points": 1,
+      "options": [
+        "<p><strong>Repair</p></strong>",
+        "<p><strong>Repair</strong></p>",
+        "<p><strong>Repair</p>",
+        "<p>Repair</strong>"
+      ]
+    },
+    {
+      "id": "Q03",
+      "qualifiedId": "webdev-w02-q03",
+      "kind": "choice",
+      "question": "What is the purpose of <!doctype html>?",
+      "points": 1,
+      "options": [
+        "Create the main heading",
+        "Request standards-mode rendering",
+        "Translate text",
+        "Load a stylesheet"
+      ]
+    },
+    {
+      "id": "Q04",
+      "qualifiedId": "webdev-w02-q04",
+      "kind": "choice",
+      "question": "Where should the main visible heading appear?",
+      "points": 1,
+      "options": [
+        "head",
+        "title",
+        "body",
+        "meta"
+      ]
+    },
+    {
+      "id": "Q05",
+      "qualifiedId": "webdev-w02-q05",
+      "kind": "choice",
+      "question": "What does lang=\"en\" identify?",
+      "points": 1,
+      "options": [
+        "Document language",
+        "Font size",
+        "Character encoding",
+        "Server location"
+      ]
+    },
+    {
+      "id": "Q06",
+      "qualifiedId": "webdev-w02-q06",
+      "kind": "choice",
+      "question": "What does strong communicate?",
+      "points": 1,
+      "options": [
+        "Strong importance",
+        "A new paragraph",
+        "A link destination",
+        "A heading level"
+      ]
+    },
+    {
+      "id": "Q07",
+      "qualifiedId": "webdev-w02-q07",
+      "kind": "choice",
+      "question": "Which list is appropriate for three services with no required order?",
+      "points": 1,
+      "options": [
+        "ol",
+        "ul",
+        "h3",
+        "em"
+      ]
+    },
+    {
+      "id": "Q08",
+      "qualifiedId": "webdev-w02-q08",
+      "kind": "choice",
+      "question": "Which anchor attribute identifies the destination?",
+      "points": 1,
+      "options": [
+        "lang",
+        "id",
+        "charset",
+        "href"
+      ]
+    },
+    {
+      "id": "Q09",
+      "qualifiedId": "webdev-w02-q09",
+      "kind": "choice",
+      "question": "From /site/services/index.html, what does href=\"index.html\" resolve to?",
+      "points": 1,
+      "options": [
+        "/site/index.html",
+        "/index.html",
+        "/site/services/index.html",
+        "/services/index.html"
+      ]
+    },
+    {
+      "id": "Q10",
+      "qualifiedId": "webdev-w02-q10",
+      "kind": "choice",
+      "question": "Why compare View Source and the Elements panel when repairing HTML?",
+      "points": 1,
+      "options": [
+        "They always display identical text",
+        "Browser recovery can change the parsed structure",
+        "The Elements panel edits all saved files",
+        "HTML cannot be inspected"
+      ]
+    },
+    {
+      "id": "LAB01",
+      "qualifiedId": "webdev-w02-lab01",
+      "kind": "rubric",
+      "question": "Submit the two workshop HTML files, path explanation and manual checks.",
+      "points": 10
+    },
+    {
+      "id": "R01",
+      "qualifiedId": "webdev-w02-r01",
+      "kind": "rubric",
+      "question": "Submit repaired.html and explain one recovered DOM difference.",
+      "points": 10
+    },
+    {
+      "id": "T01",
+      "qualifiedId": "webdev-w02-t01",
+      "kind": "rubric",
+      "question": "Create a new reading club page from the outline, demonstrate navigation and teach back title versus h1.",
+      "points": 10
+    },
+    {
+      "id": "M01",
+      "qualifiedId": "webdev-w02-m01",
+      "kind": "rubric",
+      "question": "Submit original home and services pages based on your Week 01 business brief.",
+      "points": 10
+    }
+  ]
+}
