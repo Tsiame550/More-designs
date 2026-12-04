@@ -15,6 +15,9 @@ const packages = [
     archiveActivities: ['L01', 'R01', 'T01', 'M01'], placement: true, privateRubrics: true },
   { number: '10', title: 'Functions, Arrays, Objects and Modules', runtime: 'WebWeek10',
     archiveActivities: ['L01', 'R01', 'D01', 'M01'], placement: true, privateRubrics: true },
+  { number: '11', title: 'DOM, Events and Interactive Interfaces', runtime: 'WebWeek11',
+    classicScripts: ['frame-bundle.js', 'week11.js'], sessionLabs: ['I03'],
+    archiveActivities: ['L01', 'R01', 'D01', 'M01'], placement: true, privateRubrics: true },
 ];
 
 async function requireAsset(base, path) {
@@ -62,7 +65,19 @@ async function loadWeek(pkg, createAssessmentRenderer, contentVersion) {
   ]);
   if (pkg.number === '01') await import('/week01/interactive/models.js');
   if (pkg.number === '03') await import('/week03/interactive/assets.js');
-  await import(base + 'interactive/week' + pkg.number + '.js');
+  if (pkg.classicScripts) {
+    for (const filename of pkg.classicScripts) {
+      await new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = base + 'interactive/' + filename;
+        script.onload = resolve;
+        script.onerror = () => reject(new Error('The local lab script is unavailable.'));
+        document.head.append(script);
+      });
+    }
+  } else {
+    await import(base + 'interactive/week' + pkg.number + '.js');
+  }
   const renderAssessment = createAssessmentRenderer(questions.records, { base, attachments, rubrics, archiveActivity: pkg.project, archiveActivities: pkg.archiveActivities });
 
   const stylesheets = ['interactive/style.css', ...(pkg.number === '01' ? ['week.css'] : [])];
@@ -152,14 +167,17 @@ function renderReading(nodes, { base, pkg, renderAssessment, states, media }, co
       context.onDispose(() => controller?.destroy());
       queueMicrotask(() => {
         if (!marker.isConnected) return;
-        let last = JSON.stringify(context.saved.webLabState ?? {});
+        const sessionOnly = pkg.sessionLabs?.includes(id);
+        const initialState = sessionOnly ? states.get(id) : context.saved.webLabState;
+        let last = JSON.stringify(initialState ?? {});
         controller = globalThis[pkg.runtime].mount(marker, id, {
-          initialState: context.saved.webLabState,
+          initialState,
           onState(state) {
             const next = JSON.stringify(state);
             if (next !== last) {
               last = next;
-              context.update({ webLabState: state });
+              if (sessionOnly) states.set(id, state);
+              else context.update({ webLabState: state });
             }
           },
         });

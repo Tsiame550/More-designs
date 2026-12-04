@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Week 11 · DOM, Events and Interactive Interfaces</title></head>
+<body>
+<main id="week-content">
+<h1>Week 11 — DOM, Events and Interactive Interfaces</h1>
+<p>MORE Education · Volume III · JavaScript and Browser Programming</p>
+<p><strong>Prerequisites:</strong> Weeks 09–10: values, functions, arrays, objects and modules. Suggested effort: 8–12 hours. Preserve the previous dashboard and work in a new folder. Use fictional tasks only. This week connects reliable JavaScript logic to a real web page. No server, network requests or persistent storage is needed yet.</p>
+<h2>Lesson 01 — See the browser&#39;s document</h2>
+<h3 id="webdev-w11-l01-s01">L01-S01 — From HTML source to a tree</h3>
+<p>Imagine that your dashboard has a heading, a list of tasks and a button. Last week you calculated the number of completed tasks and printed the result. How can the program put that result inside the page, without rewriting the entire HTML file? The browser gives JavaScript a way to read and change the document it has built.</p>
+<p>The <strong>Document Object Model (DOM)</strong> is the browser&#39;s object representation of a document. A <strong>node</strong> is an item in that representation, such as an element or a piece of text. An element node represents an HTML element. A text node represents text inside an element. The browser builds a tree when it parses HTML, so nodes can have parents, children and siblings. The DOM is not identical to the original source file: the browser can insert implied elements or repair some malformed markup, and JavaScript can change the live tree after parsing.</p>
+<pre><code class="language-html">&lt;section id=&quot;tasks&quot;&gt;
+  &lt;h2&gt;Study tasks&lt;/h2&gt;
+  &lt;ul&gt;&lt;li&gt;Read lesson&lt;/li&gt;&lt;li&gt;Practice functions&lt;/li&gt;&lt;/ul&gt;
+&lt;/section&gt;
+</code></pre>
+<p><img src="diagrams/tree.svg" alt="A section contains a heading and list, and the list contains two list items."></p>
+<p>A <strong>selector</strong> is a pattern that identifies elements, as in CSS. <code>document.querySelector()</code> returns the first matching element, or <code>null</code> if nothing matches. <code>querySelectorAll()</code> returns a static collection of matching elements, called a NodeList. A static collection does not automatically add newly created elements. The selected elements themselves are live objects; modifying one changes the DOM. <code>document</code> represents the current document, and an element can also search within its own descendants.</p>
+<pre><code class="language-js">const section = document.querySelector(&#39;#tasks&#39;);
+const first = section.querySelector(&#39;li&#39;);
+console.log(first.textContent); // Read lesson
+const items = section.querySelectorAll(&#39;li&#39;);
+console.log(items.length); // 2
+</code></pre>
+<p>The first statement selects the section using its ID. The second selects the first list item inside it. The property <code>textContent</code> reads the text belonging to that element and its descendants. The third selection returns two elements. If an element may not exist, check the returned value before accessing a property. A selector with invalid syntax can throw an error; the experiment offers only predefined selectors.</p>
+<div data-activity="I01" id="lab-I01"></div>
+<p>Predict the match count before selecting <code>li</code>, <code>.open</code>, <code>#tasks</code> and <code>.missing</code>. Compare the displayed tree with the actual matched element list. Add a new item and compare an old NodeList with a fresh query. Explain why the two counts differ. The lab runs in a separate restricted document; it does not select elements from the MORE interface.</p>
+<div data-assessment="C01"></div>
+<div data-assessment="C02"></div>
+<h3 id="webdev-w11-l01-s02">L01-S02 — Change text and build elements safely</h3>
+<p>The DOM exposes properties and methods. A <strong>property</strong> holds information about an object, while a <strong>method</strong> is a function belonging to an object. Assigning <code>textContent</code> replaces an element&#39;s children with text (or removes them for an empty string). Use it when the content is ordinary text, including user-entered task titles. The browser does not treat that string as HTML markup. <code>innerHTML</code> instead parses a string as HTML, so it must not be used with untrusted text.</p>
+<pre><code class="language-js">const heading = document.querySelector(&#39;h2&#39;);
+heading.textContent = &#39;My study tasks&#39;;
+
+const item = document.createElement(&#39;li&#39;);
+item.textContent = &#39;Practice &lt;arrays&gt;&#39;;
+const list = document.querySelector(&#39;ul&#39;);
+list.append(item);
+</code></pre>
+<p><code>createElement</code> creates an element that is not yet attached to the document. <code>append</code> attaches it at the end of the list. The angle brackets in the title appear as ordinary text, not as another element. To remove the new item, call <code>item.remove()</code>. The element can still be referenced by a variable after removal; removing it from the tree does not erase every reference to it. Use <code>replaceChildren()</code> to clear or replace a controlled region without parsing a string.</p>
+<p><img src="diagrams/create.svg" alt="Select, create a detached node, set literal text, append it to the live tree."></p>
+<p>Try the title <code>Read &lt;b&gt;lesson&lt;/b&gt;</code> in a local trusted exercise. With <code>textContent</code>, the exact characters remain visible. Do not use this chapter to test other people&#39;s websites or enter sensitive data. In our own application, treat every entered title as plain text. <code>textContent</code> is appropriate for text nodes; it is not a universal sanitizer for URLs, styles or other contexts.</p>
+<div data-assessment="C03"></div>
+<h2>Lesson 02 — Respond to actions</h2>
+<h3 id="webdev-w11-l02-s01">L02-S01 — Events and listeners</h3>
+<p>When a visitor presses a button, the browser creates an <strong>event</strong>, an object describing an occurrence. A <strong>listener</strong> is a function registered to run when a specified event is delivered to an object. The browser dispatches events to a target. We register a listener once and let the browser call it later; we do not need a loop repeatedly checking whether a button has been clicked.</p>
+<pre><code class="language-html">&lt;button id=&quot;add&quot; type=&quot;button&quot;&gt;Add task&lt;/button&gt;
+&lt;p id=&quot;message&quot; role=&quot;status&quot;&gt;&lt;/p&gt;
+&lt;script src=&quot;main.js&quot; defer&gt;&lt;/script&gt;
+</code></pre>
+<pre><code class="language-js">const add = document.querySelector(&#39;#add&#39;);
+const message = document.querySelector(&#39;#message&#39;);
+add.addEventListener(&#39;click&#39;, () =&gt; {
+  message.textContent = &#39;Add requested&#39;;
+});
+</code></pre>
+<p>The <code>defer</code> attribute on this external classic script allows parsing to finish before the script runs. A module script is deferred by default unless configured otherwise. Without suitable timing, a selection might return null because the element has not been parsed yet. The first argument to <code>addEventListener</code> is an event type. The second is a function, not the result of calling it. A native button also supports keyboard activation; a plain div with a click listener is not a substitute for a button.</p>
+<p>A <strong>default action</strong> is an action the browser may perform for an event, such as submitting a form. Listen to the form&#39;s <code>submit</code> event rather than just the button&#39;s click; pressing Enter in a form can also submit it. The event object is passed to your callback. Calling <code>event.preventDefault()</code> cancels the default action if the event is cancelable. It does not stop event propagation. The browser&#39;s usual form validation happens before a normal submit event is dispatched.</p>
+<pre><code class="language-js">const form = document.querySelector(&#39;#task-form&#39;);
+form.addEventListener(&#39;submit&#39;, event =&gt; {
+  event.preventDefault();
+  const title = form.elements.namedItem(&#39;title&#39;).value.trim();
+  // Validate the title and update our local data.
+});
+</code></pre>
+<p>The <code>input</code> event is useful when the visitor edits a search field; it fires when a user changes its value. The <code>change</code> event commonly signals a committed value, such as selecting a checkbox or option. Changing <code>.value</code> in code does not automatically dispatch an input event. Our task dashboard will use submit to add a task, change to update a checkbox and input to filter by search text. Nothing will be transmitted.</p>
+<div data-assessment="C04"></div>
+<div data-assessment="C05"></div>
+<h3 id="webdev-w11-l02-s02">L02-S02 — Follow an event through the tree</h3>
+<p><strong>Propagation</strong> describes how an event travels through its event path. For a normal bubbling click, the browser first visits ancestors during the capturing phase, delivers the event at its target, and then visits ancestors during the bubbling phase. Not all events bubble. A listener registered with <code>{capture: true}</code> participates in capture. A regular listener participates at the target or on the way back through ancestors when the event bubbles.</p>
+<p><img src="diagrams/event.svg" alt="A click travels down through ancestors to the button, then bubbles back up."></p>
+<p><code>event.target</code> is the object to which the event was dispatched (subject to retargeting across boundaries). <code>event.currentTarget</code> is the object whose listener is currently executing. Inside a button&#39;s listener they can differ if the click originated on a child element. In the following simple tree, the button has no child elements.</p>
+<pre><code class="language-js">outer.addEventListener(&#39;click&#39;, log, { capture: true });
+inner.addEventListener(&#39;click&#39;, log, { capture: true });
+button.addEventListener(&#39;click&#39;, log);
+inner.addEventListener(&#39;click&#39;, log);
+outer.addEventListener(&#39;click&#39;, log);
+function log(event) {
+  console.log(event.target.id, event.currentTarget.id);
+}
+</code></pre>
+<p>Clicking the button produces five listener calls in the order outer, inner, button, inner, outer. Each line has the button as target, but currentTarget changes. <code>stopPropagation()</code> prevents further travel along the path; it does not cancel a default action or automatically suppress other listeners on the same object. Avoid unnecessary stopping because other parts of an interface may need the event. Use the browser laboratory to observe an actual event instead of assuming every event follows this same path.</p>
+<div data-activity="I02" id="lab-I02"></div>
+<p>Predict the sequence, click the target and compare phases and currentTarget. Enable stopping at the inner capture listener, then click again. Compare with stopping at the target. Finally activate the button with the keyboard. The trace comes from real listeners on a fixed tree, not fabricated rows.</p>
+<div data-assessment="C06"></div>
+<h2>Lesson 03 — Keep interface and data in agreement</h2>
+<h3 id="webdev-w11-l03-s01">L03-S01 — State is information, rendering is presentation</h3>
+<p>The dashboard has a task count, a list and a filter. If we change only the heading from &quot;2 remaining&quot; to &quot;1 remaining&quot;, has the task actually been completed? No. Our JavaScript records still contain the old completion flags. The next calculation might display the old count again.</p>
+<p><strong>Application state</strong> is the information describing the application at a moment. Our state contains task records and a filter mode. A <strong>render</strong> operation converts the current state into the visible interface. A render is not necessarily the browser painting pixels immediately; here it means updating the DOM so its contents represent the current data. A useful small-app pattern is: receive an action, validate it, change the data, then render the affected regions. Derive counts from the data rather than maintaining separate counters that might disagree.</p>
+<p><img src="diagrams/state.svg" alt="Action, validation, state update, rendering and accessible feedback."></p>
+<pre><code class="language-js">let tasks = [
+  { id: 1, title: &#39;Read lesson&#39;, minutes: 15, done: false },
+  { id: 2, title: &#39;Review notes&#39;, minutes: 10, done: true }
+];
+function complete(id) {
+  tasks = tasks.map(task =&gt; task.id === id
+    ? { ...task, done: true } : task);
+  render();
+}
+</code></pre>
+<p>The <code>map</code> call returns an array; the matched task becomes a new record with an updated flag. Other records are retained. The function <code>render()</code> reads the new state. If the list is filtered to open tasks, completing a task may remove it from the displayed list. This is correct: the task still exists in state, but it no longer matches the view. Use a stable record ID rather than an array index for actions, because filtering and deletion change indexes.</p>
+<p>A <strong>derived value</strong> is information calculated from existing state, such as <code>tasks.filter(t =&gt; t.done).length</code>. The count must refer to all tasks unless the interface explicitly labels it as the count of the filtered list. An <strong>empty state</strong> is a meaningful message shown when no records match, such as &quot;No open tasks&quot;. It should not claim all tasks are deleted when the filter merely hides them.</p>
+<div data-activity="I03" id="lab-I03"></div>
+<p>Add a fictional title, complete a task, switch filters and delete a record. Compare the live task data with the displayed count and rendered list. Try completing every task with the Open filter active. Observe where focus moves after a row disappears. A status region provides concise feedback, and its content changes only when an action occurs. Actual screen-reader announcement behavior must be checked separately.</p>
+<div data-assessment="C07"></div>
+<h3 id="webdev-w11-l03-s02">L03-S02 — Event delegation and accessible updates</h3>
+<p>If the render function creates a new button for each task, adding a listener to every new button can work. However, repeating a registration on a persistent element every time we render can cause duplicate callbacks. <strong>Event delegation</strong> means placing a listener on a stable ancestor and using a bubbling event to identify the relevant descendant. The stable list remains in the DOM while its children change.</p>
+<pre><code class="language-js">list.addEventListener(&#39;click&#39;, event =&gt; {
+  const button = event.target.closest(&#39;button[data-delete]&#39;);
+  if (!button || !list.contains(button)) return;
+  const id = Number(button.dataset.delete);
+  removeTask(id);
+});
+</code></pre>
+<p><code>closest</code> searches an element and its ancestors for a match. Here native button clicks target elements; in more general event handlers guard that target is an Element before calling closest. <code>data-delete</code> is a custom data attribute storing the record ID as a string; <code>dataset.delete</code> reads that string. We convert it to a number and look up the record. We use the list as our boundary, so a matching ancestor outside it cannot trigger this action. Register this listener once, outside render. A named function and <code>removeEventListener</code> with the same type, function identity and capture setting can remove a listener. An AbortController can also group cleanup through a signal.</p>
+<p><img src="diagrams/delegate.svg" alt="One listener on the stable list handles clicks from current child buttons."></p>
+<p>Replacing an entire list can destroy the focused control. <strong>Focus</strong> identifies the element receiving keyboard interaction. Restore focus to the corresponding control when it still exists; if it was removed, choose a sensible next target such as the list heading or filter. Do not move focus for unrelated updates. Use a real checkbox with a visible label, native buttons with meaningful names, and a persistent <code>role=&quot;status&quot;</code> element for brief results. <code>role=&quot;status&quot;</code> has polite live-region semantics, but a browser role check alone does not prove an announcement on every assistive technology. Do not rely only on color to communicate completion.</p>
+<div data-assessment="C08"></div>
+<h2>Lesson 04 — Build a complete small interface</h2>
+<h3 id="webdev-w11-l04-s01">L04-S01 — Form handling, filtering and debugging</h3>
+<p>A <strong>bug</strong> is a defect causing behavior that differs from the requirement. A <strong>debugger</strong> is a tool for pausing and inspecting execution. Browser Developer Tools let us inspect the live Elements tree, console messages, event listeners and JavaScript execution. Begin with a specific expected outcome: &quot;Click Delete for task 2; task 2 disappears and total decreases by one.&quot; Reproduce the defect with small fictional data. Inspect the relevant handler, record ID, state and final DOM. Fix the cause, then repeat the same check.</p>
+<p><img src="diagrams/debug.svg" alt="Trace a defect from event to state and view; compare expected and observed behavior."></p>
+<p>Three common failures in our dashboard are stale state (only the visible text changes), repeated listeners (one action runs more than once), and accidental markup parsing (entered titles are interpreted as elements rather than text). In the duplicate listener case, two separate anonymous functions are different function objects even when their source looks identical. Register once outside the render function. Calling <code>addEventListener</code> repeatedly with the same function identity, type and capture setting normally does not duplicate that listener; the broken example uses distinct callbacks. In the markup example the trusted fixture is only a harmless bold tag, not executable markup.</p>
+<div data-activity="I04" id="lab-I04"></div>
+<p>Select each broken case. Run the fixed scenario and compare observations: state versus view, number of listener calls, or literal title versus parsed child element. Predict a repair, enable it and repeat. This is a limited controlled experiment, not an arbitrary code runner. In your own lab use a breakpoint at the first line of the event handler, inspect <code>event.target</code>, step through the state update and confirm the count from the current array. If a button seems unresponsive, check for console errors, a null selector, disabled controls or a listener attached to a removed element.</p>
+<h3 id="webdev-w11-l04-s02">L04-S02 — Connect the dashboard engine to HTML</h3>
+<p>Reuse Week 10&#39;s task records and pure functions, which calculate summaries and filter data without touching the page. Keep data, logic and presentation separate. Store a monotonically increasing next ID; do not reuse an ID just because a record was deleted. Validate trimmed titles (1–80 characters in this exercise), integer minutes from 0 to 1440, and supported filter values. Empty input and whitespace-only titles must not be accepted. Do not collect names, real contact details or other personal information. Use the browser&#39;s form constraints as a first check, then validate in your logic too.</p>
+<pre><code class="language-js">function renderSummary(tasks) {
+  const summary = summarize(tasks);
+  document.querySelector(&#39;#total&#39;).textContent = String(summary.total);
+  document.querySelector(&#39;#remaining&#39;).textContent = String(summary.remaining);
+}
+</code></pre>
+<p>This function updates two text regions from one summary. The list renderer should use <code>createElement</code>, <code>textContent</code>, and <code>replaceChildren</code>. Render only the affected region; keep the search input and form mounted while filtering. The guided reference restores focus by task ID and control kind when a row survives a re-render. Keep the live status separate from the list so it does not disappear during rendering.</p>
+<h3>Guided laboratory — Accessible task list</h3>
+<p>Open the <code>lab/</code> folder. Use a local static server serving only the lab folder (for example <code>python -m http.server 8000</code> from that folder). Open the local page in your browser. The starter intentionally lacks the application logic. Complete it using the Week 10 engine and the stated contracts. Add, complete, filter and delete fictional tasks. Include total, completed and remaining counts, search, a filter and meaningful empty states. A successful add clears the form and focuses the title field. Completing or deleting a visible task restores a sensible focus position. Keep titles literal, register listeners once, and prevent actual form submission. The status region reports the result. Test empty, whitespace-only and long titles, zero minutes, no matches, all complete, repeated actions and stable IDs. Save before and after screenshots, test outcomes and your own explanation.</p>
+<div data-assessment="L01"></div>
+<h3>Break and repair</h3>
+<p>Open the three supplied fixed classroom examples in <code>lab/repair/</code> using your local server. Reproduce stale state, duplicate listeners and accidental markup interpretation using the harmless title <code>Read &lt;b&gt;lesson&lt;/b&gt;</code>. Repair each without changing the requirement; record what happened before and after. Avoid arbitrary HTML insertion with learner input. Compare both data and the DOM, then confirm a second action remains correct. The teacher reference contains one valid repair, not the only valid implementation.</p>
+<div data-assessment="R01"></div>
+<h3>Independent mastery — Reading club</h3>
+<p>Build a separate reading-club interface using records with id, title, pages and finished. Reuse the pattern but do not copy the task dashboard&#39;s appearance. Implement a form to add a book, a labeled checkbox to mark it finished, a filter and delete buttons. Add an original interaction: a page-count threshold filter that combines with the finished filter. Derive counts from the whole collection; display an empty message for no matches. Provide keyboard evidence, literal text rendering and automated DOM tests of at least five cases (empty, add, complete, filter, delete). Explain how the new interaction reaches state and render, and how focus is preserved. No personal data or network calls.</p>
+<div data-assessment="D01"></div>
+<h3>Project milestone — Connect the dashboard logic to a page</h3>
+<p>Keep the Week 10 data and calculation modules. Add HTML, CSS and a presentation module that renders their results. Integrate task addition, completion, search, filtering and deletion; preserve the visual design skills from Volume II. Record meaningful local commits. Demonstrate at least four action sequences and the zero-record state. Save your previous milestone. This is formative and does not add a separate weighted project. Week 12 will introduce asynchronous operations and browser storage. Refreshing this week&#39;s page intentionally resets data; do not promise persistence yet.</p>
+<div data-assessment="M01"></div>
+<h2 id="webdev-w11-assessments">Practice and weekly mastery</h2>
+<p>Predict, observe and explain before progressing. The proposed quiz threshold is 8/10 plus practical mastery evidence. Grading weights remain inactive pending approval. Review feedback, make corrections and explain your reasoning using fictional data.</p>
+<h3>Practice — Predict and explain</h3>
+<div data-assessment="P01"></div>
+<div data-assessment="P02"></div>
+<div data-assessment="P03"></div>
+<div data-assessment="P04"></div>
+<div data-assessment="P05"></div>
+<div data-assessment="P06"></div>
+<div data-assessment="P07"></div>
+<div data-assessment="P08"></div>
+<h3>Weekly quiz — Demonstrate mastery</h3>
+<div data-assessment="Q01"></div>
+<div data-assessment="Q02"></div>
+<div data-assessment="Q03"></div>
+<div data-assessment="Q04"></div>
+<div data-assessment="Q05"></div>
+<div data-assessment="Q06"></div>
+<div data-assessment="Q07"></div>
+<div data-assessment="Q08"></div>
+<div data-assessment="Q09"></div>
+<div data-assessment="Q10"></div>
+</main>
+</body>
+</html>

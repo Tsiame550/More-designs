@@ -1,0 +1,451 @@
+{
+  "week": "webdev-w11",
+  "records": [
+    {
+      "id": "C01",
+      "qualifiedId": "webdev-w11-c01",
+      "kind": "choice",
+      "question": "What does the DOM represent?",
+      "points": 1,
+      "options": [
+        "The current document as a tree of objects",
+        "Only the original HTML file",
+        "A CSS stylesheet",
+        "A server database"
+      ]
+    },
+    {
+      "id": "C02",
+      "qualifiedId": "webdev-w11-c02",
+      "kind": "choice",
+      "question": "A static NodeList contains 2 list items. A third is appended. What are the old and fresh counts?",
+      "points": 1,
+      "options": [
+        "3 and 3",
+        "2 and 3",
+        "2 and 2",
+        "3 and 2"
+      ]
+    },
+    {
+      "id": "C03",
+      "qualifiedId": "webdev-w11-c03",
+      "kind": "choice",
+      "question": "Which operation displays a fictional task title containing angle brackets as literal text?",
+      "points": 1,
+      "options": [
+        "Assign textContent",
+        "Call querySelector",
+        "Set a CSS selector",
+        "Assign innerHTML"
+      ]
+    },
+    {
+      "id": "C04",
+      "qualifiedId": "webdev-w11-c04",
+      "kind": "choice",
+      "question": "What is passed as the second argument to addEventListener?",
+      "points": 1,
+      "options": [
+        "A Boolean event result",
+        "A CSS property",
+        "A callback function",
+        "The result of calling the function"
+      ]
+    },
+    {
+      "id": "C05",
+      "qualifiedId": "webdev-w11-c05",
+      "kind": "choice",
+      "question": "Which event handles a form submitted through Enter as well as its submit button?",
+      "points": 1,
+      "options": [
+        "mouseover",
+        "keydown only",
+        "submit",
+        "scroll"
+      ]
+    },
+    {
+      "id": "C06",
+      "qualifiedId": "webdev-w11-c06",
+      "kind": "choice",
+      "question": "Which property identifies the object whose listener is executing?",
+      "points": 1,
+      "options": [
+        "type",
+        "target always",
+        "value",
+        "currentTarget"
+      ]
+    },
+    {
+      "id": "C07",
+      "qualifiedId": "webdev-w11-c07",
+      "kind": "choice",
+      "question": "After completing a task under the Open filter, why might the row disappear?",
+      "points": 1,
+      "options": [
+        "It was necessarily deleted",
+        "It no longer matches the filter",
+        "The DOM lost the record permanently",
+        "The server rejected it"
+      ]
+    },
+    {
+      "id": "C08",
+      "qualifiedId": "webdev-w11-c08",
+      "kind": "choice",
+      "question": "Where should a delegated list listener normally be registered?",
+      "points": 1,
+      "options": [
+        "On each render on the same list",
+        "Only inside each checkbox label",
+        "On the entire internet",
+        "Once on the stable list"
+      ]
+    },
+    {
+      "id": "P01",
+      "qualifiedId": "webdev-w11-p01",
+      "kind": "choice",
+      "question": "Predict querySelector(\".missing\") when there is no match.",
+      "points": 1,
+      "options": [
+        "undefined",
+        "An empty string",
+        "An empty array",
+        "null"
+      ]
+    },
+    {
+      "id": "P02",
+      "qualifiedId": "webdev-w11-p02",
+      "kind": "choice",
+      "question": "What happens after createElement(\"li\") but before append?",
+      "points": 1,
+      "options": [
+        "The element is automatically deleted",
+        "The detached element exists but is not in the document tree",
+        "The original source file changes",
+        "The element is already visible"
+      ]
+    },
+    {
+      "id": "P03",
+      "qualifiedId": "webdev-w11-p03",
+      "kind": "choice",
+      "question": "What does assigning textContent on a parent with children do?",
+      "points": 1,
+      "options": [
+        "Replaces its children with text",
+        "Parses the string as HTML",
+        "Adds a listener to each child",
+        "Leaves all children intact"
+      ]
+    },
+    {
+      "id": "P04",
+      "qualifiedId": "webdev-w11-p04",
+      "kind": "choice",
+      "question": "A program assigns input.value in code. Does this automatically dispatch input?",
+      "points": 1,
+      "options": [
+        "Only for checkboxes",
+        "No",
+        "Only if the value is numeric",
+        "Always"
+      ]
+    },
+    {
+      "id": "P05",
+      "qualifiedId": "webdev-w11-p05",
+      "kind": "choice",
+      "question": "For a normal bubbling click on the target button, which path matches the classroom trace?",
+      "points": 1,
+      "options": [
+        "Five calls on the target only",
+        "Outer capture, inner capture, target, inner bubble, outer bubble",
+        "Target then outer capture only",
+        "Outer bubble, target, inner capture"
+      ]
+    },
+    {
+      "id": "P06",
+      "qualifiedId": "webdev-w11-p06",
+      "kind": "choice",
+      "question": "Does preventDefault automatically stop propagation?",
+      "points": 1,
+      "options": [
+        "Only if it returns false",
+        "Only on div elements",
+        "Yes, always",
+        "No"
+      ]
+    },
+    {
+      "id": "P07",
+      "qualifiedId": "webdev-w11-p07",
+      "kind": "choice",
+      "question": "Three records exist; two are done. The Open view shows one. What is the total count?",
+      "points": 1,
+      "options": [
+        "1",
+        "3",
+        "2",
+        "0"
+      ]
+    },
+    {
+      "id": "P08",
+      "qualifiedId": "webdev-w11-p08",
+      "kind": "choice",
+      "question": "Why can using an array index as an ID fail after filtering?",
+      "points": 1,
+      "options": [
+        "Numbers cannot be used in IDs",
+        "The visible index may refer to a different record",
+        "Indexes are always stable IDs",
+        "Filtering changes the HTML file"
+      ]
+    },
+    {
+      "id": "Q01",
+      "qualifiedId": "webdev-w11-q01",
+      "kind": "choice",
+      "question": "Which API returns a static collection of all matching elements?",
+      "points": 1,
+      "options": [
+        "querySelector",
+        "addEventListener",
+        "querySelectorAll",
+        "createElement"
+      ]
+    },
+    {
+      "id": "Q02",
+      "qualifiedId": "webdev-w11-q02",
+      "kind": "choice",
+      "question": "Which method attaches a detached element as the last child?",
+      "points": 1,
+      "options": [
+        "preventDefault",
+        "closest",
+        "remove",
+        "append"
+      ]
+    },
+    {
+      "id": "Q03",
+      "qualifiedId": "webdev-w11-q03",
+      "kind": "choice",
+      "question": "Which property is appropriate for displaying an untrusted plain-text task title?",
+      "points": 1,
+      "options": [
+        "src",
+        "textContent",
+        "innerHTML",
+        "outerHTML"
+      ]
+    },
+    {
+      "id": "Q04",
+      "qualifiedId": "webdev-w11-q04",
+      "kind": "choice",
+      "question": "What does stopPropagation do?",
+      "points": 1,
+      "options": [
+        "Cancels every browser default action",
+        "Deletes the event target",
+        "Removes all listeners",
+        "Prevents further propagation along the event path"
+      ]
+    },
+    {
+      "id": "Q05",
+      "qualifiedId": "webdev-w11-q05",
+      "kind": "choice",
+      "question": "What is the first step after a valid Add action?",
+      "points": 1,
+      "options": [
+        "Delete the form",
+        "Reload the page",
+        "Update the task records before rendering the new view",
+        "Increment only the heading"
+      ]
+    },
+    {
+      "id": "Q06",
+      "qualifiedId": "webdev-w11-q06",
+      "kind": "choice",
+      "question": "Which is a sensible empty-state message when no records match Open?",
+      "points": 1,
+      "options": [
+        "No open tasks",
+        "Network failure",
+        "All data permanently deleted",
+        "Wrong password"
+      ]
+    },
+    {
+      "id": "Q07",
+      "qualifiedId": "webdev-w11-q07",
+      "kind": "choice",
+      "question": "Why might a newly rendered row lose keyboard focus?",
+      "points": 1,
+      "options": [
+        "Focus is a database property",
+        "All render functions disable keyboard input",
+        "Its old focused DOM element was removed",
+        "CSS always moves focus"
+      ]
+    },
+    {
+      "id": "Q08",
+      "qualifiedId": "webdev-w11-q08",
+      "kind": "choice",
+      "question": "Two distinct callbacks are added to a persistent button during two renders. What can happen?",
+      "points": 1,
+      "options": [
+        "The button is removed automatically",
+        "One click runs both callbacks",
+        "The browser always deduplicates all anonymous functions",
+        "Only the last callback can ever execute"
+      ]
+    },
+    {
+      "id": "Q09",
+      "qualifiedId": "webdev-w11-q09",
+      "kind": "choice",
+      "question": "Which element gives a native keyboard-operable action control?",
+      "points": 1,
+      "options": [
+        "p",
+        "button",
+        "div with only click listener",
+        "span"
+      ]
+    },
+    {
+      "id": "Q10",
+      "qualifiedId": "webdev-w11-q10",
+      "kind": "choice",
+      "question": "Which test best proves a task title containing harmless angle-bracket text stays literal?",
+      "points": 1,
+      "options": [
+        "Check only that total increased",
+        "Check the stylesheet filename",
+        "Check the text equals the title and no unexpected child element exists",
+        "Check that the browser console is closed"
+      ]
+    },
+    {
+      "id": "L01",
+      "qualifiedId": "webdev-w11-l01",
+      "kind": "rubric",
+      "question": "Build the accessible task list described in the guided lab. Submit source, browser evidence and explanation.",
+      "points": 12,
+      "criteria": [
+        {
+          "description": "Add and validate fictional title/minutes; no network send",
+          "points": 3
+        },
+        {
+          "description": "Complete and delete by stable ID; derive counts",
+          "points": 3
+        },
+        {
+          "description": "Search/filter and meaningful empty states",
+          "points": 2
+        },
+        {
+          "description": "Literal text rendering and one-time listeners",
+          "points": 2
+        },
+        {
+          "description": "Keyboard, focus and status evidence",
+          "points": 2
+        }
+      ]
+    },
+    {
+      "id": "R01",
+      "qualifiedId": "webdev-w11-r01",
+      "kind": "rubric",
+      "question": "Repair stale state, repeated listeners and harmless markup parsing; show before and after.",
+      "points": 12,
+      "criteria": [
+        {
+          "description": "Reproduce and explain stale state, repair data first",
+          "points": 4
+        },
+        {
+          "description": "Reproduce duplicate callbacks; register once and test two clicks",
+          "points": 4
+        },
+        {
+          "description": "Reproduce harmless markup interpretation; use textContent and verify no child markup",
+          "points": 4
+        }
+      ]
+    },
+    {
+      "id": "D01",
+      "qualifiedId": "webdev-w11-d01",
+      "kind": "rubric",
+      "question": "Build the independent reading-club interaction, including a page threshold and completion filter.",
+      "points": 12,
+      "criteria": [
+        {
+          "description": "Add/complete/delete by stable ID with validated data",
+          "points": 3
+        },
+        {
+          "description": "Combine page threshold and completion filter; derive totals and empty states",
+          "points": 3
+        },
+        {
+          "description": "Native keyboard controls, focus and literal text",
+          "points": 2
+        },
+        {
+          "description": "Five automated DOM cases with actual results",
+          "points": 3
+        },
+        {
+          "description": "Explain the action-to-state-to-view path",
+          "points": 1
+        }
+      ]
+    },
+    {
+      "id": "M01",
+      "qualifiedId": "webdev-w11-m01",
+      "kind": "rubric",
+      "question": "Connect the Week 10 dashboard modules to an interactive page; submit four action sequences and zero-record state.",
+      "points": 12,
+      "criteria": [
+        {
+          "description": "Keep compatible data and logic modules",
+          "points": 2
+        },
+        {
+          "description": "Accessible interface and original responsive design",
+          "points": 3
+        },
+        {
+          "description": "Add, complete, filter, search, delete, counts and empty states",
+          "points": 4
+        },
+        {
+          "description": "Four action sequences and zero-record evidence",
+          "points": 2
+        },
+        {
+          "description": "Local revision history and explanation",
+          "points": 1
+        }
+      ]
+    }
+  ]
+}
