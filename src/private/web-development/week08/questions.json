@@ -1,0 +1,451 @@
+{
+  "week": "webdev-w08",
+  "records": [
+    {
+      "id": "C01",
+      "qualifiedId": "webdev-w08-c01",
+      "kind": "choice",
+      "question": "Does translateX normally move neighboring boxes?",
+      "points": 1,
+      "options": [
+        "No, original flow space remains",
+        "It deletes neighbors",
+        "It changes the DOM",
+        "Yes, always"
+      ]
+    },
+    {
+      "id": "C02",
+      "qualifiedId": "webdev-w08-c02",
+      "kind": "choice",
+      "question": "With linear easing, how far has a 200px movement traveled after 50% of its duration?",
+      "points": 1,
+      "options": [
+        "0px",
+        "200px",
+        "100px",
+        "50px"
+      ]
+    },
+    {
+      "id": "C03",
+      "qualifiedId": "webdev-w08-c03",
+      "kind": "choice",
+      "question": "Which describes a CSS keyframe?",
+      "points": 1,
+      "options": [
+        "A network response",
+        "A new HTML element",
+        "A font file",
+        "A property value at a point in an animation"
+      ]
+    },
+    {
+      "id": "C04",
+      "qualifiedId": "webdev-w08-c04",
+      "kind": "choice",
+      "question": "What must remain when reduced motion is enabled?",
+      "points": 1,
+      "options": [
+        "Only the background",
+        "Useful content and feedback",
+        "No controls",
+        "Every decorative movement"
+      ]
+    },
+    {
+      "id": "C05",
+      "qualifiedId": "webdev-w08-c05",
+      "kind": "choice",
+      "question": "Where is a circle centered when cx=150 and cy=90?",
+      "points": 1,
+      "options": [
+        "(150,90)",
+        "(0,0)",
+        "(90,150)",
+        "Its top-left corner"
+      ]
+    },
+    {
+      "id": "C06",
+      "qualifiedId": "webdev-w08-c06",
+      "kind": "choice",
+      "question": "What does Z do in an SVG path?",
+      "points": 1,
+      "options": [
+        "Changes color",
+        "Closes the current subpath",
+        "Moves without drawing",
+        "Zooms the image"
+      ]
+    },
+    {
+      "id": "C07",
+      "qualifiedId": "webdev-w08-c07",
+      "kind": "choice",
+      "question": "How does a descendant normally receive a root custom property?",
+      "points": 1,
+      "options": [
+        "Through a new font",
+        "Through a server request",
+        "By inheritance",
+        "By copying HTML"
+      ]
+    },
+    {
+      "id": "C08",
+      "qualifiedId": "webdev-w08-c08",
+      "kind": "choice",
+      "question": "Which element is best for navigating to another page?",
+      "points": 1,
+      "options": [
+        "Decorative SVG",
+        "Empty div",
+        "Anchor with href",
+        "Disabled button"
+      ]
+    },
+    {
+      "id": "P01",
+      "qualifiedId": "webdev-w08-p01",
+      "kind": "choice",
+      "question": "What is 250ms in seconds?",
+      "points": 1,
+      "options": [
+        "0.25",
+        "25",
+        "2.5",
+        "250"
+      ]
+    },
+    {
+      "id": "P02",
+      "qualifiedId": "webdev-w08-p02",
+      "kind": "choice",
+      "question": "What does ease-out generally do?",
+      "points": 1,
+      "options": [
+        "Starts only after a delay",
+        "Moves at constant speed",
+        "Never reaches the end",
+        "Starts faster and slows toward the end"
+      ]
+    },
+    {
+      "id": "P03",
+      "qualifiedId": "webdev-w08-p03",
+      "kind": "choice",
+      "question": "A circle has cx=80 and r=20. What is its left edge, excluding stroke?",
+      "points": 1,
+      "options": [
+        "20",
+        "100",
+        "80",
+        "60"
+      ]
+    },
+    {
+      "id": "P04",
+      "qualifiedId": "webdev-w08-p04",
+      "kind": "choice",
+      "question": "Center a 120-unit rectangle horizontally in a 300-unit viewBox. What x?",
+      "points": 1,
+      "options": [
+        "150",
+        "120",
+        "90",
+        "180"
+      ]
+    },
+    {
+      "id": "P05",
+      "qualifiedId": "webdev-w08-p05",
+      "kind": "choice",
+      "question": "What is M in an absolute SVG path?",
+      "points": 1,
+      "options": [
+        "Draw a straight line",
+        "Set a margin",
+        "Move without drawing",
+        "Close the subpath"
+      ]
+    },
+    {
+      "id": "P06",
+      "qualifiedId": "webdev-w08-p06",
+      "kind": "choice",
+      "question": "A decorative SVG has no interactive content. Which attribute may hide it from assistive technology?",
+      "points": 1,
+      "options": [
+        "href=\"false\"",
+        "aria-hidden=\"true\"",
+        "role=\"button\"",
+        "tabindex=\"0\""
+      ]
+    },
+    {
+      "id": "P07",
+      "qualifiedId": "webdev-w08-p07",
+      "kind": "choice",
+      "question": "Which token name most clearly describes a semantic role?",
+      "points": 1,
+      "options": [
+        "--x",
+        "--color-action",
+        "--hex-1",
+        "--green-3"
+      ]
+    },
+    {
+      "id": "P08",
+      "qualifiedId": "webdev-w08-p08",
+      "kind": "choice",
+      "question": "What is the best way to assess rendering cost?",
+      "points": 1,
+      "options": [
+        "Add will-change everywhere",
+        "Count CSS lines",
+        "Assume transforms are always free",
+        "Measure a comparable performance trace"
+      ]
+    },
+    {
+      "id": "Q01",
+      "qualifiedId": "webdev-w08-q01",
+      "kind": "choice",
+      "question": "Which CSS property can visually rotate an element?",
+      "points": 1,
+      "options": [
+        "transform",
+        "font-size",
+        "color",
+        "margin"
+      ]
+    },
+    {
+      "id": "Q02",
+      "qualifiedId": "webdev-w08-q02",
+      "kind": "choice",
+      "question": "What triggers the ordinary transition in the hover example?",
+      "points": 1,
+      "options": [
+        "A change in the computed target property value",
+        "A new database record",
+        "The existence of a keyframe name",
+        "A change in SVG viewBox alone"
+      ]
+    },
+    {
+      "id": "Q03",
+      "qualifiedId": "webdev-w08-q03",
+      "kind": "choice",
+      "question": "What does duration describe?",
+      "points": 1,
+      "options": [
+        "Time before the change begins",
+        "Number of colors",
+        "Length of the change",
+        "Number of elements"
+      ]
+    },
+    {
+      "id": "Q04",
+      "qualifiedId": "webdev-w08-q04",
+      "kind": "choice",
+      "question": "Which media feature reflects a motion preference?",
+      "points": 1,
+      "options": [
+        "hover only",
+        "min-height",
+        "orientation",
+        "prefers-reduced-motion"
+      ]
+    },
+    {
+      "id": "Q05",
+      "qualifiedId": "webdev-w08-q05",
+      "kind": "choice",
+      "question": "What does viewBox=\"0 0 300 180\" describe?",
+      "points": 1,
+      "options": [
+        "An internal drawing rectangle",
+        "A 300-byte image",
+        "A CSS border",
+        "A mandatory physical screen size"
+      ]
+    },
+    {
+      "id": "Q06",
+      "qualifiedId": "webdev-w08-q06",
+      "kind": "choice",
+      "question": "At half scale, what display width corresponds to 100 drawing units?",
+      "points": 1,
+      "options": [
+        "200 CSS pixels",
+        "50 CSS pixels",
+        "300 CSS pixels",
+        "100 CSS pixels"
+      ]
+    },
+    {
+      "id": "Q07",
+      "qualifiedId": "webdev-w08-q07",
+      "kind": "choice",
+      "question": "Which attribute paints the interior of a shape?",
+      "points": 1,
+      "options": [
+        "fill",
+        "stroke-width",
+        "viewBox",
+        "cx"
+      ]
+    },
+    {
+      "id": "Q08",
+      "qualifiedId": "webdev-w08-q08",
+      "kind": "choice",
+      "question": "Which expression reuses a CSS custom property?",
+      "points": 1,
+      "options": [
+        "token(space-4)",
+        "use(space-4)",
+        "get(space-4)",
+        "var(--space-4)"
+      ]
+    },
+    {
+      "id": "Q09",
+      "qualifiedId": "webdev-w08-q09",
+      "kind": "choice",
+      "question": "What distinguishes a variant from a state?",
+      "points": 1,
+      "options": [
+        "Both are necessarily animations",
+        "Variants require React",
+        "Variant describes a design choice; state describes a condition",
+        "States are only colors"
+      ]
+    },
+    {
+      "id": "Q10",
+      "qualifiedId": "webdev-w08-q10",
+      "kind": "choice",
+      "question": "Which is good evidence of an accessible micro-interaction?",
+      "points": 1,
+      "options": [
+        "An infinite decorative loop",
+        "Keyboard focus and meaningful feedback remain without motion",
+        "A moving control with no focus indicator",
+        "A screenshot alone proves accessibility"
+      ]
+    },
+    {
+      "id": "L01",
+      "qualifiedId": "webdev-w08-l01",
+      "kind": "rubric",
+      "question": "Submit component sheet, original SVG and tests.",
+      "points": 12,
+      "criteria": [
+        {
+          "description": "Shared documented tokens and variants",
+          "points": 3
+        },
+        {
+          "description": "Original SVG with required shapes and appropriate name",
+          "points": 3
+        },
+        {
+          "description": "Visible focus and reduced-motion alternative",
+          "points": 3
+        },
+        {
+          "description": "Responsive tests and performance observation",
+          "points": 3
+        }
+      ]
+    },
+    {
+      "id": "R01",
+      "qualifiedId": "webdev-w08-r01",
+      "kind": "rubric",
+      "question": "Repair all three defects and provide evidence.",
+      "points": 12,
+      "criteria": [
+        {
+          "description": "Visible focus and reduced motion",
+          "points": 4
+        },
+        {
+          "description": "Correct viewBox preserving geometry",
+          "points": 4
+        },
+        {
+          "description": "Shared tokens instead of inconsistent literals",
+          "points": 4
+        }
+      ]
+    },
+    {
+      "id": "T01",
+      "qualifiedId": "webdev-w08-t01",
+      "kind": "rubric",
+      "question": "Submit an original reading-club component.",
+      "points": 12,
+      "criteria": [
+        {
+          "description": "Useful component with original SVG",
+          "points": 3
+        },
+        {
+          "description": "Shared tokens and two variants",
+          "points": 3
+        },
+        {
+          "description": "Keyboard and static alternative",
+          "points": 3
+        },
+        {
+          "description": "Measured observation and design explanation",
+          "points": 3
+        }
+      ]
+    },
+    {
+      "id": "M01",
+      "qualifiedId": "webdev-w08-m01",
+      "kind": "rubric",
+      "question": "Project 02: complete professional responsive business website.",
+      "points": 100,
+      "criteria": [
+        {
+          "description": "Responsive layout",
+          "points": 20
+        },
+        {
+          "description": "Design consistency",
+          "points": 20
+        },
+        {
+          "description": "Original SVG",
+          "points": 15
+        },
+        {
+          "description": "Purposeful motion and reduced-motion behavior",
+          "points": 15
+        },
+        {
+          "description": "Semantic accessibility",
+          "points": 15
+        },
+        {
+          "description": "Testing and documentation",
+          "points": 10
+        },
+        {
+          "description": "Independent explanation",
+          "points": 5
+        }
+      ]
+    }
+  ]
+}

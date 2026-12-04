@@ -9,6 +9,8 @@ const packages = [
     archiveActivities: ['L01', 'R01', 'T01', 'M01'], placement: true },
   { number: '07', title: 'Responsive Design and UI Design Principles', runtime: 'WebWeek07',
     archiveActivities: ['L01', 'R01', 'T01', 'M01'], placement: true, privateRubrics: true },
+  { number: '08', title: 'Animations, Transitions, SVG and Design Systems', runtime: 'WebWeek08',
+    archiveActivities: ['L01', 'R01', 'T01', 'M01'], placement: true, privateRubrics: true },
 ];
 
 async function requireAsset(base, path) {
@@ -56,12 +58,15 @@ async function loadWeek(pkg, createAssessmentRenderer, contentVersion) {
   await import(base + 'interactive/week' + pkg.number + '.js');
   const renderAssessment = createAssessmentRenderer(questions.records, { base, attachments, rubrics, archiveActivity: pkg.project, archiveActivities: pkg.archiveActivities });
 
-  for (const path of ['interactive/style.css', ...(pkg.number === '01' ? ['week.css'] : [])]) {
+  const stylesheets = ['interactive/style.css', ...(pkg.number === '01' ? ['week.css'] : [])];
+  await Promise.all(stylesheets.map(path => new Promise((resolve, reject) => {
     const style = document.createElement('link');
     style.rel = 'stylesheet';
     style.href = base + path;
+    style.onload = resolve;
+    style.onerror = () => reject(new Error('The local lesson stylesheet is unavailable.'));
     document.head.append(style);
-  }
+  })));
   const media = mediaSource && new DOMParser().parseFromString(mediaSource, 'text/html').querySelector('main section');
   const options = { base, pkg, renderAssessment, states: new Map(), media };
   const material = new DOMParser().parseFromString(source, 'text/html').querySelector('#week-content');
