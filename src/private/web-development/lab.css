@@ -43,3 +43,5 @@ textarea { width: 100%; min-height: 6rem; }
 
 .code-token { color: #703b82; font-weight: 650; }
 dt { font-weight: 750; color: #174d49; }
+
+.viewport iframe { box-sizing: content-box; }

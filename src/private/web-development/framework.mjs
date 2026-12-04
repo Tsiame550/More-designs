@@ -20,7 +20,7 @@ export function field(label, input) {
 
 export function choice(values) {
   const select = node('select');
-  for (const value of values) select.append(new Option(value));
+  for (const value of values) select.append(new Option(value, value));
   return select;
 }
 

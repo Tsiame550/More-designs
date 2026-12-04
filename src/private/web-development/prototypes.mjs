@@ -17,10 +17,12 @@ function svg(tag, attributes, text) {
   return element;
 }
 
-export function websiteRequest() {
+export function websiteRequest({ progress } = {}) {
   const root = node('div');
   const address = node('input');
-  address.value = 'https://example.org';
+  const scenarios = { HTTPS: 'https://example.org', HTTP: 'http://example.org' };
+  const scenario = choice(Object.keys(scenarios));
+  address.value = scenarios.HTTPS;
   const diagram = svg('svg', { viewBox: '0 0 600 135', class: 'diagram', role: 'img', 'aria-label': 'Browser, DNS resolver and web server' });
   diagram.append(svg('line', { x1: 96, x2: 502, y1: 91, y2: 91 }));
   const components = [['Browser', 96], ['DNS resolver', 300], ['Web server', 502]].map(([name, x]) => {
@@ -33,7 +35,8 @@ export function websiteRequest() {
   const message = status();
   const prediction = choice(['Browser', 'DNS resolver', 'Web server']);
   const feedback = status();
-  let index = 0;
+  const savedStage = progress?.read();
+  let index = Number.isInteger(savedStage) && savedStage >= 0 && savedStage < stages.length ? savedStage : 0;
   const previous = button('Previous', () => { index--; render(); });
   const next = button('Next', () => {
     try {
@@ -48,24 +51,33 @@ export function websiteRequest() {
   });
   const actions = node('div', undefined, 'actions');
   actions.append(previous, next, button('Reset', () => {
-    address.value = 'https://example.org';
+    scenario.selectedIndex = 0;
+    address.value = scenarios.HTTPS;
     index = 0;
     prediction.selectedIndex = 0;
     feedback.textContent = '';
     render();
   }));
-  root.append(field('Website address', address), diagram, message, actions,
+  scenario.addEventListener('change', () => {
+    address.value = scenarios[scenario.value];
+    index = 0;
+    render();
+  });
+  root.append(field('Connection scenario', scenario), field('Website address', address), diagram, message, actions,
     field('Which component looks up the IP address?', prediction),
     button('Check prediction', () => {
       feedback.textContent = prediction.value === 'DNS resolver' ? 'Correct. DNS resolves the hostname.' : 'Try again. Look for the component that resolves names.';
     }), feedback);
   function render() {
-    const [title, explanation, x] = stages[index];
+    const [title, description, x] = stages[index];
+    const explanation = index === 2 && address.value.startsWith('http:') ?
+      'The browser opens a connection without HTTPS encryption.' : description;
     for (const [tile, position] of components) tile.classList.toggle('active', position === x);
     packet.setAttribute('cx', x);
     message.textContent = (index + 1) + ' of 6 · ' + title + '. ' + explanation;
     previous.disabled = index === 0;
     next.disabled = index === stages.length - 1;
+    progress?.save(index);
   }
   render();
   return root;

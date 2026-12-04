@@ -6,7 +6,8 @@ export function previewMarkup(html) {
   const template = document.createElement('template');
   template.innerHTML = html.slice(0, 50_000);
   const clean = document.createElement('template');
-  function copy(source, target) {
+  function copy(source, target, depth = 0) {
+    if (depth > 80) return;
     for (const child of source.childNodes) {
       if (child.nodeType === Node.TEXT_NODE) target.append(document.createTextNode(child.data));
       if (child.nodeType !== Node.ELEMENT_NODE || !tags.has(child.localName)) continue;
@@ -17,7 +18,7 @@ export function previewMarkup(html) {
         }
       }
       if (element.localName === 'button') element.type = 'button';
-      copy(child, element);
+      copy(child, element, depth + 1);
       target.append(element);
     }
   }
@@ -35,7 +36,7 @@ export function previewFrame(title) {
 export function renderPreview(frame, markup, css = '') {
   const policy = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'";
   frame.srcdoc = '<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="' + policy +
-    '"><style>' + css.slice(0, 50_000).replaceAll('<', '\\3c ') + '</style>' + markup.innerHTML;
+    '"><style>' + css.slice(0, 50_000).replace(/<(?=\/style\b)/gi, '\\3c ') + '</style>' + markup.innerHTML;
 }
 
 function workerHost() {
@@ -51,7 +52,10 @@ function workerHost() {
         port.postMessage(data[0] + ' · ' + data[1].slice(0, 500));
       }
     };
-    worker.onerror = event => port.postMessage('Error · ' + (event.message || 'JavaScript could not run').slice(0, 500));
+    worker.onerror = event => {
+      event.preventDefault();
+      port.postMessage('Error · ' + (event.message || 'JavaScript could not run').slice(0, 500));
+    };
     setTimeout(() => {
       worker.terminate();
       URL.revokeObjectURL(url);
