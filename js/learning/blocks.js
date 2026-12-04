@@ -730,6 +730,8 @@ function javaLessonCode(block) {
 }
 
 export function renderBlock(block, context) {
+  const extension = context.blockRenderers?.get(block.type);
+  if (extension) return extension(block, context);
   if (['week02-lab', 'week03-lab', 'week04-lab', 'week05-lab', 'week06-lab', 'week07-lab', 'week08-lab', 'week09-lab', 'week10-lab', 'week11-lab', 'week12-lab', 'week13-lab', 'week14-lab', 'week15-lab', 'week16-lab'].includes(block.componentType)) return renderCourseExperiment(block, context);
   if (block.componentType === 'week01-lab') return renderWeek01Lab(block, context);
   if (block.type === 'figure') return figure(block);
