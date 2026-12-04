@@ -21,13 +21,20 @@ export function validatePackage(pkg, experimentTypes) {
   }
   if (!volumes.some(volume => volume.weeks.includes(pkg.week))) errors.push('Unknown week');
   if (!pkg.version) errors.push('Missing package version');
-  for (const lesson of pkg.lessons ?? []) {
-    addId(lesson.id, 'lesson');
-    for (const block of lesson.blocks ?? []) {
+  function validateBlocks(blocks) {
+    for (const block of blocks ?? []) {
       addId(block.id, 'block');
       if (block.type === 'web-experiment' && !experimentTypes.has(block.experiment)) {
         errors.push('Unknown experiment: ' + block.experiment);
       }
+    }
+  }
+  for (const lesson of pkg.lessons ?? []) {
+    addId(lesson.id, 'lesson');
+    validateBlocks(lesson.blocks);
+    for (const screen of lesson.screens ?? []) {
+      addId(screen.id, 'screen');
+      validateBlocks(screen.blocks);
     }
   }
   return errors;

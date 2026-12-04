@@ -1,5 +1,7 @@
 # Web Development architecture proposal
 
+The [Master Curriculum](WEB_DEVELOPMENT_MASTER_CURRICULUM.md) is the authoritative educational blueprint. See the [compatibility map](WEB_DEVELOPMENT_CURRICULUM_COMPATIBILITY.md) for implementation prerequisites and release blockers.
+
 ## Repository verification and reuse
 
 Reviewed the courses-environment branch at `5659c97`, including the Java audit and Phase 01 remediation. The preparation surface is a loopback-only development harness. Course publication still comes from `js/learning/catalog.js`, which currently registers Java.

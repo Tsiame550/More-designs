@@ -1,5 +1,7 @@
 # Web Development weekly package standard
 
+The [Master Curriculum](WEB_DEVELOPMENT_MASTER_CURRICULUM.md) defines the planned sequence and stable lesson IDs. An approved weekly package defines the actual ordered screens, activity IDs and placement within each lesson. Screen counts can differ by lesson.
+
 The supplied weekly package is the source of truth. Preserve lesson and assessment IDs, approved wording and order, experiment identifiers, starter code and grading intent.
 
 | Input | Integration check |

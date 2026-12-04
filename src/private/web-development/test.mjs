@@ -47,11 +47,21 @@ try {
   assert.equal(volumes.flatMap(volume => volume.weeks).length, 24);
   assert.deepEqual(validatePackage({ week: '01', version: 'test', lessons: [
     { id: 'l1', blocks: [{ id: 'b1', type: 'web-experiment', experiment: 'request' }] },
-    { id: 'l2', blocks: [] },
+    { id: 'l2', screens: [
+      { id: 's1', blocks: [{ id: 'b2', type: 'web-experiment', experiment: 'request' }] },
+      { id: 's2', blocks: [] },
+    ] },
   ] }, new Set(['request'])), []);
   assert.equal(validatePackage({ week: '25', lessons: [
     { id: 'repeat', blocks: [{ id: 'repeat', type: 'web-experiment', experiment: 'missing' }] },
   ] }, new Set()).length, 4);
+
+  assert.deepEqual(validatePackage({ week: '01', version: 'test', lessons: [
+    { id: 'l1', screens: [
+      { id: 's1' },
+      { id: 's1', blocks: [{ id: 'b1', type: 'web-experiment', experiment: 'missing' }] },
+    ] },
+  ] }, new Set()), ['Missing or duplicate screen ID: s1', 'Unknown experiment: missing']);
 
   browser = await chromium.launch({ executablePath: process.env.WEB_PREP_CHROMIUM });
   if (screenshots) await mkdir(screenshots, { recursive: true });
