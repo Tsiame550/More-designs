@@ -1,6 +1,6 @@
 import { connectCodeEditors } from './learning/code-editors.js';
 import { connectLearningView } from './learning/course-view.js';
-import { connectStudentCard } from './learning/student-card.js';
+import { connectCourseEnrollment } from './learning/course-enrollment.js';
 
 // Keep the existing learner identifiers so saved progress and editor drafts remain accessible.
 const storageKey = 'more.visual-design.progress.v1';
@@ -67,9 +67,9 @@ if (page) {
     page.querySelector('[data-web-development-card]').closest('li').remove();
     if (location.hash === '#web-development') history.replaceState(null, '', '#course/web-development');
   }
-  const studentCard = user && connectStudentCard(globalThis.AccountPages, user);
+  const enrollment = user && connectCourseEnrollment(globalThis.AccountPages);
   const renderCodeEditor = connectCodeEditors(key, user);
-  const learningView = connectLearningView(page, key, preview, () => studentCard?.startLesson(), user && globalThis.AccountPages, webDevelopment ? [webDevelopment] : []);
+  const learningView = connectLearningView(page, key, preview, () => enrollment?.startLesson(), user && globalThis.AccountPages, webDevelopment ? [webDevelopment] : []);
   function render() {
     const hash = location.hash;
     const engineActive = learningView.render(hash);
