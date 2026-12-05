@@ -1,0 +1,407 @@
+{
+  "week": "webdev-w16",
+  "records": [
+    {
+      "id": "C01",
+      "qualifiedId": "webdev-w16-c01",
+      "kind": "choice",
+      "question": "Which module should validate records received from a fixture source?",
+      "points": 1,
+      "options": [
+        "A statistic card",
+        "The data-access boundary",
+        "A CSS stylesheet",
+        "The route title"
+      ]
+    },
+    {
+      "id": "C02",
+      "qualifiedId": "webdev-w16-c02",
+      "kind": "choice",
+      "question": "Why use a repository contract?",
+      "points": 1,
+      "options": [
+        "To hide all errors",
+        "To avoid every test",
+        "To let callers depend on behavior rather than source implementation",
+        "To make all state global"
+      ]
+    },
+    {
+      "id": "C03",
+      "qualifiedId": "webdev-w16-c03",
+      "kind": "choice",
+      "question": "What does a behavior assertion compare?",
+      "points": 1,
+      "options": [
+        "Actual and expected observable behavior",
+        "Two arbitrary class names",
+        "The number of source lines",
+        "Two unrelated screenshots"
+      ]
+    },
+    {
+      "id": "C04",
+      "qualifiedId": "webdev-w16-c04",
+      "kind": "choice",
+      "question": "Which fixture is repeatable?",
+      "points": 1,
+      "options": [
+        "An uncontrolled live API",
+        "Known fictional records with fixed IDs",
+        "Random records without a seed",
+        "The current news feed"
+      ]
+    },
+    {
+      "id": "C05",
+      "qualifiedId": "webdev-w16-c05",
+      "kind": "choice",
+      "question": "Which measurement is best before optimization?",
+      "points": 1,
+      "options": [
+        "One fastest trial",
+        "Source line count",
+        "Comparable baseline trials under recorded conditions",
+        "A guess from file size"
+      ]
+    },
+    {
+      "id": "C06",
+      "qualifiedId": "webdev-w16-c06",
+      "kind": "choice",
+      "question": "What is memoization?",
+      "points": 1,
+      "options": [
+        "Deleting data",
+        "Reusing a prior calculation result when relevant inputs are unchanged",
+        "Always skipping React rendering",
+        "Loading all chunks immediately"
+      ]
+    },
+    {
+      "id": "C07",
+      "qualifiedId": "webdev-w16-c07",
+      "kind": "choice",
+      "question": "What makes a native button useful?",
+      "points": 1,
+      "options": [
+        "It never needs a name",
+        "It has built-in semantics and keyboard activation",
+        "It is always invisible",
+        "It makes every page accessible"
+      ]
+    },
+    {
+      "id": "C08",
+      "qualifiedId": "webdev-w16-c08",
+      "kind": "choice",
+      "question": "Can automated accessibility tests prove full accessibility?",
+      "points": 1,
+      "options": [
+        "Yes, for every user",
+        "Only on desktop",
+        "No; manual and assistive-technology checks remain important",
+        "Yes, if the build passes"
+      ]
+    },
+    {
+      "id": "P01",
+      "qualifiedId": "webdev-w16-p01",
+      "kind": "exact",
+      "question": "A task list and a summary both need task records. Name the appropriate common owner.",
+      "points": 1
+    },
+    {
+      "id": "P02",
+      "qualifiedId": "webdev-w16-p02",
+      "kind": "exact",
+      "question": "There are 9 tasks and 4 completed. What is the derived remaining count?",
+      "points": 1
+    },
+    {
+      "id": "P03",
+      "qualifiedId": "webdev-w16-p03",
+      "kind": "exact",
+      "question": "What is the three-part test pattern: arrange, act, ...?",
+      "points": 1
+    },
+    {
+      "id": "P04",
+      "qualifiedId": "webdev-w16-p04",
+      "kind": "exact",
+      "question": "A harmless CSS class rename fails a behavior test. What kind of test is this?",
+      "points": 1
+    },
+    {
+      "id": "P05",
+      "qualifiedId": "webdev-w16-p05",
+      "kind": "exact",
+      "question": "Trial times are 7, 4, 8, 5, 6 ms. What is their median in milliseconds?",
+      "points": 1
+    },
+    {
+      "id": "P06",
+      "qualifiedId": "webdev-w16-p06",
+      "kind": "exact",
+      "question": "Which React Hook can cache a calculation between renders?",
+      "points": 1
+    },
+    {
+      "id": "P07",
+      "qualifiedId": "webdev-w16-p07",
+      "kind": "exact",
+      "question": "Which HTML element provides native button activation?",
+      "points": 1
+    },
+    {
+      "id": "P08",
+      "qualifiedId": "webdev-w16-p08",
+      "kind": "exact",
+      "question": "How should a test never executed be recorded?",
+      "points": 1
+    },
+    {
+      "id": "Q01",
+      "qualifiedId": "webdev-w16-q01",
+      "kind": "choice",
+      "question": "Which responsibility belongs to a presentational StatCard?",
+      "points": 1,
+      "options": [
+        "Loading remote records",
+        "Displaying its supplied label and value",
+        "Writing grades",
+        "Owning all global state"
+      ]
+    },
+    {
+      "id": "Q02",
+      "qualifiedId": "webdev-w16-q02",
+      "kind": "choice",
+      "question": "Where should a temporary edit draft normally live?",
+      "points": 1,
+      "options": [
+        "In every child",
+        "In a global store by default",
+        "In the form that owns it",
+        "In the server build output"
+      ]
+    },
+    {
+      "id": "Q03",
+      "qualifiedId": "webdev-w16-q03",
+      "kind": "choice",
+      "question": "What does an integration test verify?",
+      "points": 1,
+      "options": [
+        "A color choice only",
+        "Interactions between parts",
+        "That all future bugs are impossible",
+        "Only type syntax"
+      ]
+    },
+    {
+      "id": "Q04",
+      "qualifiedId": "webdev-w16-q04",
+      "kind": "choice",
+      "question": "Which test best verifies filtering?",
+      "points": 1,
+      "options": [
+        "Assert the CSS class exists",
+        "Assert the source contains filter",
+        "Select Open and verify the visible and absent records",
+        "Assert every record exists before acting"
+      ]
+    },
+    {
+      "id": "Q05",
+      "qualifiedId": "webdev-w16-q05",
+      "kind": "choice",
+      "question": "What should you do if a test passes with a deliberately broken filter?",
+      "points": 1,
+      "options": [
+        "Investigate whether the assertion observes the right behavior",
+        "Delete the test report",
+        "Claim full coverage",
+        "Add an unrelated timeout"
+      ]
+    },
+    {
+      "id": "Q06",
+      "qualifiedId": "webdev-w16-q06",
+      "kind": "choice",
+      "question": "What does a bundle report describe?",
+      "points": 1,
+      "options": [
+        "Every user device's exact latency",
+        "Packaged build output sizes under a specified measure",
+        "Only the task count",
+        "A complete accessibility audit"
+      ]
+    },
+    {
+      "id": "Q07",
+      "qualifiedId": "webdev-w16-q07",
+      "kind": "choice",
+      "question": "What is a valid trade-off of lazy loading?",
+      "points": 1,
+      "options": [
+        "Every route loads immediately",
+        "It guarantees zero failures",
+        "A later feature can incur a first-use delay",
+        "It eliminates all shared code"
+      ]
+    },
+    {
+      "id": "Q08",
+      "qualifiedId": "webdev-w16-q08",
+      "kind": "choice",
+      "question": "Why include search in useMemo dependencies when read inside the calculation?",
+      "points": 1,
+      "options": [
+        "To force every route to reload",
+        "To recalculate when the search changes",
+        "To prevent all React renders",
+        "To make the CSS smaller"
+      ]
+    },
+    {
+      "id": "Q09",
+      "qualifiedId": "webdev-w16-q09",
+      "kind": "choice",
+      "question": "Which information does an accessibility tree expose?",
+      "points": 1,
+      "options": [
+        "Only file sizes",
+        "Database passwords",
+        "Roles, names and states",
+        "Only CSS selectors"
+      ]
+    },
+    {
+      "id": "Q10",
+      "qualifiedId": "webdev-w16-q10",
+      "kind": "choice",
+      "question": "Which release report is credible?",
+      "points": 1,
+      "options": [
+        "All tests passed, without running them",
+        "Screenshots only",
+        "Recorded conditions, executed outcomes and known limitations",
+        "A build success claimed as full security verification"
+      ]
+    },
+    {
+      "id": "L01",
+      "qualifiedId": "webdev-w16-l01",
+      "kind": "rubric",
+      "question": "Submit the guided dashboard architecture and verification evidence.",
+      "points": 20,
+      "criteria": [
+        {
+          "description": "Repository contract and validation",
+          "points": 4
+        },
+        {
+          "description": "State and view separation with failure recovery",
+          "points": 5
+        },
+        {
+          "description": "Six meaningful behavior tests",
+          "points": 5
+        },
+        {
+          "description": "Responsive and keyboard review",
+          "points": 3
+        },
+        {
+          "description": "Repeatable measurement and justified decision",
+          "points": 3
+        }
+      ]
+    },
+    {
+      "id": "R01",
+      "qualifiedId": "webdev-w16-r01",
+      "kind": "rubric",
+      "question": "Repair all three supplied defects and prove the changes.",
+      "points": 15,
+      "criteria": [
+        {
+          "description": "Named native controls with keyboard evidence",
+          "points": 5
+        },
+        {
+          "description": "Semantic behavior test detects broken filter",
+          "points": 5
+        },
+        {
+          "description": "Equivalent output with reduced duplicate work",
+          "points": 5
+        }
+      ]
+    },
+    {
+      "id": "T01",
+      "qualifiedId": "webdev-w16-t01",
+      "kind": "rubric",
+      "question": "Submit independent reading-club release evidence.",
+      "points": 15,
+      "criteria": [
+        {
+          "description": "Correct filter and completion behavior",
+          "points": 4
+        },
+        {
+          "description": "Three meaningful tests including failure",
+          "points": 4
+        },
+        {
+          "description": "Keyboard and responsive evidence",
+          "points": 4
+        },
+        {
+          "description": "State ownership and measurement explanation",
+          "points": 3
+        }
+      ]
+    },
+    {
+      "id": "M01",
+      "qualifiedId": "webdev-w16-m01",
+      "kind": "rubric",
+      "question": "Deliver Major Project 04 with source, test evidence and review notes.",
+      "points": 100,
+      "criteria": [
+        {
+          "description": "Clear architecture, typed contracts and shared state",
+          "points": 15
+        },
+        {
+          "description": "Working task workflows and valid routes",
+          "points": 20
+        },
+        {
+          "description": "Fixture validation, loading, empty, error and retry states",
+          "points": 15
+        },
+        {
+          "description": "Repeatable behavior tests and documented failures",
+          "points": 20
+        },
+        {
+          "description": "Accessibility and responsive evidence",
+          "points": 15
+        },
+        {
+          "description": "Measured performance decision and build evidence",
+          "points": 10
+        },
+        {
+          "description": "Peer review, release notes and limitations",
+          "points": 5
+        }
+      ]
+    }
+  ]
+}

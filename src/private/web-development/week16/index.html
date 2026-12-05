@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Week 16 · Application Architecture, Testing and Performance</title></head>
+<body><main id="week-content">
+<h1>Week 16 — Application Architecture, Testing and Performance</h1>
+<p>MORE Education | Volume IV: Modern Front-End Engineering</p>
+<p><strong>Starting point:</strong> You have a typed React dashboard with components, shared state, validated forms and routes. Now make it dependable. By the end of this week you must be able to show evidence that your application works, is usable, and that your performance decisions solve measured problems. Preserve your Week 15 version; use a separate branch or copy. All examples use fictional records.</p>
+<h2>Lesson 01 — Organize a growing app</h2>
+<h3 id="webdev-w16-l01-s01">L01-S01 — Give each part a responsibility</h3>
+<h4>Why one large file becomes difficult</h4>
+<p>Imagine a workshop with a receptionist, a mechanic and a storekeeper. If the receptionist must repair bicycles, count stock and answer every visitor, one change can interrupt every job. Our dashboard faces a similar problem. The task list must display records, but it should not also know how every record was loaded, validated and stored. A <strong>concern</strong> is a distinct responsibility of a program. Separating concerns makes it easier to change one responsibility without rewriting unrelated parts.</p>
+<p><strong>Application architecture</strong> describes how the parts of an application are organized and communicate. The UI layer displays information and requests changes. The application logic layer contains rules such as filtering and calculating completion. The data-access layer obtains and validates records. A <strong>dependency</strong> exists when one part needs another part to do its work. For example, the dashboard depends on its data source and its components. A card does not need to know the URL of a data source just to display a count.</p>
+<figure>
+<img src="diagrams/dependencies.png" alt="Dependencies run from the dashboard to its presentation, rules and data source." />
+<figcaption aria-hidden="true">Dependencies run from the dashboard to its presentation, rules and data source.</figcaption>
+</figure>
+<p>A <strong>contract</strong> describes what a part accepts, what it returns and what behavior callers can rely on. TypeScript helps describe the shape of a contract; tests can verify its behavior. The following contract allows a caller to obtain tasks without knowing how the data source is implemented.</p>
+<pre class="typescript"><code>interface TaskRepository {
+  load(): Promise&lt;Task[]&gt;;
+}</code></pre>
+<p>A classroom repository might return validated fixture data. A future server repository might use Fetch. Both should return valid task arrays or report failure. The UI can display loading, empty, error or success states regardless of which repository is selected. The interface alone cannot prove that runtime data is valid. Keep the validation from Week 13 at the data boundary.</p>
+<div data-activity="I01">
+
+</div>
+<p>Select each module. Trace what it directly depends on and which modules can use it. Compare a dashboard using a repository with a summary card that directly accesses the repository. Explain why a data-source change should not require editing the summary card. The experiment shows an explicit architecture model, not an automatic analysis of arbitrary source code.</p>
+<div data-assessment="C01">
+
+</div>
+<div data-assessment="C02">
+
+</div>
+<h3 id="webdev-w16-l01-s02">L01-S02 — Put state where it belongs</h3>
+<h4>Local, shared and derived information</h4>
+<p><strong>Local state</strong> belongs to a component that needs to remember a value. A form draft that is not yet saved can stay in its form. <strong>Shared state</strong> belongs at an owner that can provide it to all components that need it. The task records should remain at the dashboard owner because the list, details and summary all depend on them. <strong>Derived information</strong> is calculated from other information; for example, remaining tasks equals total tasks minus completed tasks. Storing both the tasks and an independently editable remaining count creates an opportunity for disagreement.</p>
+<figure>
+<img src="diagrams/ownership.png" alt="State ownership separates a temporary draft from the shared task records and derived counts." />
+<figcaption aria-hidden="true">State ownership separates a temporary draft from the shared task records and derived counts.</figcaption>
+</figure>
+<pre class="tsx"><code>const [tasks, setTasks] = useState&lt;Task[]&gt;([]);
+const summary = summarize(tasks);</code></pre>
+<p>Here, tasks are the remembered data. The summary is calculated from the current tasks. A form sends a validated update to the owner. The owner applies an immutable change, so every child receives consistent data. Moving all state into a global store is not automatically an improvement. <strong>Global state</strong> is state accessible beyond a single local component hierarchy through a shared mechanism. It can help when unrelated areas genuinely need the same information, but it also increases the number of places that can depend on that state. Use the smallest appropriate owner first.</p>
+<p>Draw your Week 15 component tree. Label the owner of tasks, the search query and a temporary edit draft. Identify two pure functions that do not need React at all. A <strong>pure function</strong> returns its result from its inputs without changing external information. It is often easier to test such functions directly. Keep browser navigation and subscriptions in the UI/application boundary rather than hiding them inside a calculation.</p>
+<div data-assessment="P01">
+
+</div>
+<div data-assessment="P02">
+
+</div>
+<h2>Lesson 02 — Test behavior</h2>
+<h3 id="webdev-w16-l02-s01">L02-S01 — Prove what the user can do</h3>
+<h4>From an expectation to a repeatable check</h4>
+<p>A test is a program that checks an expected behavior. A <strong>unit test</strong> examines a small piece of logic, such as a filter function. A <strong>component test</strong> renders a component and checks its behavior through its interface. An <strong>integration test</strong> checks that multiple parts work together, such as a form, state owner and task list. A browser end-to-end test can exercise a user journey through an assembled application. These categories can overlap; name the actual scope instead of assuming that a passing unit test proves the application works.</p>
+<p>A <strong>fixture</strong> is controlled input prepared for a test. Use fixed fictional tasks with known IDs and completion values. A <strong>deterministic</strong> test should give the same result for the same controlled conditions. Avoid depending on an external API, current date or uncontrolled random data. An <strong>assertion</strong> compares actual behavior with an expectation and fails when they disagree.</p>
+<figure>
+<img src="diagrams/testing.png" alt="Arrange, act and assert form a repeatable behavior test." />
+<figcaption aria-hidden="true">Arrange, act and assert form a repeatable behavior test.</figcaption>
+</figure>
+<p>For a task filter, arrange two records (one open and one complete), act by selecting Open, and assert that the open record is displayed and the completed record is absent. If no matching record exists, check the empty message. Do not simply assert that the component exists. A test with no meaningful assertion can pass even when the feature is broken.</p>
+<div data-activity="I02">
+
+</div>
+<p>Run each test against the normal fixture. Change the CSS class without changing behavior. Compare the semantic test with the class-dependent test. Enable the broken filter and run the behavior test again. Observe the expected and actual results. The runner exercises a small real DOM interface; it is not a general-purpose learner-code execution environment.</p>
+<div data-assessment="C03">
+
+</div>
+<div data-assessment="C04">
+
+</div>
+<h3 id="webdev-w16-l02-s02">L02-S02 — Write tests that survive refactoring</h3>
+<h4>Observe behavior rather than incidental structure</h4>
+<p>A <strong>refactor</strong> changes internal organization while keeping intended behavior. If we rename a CSS class or extract a component, the user's action should still work. A <strong>brittle test</strong> fails because an incidental implementation detail changed, even though intended behavior stayed correct. Tests may legitimately check a structural contract when that structure is itself required, but do not rely on arbitrary DOM positions or generated class names for a user journey.</p>
+<p>The following is a React Testing Library example for a named TaskList component with an accessible Filter control. It uses an approved Vitest configuration and user-event library. The component contract in your project may differ; adapt the import and props without changing the behavior being tested.</p>
+<pre class="tsx"><code>import { render, screen } from &#39;@testing-library/react&#39;;
+import userEvent from &#39;@testing-library/user-event&#39;;
+import { expect, test } from &#39;vitest&#39;;
+import { TaskList } from &#39;./TaskList&#39;;
+
+const fixture = [
+  { id: 1, title: &#39;Read lesson&#39;, minutes: 15, done: false },
+  { id: 2, title: &#39;Completed review&#39;, minutes: 10, done: true }
+];
+
+test(&#39;Open shows only open tasks&#39;, async () =&gt; {
+  const user = userEvent.setup();
+  render(&lt;TaskList tasks={fixture} /&gt;);
+  await user.selectOptions(
+    screen.getByRole(&#39;combobox&#39;, { name: &#39;Filter&#39; }),
+    &#39;open&#39;
+  );
+  expect(screen.getByText(&#39;Read lesson&#39;)).toBeTruthy();
+  expect(screen.queryByText(&#39;Completed review&#39;)).toBeNull();
+});</code></pre>
+<p>The example uses an accessible role and name to find a control; it awaits the user action before asserting. <code>getBy</code> queries throw if there is not exactly one matching element; <code>queryBy</code> can return null when a matching element is absent. Use <code>findBy</code> or an appropriate waiting assertion for asynchronous content. Choose unique fixture titles or scope queries to a specific record when titles repeat. Do not replace meaningful assertions with long arbitrary sleeps. Test the expected failure as well as the success. If a test never fails when the feature is deliberately broken, investigate whether it is checking the right thing.</p>
+<p>Write a short test plan: complete a task, edit a valid title, reject an invalid duration, filter to zero matches, open a missing ID, recover from a failed fixture load. For each case state the starting data, action and observable result. Include at least one actual browser keyboard interaction. Preserve prior work rather than overwriting it with test fixtures.</p>
+<div data-assessment="P03">
+
+</div>
+<div data-assessment="P04">
+
+</div>
+<h2>Lesson 03 — Measure before optimizing</h2>
+<h3 id="webdev-w16-l03-s01">L03-S01 — Find the expensive work</h3>
+<h4>Rendering is not the same as changing the DOM</h4>
+<p>A fast application responds without unnecessary delays. But do not guess which function is slow from its length. <strong>Profiling</strong> is measuring where execution time or other resources are spent. A <strong>render</strong> calculates a React component's output; a commit applies relevant changes. React can render without changing a particular DOM element. Many small renders may be harmless. One expensive calculation can matter more than dozens of cheap ones.</p>
+<p>A <strong>bundle</strong> is output produced by build tooling that packages application code and dependencies for delivery. More downloaded bytes can increase transfer, parsing and execution work; the actual effect depends on caching, compression, network and device conditions. A build report may show uncompressed or compressed sizes. Record which measure you use, and distinguish the initial route's required assets from later chunks. <strong>Lazy loading</strong> defers loading something until needed. It can reduce initial work but may add a delay when that feature is first opened.</p>
+<figure>
+<img src="diagrams/measurement.png" alt="Measure baseline, change one factor, measure again and compare." />
+<figcaption aria-hidden="true">Measure baseline, change one factor, measure again and compare.</figcaption>
+</figure>
+<p>Use a repeatable measurement: choose the same fictional dataset, device/browser, build mode and interaction. Record at least five comparable trials after a warm-up and report a median, not only the fastest trial. Keep the raw measurements. A development build may contain additional checks, and React Strict Mode can intentionally repeat some work in development. Record those settings. Use browser Performance recordings to inspect scripting, rendering and other work; use React DevTools Profiler or an appropriate profiling build to inspect commits and durations. Do not call a synthetic calculation a React commit measurement.</p>
+<div data-activity="I03">
+
+</div>
+<p>Select cached or uncached work, then run the same five-action sequence. The model performs actual bounded JavaScript calculations and counts calls. It shows elapsed time measured in this browser, not actual React component renders. Compare equal outputs and calculation counts. Change the dataset size and repeat. A result with zero displayed milliseconds may be below clock resolution; it does not mean no work occurred.</p>
+<div data-assessment="C05">
+
+</div>
+<div data-assessment="C06">
+
+</div>
+<h3 id="webdev-w16-l03-s02">L03-S02 — Reuse results only when useful</h3>
+<p><strong>Memoization</strong> means reusing the result of an earlier calculation when its relevant inputs have not changed. In React, <code>useMemo</code> can cache a calculation between renders using a dependency list. <code>memo</code> can help React skip some re-renders when a component receives unchanged props. Neither is a promise that React will never render or recalculate. Both add complexity and have a cost. Never use them to make incorrect code behave correctly.</p>
+<pre class="tsx"><code>const visible = useMemo(
+  () =&gt; visibleTasks(tasks, filter, search),
+  [tasks, filter, search]
+);</code></pre>
+<p>The dependencies include every reactive value read by the calculation. If the search changes, the result must be recalculated. If a task array is mutated without changing its identity, caching may reuse stale results. Maintain immutable updates. A new object created on every render can also defeat caching based on identity. First reduce unnecessary state and Effects; then measure the expensive calculation. If the baseline is already acceptable, keeping a simpler implementation is a valid decision.</p>
+<p>For lazy loading, a dashboard may defer a nonessential report screen:</p>
+<pre class="tsx"><code>const Reports = lazy(() =&gt; import(&#39;./Reports&#39;));
+// Inside a route or view:
+&lt;Suspense fallback={&lt;p role=&quot;status&quot;&gt;Loading report...&lt;/p&gt;}&gt;
+  &lt;Reports /&gt;
+&lt;/Suspense&gt;</code></pre>
+<p>The module supplies a default export. Suspense supplies the pending view; a surrounding error boundary handles a render or chunk-load failure. Event-handler and asynchronous request failures should be handled at their own boundary. Inspect the actual build output: dynamic import does not by itself prove that the first download is smaller, and shared chunks may still be loaded initially. Check that the report remains usable and that failure has a recovery path. Choose a single performance improvement for your project. Report the evidence that justifies keeping or rejecting it.</p>
+<div data-assessment="P05">
+
+</div>
+<div data-assessment="P06">
+
+</div>
+<h2>Lesson 04 — Review and ship a front end</h2>
+<h3 id="webdev-w16-l04-s01">L04-S01 — Review the interface from a user's perspective</h3>
+<h4>More than a screenshot</h4>
+<p>The <strong>accessibility tree</strong> is the browser's representation of semantic information exposed to assistive technology. It is related to the DOM but not identical. It includes concepts such as roles, names and states. An accessible name tells a user what a control does. A native button already has button semantics and supports keyboard activation. A generic <code>div</code> with a click listener does not gain those behaviors automatically.</p>
+<figure>
+<img src="diagrams/accessibility.png" alt="The DOM contributes semantic roles, names and states to the accessibility tree." />
+<figcaption aria-hidden="true">The DOM contributes semantic roles, names and states to the accessibility tree.</figcaption>
+</figure>
+<pre class="html"><code>&lt;label for=&quot;task-search&quot;&gt;Search tasks&lt;/label&gt;
+&lt;input id=&quot;task-search&quot; type=&quot;search&quot;&gt;
+&lt;button type=&quot;button&quot;&gt;Clear search&lt;/button&gt;
+&lt;p role=&quot;status&quot;&gt;2 tasks found&lt;/p&gt;</code></pre>
+<p>A visible label helps sighted users and can provide an accessible name through its association with the input. Use native semantics where possible. <code>role="status"</code> provides a polite live region for relevant updates; avoid announcing every tiny change unnecessarily. Check visible keyboard focus, meaningful headings, contrast, zoom, reflow, empty states and errors. Do not remove outlines without providing a visible replacement. Automated checks detect some issues, but they cannot prove that a page is fully accessible. Use the browser accessibility inspector and a manual keyboard review, and obtain assistive-technology feedback where possible.</p>
+<div data-activity="I04">
+
+</div>
+<p>Compare the defective control group with its repaired version. Click the action in both. Then use Tab and Enter or Space to reach and activate the repaired control. Inspect the label association and visible focus. The laboratory checks selected DOM properties and real activation; it does not claim to be a complete accessibility audit. In your standalone browser project, inspect the computed accessible name and role in the accessibility tree.</p>
+<div data-assessment="C07">
+
+</div>
+<div data-assessment="C08">
+
+</div>
+<h3 id="webdev-w16-l04-s02">L04-S02 — Prepare a release candidate</h3>
+<h4>Evidence before release</h4>
+<p>A <strong>release candidate</strong> is a version prepared for review and possible release. It is not automatically a production deployment. Run the approved type checker, lint checks, tests and production build independently. Inspect build output, check that assets load from the intended paths, and verify direct route navigation and refresh on the preview server. Check keyboard navigation, invalid input, missing records, fixture failure/retry and long text. Test at small, medium and large widths; include zoom and reflow, not merely a screenshot at one resolution. Use a fictional dataset. Never include secrets in front-end code or screenshots.</p>
+<figure>
+<img src="diagrams/release.png" alt="Release review combines test evidence, accessibility, performance and documented limitations." />
+<figcaption aria-hidden="true">Release review combines test evidence, accessibility, performance and documented limitations.</figcaption>
+</figure>
+<p>Ask a classmate or instructor to try the dashboard using a short task script. Ask them to locate a task, edit it, use the filter and recover from an error. Record observed difficulties rather than just asking whether the page looks good. Fix issues, rerun the relevant tests and note which checks remain unverified. If a check was not executed, record it as not run. Do not describe a simulated measurement as a production result.</p>
+<p>Your release notes should identify the tested version, browser and viewport sizes, commands and outcomes, performance conditions, known limitations and next steps. Include a comparison of the old and new architecture. A successful build does not prove server authorization, security, accessibility or official grade correctness. This front-end project has no real accounts or server data; it uses deterministic local fixtures until Volume V introduces a backend.</p>
+<div data-assessment="P07">
+
+</div>
+<div data-assessment="P08">
+
+</div>
+<h4>Guided laboratory — Improve the Focus dashboard</h4>
+<div data-assessment="L01">
+
+</div>
+<p>Use a separate copy of your Week 15 dashboard. Retain the existing task routes and edit behavior. Extract a repository contract and keep validation at its boundary. Split view components from shared state and pure logic. Add an explicit loading, failure/retry and empty state using the provided fictional fixture repository. Keep task edits in memory for now. Write at least six behavior tests, including one failure case and one keyboard action. Test at 320, 390, 768 and 1440 CSS pixels and record zoom/reflow findings. Measure one calculation or interaction five times with unchanged conditions, compare a single improvement and explain whether you kept it. The starter offers the architecture and test scaffold; adapt it to your own dashboard.</p>
+<h4>Break and repair — Three defects</h4>
+<div data-assessment="R01">
+
+</div>
+<p>The supplied repair files isolate three issues. First replace a click-only div and unlabelled input with named native controls. Demonstrate keyboard access. Second replace the brittle class query with a meaningful user-facing assertion; the behavior test must still detect a broken filter. Third remove duplicate derived work (calculate the summary once per unchanged input within a render) and confirm the same result. Count calls before and after. Do not introduce global caches that return stale results. Explain why each correction solves a real problem.</p>
+<h4>Independent mastery — Reading-club release review</h4>
+<div data-assessment="T01">
+
+</div>
+<p>Without copying the dashboard UI, create a small reading-club page using fictional book records and a pure filtering function. Provide a named filter, empty message and completion action. Submit three behavior tests including a deliberately broken case, keyboard evidence, responsive evidence and a repeatable measurement. Explain which state belongs locally, which belongs in the parent and why the chosen performance change is justified or unnecessary.</p>
+<h4>Weekly knowledge check</h4>
+<div data-assessment="Q01">
+
+</div>
+<div data-assessment="Q02">
+
+</div>
+<div data-assessment="Q03">
+
+</div>
+<div data-assessment="Q04">
+
+</div>
+<div data-assessment="Q05">
+
+</div>
+<div data-assessment="Q06">
+
+</div>
+<div data-assessment="Q07">
+
+</div>
+<div data-assessment="Q08">
+
+</div>
+<div data-assessment="Q09">
+
+</div>
+<div data-assessment="Q10">
+
+</div>
+<h4>Major Project 04 — Tested, accessible React dashboard</h4>
+<div data-assessment="M01">
+
+</div>
+<p>Deliver a reproducible React application, not just screenshots. Extend the typed dashboard from Weeks 13–15. Include summary, list, details and edit routes; validated edits and stable IDs; a fixture data source with loading, error, retry and empty states; semantic controls and responsive layout. A lazily loaded report is optional if justified by measurement. Supply a dependency map, source files, test commands and outputs, build report, keyboard/accessibility review, responsive evidence, before/after measurement, peer feedback and known limitations. No external network or real personal records are required. Mark unexecuted checks honestly. Instructor review accepts alternative correct implementations. The 100-point project rubric is supplied; course-wide grade weights remain unapproved.</p>
+<h4>Further reading</h4>
+<ul>
+<li>React: memoization and measurement — https://react.dev/reference/react/useMemo and https://react.dev/reference/react/memo</li>
+<li>React: Profiler — https://react.dev/reference/react/Profiler</li>
+<li>Testing Library: queries — https://testing-library.com/docs/queries/about/</li>
+<li>Chrome DevTools: accessibility inspection — https://developer.chrome.com/docs/devtools/accessibility/reference/</li>
+<li>Chrome DevTools: performance recording — https://developer.chrome.com/docs/devtools/performance/reference/</li>
+</ul>
+</main></body>
+</html>

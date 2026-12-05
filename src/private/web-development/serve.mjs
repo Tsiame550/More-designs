@@ -93,6 +93,12 @@ const week15 = new Set([
   'diagrams/decision.png', 'diagrams/effect.png', 'diagrams/form.png',
   'diagrams/ownership.png', 'diagrams/routes.png', 'diagrams/snapshot.png',
 ]);
+const week16 = new Set([
+  'index.html', 'questions.json', 'practical-files.json', 'placement.json', 'lab-files.zip',
+  'interactive/week16.js', 'interactive/style.css',
+  'diagrams/accessibility.png', 'diagrams/dependencies.png', 'diagrams/measurement.png',
+  'diagrams/ownership.png', 'diagrams/release.png', 'diagrams/testing.png',
+]);
 const types = { '.html': 'text/html', '.mjs': 'text/javascript', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.zip': 'application/zip', '.png': 'image/png', '.mp4': 'video/mp4', '.wav': 'audio/wav', '.vtt': 'text/vtt; charset=utf-8' };
 
 function sendMedia(request, response, file, body) {
@@ -132,7 +138,7 @@ export async function handlePreviewRequest(request, response) {
   const url = new URL(request.url, origin);
   const path = url.pathname;
   if (path.startsWith('/week01/api/')) return week01Assessment(request, response, url, origin);
-  const apiWeek = /^\/(week(?:0[2-9]|1[0-5]))\/api\//.exec(path)?.[1];
+  const apiWeek = /^\/(week(?:0[2-9]|1[0-6]))\/api\//.exec(path)?.[1];
   if (apiWeek) {
     try {
       const { assessmentRoute } = await import('./' + apiWeek + '/verify.mjs');
@@ -161,6 +167,7 @@ export async function handlePreviewRequest(request, response) {
   else if (path.startsWith('/week13/') && week13.has(asset)) file = resolve(root, 'week13', asset);
   else if (path.startsWith('/week14/') && week14.has(asset)) file = resolve(root, 'week14', asset);
   else if (path.startsWith('/week15/') && week15.has(asset)) file = resolve(root, 'week15', asset);
+  else if (path.startsWith('/week16/') && week16.has(asset)) file = resolve(root, 'week16', asset);
   else if (path === '/lab.css' || scripts.has(path.slice(1))) file = resolve(root, path.slice(1));
   else if (/^\/shared\/[a-z\d.-]+\.(?:css|m?js)$/i.test(path)) file = resolve(shared, path.slice('/shared/'.length));
   try {

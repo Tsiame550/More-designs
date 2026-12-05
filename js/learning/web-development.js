@@ -30,6 +30,8 @@ const packages = [
   { number: '15', title: 'State, Hooks, Forms and Routing', runtime: 'WebWeek15',
     stylesheet: 'bundle/style.css', entry: 'bundle/week15.js',
     archiveActivities: ['LAB01', 'R01', 'T01', 'M01'], placement: true, privateRubrics: true },
+  { number: '16', title: 'Application Architecture, Testing and Performance', runtime: 'WebWeek16',
+    archiveActivities: ['L01', 'R01', 'T01', 'M01'], placement: true, privateRubrics: true },
 ];
 
 async function requireAsset(base, path) {
@@ -59,7 +61,7 @@ export async function loadWebDevelopment() {
       weeks: materials.filter(({ week }) => /^webdev-w(?:09|1[012])$/.test(week.id)).map(material => material.week),
     }, {
       id: 'webdev-volume-04', contentVersion, title: 'Volume IV · Modern Front-End Engineering',
-      weeks: materials.filter(({ week }) => /^webdev-w1[3-5]$/.test(week.id)).map(material => material.week),
+      weeks: materials.filter(({ week }) => /^webdev-w1[3-6]$/.test(week.id)).map(material => material.week),
     }],
     blockRenderers: new Map([['prose', (block, context) => {
       const { nodes, options } = byBlock.get(block.id);
