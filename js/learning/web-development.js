@@ -18,6 +18,9 @@ const packages = [
   { number: '11', title: 'DOM, Events and Interactive Interfaces', runtime: 'WebWeek11',
     classicScripts: ['frame-bundle.js', 'week11.js'], sessionLabs: ['I03'],
     archiveActivities: ['L01', 'R01', 'D01', 'M01'], placement: true, privateRubrics: true },
+  { number: '12', title: 'Asynchronous JavaScript, Fetch, APIs and Browser Storage', runtime: 'WebWeek12',
+    classicScripts: ['frame-bundle.js', 'week12.js'],
+    archiveActivities: ['L01', 'R01', 'D01', 'M01'], placement: true },
 ];
 
 async function requireAsset(base, path) {

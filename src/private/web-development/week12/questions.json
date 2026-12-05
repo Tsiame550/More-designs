@@ -1,0 +1,463 @@
+{
+  "week": "webdev-w12",
+  "records": [
+    {
+      "id": "C01",
+      "qualifiedId": "webdev-w12-c01",
+      "kind": "choice",
+      "question": "What does asynchronous work allow?",
+      "points": 1,
+      "options": [
+        "Other work can continue while a result is pending",
+        "Every operation is parallel",
+        "Every operation completes instantly",
+        "A timer interrupts current code"
+      ]
+    },
+    {
+      "id": "C02",
+      "qualifiedId": "webdev-w12-c02",
+      "kind": "choice",
+      "question": "For A, timer D, promise reaction C, B in the shown code, what is the output?",
+      "points": 1,
+      "options": [
+        "A D C B",
+        "A B C D",
+        "A C B D",
+        "D A B C"
+      ]
+    },
+    {
+      "id": "C03",
+      "qualifiedId": "webdev-w12-c03",
+      "kind": "choice",
+      "question": "What does an async function always return?",
+      "points": 1,
+      "options": [
+        "A string",
+        "A number",
+        "A promise",
+        "A callback"
+      ]
+    },
+    {
+      "id": "C04",
+      "qualifiedId": "webdev-w12-c04",
+      "kind": "choice",
+      "question": "What does response.json() return?",
+      "points": 1,
+      "options": [
+        "The status code",
+        "Always an array immediately",
+        "A raw HTTP header",
+        "A promise for the parsed value"
+      ]
+    },
+    {
+      "id": "C05",
+      "qualifiedId": "webdev-w12-c05",
+      "kind": "choice",
+      "question": "What normally happens when fetch receives HTTP 404?",
+      "points": 1,
+      "options": [
+        "It fulfills with a Response whose ok is false",
+        "It always rejects immediately",
+        "It fulfills with ok true",
+        "It returns no value"
+      ]
+    },
+    {
+      "id": "C06",
+      "qualifiedId": "webdev-w12-c06",
+      "kind": "choice",
+      "question": "Which view describes a successful response with zero records?",
+      "points": 1,
+      "options": [
+        "Error",
+        "Empty",
+        "Loading",
+        "Idle"
+      ]
+    },
+    {
+      "id": "C07",
+      "qualifiedId": "webdev-w12-c07",
+      "kind": "choice",
+      "question": "Why use a request sequence number as well as cancellation?",
+      "points": 1,
+      "options": [
+        "Guarantee the server stops",
+        "Make requests finish simultaneously",
+        "Ignore obsolete completions even if cancellation is not honored",
+        "Avoid JSON parsing"
+      ]
+    },
+    {
+      "id": "C08",
+      "qualifiedId": "webdev-w12-c08",
+      "kind": "choice",
+      "question": "What type does localStorage.getItem return for a present key?",
+      "points": 1,
+      "options": [
+        "An automatically parsed object",
+        "A promise",
+        "A number",
+        "A string"
+      ]
+    },
+    {
+      "id": "P01",
+      "qualifiedId": "webdev-w12-p01",
+      "kind": "choice",
+      "question": "A timer has delay zero. Can its callback interrupt the current synchronous callback?",
+      "points": 1,
+      "options": [
+        "No",
+        "Yes, always",
+        "Only if it has a promise",
+        "Only on mobile"
+      ]
+    },
+    {
+      "id": "P02",
+      "qualifiedId": "webdev-w12-p02",
+      "kind": "choice",
+      "question": "What happens to the continuation when await receives a rejected promise?",
+      "points": 1,
+      "options": [
+        "It automatically retries",
+        "It throws the rejection reason",
+        "It returns undefined every time",
+        "It blocks every tab"
+      ]
+    },
+    {
+      "id": "P03",
+      "qualifiedId": "webdev-w12-p03",
+      "kind": "choice",
+      "question": "A response has status 200 and malformed JSON. Which step fails?",
+      "points": 1,
+      "options": [
+        "Checking response.ok",
+        "Creating the URL",
+        "Parsing the body",
+        "The status being returned"
+      ]
+    },
+    {
+      "id": "P04",
+      "qualifiedId": "webdev-w12-p04",
+      "kind": "choice",
+      "question": "Which pair differs in origin?",
+      "points": 1,
+      "options": [
+        "https://example.test/a and https://example.test/b",
+        "https://example.test/a and https://example.test/a?x=1",
+        "https://example.test/a and https://example.test/a#top",
+        "https://example.test and http://example.test"
+      ]
+    },
+    {
+      "id": "P05",
+      "qualifiedId": "webdev-w12-p05",
+      "kind": "choice",
+      "question": "Request A is old and fails after current request B succeeds. What should the guarded UI do?",
+      "points": 1,
+      "options": [
+        "Keep B’s result",
+        "Show A’s error",
+        "Clear B’s records",
+        "Return to loading for A"
+      ]
+    },
+    {
+      "id": "P06",
+      "qualifiedId": "webdev-w12-p06",
+      "kind": "choice",
+      "question": "Which status should be communicated while a request is pending?",
+      "points": 1,
+      "options": [
+        "Successful before response",
+        "Loading",
+        "Error before response",
+        "Empty before response"
+      ]
+    },
+    {
+      "id": "P07",
+      "qualifiedId": "webdev-w12-p07",
+      "kind": "choice",
+      "question": "A storage record has version 7 but the app supports only 1. What should it do?",
+      "points": 1,
+      "options": [
+        "Trust every saved value",
+        "Clear all origin storage",
+        "Recover to validated defaults",
+        "Stop rendering permanently"
+      ]
+    },
+    {
+      "id": "P08",
+      "qualifiedId": "webdev-w12-p08",
+      "kind": "choice",
+      "question": "Which is suitable for this classroom preference storage?",
+      "points": 1,
+      "options": [
+        "A password",
+        "A private diary",
+        "A payment card number",
+        "A fictional display filter"
+      ]
+    },
+    {
+      "id": "Q01",
+      "qualifiedId": "webdev-w12-q01",
+      "kind": "choice",
+      "question": "What does await do inside an async function?",
+      "points": 1,
+      "options": [
+        "Suspends its continuation until the awaited outcome is available",
+        "Freezes the browser thread until networking ends",
+        "Converts all functions into threads",
+        "Always returns a string"
+      ]
+    },
+    {
+      "id": "Q02",
+      "qualifiedId": "webdev-w12-q02",
+      "kind": "choice",
+      "question": "Which promise state is final once reached?",
+      "points": 1,
+      "options": [
+        "Pending only",
+        "Fulfilled or rejected",
+        "Loading only",
+        "Both pending and idle"
+      ]
+    },
+    {
+      "id": "Q03",
+      "qualifiedId": "webdev-w12-q03",
+      "kind": "choice",
+      "question": "Which check distinguishes a non-2xx HTTP response?",
+      "points": 1,
+      "options": [
+        "response.json is a function",
+        "typeof response is object",
+        "response.ok",
+        "The promise exists"
+      ]
+    },
+    {
+      "id": "Q04",
+      "qualifiedId": "webdev-w12-q04",
+      "kind": "choice",
+      "question": "Valid JSON is returned as {\"message\":\"ok\"} instead of a task array. What should the app do?",
+      "points": 1,
+      "options": [
+        "Render it as a task list",
+        "Treat it as empty automatically",
+        "Save it as a password",
+        "Reject the unexpected data shape"
+      ]
+    },
+    {
+      "id": "Q05",
+      "qualifiedId": "webdev-w12-q05",
+      "kind": "choice",
+      "question": "What does CORS allow?",
+      "points": 1,
+      "options": [
+        "Server-approved cross-origin browser reads",
+        "Unrestricted authorization bypass",
+        "Automatic encryption of JSON",
+        "Reading all files on a device"
+      ]
+    },
+    {
+      "id": "Q06",
+      "qualifiedId": "webdev-w12-q06",
+      "kind": "choice",
+      "question": "What happens when the current request is cancelled without a replacement?",
+      "points": 1,
+      "options": [
+        "Keep loading forever",
+        "Invalidate its sequence and show a cancellation state",
+        "Accept its eventual result",
+        "Always delete all preferences"
+      ]
+    },
+    {
+      "id": "Q07",
+      "qualifiedId": "webdev-w12-q07",
+      "kind": "choice",
+      "question": "Which response should update the UI when A started first and B is latest?",
+      "points": 1,
+      "options": [
+        "Only A",
+        "Whichever finishes last",
+        "Only B, regardless of completion order",
+        "Both without checks"
+      ]
+    },
+    {
+      "id": "Q08",
+      "qualifiedId": "webdev-w12-q08",
+      "kind": "choice",
+      "question": "What does JSON.stringify do for a supported preference object?",
+      "points": 1,
+      "options": [
+        "Encrypts the data",
+        "Sends it to a server",
+        "Creates a database table",
+        "Converts it to JSON text"
+      ]
+    },
+    {
+      "id": "Q09",
+      "qualifiedId": "webdev-w12-q09",
+      "kind": "choice",
+      "question": "Which action removes just the classroom preference?",
+      "points": 1,
+      "options": [
+        "removeItem with the classroom key",
+        "localStorage.clear()",
+        "Deleting all cookies",
+        "Reloading the page"
+      ]
+    },
+    {
+      "id": "Q10",
+      "qualifiedId": "webdev-w12-q10",
+      "kind": "choice",
+      "question": "If storage is denied, how should a filter control behave?",
+      "points": 1,
+      "options": [
+        "Refuse every filter action",
+        "Update the live view and report that saving is unavailable",
+        "Collect credentials",
+        "Crash the interface"
+      ]
+    },
+    {
+      "id": "L01",
+      "qualifiedId": "webdev-w12-l01",
+      "kind": "rubric",
+      "question": "Build the asynchronous dashboard and submit the seven fixture outcomes, retry, race, cancellation and preference traces.",
+      "points": 16,
+      "criteria": [
+        {
+          "description": "Retain task operations and stable identity",
+          "points": 3
+        },
+        {
+          "description": "Native fetch path and seven fixture outcomes",
+          "points": 4
+        },
+        {
+          "description": "Loading, empty, error and retry with accessible feedback",
+          "points": 3
+        },
+        {
+          "description": "Cancellation and newest-request guard",
+          "points": 3
+        },
+        {
+          "description": "Versioned preference and denied-storage recovery",
+          "points": 3
+        }
+      ]
+    },
+    {
+      "id": "R01",
+      "qualifiedId": "webdev-w12-r01",
+      "kind": "rubric",
+      "question": "Reproduce and repair missing await, unchecked HTTP failure and corrupted JSON. Include before/after tests.",
+      "points": 12,
+      "criteria": [
+        {
+          "description": "Missing await: reproduce and repair",
+          "points": 3
+        },
+        {
+          "description": "HTTP error: reproduce and repair",
+          "points": 3
+        },
+        {
+          "description": "Corrupt JSON: reproduce and repair",
+          "points": 3
+        },
+        {
+          "description": "Explain observable causes and recovery",
+          "points": 3
+        }
+      ]
+    },
+    {
+      "id": "D01",
+      "qualifiedId": "webdev-w12-d01",
+      "kind": "rubric",
+      "question": "Build the independent reading-club dashboard with success, empty, error, retry, race protection and versioned preference.",
+      "points": 12,
+      "criteria": [
+        {
+          "description": "Original fictional dataset and interface",
+          "points": 2
+        },
+        {
+          "description": "Loading, success, empty, error and retry",
+          "points": 4
+        },
+        {
+          "description": "Stale response prevention",
+          "points": 2
+        },
+        {
+          "description": "Corrupt and denied storage recovery",
+          "points": 2
+        },
+        {
+          "description": "Independent explanation and evidence",
+          "points": 2
+        }
+      ]
+    },
+    {
+      "id": "M01",
+      "qualifiedId": "webdev-w12-m01",
+      "kind": "rubric",
+      "question": "Major Project 03: submit an accessible interactive dashboard, test matrix, source modules and local revision history.",
+      "points": 100,
+      "criteria": [
+        {
+          "description": "Preserve task operations, stable IDs and literal text",
+          "points": 20
+        },
+        {
+          "description": "Async data loading, HTTP and data validation",
+          "points": 20
+        },
+        {
+          "description": "Accessible loading, success, empty, error and recovery",
+          "points": 15
+        },
+        {
+          "description": "Cancellation and stale success/error prevention",
+          "points": 15
+        },
+        {
+          "description": "Non-sensitive versioned preference and recovery",
+          "points": 10
+        },
+        {
+          "description": "Responsive design and keyboard operation",
+          "points": 10
+        },
+        {
+          "description": "Test evidence, local history and independent explanation",
+          "points": 10
+        }
+      ]
+    }
+  ]
+}

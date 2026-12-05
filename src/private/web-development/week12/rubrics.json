@@ -1,0 +1,94 @@
+{
+  "L01": [
+    {
+      "description": "Retain task operations and stable identity",
+      "points": 3
+    },
+    {
+      "description": "Native fetch path and seven fixture outcomes",
+      "points": 4
+    },
+    {
+      "description": "Loading, empty, error and retry with accessible feedback",
+      "points": 3
+    },
+    {
+      "description": "Cancellation and newest-request guard",
+      "points": 3
+    },
+    {
+      "description": "Versioned preference and denied-storage recovery",
+      "points": 3
+    }
+  ],
+  "R01": [
+    {
+      "description": "Missing await: reproduce and repair",
+      "points": 3
+    },
+    {
+      "description": "HTTP error: reproduce and repair",
+      "points": 3
+    },
+    {
+      "description": "Corrupt JSON: reproduce and repair",
+      "points": 3
+    },
+    {
+      "description": "Explain observable causes and recovery",
+      "points": 3
+    }
+  ],
+  "D01": [
+    {
+      "description": "Original fictional dataset and interface",
+      "points": 2
+    },
+    {
+      "description": "Loading, success, empty, error and retry",
+      "points": 4
+    },
+    {
+      "description": "Stale response prevention",
+      "points": 2
+    },
+    {
+      "description": "Corrupt and denied storage recovery",
+      "points": 2
+    },
+    {
+      "description": "Independent explanation and evidence",
+      "points": 2
+    }
+  ],
+  "M01": [
+    {
+      "description": "Preserve task operations, stable IDs and literal text",
+      "points": 20
+    },
+    {
+      "description": "Async data loading, HTTP and data validation",
+      "points": 20
+    },
+    {
+      "description": "Accessible loading, success, empty, error and recovery",
+      "points": 15
+    },
+    {
+      "description": "Cancellation and stale success/error prevention",
+      "points": 15
+    },
+    {
+      "description": "Non-sensitive versioned preference and recovery",
+      "points": 10
+    },
+    {
+      "description": "Responsive design and keyboard operation",
+      "points": 10
+    },
+    {
+      "description": "Test evidence, local history and independent explanation",
+      "points": 10
+    }
+  ]
+}
