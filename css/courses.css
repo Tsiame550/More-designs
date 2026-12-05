@@ -548,3 +548,26 @@
   box-shadow: 0 4px 18px #20253126;
 }
 .lesson-highlight-actions button { margin: 0; min-height: 44px; }
+
+@font-face {
+  font-family: Caveat;
+  src: url('/fonts/caveat/Caveat.ttf') format('truetype');
+  font-weight: 400 700;
+  font-display: swap;
+}
+.highlight-note {
+  width: fit-content;
+  max-width: min(100%, 28rem);
+  margin: 4px 0 12px;
+  padding: 3px 10px;
+  border-inline-start: 3px solid #e5bd38;
+  background: #fffaf0;
+  color: #3d321b;
+  font: 600 1rem/1.2 Caveat, cursive;
+  overflow-wrap: anywhere;
+}
+.highlight-note-stuck { border-color: #76b5eb; background: #f0f7ff; color: #183951; }
+.highlight-note summary { cursor: pointer; padding-block: 4px; white-space: pre-wrap; }
+.highlight-note label { display: grid; gap: 4px; }
+.highlight-note textarea { width: min(100%, 24rem); font: inherit; }
+.highlight-note [role="status"] { margin-inline-start: 8px; }

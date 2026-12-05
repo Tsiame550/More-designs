@@ -136,12 +136,49 @@ export function createLessonHighlights(storage, learner) {
       }
     }
 
+    function renderNotes(openId) {
+      content.querySelectorAll('.highlight-note').forEach(note => note.remove());
+      let opened;
+      for (const item of read().filter(entry => entry.route === route)) {
+        if (!findRange(item)) continue;
+        const block = blocks[item.block];
+        const note = element('details');
+        note.className = 'highlight-note highlight-note-' + item.kind;
+        const summary = element('summary', item.note?.trim() || 'Add note');
+        summary.setAttribute('aria-label', (item.note?.trim() ? 'Edit note: ' : 'Add note for: ') + (item.note?.trim() || item.quote));
+        const label = element('label', 'Note for this highlight');
+        const input = element('textarea');
+        input.rows = 2;
+        input.maxLength = 1000;
+        input.value = item.note ?? '';
+        label.append(input);
+        const output = element('span');
+        output.setAttribute('role', 'status');
+        note.append(summary, label, button('Save note', () => {
+          if (save(read().map(entry => entry.id === item.id ? { ...entry, note: input.value } : entry), 'Note saved.', output)) {
+            summary.textContent = input.value.trim() || 'Add note';
+            summary.setAttribute('aria-label', input.value.trim() ? 'Edit note: ' + input.value.trim() : 'Add note for: ' + item.quote);
+            refresh();
+            note.open = false;
+            summary.focus();
+          }
+        }), output);
+        (block.closest('table, ol, ul') || block).after(note);
+        if (item.id === openId) {
+          note.open = true;
+          opened = input;
+        }
+      }
+      opened?.focus();
+    }
+
     let selected;
     function capture() {
       const selection = document.getSelection();
       if (!selection?.rangeCount || selection.isCollapsed) return;
       const range = selection.getRangeAt(0);
-      if (!content.contains(range.commonAncestorContainer)) return;
+      if (!content.contains(range.commonAncestorContainer) ||
+          range.commonAncestorContainer.parentElement?.closest('.highlight-note')) return;
       const block = blocks.findIndex(node => node.contains(range.startContainer) && node.contains(range.endContainer));
       selected = null;
       choices.hidden = true;
@@ -171,15 +208,17 @@ export function createLessonHighlights(storage, learner) {
           details.querySelector('summary').focus();
           refresh();
           paint();
+          renderNotes(existing ? undefined : record.id);
         }
       });
       action.className = 'highlight-' + kind;
       choices.append(action);
     }
-    saved.addEventListener('highlightschange', paint);
+    saved.addEventListener('highlightschange', () => { paint(); renderNotes(); });
     content.prepend(tools);
     document.addEventListener('selectionchange', capture);
     paint();
+    renderNotes();
     if (target) requestAnimationFrame(() => {
       const item = read().find(entry => entry.route === route && entry.id === target);
       const range = item && findRange(item);
