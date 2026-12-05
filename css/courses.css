@@ -340,20 +340,17 @@
   overflow-wrap: anywhere;
 }
 
-.courses-main:has(.course-catalog:not([hidden])) { margin-inline-start: 0; }
-.course-catalog { max-width: 710px; container-type: inline-size; }
+.courses-layout:has(.course-catalog:not([hidden])),
+.courses-main:has(.course-catalog:not([hidden])) { max-width: none; }
 .catalog-list {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr));
   gap: 12px;
   list-style: none;
   margin: 16px 0 0;
   padding: 0;
 }
 .catalog-list > li { margin: 0; min-width: 0; }
-@container (max-width: 440px) {
-  .catalog-list { grid-template-columns: minmax(0, 1fr); }
-}
 .catalog-card {
   box-sizing: border-box;
   display: grid;
