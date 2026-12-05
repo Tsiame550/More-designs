@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Week 17 · Node.js and Server Fundamentals</title></head>
+<body>
+<main id="week-content">
+<h1>Week 17 — Node.js and Server Fundamentals</h1>
+<p>MORE Education | Volume V: Backend and Database Engineering</p>
+<p><strong>Starting point:</strong> Your front end can display tasks, validate forms and request fixture data. Now build the service that will eventually supply those records. Use a separate project folder and keep the Week 16 application intact. All data in this chapter is fictional. Run the service on your own computer only, bound to the loopback address. No external services, real credentials or public deployment are needed.</p>
+<h2>Lesson 01 — JavaScript outside a browser</h2>
+<h3 id="webdev-w17-l01-s01">L01-S01 — The language and its environment</h3>
+<h4>Why do we need Node.js?</h4>
+<p>A browser can display a task dashboard and respond to clicks. But a shared application also needs a place to receive requests, apply rules and supply records. A browser tab is not a suitable permanent shared service: it can close at any moment, and its local state belongs to that browser. We need a program that can run independently of the user interface.</p>
+<p>A <strong>runtime</strong> is an environment that executes a program and provides facilities the program can use. JavaScript is the language. The browser and Node.js are different runtimes. Both execute JavaScript, but they expose different APIs. A browser supplies the DOM, which represents the page. Node.js supplies APIs for local files, processes and network servers. Some APIs, such as promises, timers and Fetch in supported Node versions, are available in both environments. The presence of an API depends on the runtime and its version, not just the language.</p>
+<figure>
+<img src="diagrams/runtime.png" alt="JavaScript language shared by browser and Node runtimes." />
+<figcaption aria-hidden="true">JavaScript language shared by browser and Node runtimes.</figcaption>
+</figure>
+<p>Try the following in a browser console, then in a Node script. The <code>typeof</code> operator returns the string <code>undefined</code> for an undeclared identifier without attempting to read its value.</p>
+<pre class="javascript"><code>console.log(typeof document);
+console.log(typeof process);
+console.log(typeof Promise);</code></pre>
+<p>In a normal browser page, <code>document</code> is an object; Node normally has no document. Node provides a <code>process</code> object; an ordinary browser page does not. Promise is available in both. Bundlers or test tools can provide replacements for some globals, so use a plain environment when comparing these results. Do not assume that all browser code will run unchanged in Node.</p>
+<div data-activity="I01"></div>
+<p>Compare the observed runtime probes. Explain which API you would use to update a heading and which you would use to read an approved local file. The browser experiment shows an actual browser probe and recorded Node output, not a browser-hosted Node process.</p>
+<div data-assessment="C01"></div>
+<div data-assessment="C02"></div>
+<h3 id="webdev-w17-l01-s02">L01-S02 — Run a program as a process</h3>
+<p>A <strong>process</strong> is a running instance of a program, with its own execution state and resources. Starting <code>node hello.mjs</code> starts a Node process. If the script has no remaining work keeping the process alive, it finishes. A server normally remains alive while it is listening for requests.</p>
+<p>A <strong>working directory</strong> is the directory from which a process resolves many relative paths. It is not necessarily the folder containing the script. In PowerShell, <code>Get-Location</code> shows your current directory. In Node, <code>process.cwd()</code> returns the process working directory. Make a new classroom folder, open it in VS Code, and save <code>hello.mjs</code>:</p>
+<pre class="javascript"><code>console.log(&#39;Hello from Node&#39;);
+console.log(process.version);
+console.log(process.cwd());</code></pre>
+<p>Run <code>node --version</code>, then <code>node hello.mjs</code> in the terminal. Record the output. The <code>.mjs</code> extension tells Node to treat this file as an ECMAScript module. Recall imports and exports from Week 10. Node built-in modules have a <code>node:</code> prefix available in modern Node. They do not require downloading a package.</p>
+<figure>
+<img src="diagrams/process.png" alt="A terminal starts a process whose working directory may differ from its script folder." />
+<figcaption aria-hidden="true">A terminal starts a process whose working directory may differ from its script folder.</figcaption>
+</figure>
+<p>To find a fixture relative to a module, rather than relying on the terminal's current directory, construct a file URL from <code>import.meta.url</code>. This is the URL of the current module. <code>new URL('./fixtures/tasks.json', import.meta.url)</code> identifies a file beside the module's directory. The file API can accept that URL directly. Never use a path supplied by a web visitor as a file location in this exercise.</p>
+<p>A process ID (PID) identifies a running process on the operating system. It can change each time the program starts. It is not a port, a user ID or a task ID. A process can open files and sockets, but it may not have permission to access every resource. Keep the course server separate from the MORE application's processes and files.</p>
+<p><strong>Try:</strong> run <code>node hello.mjs</code> twice. Does the output contain the browser DOM? Why does the command finish? From a different working directory, run the script by its full path and compare <code>process.cwd()</code>.</p>
+<h2>Lesson 02 — A local server</h2>
+<h3 id="webdev-w17-l02-s01">L02-S01 — Receive a request and send a response</h3>
+<p>A <strong>server</strong> is a program that provides a service to a client. The client sends an HTTP request. The server examines the request and sends an HTTP response. HTTP describes messages; it does not require that a server use a database. In this chapter the records are small arrays stored in memory.</p>
+<p>A <strong>port</strong> is a numbered transport endpoint used to direct network traffic to the appropriate service. The address <code>127.0.0.1</code> is IPv4 loopback: it refers to your own machine. Use port 3100 for this exercise. A port may already be occupied; if so, use another approved local port. Never replace the address with a public network binding for this lab.</p>
+<figure>
+<img src="diagrams/http.png" alt="A local client connects to a loopback server, which selects a handler and sends a response." />
+<figcaption aria-hidden="true">A local client connects to a loopback server, which selects a handler and sends a response.</figcaption>
+</figure>
+<p>A <strong>request handler</strong> is a function invoked to handle an incoming request. Node's <code>createServer</code> accepts such a function. Start with a single route, the combination of an HTTP method and path that the application recognizes.</p>
+<pre class="javascript"><code>import { createServer } from &#39;node:http&#39;;
+
+const server = createServer((req, res) =&gt; {
+  const path = new URL(req.url, &#39;http://localhost&#39;).pathname;
+  if (req.method === &#39;GET&#39; &amp;&amp; path === &#39;/health&#39;) {
+    res.writeHead(200, {
+      &#39;Content-Type&#39;: &#39;application/json; charset=utf-8&#39;
+    });
+    res.end(JSON.stringify({ status: &#39;ok&#39; }));
+    return;
+  }
+  res.writeHead(404, { &#39;Content-Type&#39;: &#39;application/json&#39; });
+  res.end(JSON.stringify({ error: &#39;Not found&#39; }));
+});
+server.listen(3100, &#39;127.0.0.1&#39;);</code></pre>
+<p>Save this as <code>first-server.mjs</code>. Run <code>node first-server.mjs</code>. The terminal stays occupied because the listening server is active. Open another terminal and run <code>curl.exe http://127.0.0.1:3100/health</code> on Windows, or use your browser to inspect that address. The client sends a GET request. The handler sends status 200, a content-type header and a JSON body. The <code>end</code> call completes the response. Stop the classroom process with Ctrl+C when finished. If the terminal reports that the address is already in use, stop only your own earlier classroom process or change the classroom port.</p>
+<div data-activity="I02"></div>
+<p>Select a method and a path. Follow the request through the handler and inspect the response status, headers and serialized body. This browser lab executes the same bounded pure routing logic used by the reference service, but does not open a socket.</p>
+<div data-assessment="C03"></div>
+<div data-assessment="C04"></div>
+<h3 id="webdev-w17-l02-s02">L02-S02 — Define the response contract</h3>
+<p>The method expresses an intended operation. GET retrieves a representation. A path identifies a target such as <code>/tasks</code>. A query string can carry additional parameters, for example <code>/tasks?view=all</code>. For this week's service, only the pathname is used; the query does not change the route. We will implement richer operations and validation in Week 18.</p>
+<p>A status code summarizes the result. <code>200</code> means the request succeeded. <code>404</code> means the requested resource is not found. <code>405</code> means the target exists but the method is not supported; include an <code>Allow</code> header listing the supported method. <code>500</code> represents an unexpected server failure. A JSON response must contain valid JSON, and the content type describes that representation. A JavaScript object is not itself an HTTP body. Serialize it with <code>JSON.stringify</code> before calling <code>res.end</code>.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Request</th>
+<th>Expected result</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>GET /health</td>
+<td>200, status object</td>
+</tr>
+<tr class="even">
+<td>GET /tasks</td>
+<td>200, array of fictional tasks</td>
+</tr>
+<tr class="odd">
+<td>GET /teams</td>
+<td>200, array of fictional teams</td>
+</tr>
+<tr class="even">
+<td>GET /unknown</td>
+<td>404, JSON error</td>
+</tr>
+<tr class="odd">
+<td>POST /tasks</td>
+<td>405, Allow: GET</td>
+</tr>
+</tbody>
+</table>
+<p>For this classroom service, the route selection function returns a plain result with status, headers and body. The HTTP adapter copies the status and headers into the real response and ends it with the body. Separating this logic makes it possible to verify many cases without opening a network port. The adapter still needs a real HTTP test because a successful pure function does not prove that the socket and response lifecycle work.</p>
+<pre class="javascript"><code>const result = route(&#39;GET&#39;, &#39;/tasks&#39;);
+console.log(result.status);
+console.log(JSON.parse(result.body));</code></pre>
+<p><strong>Predict:</strong> what should happen for GET <code>/tasks?view=all</code>, GET <code>/missing</code>, and POST <code>/health</code>? Then verify your predictions. Never silently leave a request unfinished. Each supported path must return a complete response; each unsupported path must produce an explicit error response. Do not send two responses for one request.</p>
+<h2>Lesson 03 — Read and write information</h2>
+<h3 id="webdev-w17-l03-s01">L03-S01 — Work with approved fixture files</h3>
+<p>The <strong>filesystem</strong> is the operating system's organization of files and directories. A server can use files to obtain information. In Week 19 we will use a database for persistent records; this week we only read and write small classroom fixtures.</p>
+<pre class="javascript"><code>import { readFile } from &#39;node:fs/promises&#39;;
+const file = new URL(&#39;./fixtures/tasks.json&#39;, import.meta.url);
+
+try {
+  const text = await readFile(file, &#39;utf8&#39;);
+  const tasks = JSON.parse(text);
+  console.log(tasks.length);
+} catch (error) {
+  console.log(&#39;Could not load classroom fixture.&#39;);
+}</code></pre>
+<p><code>readFile</code> returns a promise. Its fulfillment value is the decoded text when UTF-8 is requested. <code>await</code> pauses this async function until the promise settles; it does not stop the entire Node process. Parsing JSON can throw even when the read succeeded. A successful read does not establish that the data has the correct structure. Validate the array and each record before accepting it. Use the TypeScript runtime validation idea from Week 13 even when writing plain JavaScript.</p>
+<figure>
+<img src="diagrams/files.png" alt="Asynchronous read resolves with text, then parsing and validation decide whether records are accepted." />
+<figcaption aria-hidden="true">Asynchronous read resolves with text, then parsing and validation decide whether records are accepted.</figcaption>
+</figure>
+<div data-activity="I03"></div>
+<p>Select the valid, missing or malformed fixture. Inspect the real recorded Node trace for each case. Start the browser's asynchronous ordering demonstration and compare its output with the Node record. The browser demonstration is not reading your local disk. The supplied <code>file-demo.mjs</code> runs real <code>node:fs/promises</code> operations against only the included fixture files.</p>
+<div data-assessment="C05"></div>
+<div data-assessment="C06"></div>
+<p>Writing a file is another asynchronous operation. Use a dedicated scratch directory created by <code>mkdtemp</code>, not an existing important file. <code>writeFile</code> replaces the contents of a target unless configured otherwise. In the supplied demonstration the output is a newly created file in that temporary directory. Run the demo and verify that the written JSON can be read back; the temporary directory is removed afterwards. No visitor can choose the output path. This is not yet a durable database, and simultaneous writes to a shared file need additional design.</p>
+<h3 id="webdev-w17-l03-s02">L03-S02 — Why blocking work matters</h3>
+<p>Recall the event loop from Week 12. Node has an event loop that coordinates callbacks and asynchronous work. JavaScript execution on its main thread handles one JavaScript callback at a time. Many asynchronous filesystem operations are handled outside the executing JavaScript callback, using operating-system facilities and Node's worker pool. When a result is ready, the appropriate continuation can run later. This does not imply that every operation executes in parallel.</p>
+<figure>
+<img src="diagrams/eventloop.png" alt="Blocking work delays later callbacks; async waiting lets other eligible callbacks proceed." />
+<figcaption aria-hidden="true">Blocking work delays later callbacks; async waiting lets other eligible callbacks proceed.</figcaption>
+</figure>
+<p>Compare these two ideas: a synchronous file read returns only after the read finishes, while an asynchronous read starts the operation and returns a promise. If a request handler performs expensive synchronous work, other ready requests on the same event loop may have to wait. Asynchronous APIs help avoid blocking while waiting for I/O. They do not automatically make CPU-heavy JavaScript non-blocking: a large calculation or a large JSON parse still consumes main-thread time.</p>
+<pre class="javascript"><code>console.log(&#39;A: before reading&#39;);
+const pending = readFile(file, &#39;utf8&#39;);
+console.log(&#39;B: read started&#39;);
+const text = await pending;
+console.log(&#39;C: read finished&#39;);</code></pre>
+<p>The B message appears before C in this example. The actual elapsed time depends on the environment; do not treat one timing trial as a universal result. Use the fixed small fixtures, not enormous files or endless loops. To distinguish read errors from parse errors, handle the read, parse and validation stages separately. The reference returns a short category such as <code>FILE_MISSING</code> or <code>INVALID_JSON</code> to the caller. It does not reveal the machine's absolute paths to clients.</p>
+<p><strong>Explain back:</strong> If an async read fails, does the server have to stop? Why can a callback still block other work even inside an async function? Predict the trace for a malformed fixture.</p>
+<h2>Lesson 04 — Configure and test a service</h2>
+<h3 id="webdev-w17-l04-s01">L04-S01 — Configure before starting</h3>
+<p>An <strong>environment variable</strong> is a named string supplied to a process by its environment. It lets the same program run with different settings without editing its source. In our lab only a non-secret port setting is accepted. <code>process.env.PORT</code> may be undefined if not supplied. Environment values are strings; convert and validate them before use.</p>
+<pre class="javascript"><code>const raw = process.env.PORT ?? &#39;3100&#39;;
+if (!/^\d+$/.test(raw)) {
+  throw new Error(&#39;PORT must contain digits&#39;);
+}
+const port = Number(raw);
+if (!Number.isInteger(port) || port &lt; 1024 || port &gt; 65535) {
+  throw new Error(&#39;Invalid classroom port&#39;);
+}</code></pre>
+<p>In PowerShell, <code>$env:PORT = '3101'</code> sets the value for commands launched in that terminal. Run the service and check the printed address. <code>Remove-Item Env:PORT</code> removes that setting again. In the reference, a missing value uses the documented default; a blank or invalid value is rejected before listening. The host remains hard-coded to loopback. Do not print the full environment; other variables could contain secrets. Do not put credentials in this week's files.</p>
+<figure>
+<img src="diagrams/lifecycle.png" alt="Startup validates configuration before listening, logs events and shuts down cleanly." />
+<figcaption aria-hidden="true">Startup validates configuration before listening, logs events and shuts down cleanly.</figcaption>
+</figure>
+<p>A <strong>structured log</strong> stores events as named fields, often serialized as JSON lines. A log with <code>event</code>, <code>status</code> and a duration is easier to search than an unstructured sentence. Log only approved details. The reference logs a fixed route classification, method and response status, not a request body or raw query. A log records an event; it does not replace a test.</p>
+<p>A <strong>controlled shutdown</strong> stops accepting new connections and allows existing requests to finish. In Node, <code>server.close()</code> stops listening and invokes its callback when the server closes. Ctrl+C normally sends SIGINT to a terminal process; SIGTERM is commonly used by process managers. Register handlers in the executable entry point, not when importing a library for tests. The supplied service uses an idempotent close operation with a short deadline and sets a failure exit code if forced shutdown is required. This introductory policy is not a complete production deployment strategy.</p>
+<div data-activity="I04"></div>
+<p>Choose the request contract case and run the assertion. Switch to the broken implementation and observe the actual failed comparison. The browser executes fixed request-handler logic, not arbitrary learner code. Run the separate local Node test suite to verify the real adapter and filesystem behavior.</p>
+<div data-assessment="C07"></div>
+<div data-assessment="C08"></div>
+<h3 id="webdev-w17-l04-s02">L04-S02 — Build evidence that your service works</h3>
+<p>An <strong>assertion</strong> compares an actual result with an expected result. The <code>node:test</code> module and <code>node:assert/strict</code> provide a built-in test runner and assertions. Start with a known request and verify the status, parsed body and headers. Then verify unknown routes, unsupported methods and the absence of configuration. Use a fresh local instance for each HTTP test run. Test code can use port zero to let the operating system allocate an available ephemeral port; the ordinary classroom command uses a validated nonzero port.</p>
+<pre class="javascript"><code>import test from &#39;node:test&#39;;
+import assert from &#39;node:assert/strict&#39;;
+import routing from &#39;./routing.cjs&#39;;
+const { route } = routing;
+
+test(&#39;unknown path returns JSON 404&#39;, () =&gt; {
+  const result = route(&#39;GET&#39;, &#39;/missing&#39;);
+  assert.equal(result.status, 404);
+  assert.equal(JSON.parse(result.body).error, &#39;Not found&#39;);
+});</code></pre>
+<p>The test first verifies pure behavior. A second test should start the actual HTTP server on loopback, send requests to its assigned port and close the server in a <code>finally</code> block. If your environment prevents binding a local socket, record that test as blocked; do not report it as passing. Use the provided adapter double as additional evidence, not as a replacement for actual transport verification.</p>
+<p>When a handler hangs, ask whether every branch calls <code>res.end</code>. When JSON cannot be parsed, inspect the response content type and raw body before changing the client. When startup fails, inspect the validated configuration instead of silently substituting a random value. Write a test that reproduces each problem before fixing it, then keep that test as a regression check.</p>
+<p><strong>Exit checkpoint:</strong> explain the complete journey from a browser request to a JSON response. Describe what happens if the fixture read rejects, if the route is unknown, and if the port is already occupied. Demonstrate how to stop the process and show test results. Do not proceed to Express until you can explain each responsibility in the basic server.</p>
+<h4>Practice — Recall and apply</h4>
+<div data-assessment="P01"></div>
+<div data-assessment="P02"></div>
+<div data-assessment="P03"></div>
+<div data-assessment="P04"></div>
+<div data-assessment="P05"></div>
+<div data-assessment="P06"></div>
+<div data-assessment="P07"></div>
+<div data-assessment="P08"></div>
+<h4>Guided laboratory — A local JSON service</h4>
+<p>Copy the starter folder <code>lab</code> into a separate workspace. Start by running the runtime probe and file demonstration. Implement <code>routing.cjs</code> so every contract case from Lesson 02 returns the expected result. Complete the missing configuration and handler logic in <code>server.mjs</code>. Use only the included fictional task and team records, the fixed route paths and loopback binding. Load a fixture for the separate filesystem demonstration; keep the HTTP task/team records in memory for this milestone. No write endpoint is required yet. Use <code>node --test test.mjs</code> to check the public contract. Start the service, inspect its responses locally and stop it. Submit source, terminal evidence and a short explanation. If binding is blocked, submit the pure and adapter tests plus the actual error and request a supervised transport test.</p>
+<div data-assessment="L01"></div>
+<h4>Break and repair — Three controlled defects</h4>
+<p>Use the small broken functions in <code>lab/repair</code>. A hanging handler never completes a response; verify with an adapter double, not an indefinite request. An invalid JSON body cannot be parsed; verify failure and repair with serialization. Missing configuration produces an invalid port; add the documented default and reject invalid supplied settings. Keep one regression test for each defect. Do not modify MORE or a running production server.</p>
+<div data-assessment="R01"></div>
+<h4>Weekly quiz</h4>
+<div data-assessment="Q01"></div>
+<div data-assessment="Q02"></div>
+<div data-assessment="Q03"></div>
+<div data-assessment="Q04"></div>
+<div data-assessment="Q05"></div>
+<div data-assessment="Q06"></div>
+<div data-assessment="Q07"></div>
+<div data-assessment="Q08"></div>
+<div data-assessment="Q09"></div>
+<div data-assessment="Q10"></div>
+<h4>Independent mastery — Reading club service</h4>
+<p>Create a separate local service for a fictional reading club. Return a book array on GET <code>/books</code>, a health object on GET <code>/health</code>, 404 for unknown paths and 405 for an unsupported method on a known path. Include a fixed asynchronous JSON fixture operation with a missing-file or parse-error test. Validate the port, use loopback, finish every response and demonstrate controlled shutdown. Explain why asynchronous reading is not the same as blocking the whole process. Do not copy the private reference; equivalent correct implementations are accepted.</p>
+<div data-assessment="T01"></div>
+<h4>Project milestone — Task and team backend</h4>
+<p>Create the backend folder beside your Week 16 front-end project. Keep the front end unchanged for now. Provide GET <code>/health</code>, <code>/tasks</code> and <code>/teams</code>; use in-memory fictional arrays and a consistent JSON response contract. Include configuration validation, bounded logs, shutdown, a README with run/test commands and the route table. Keep the fixture exercise separate from the in-memory service. Retain test evidence and a note describing which records are lost on restart. Week 18 will introduce Express, middleware and write operations; Week 19 will introduce PostgreSQL. Do not claim database persistence or public deployment.</p>
+<div data-assessment="M01"></div>
+</main>
+</body>
+</html>

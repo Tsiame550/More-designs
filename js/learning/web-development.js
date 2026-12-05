@@ -32,6 +32,9 @@ const packages = [
     archiveActivities: ['LAB01', 'R01', 'T01', 'M01'], placement: true, privateRubrics: true },
   { number: '16', title: 'Application Architecture, Testing and Performance', runtime: 'WebWeek16',
     archiveActivities: ['L01', 'R01', 'T01', 'M01'], placement: true, privateRubrics: true },
+  { number: '17', title: 'Node.js and Server Fundamentals', runtime: 'WebWeek17',
+    dependencies: ['routing.js', 'records.js'],
+    archiveActivities: ['L01', 'R01', 'T01', 'M01'], placement: true, privateRubrics: true },
 ];
 
 async function requireAsset(base, path) {
@@ -62,6 +65,9 @@ export async function loadWebDevelopment() {
     }, {
       id: 'webdev-volume-04', contentVersion, title: 'Volume IV · Modern Front-End Engineering',
       weeks: materials.filter(({ week }) => /^webdev-w1[3-6]$/.test(week.id)).map(material => material.week),
+    }, {
+      id: 'webdev-volume-05', contentVersion, title: 'Volume V · Backend and Database Engineering',
+      weeks: materials.filter(({ week }) => week.id === 'webdev-w17').map(material => material.week),
     }],
     blockRenderers: new Map([['prose', (block, context) => {
       const { nodes, options } = byBlock.get(block.id);

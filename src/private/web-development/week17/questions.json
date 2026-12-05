@@ -1,0 +1,407 @@
+{
+  "week": "webdev-w17",
+  "records": [
+    {
+      "id": "C01",
+      "qualifiedId": "webdev-w17-c01",
+      "kind": "choice",
+      "question": "Which statement describes Node.js?",
+      "points": 1,
+      "options": [
+        "A separate programming language",
+        "A JavaScript runtime",
+        "A CSS framework",
+        "A database table"
+      ]
+    },
+    {
+      "id": "C02",
+      "qualifiedId": "webdev-w17-c02",
+      "kind": "choice",
+      "question": "Which API is normally specific to the browser?",
+      "points": 1,
+      "options": [
+        "Promise",
+        "console.log",
+        "document.querySelector",
+        "setTimeout"
+      ]
+    },
+    {
+      "id": "C03",
+      "qualifiedId": "webdev-w17-c03",
+      "kind": "choice",
+      "question": "What makes the minimal response complete?",
+      "points": 1,
+      "options": [
+        "Calling res.end",
+        "Setting a variable",
+        "Importing node:http",
+        "Reading req.method"
+      ]
+    },
+    {
+      "id": "C04",
+      "qualifiedId": "webdev-w17-c04",
+      "kind": "choice",
+      "question": "Which address keeps the exercise on IPv4 loopback?",
+      "points": 1,
+      "options": [
+        "0.0.0.0",
+        "127.0.0.1",
+        "255.255.255.255",
+        "Any public IP"
+      ]
+    },
+    {
+      "id": "C05",
+      "qualifiedId": "webdev-w17-c05",
+      "kind": "choice",
+      "question": "A valid file contains malformed JSON. Which operation fails?",
+      "points": 1,
+      "options": [
+        "readFile always",
+        "JSON.parse",
+        "server.listen",
+        "process.cwd"
+      ]
+    },
+    {
+      "id": "C06",
+      "qualifiedId": "webdev-w17-c06",
+      "kind": "choice",
+      "question": "Which statement about await is accurate?",
+      "points": 1,
+      "options": [
+        "It blocks every Node process",
+        "It makes CPU work free",
+        "It pauses the async function until the awaited result settles",
+        "It always starts a new thread"
+      ]
+    },
+    {
+      "id": "C07",
+      "qualifiedId": "webdev-w17-c07",
+      "kind": "choice",
+      "question": "What is the initial type of an existing environment variable?",
+      "points": 1,
+      "options": [
+        "number",
+        "boolean",
+        "object",
+        "string"
+      ]
+    },
+    {
+      "id": "C08",
+      "qualifiedId": "webdev-w17-c08",
+      "kind": "choice",
+      "question": "Why use server.close during shutdown?",
+      "points": 1,
+      "options": [
+        "To stop accepting connections and allow work to finish",
+        "To delete task files",
+        "To change the port",
+        "To expose the server"
+      ]
+    },
+    {
+      "id": "P01",
+      "qualifiedId": "webdev-w17-p01",
+      "kind": "exact",
+      "question": "Name the Node property that provides the current working directory when called.",
+      "points": 1
+    },
+    {
+      "id": "P02",
+      "qualifiedId": "webdev-w17-p02",
+      "kind": "exact",
+      "question": "What HTTP status should GET /missing return in our service?",
+      "points": 1
+    },
+    {
+      "id": "P03",
+      "qualifiedId": "webdev-w17-p03",
+      "kind": "exact",
+      "question": "What HTTP status should POST /tasks return?",
+      "points": 1
+    },
+    {
+      "id": "P04",
+      "qualifiedId": "webdev-w17-p04",
+      "kind": "exact",
+      "question": "What value should the Allow header contain for that response?",
+      "points": 1
+    },
+    {
+      "id": "P05",
+      "qualifiedId": "webdev-w17-p05",
+      "kind": "exact",
+      "question": "Name the JavaScript method that converts a value into JSON text.",
+      "points": 1
+    },
+    {
+      "id": "P06",
+      "qualifiedId": "webdev-w17-p06",
+      "kind": "exact",
+      "question": "What comes immediately after A: before reading in the file demo?",
+      "points": 1
+    },
+    {
+      "id": "P07",
+      "qualifiedId": "webdev-w17-p07",
+      "kind": "exact",
+      "question": "What port does the reference use when PORT is absent?",
+      "points": 1
+    },
+    {
+      "id": "P08",
+      "qualifiedId": "webdev-w17-p08",
+      "kind": "exact",
+      "question": "Name the Node built-in module used for promise-based filesystem operations.",
+      "points": 1
+    },
+    {
+      "id": "Q01",
+      "qualifiedId": "webdev-w17-q01",
+      "kind": "choice",
+      "question": "What does a runtime provide?",
+      "points": 1,
+      "options": [
+        "Only HTML tags",
+        "Execution and runtime facilities",
+        "Only a port number",
+        "Only a database"
+      ]
+    },
+    {
+      "id": "Q02",
+      "qualifiedId": "webdev-w17-q02",
+      "kind": "choice",
+      "question": "Why does a listening Node server normally keep running?",
+      "points": 1,
+      "options": [
+        "A listening socket keeps work active",
+        "All scripts run forever",
+        "JSON is not complete",
+        "The browser forces it"
+      ]
+    },
+    {
+      "id": "Q03",
+      "qualifiedId": "webdev-w17-q03",
+      "kind": "choice",
+      "question": "What is a port?",
+      "points": 1,
+      "options": [
+        "A JavaScript object property",
+        "An HTML element",
+        "A numbered transport endpoint",
+        "A file format"
+      ]
+    },
+    {
+      "id": "Q04",
+      "qualifiedId": "webdev-w17-q04",
+      "kind": "choice",
+      "question": "Which request returns a fictional task array?",
+      "points": 1,
+      "options": [
+        "POST /health",
+        "GET /unknown",
+        "GET /teams",
+        "GET /tasks"
+      ]
+    },
+    {
+      "id": "Q05",
+      "qualifiedId": "webdev-w17-q05",
+      "kind": "choice",
+      "question": "What does 405 indicate?",
+      "points": 1,
+      "options": [
+        "The known target does not support the method",
+        "The server is always offline",
+        "The response is valid JSON",
+        "The task list is empty"
+      ]
+    },
+    {
+      "id": "Q06",
+      "qualifiedId": "webdev-w17-q06",
+      "kind": "choice",
+      "question": "Which result is valid JSON?",
+      "points": 1,
+      "options": [
+        "[object Object]",
+        "{status:ok}",
+        "{\"status\":\"ok\"}",
+        "undefined"
+      ]
+    },
+    {
+      "id": "Q07",
+      "qualifiedId": "webdev-w17-q07",
+      "kind": "choice",
+      "question": "A successful file read means what?",
+      "points": 1,
+      "options": [
+        "The records are definitely valid",
+        "The file content was obtained",
+        "The server must shut down",
+        "The JSON has a unique ID"
+      ]
+    },
+    {
+      "id": "Q08",
+      "qualifiedId": "webdev-w17-q08",
+      "kind": "choice",
+      "question": "Which activity can block other ready JavaScript callbacks?",
+      "points": 1,
+      "options": [
+        "Waiting for a promise only",
+        "Returning a small value",
+        "A long synchronous calculation",
+        "A completed read"
+      ]
+    },
+    {
+      "id": "Q09",
+      "qualifiedId": "webdev-w17-q09",
+      "kind": "choice",
+      "question": "Which is the safest configuration log?",
+      "points": 1,
+      "options": [
+        "The entire environment",
+        "All request bodies",
+        "All query strings",
+        "A fixed event name and validated port"
+      ]
+    },
+    {
+      "id": "Q10",
+      "qualifiedId": "webdev-w17-q10",
+      "kind": "choice",
+      "question": "Which evidence verifies actual HTTP transport?",
+      "points": 1,
+      "options": [
+        "A pure route test alone",
+        "A screenshot alone",
+        "A local request to a listening server with assertions",
+        "A guessed status code"
+      ]
+    },
+    {
+      "id": "L01",
+      "qualifiedId": "webdev-w17-l01",
+      "kind": "rubric",
+      "question": "Build the local JSON service and submit code, test results and an explanation.",
+      "points": 18,
+      "criteria": [
+        {
+          "description": "Correct known and unknown routes and headers",
+          "points": 4
+        },
+        {
+          "description": "Every handler completes one response",
+          "points": 3
+        },
+        {
+          "description": "Validates port and binds only loopback",
+          "points": 3
+        },
+        {
+          "description": "Runs fixture read/write demonstration and explains error stages",
+          "points": 3
+        },
+        {
+          "description": "Local test evidence or documented blocked transport test for instructor review",
+          "points": 3
+        },
+        {
+          "description": "Clear shutdown and run instructions",
+          "points": 2
+        }
+      ]
+    },
+    {
+      "id": "R01",
+      "qualifiedId": "webdev-w17-r01",
+      "kind": "rubric",
+      "question": "Reproduce and repair the three defects; retain regression tests.",
+      "points": 15,
+      "criteria": [
+        {
+          "description": "Hanging handler reproduced with bounded adapter test and repaired",
+          "points": 4
+        },
+        {
+          "description": "Invalid JSON reproduced and serialized correctly",
+          "points": 4
+        },
+        {
+          "description": "Missing port default and invalid configuration tested",
+          "points": 4
+        },
+        {
+          "description": "Explains why each repair works",
+          "points": 3
+        }
+      ]
+    },
+    {
+      "id": "T01",
+      "qualifiedId": "webdev-w17-t01",
+      "kind": "rubric",
+      "question": "Create the independent fictional reading-club service.",
+      "points": 15,
+      "criteria": [
+        {
+          "description": "Correct books, health, 404 and 405 responses",
+          "points": 5
+        },
+        {
+          "description": "Approved asynchronous fixture and error test",
+          "points": 4
+        },
+        {
+          "description": "Validated local configuration and shutdown",
+          "points": 3
+        },
+        {
+          "description": "Explains async execution and transport evidence",
+          "points": 3
+        }
+      ]
+    },
+    {
+      "id": "M01",
+      "qualifiedId": "webdev-w17-m01",
+      "kind": "rubric",
+      "question": "Deliver the task/team backend milestone without modifying the earlier front end.",
+      "points": 20,
+      "criteria": [
+        {
+          "description": "Health, tasks and teams route contracts",
+          "points": 5
+        },
+        {
+          "description": "Separation of routing and HTTP adapter",
+          "points": 4
+        },
+        {
+          "description": "Loopback configuration, safe logs and controlled shutdown",
+          "points": 4
+        },
+        {
+          "description": "Repeatable tests and run documentation",
+          "points": 4
+        },
+        {
+          "description": "Explains in-memory restart behavior and next volume milestone",
+          "points": 3
+        }
+      ]
+    }
+  ]
+}
