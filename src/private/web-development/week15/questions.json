@@ -1,0 +1,353 @@
+{
+  "week": "webdev-w15",
+  "records": [
+    {
+      "id": "C01",
+      "qualifiedId": "webdev-w15-c01",
+      "kind": "choice",
+      "question": "Starting at 5, what is the final count after three setCount(count + 1) calls in one handler?",
+      "points": 1,
+      "options": [
+        "8",
+        "6",
+        "5",
+        "15"
+      ]
+    },
+    {
+      "id": "C02",
+      "qualifiedId": "webdev-w15-c02",
+      "kind": "choice",
+      "question": "Starting at 5, what is the final count after three setCount(n => n + 1) calls in one handler?",
+      "points": 1,
+      "options": [
+        "5",
+        "6",
+        "8",
+        "10"
+      ]
+    },
+    {
+      "id": "C03",
+      "qualifiedId": "webdev-w15-c03",
+      "kind": "choice",
+      "question": "Which operation replaces a matching task without mutating the old array?",
+      "points": 1,
+      "options": [
+        "Assign task.done and return the same array",
+        "Map to a replacement object for the matching ID",
+        "Sort the original array in place",
+        "Change the DOM only"
+      ]
+    },
+    {
+      "id": "C04",
+      "qualifiedId": "webdev-w15-c04",
+      "kind": "choice",
+      "question": "Where should shared task state live when Summary and TaskList both need it?",
+      "points": 1,
+      "options": [
+        "Inside each child separately",
+        "In a global DOM variable",
+        "In their nearest common parent",
+        "In the CSS file"
+      ]
+    },
+    {
+      "id": "C05",
+      "qualifiedId": "webdev-w15-c05",
+      "kind": "choice",
+      "question": "Which property controls a React checkbox?",
+      "points": 1,
+      "options": [
+        "value",
+        "checked",
+        "id",
+        "className"
+      ]
+    },
+    {
+      "id": "C06",
+      "qualifiedId": "webdev-w15-c06",
+      "kind": "choice",
+      "question": "What should happen when a duration draft is empty?",
+      "points": 1,
+      "options": [
+        "Save zero automatically",
+        "Reject the submission and retain the draft",
+        "Delete the task",
+        "Reload the browser"
+      ]
+    },
+    {
+      "id": "C07",
+      "qualifiedId": "webdev-w15-c07",
+      "kind": "choice",
+      "question": "What must happen when a subscription dependency changes?",
+      "points": 1,
+      "options": [
+        "Only start the new subscription",
+        "Reload every component",
+        "Clean up the old subscription before starting the new one",
+        "Ignore the new dependency"
+      ]
+    },
+    {
+      "id": "C08",
+      "qualifiedId": "webdev-w15-c08",
+      "kind": "choice",
+      "question": "Which task genuinely needs an Effect?",
+      "points": 1,
+      "options": [
+        "Calculate completed count",
+        "Filter an array",
+        "Validate a submitted form",
+        "Synchronize a mounted component with a subscription"
+      ]
+    },
+    {
+      "id": "P01",
+      "qualifiedId": "webdev-w15-p01",
+      "kind": "exact",
+      "question": "Four tasks exist and two are done. After marking one open task done, how many are completed?",
+      "points": 1
+    },
+    {
+      "id": "P02",
+      "qualifiedId": "webdev-w15-p02",
+      "kind": "exact",
+      "question": "Using the same example after the update, how many tasks remain in the Open filter?",
+      "points": 1
+    },
+    {
+      "id": "P03",
+      "qualifiedId": "webdev-w15-p03",
+      "kind": "choice",
+      "question": "A visitor clicks Save. Where should the save-specific validation occur?",
+      "points": 1,
+      "options": [
+        "The event handler",
+        "A render-side network request",
+        "A dependency-free Effect",
+        "A CSS rule"
+      ]
+    },
+    {
+      "id": "P04",
+      "qualifiedId": "webdev-w15-p04",
+      "kind": "choice",
+      "question": "A setup creates a timer. What should its cleanup do?",
+      "points": 1,
+      "options": [
+        "Create another timer",
+        "Clear the timer it created",
+        "Change the URL",
+        "Set a duplicate count"
+      ]
+    },
+    {
+      "id": "P05",
+      "qualifiedId": "webdev-w15-p05",
+      "kind": "exact",
+      "question": "What string parameter does /tasks/2 provide for /tasks/:id?",
+      "points": 1
+    },
+    {
+      "id": "P06",
+      "qualifiedId": "webdev-w15-p06",
+      "kind": "choice",
+      "question": "The pattern /tasks/:id matches /tasks/999 but no task has that ID. What should appear?",
+      "points": 1,
+      "options": [
+        "A meaningful record-not-found view",
+        "The first task",
+        "A blank page",
+        "An unrelated edit form"
+      ]
+    },
+    {
+      "id": "P07",
+      "qualifiedId": "webdev-w15-p07",
+      "kind": "choice",
+      "question": "What should a server return for a valid direct application route?",
+      "points": 1,
+      "options": [
+        "The instructor answer key",
+        "The application HTML shell",
+        "A random JSON fixture",
+        "Always 404"
+      ]
+    },
+    {
+      "id": "P08",
+      "qualifiedId": "webdev-w15-p08",
+      "kind": "choice",
+      "question": "Which router is appropriate for an isolated route experiment that must not change the course URL?",
+      "points": 1,
+      "options": [
+        "BrowserRouter on the host",
+        "MemoryRouter",
+        "A hard-coded window.location redirect",
+        "No router at all"
+      ]
+    },
+    {
+      "id": "Q01",
+      "qualifiedId": "webdev-w15-q01",
+      "kind": "choice",
+      "question": "Which statement describes a render snapshot?",
+      "points": 1,
+      "options": [
+        "It is immediately mutated by every setter",
+        "It is the value available to the current render and its handlers",
+        "It is a saved screenshot",
+        "It is a server response"
+      ]
+    },
+    {
+      "id": "Q02",
+      "qualifiedId": "webdev-w15-q02",
+      "kind": "choice",
+      "question": "Which setter depends on the previous queued value?",
+      "points": 1,
+      "options": [
+        "setCount(10)",
+        "setCount(count + 1)",
+        "setCount(n => n + 1)",
+        "count++"
+      ]
+    },
+    {
+      "id": "Q03",
+      "qualifiedId": "webdev-w15-q03",
+      "kind": "choice",
+      "question": "Which is a derived value?",
+      "points": 1,
+      "options": [
+        "The original task records",
+        "A visitor\u2019s unsaved edit draft",
+        "The completed count calculated from tasks",
+        "The current route parameter"
+      ]
+    },
+    {
+      "id": "Q04",
+      "qualifiedId": "webdev-w15-q04",
+      "kind": "choice",
+      "question": "Which controlled text input wiring is correct?",
+      "points": 1,
+      "options": [
+        "value={title} with an onChange that updates title",
+        "value={title} without any change handler",
+        "Assign title directly in render",
+        "Only a placeholder"
+      ]
+    },
+    {
+      "id": "Q05",
+      "qualifiedId": "webdev-w15-q05",
+      "kind": "choice",
+      "question": "Which duration passes the supplied rules?",
+      "points": 1,
+      "options": [
+        "Blank",
+        "-1",
+        "1.5",
+        "0"
+      ]
+    },
+    {
+      "id": "Q06",
+      "qualifiedId": "webdev-w15-q06",
+      "kind": "choice",
+      "question": "What is the correct Effect dependency policy?",
+      "points": 1,
+      "options": [
+        "Omit values until it seems to work",
+        "Include reactive values used by setup/cleanup",
+        "Always use []",
+        "Use random values"
+      ]
+    },
+    {
+      "id": "Q07",
+      "qualifiedId": "webdev-w15-q07",
+      "kind": "choice",
+      "question": "What does development Strict Mode help reveal?",
+      "points": 1,
+      "options": [
+        "Missing cleanup and impure work",
+        "Passwords",
+        "Server route parameters",
+        "CSS specificity"
+      ]
+    },
+    {
+      "id": "Q08",
+      "qualifiedId": "webdev-w15-q08",
+      "kind": "choice",
+      "question": "What identifies a record reliably across a reordered list?",
+      "points": 1,
+      "options": [
+        "Current array index",
+        "Its stable ID",
+        "Its color",
+        "Its possibly duplicated title"
+      ]
+    },
+    {
+      "id": "Q09",
+      "qualifiedId": "webdev-w15-q09",
+      "kind": "choice",
+      "question": "Which tool reads a matched route parameter in React Router?",
+      "points": 1,
+      "options": [
+        "useState",
+        "useParams",
+        "useEffect",
+        "createRoot"
+      ]
+    },
+    {
+      "id": "Q10",
+      "qualifiedId": "webdev-w15-q10",
+      "kind": "choice",
+      "question": "Which request should not be rewritten to the application HTML shell?",
+      "points": 1,
+      "options": [
+        "A valid dashboard deep link",
+        "A valid detail route",
+        "A missing JavaScript asset",
+        "A valid edit route"
+      ]
+    },
+    {
+      "id": "LAB01",
+      "qualifiedId": "webdev-w15-lab01",
+      "kind": "rubric",
+      "question": "Implement the guided dashboard workflow and provide observable evidence.",
+      "points": 12
+    },
+    {
+      "id": "R01",
+      "qualifiedId": "webdev-w15-r01",
+      "kind": "rubric",
+      "question": "Reproduce and repair all three supplied defects.",
+      "points": 10
+    },
+    {
+      "id": "T01",
+      "qualifiedId": "webdev-w15-t01",
+      "kind": "rubric",
+      "question": "Build an independent multi-view reading club with validated edits.",
+      "points": 12
+    },
+    {
+      "id": "M01",
+      "qualifiedId": "webdev-w15-m01",
+      "kind": "rubric",
+      "question": "Extend the typed React dashboard with workflows and route testing.",
+      "points": 15
+    }
+  ]
+}

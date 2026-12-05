@@ -24,6 +24,9 @@ const packages = [
   { number: '13', title: 'TypeScript and Modern Development Tools', runtime: 'WebWeek13',
     dependencies: ['records.js', 'runtime.js'],
     archiveActivities: ['LAB01', 'R01', 'T01', 'M01'], placement: true, privateRubrics: true },
+  { number: '15', title: 'State, Hooks, Forms and Routing', runtime: 'WebWeek15',
+    stylesheet: 'bundle/style.css', entry: 'bundle/week15.js',
+    archiveActivities: ['LAB01', 'R01', 'T01', 'M01'], placement: true, privateRubrics: true },
 ];
 
 async function requireAsset(base, path) {
@@ -53,7 +56,7 @@ export async function loadWebDevelopment() {
       weeks: materials.filter(({ week }) => /^webdev-w(?:09|1[012])$/.test(week.id)).map(material => material.week),
     }, {
       id: 'webdev-volume-04', contentVersion, title: 'Volume IV · Modern Front-End Engineering',
-      weeks: materials.filter(({ week }) => week.id === 'webdev-w13').map(material => material.week),
+      weeks: materials.filter(({ week }) => /^webdev-w1[35]$/.test(week.id)).map(material => material.week),
     }],
     blockRenderers: new Map([['prose', (block, context) => {
       const { nodes, options } = byBlock.get(block.id);
@@ -86,11 +89,11 @@ async function loadWeek(pkg, createAssessmentRenderer, contentVersion) {
       });
     }
   } else {
-    await import(base + 'interactive/week' + pkg.number + '.js');
+    await import(base + (pkg.entry ?? 'interactive/week' + pkg.number + '.js'));
   }
   const renderAssessment = createAssessmentRenderer(questions.records, { base, attachments, rubrics, archiveActivity: pkg.project, archiveActivities: pkg.archiveActivities });
 
-  const stylesheets = ['interactive/style.css', ...(pkg.number === '01' ? ['week.css'] : [])];
+  const stylesheets = [pkg.stylesheet ?? 'interactive/style.css', ...(pkg.number === '01' ? ['week.css'] : [])];
   await Promise.all(stylesheets.map(path => new Promise((resolve, reject) => {
     const style = document.createElement('link');
     style.rel = 'stylesheet';

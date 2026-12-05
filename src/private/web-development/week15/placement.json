@@ -1,0 +1,30 @@
+[
+  {
+    "activity": "I01",
+    "screen": "webdev-w15-l01-s01",
+    "marker": "[INTERACTION:I01]",
+    "mode": "actual-react-with-approved-runtime",
+    "mount": "WebWeek15.mount"
+  },
+  {
+    "activity": "I02",
+    "screen": "webdev-w15-l02-s01",
+    "marker": "[INTERACTION:I02]",
+    "mode": "actual-react-with-approved-runtime",
+    "mount": "WebWeek15.mount"
+  },
+  {
+    "activity": "I03",
+    "screen": "webdev-w15-l03-s01",
+    "marker": "[INTERACTION:I03]",
+    "mode": "actual-react-with-approved-runtime",
+    "mount": "WebWeek15.mount"
+  },
+  {
+    "activity": "I04",
+    "screen": "webdev-w15-l04-s01",
+    "marker": "[INTERACTION:I04]",
+    "mode": "actual-react-with-approved-runtime",
+    "mount": "WebWeek15.mount"
+  }
+]
