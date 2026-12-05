@@ -59,11 +59,11 @@ export function connectLearningView(page, learner, preview = false, onLessonOpen
     const anchor = link('', courseRoute(course));
     const name = element('span', course.title);
     name.setAttribute('data-course-name', '');
-    anchor.className = 'catalog-row catalog-link';
-    const arrow = element('span', course.localPreview ? 'Local preview' : '→');
-    arrow.setAttribute('aria-hidden', 'true');
+    anchor.className = 'catalog-card catalog-link';
+    const action = element('span', course.localPreview ? 'Local preview' : 'View syllabus →');
+    action.className = 'catalog-status';
     const icon = element('span', course.catalogIcon || course.title.charAt(0));
-    icon.className = 'catalog-icon catalog-icon-blue';
+    icon.className = 'catalog-icon ' + (course.id === 'web-development' ? 'catalog-icon-green' : 'catalog-icon-blue');
     icon.setAttribute('aria-hidden', 'true');
     const details = element('span');
     details.className = 'catalog-details';
@@ -71,9 +71,10 @@ export function connectLearningView(page, learner, preview = false, onLessonOpen
     description.className = 'catalog-description';
     description.id = 'catalog-description-' + course.id;
     anchor.setAttribute('aria-label', course.title);
-    anchor.setAttribute('aria-describedby', description.id);
+    action.id = 'catalog-action-' + course.id;
+    anchor.setAttribute('aria-describedby', description.id + ' ' + action.id);
     details.append(name, description);
-    anchor.append(icon, details, arrow);
+    anchor.append(icon, details, action);
     item.append(anchor);
     return item;
   });
@@ -107,18 +108,31 @@ export function connectLearningView(page, learner, preview = false, onLessonOpen
     syllabus.className = 'course-weeks';
     let weekNumber = 0;
     for (const volume of course.volumes) {
-      if (!inOutline) syllabus.append(element('h2', volume.title));
+      const groupPanel = inOutline ? syllabus : element('section');
+      if (!inOutline) {
+        groupPanel.className = 'syllabus-volume';
+        groupPanel.append(element('h3', volume.title));
+        syllabus.append(groupPanel);
+      }
       for (const week of volume.weeks) {
         const weekPanel = element('details');
         weekPanel.className = 'course-week';
         weekPanel.dataset.weekId = week.id;
         weekPanel.open = openWeeks ? openWeeks.has(week.id) : week.lessons.includes(current);
-        weekPanel.append(element('summary', 'Week ' + (++weekNumber) + ' · ' + week.title));
+        const label = 'Week ' + (++weekNumber);
+        const summary = element('summary');
+        if (inOutline) summary.textContent = label + ' · ' + week.title;
+        else {
+          const number = element('span', label);
+          number.className = 'syllabus-week-number';
+          summary.append(number, element('span', week.title));
+        }
+        weekPanel.append(summary);
         const body = element('div');
         body.className = 'course-week-lessons';
         const groups = week.groups || [{ screenIds: week.lessons.map(lesson => lesson.id) }];
         for (const group of groups) {
-          if (group.title) body.append(element(inOutline ? 'p' : 'h3', group.title));
+          if (group.title) body.append(element(inOutline ? 'p' : 'h4', group.title));
           const list = element('ol');
           list.className = 'lesson-list';
           for (const id of group.screenIds) {
@@ -138,7 +152,7 @@ export function connectLearningView(page, learner, preview = false, onLessonOpen
           body.append(list);
         }
         weekPanel.append(body);
-        syllabus.append(weekPanel);
+        groupPanel.append(weekPanel);
       }
     }
     return syllabus;
@@ -162,9 +176,24 @@ export function connectLearningView(page, learner, preview = false, onLessonOpen
   function overview(course, lessons, progress, openWeeks) {
     const panel = element('div');
     panel.className = 'course-intro';
-    panel.append(element('h1', course.title), element('p', course.description));
+    const intro = element('div');
+    intro.className = 'syllabus-intro';
+    const details = element('div');
+    details.className = 'syllabus-intro-details';
+    details.append(element('h1', course.title), element('p', course.catalogDescription || course.description));
+    intro.append(details);
+    panel.append(intro);
+    const actions = element('div');
+    actions.className = 'syllabus-actions';
     if (lessons.some(lesson => lesson.countsTowardMastery !== false)) {
-      panel.append(element('p', masterySummary(lessons, progress)));
+      const required = lessons.filter(lesson => lesson.countsTowardMastery !== false);
+      const status = element('div');
+      const meter = element('progress');
+      meter.max = required.length;
+      meter.value = required.filter(lesson => progress.mastered(lesson)).length;
+      meter.setAttribute('aria-label', 'Course mastery');
+      status.append(element('p', masterySummary(lessons, progress)), meter);
+      actions.append(status);
     }
     const last = lessons.find(lesson => lesson.id === progress.lastVisited());
     const resume = (last && isAvailable(course, last, lessons, progress) ? last : null)
@@ -173,9 +202,12 @@ export function connectLearningView(page, learner, preview = false, onLessonOpen
     if (destination) {
       const start = link(last ? 'Continue course' : 'Start course', lessonRoute(course, destination));
       start.className = 'course-button';
-      panel.append(start);
+      actions.append(start);
     }
-    panel.append(renderWeeks(course, lessons, progress, destination, openWeeks));
+    if (actions.childElementCount) intro.append(actions);
+    const heading = element('h2', 'Syllabus');
+    heading.className = 'syllabus-heading';
+    panel.append(heading, renderWeeks(course, lessons, progress, null, openWeeks));
     return panel;
   }
 
@@ -198,7 +230,7 @@ export function connectLearningView(page, learner, preview = false, onLessonOpen
     host.replaceChildren(link('← All courses', ''));
     if (preview) {
       const notice = element('p', 'Course testing mode · All lessons are open.');
-      notice.className = 'learning-callout';
+      notice.className = lessonId ? 'learning-callout' : 'syllabus-testing-notice';
       host.append(notice);
     }
     if (!course || extra !== undefined) {
