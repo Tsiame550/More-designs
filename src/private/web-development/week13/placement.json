@@ -1,0 +1,30 @@
+[
+  {
+    "activity": "I01",
+    "screen": "webdev-w13-l02-s02",
+    "marker": "[INTERACTION:I01]",
+    "mode": "compiled-runtime-trace",
+    "mount": "WebWeek13.mount"
+  },
+  {
+    "activity": "I02",
+    "screen": "webdev-w13-l01-s02",
+    "marker": "[INTERACTION:I02]",
+    "mode": "recorded-compiler",
+    "mount": "WebWeek13.mount"
+  },
+  {
+    "activity": "I03",
+    "screen": "webdev-w13-l03-s02",
+    "marker": "[INTERACTION:I03]",
+    "mode": "recorded-pipeline",
+    "mount": "WebWeek13.mount"
+  },
+  {
+    "activity": "I04",
+    "screen": "webdev-w13-l04-s01",
+    "marker": "[INTERACTION:I04]",
+    "mode": "compiled-runtime-validation",
+    "mount": "WebWeek13.mount"
+  }
+]

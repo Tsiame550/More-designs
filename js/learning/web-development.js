@@ -21,6 +21,9 @@ const packages = [
   { number: '12', title: 'Asynchronous JavaScript, Fetch, APIs and Browser Storage', runtime: 'WebWeek12',
     classicScripts: ['frame-bundle.js', 'week12.js'],
     archiveActivities: ['L01', 'R01', 'D01', 'M01'], placement: true },
+  { number: '13', title: 'TypeScript and Modern Development Tools', runtime: 'WebWeek13',
+    dependencies: ['records.js', 'runtime.js'],
+    archiveActivities: ['LAB01', 'R01', 'T01', 'M01'], placement: true, privateRubrics: true },
 ];
 
 async function requireAsset(base, path) {
@@ -47,7 +50,10 @@ export async function loadWebDevelopment() {
       weeks: materials.slice(4, 8).map(material => material.week),
     }, {
       id: 'webdev-volume-03', contentVersion, title: 'Volume III · JavaScript and Browser Programming',
-      weeks: materials.slice(8).map(material => material.week),
+      weeks: materials.filter(({ week }) => /^webdev-w(?:09|1[012])$/.test(week.id)).map(material => material.week),
+    }, {
+      id: 'webdev-volume-04', contentVersion, title: 'Volume IV · Modern Front-End Engineering',
+      weeks: materials.filter(({ week }) => week.id === 'webdev-w13').map(material => material.week),
     }],
     blockRenderers: new Map([['prose', (block, context) => {
       const { nodes, options } = byBlock.get(block.id);
@@ -68,6 +74,7 @@ async function loadWeek(pkg, createAssessmentRenderer, contentVersion) {
   ]);
   if (pkg.number === '01') await import('/week01/interactive/models.js');
   if (pkg.number === '03') await import('/week03/interactive/assets.js');
+  for (const dependency of pkg.dependencies ?? []) await import(base + 'interactive/' + dependency);
   if (pkg.classicScripts) {
     for (const filename of pkg.classicScripts) {
       await new Promise((resolve, reject) => {
@@ -138,8 +145,9 @@ async function loadWeek(pkg, createAssessmentRenderer, contentVersion) {
       nodes.filter(node => node.hasAttribute('data-activity')).map(node => ({
         activity: node.dataset.activity, screen: id.slice(0, -'-reading'.length),
       })));
-    if (mounted.length !== placements.length || placements.some((item, index) =>
-      item.activity !== mounted[index].activity || item.screen !== mounted[index].screen)) {
+    const expected = new Set(placements.map(({ activity, screen }) => activity + '/' + screen));
+    if (mounted.length !== placements.length || !mounted.every(({ activity, screen }) =>
+      expected.delete(activity + '/' + screen))) {
       throw new Error('The activity placements do not match the lesson source.');
     }
   }
@@ -214,7 +222,7 @@ function renderReading(nodes, { base, pkg, renderAssessment, states, media }, co
     }
   }
   const guided = [...content.querySelectorAll('h2, h3')].find(heading => /^Guided lab(?:oratory)?\b/.test(heading.textContent));
-  if (guided || (pkg.placement && nodes.some(node => node.dataset.assessment === 'L01'))) {
+  if (guided || (pkg.placement && nodes.some(node => ['L01', 'LAB01'].includes(node.dataset.assessment)))) {
     const download = document.createElement('a');
     download.href = base + 'lab-files.zip';
     download.download = '';

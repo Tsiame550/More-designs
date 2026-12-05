@@ -85,6 +85,7 @@ const frameScriptHashes = new Map(await Promise.all(['week11', 'week12'].map(asy
   const script = await readFile(resolve(root, week, 'interactive/frame.js'));
   return ['/'.concat(week, '/preview.html'), createHash('sha256').update(script).digest('base64')];
 })));
+const week13 = new Set(['index.html', 'questions.json', 'practical-files.json', 'placement.json', 'lab-files.zip', 'interactive/week13.js', 'interactive/records.js', 'interactive/runtime.js', 'interactive/style.css', 'diagrams/architecture.png', 'diagrams/compiler.png', 'diagrams/interface.png', 'diagrams/narrow.png', 'diagrams/packages.png', 'diagrams/pipeline.png', 'diagrams/validation.png']);
 const types = { '.html': 'text/html', '.mjs': 'text/javascript', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.zip': 'application/zip', '.png': 'image/png', '.mp4': 'video/mp4', '.wav': 'audio/wav', '.vtt': 'text/vtt; charset=utf-8' };
 
 function sendMedia(request, response, file, body) {
@@ -124,7 +125,7 @@ export async function handlePreviewRequest(request, response) {
   const url = new URL(request.url, origin);
   const path = url.pathname;
   if (path.startsWith('/week01/api/')) return week01Assessment(request, response, url, origin);
-  const apiWeek = /^\/(week(?:0[2-9]|1[012]))\/api\//.exec(path)?.[1];
+  const apiWeek = /^\/(week(?:0[2-9]|1[0-3]))\/api\//.exec(path)?.[1];
   if (apiWeek) {
     try {
       const { assessmentRoute } = await import('./' + apiWeek + '/verify.mjs');
@@ -150,6 +151,7 @@ export async function handlePreviewRequest(request, response) {
   else if (path.startsWith('/week10/') && week10.has(asset)) file = resolve(root, 'week10', asset);
   else if (path.startsWith('/week11/') && week11.has(asset)) file = resolve(root, 'week11', asset);
   else if (path.startsWith('/week12/') && week12.has(asset)) file = resolve(root, 'week12', asset);
+  else if (path.startsWith('/week13/') && week13.has(asset)) file = resolve(root, 'week13', asset);
   else if (path === '/lab.css' || scripts.has(path.slice(1))) file = resolve(root, path.slice(1));
   else if (/^\/shared\/[a-z\d.-]+\.(?:css|m?js)$/i.test(path)) file = resolve(shared, path.slice('/shared/'.length));
   try {
