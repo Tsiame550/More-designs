@@ -1,0 +1,359 @@
+{
+  "week": "webdev-w13",
+  "records": [
+    {
+      "id": "C01",
+      "qualifiedId": "webdev-w13-c01",
+      "kind": "choice",
+      "question": "What does TypeScript primarily add to JavaScript?",
+      "points": 1,
+      "options": [
+        "Static type checking and type syntax",
+        "Automatic validation of all JSON",
+        "A replacement for HTML",
+        "Guaranteed bug-free execution"
+      ]
+    },
+    {
+      "id": "C02",
+      "qualifiedId": "webdev-w13-c02",
+      "kind": "choice",
+      "question": "A function expects a number but receives true. What should you do first?",
+      "points": 1,
+      "options": [
+        "Change every parameter to any",
+        "Add an assertion without checking",
+        "Ignore the diagnostic",
+        "Check the intended contract and origin of the value"
+      ]
+    },
+    {
+      "id": "C03",
+      "qualifiedId": "webdev-w13-c03",
+      "kind": "choice",
+      "question": "What is the inferred type of let minutes = 15?",
+      "points": 1,
+      "options": [
+        "boolean",
+        "undefined",
+        "number",
+        "string"
+      ]
+    },
+    {
+      "id": "C04",
+      "qualifiedId": "webdev-w13-c04",
+      "kind": "choice",
+      "question": "What does note?: string mean in Task?",
+      "points": 1,
+      "options": [
+        "The property is automatically converted to text",
+        "The property may be absent",
+        "The property must contain a number",
+        "Every Task has a note"
+      ]
+    },
+    {
+      "id": "C05",
+      "qualifiedId": "webdev-w13-c05",
+      "kind": "choice",
+      "question": "Inside if (typeof value === \"number\"), what is the narrowed type of value: string | number?",
+      "points": 1,
+      "options": [
+        "number",
+        "string",
+        "unknown",
+        "never"
+      ]
+    },
+    {
+      "id": "C06",
+      "qualifiedId": "webdev-w13-c06",
+      "kind": "choice",
+      "question": "Why does first<T>(items: readonly T[]): T | undefined include undefined?",
+      "points": 1,
+      "options": [
+        "T always means number",
+        "The function must throw",
+        "Generics erase all types from the checker",
+        "The array may be empty"
+      ]
+    },
+    {
+      "id": "C07",
+      "qualifiedId": "webdev-w13-c07",
+      "kind": "choice",
+      "question": "Which file records npm resolved dependency versions?",
+      "points": 1,
+      "options": [
+        "dist/tasks.js",
+        "README.md",
+        "package-lock.json",
+        "index.html"
+      ]
+    },
+    {
+      "id": "C08",
+      "qualifiedId": "webdev-w13-c08",
+      "kind": "choice",
+      "question": "What does passing npm run typecheck establish?",
+      "points": 1,
+      "options": [
+        "All tests passed",
+        "The checked source passed the configured static checks",
+        "All runtime inputs are safe",
+        "The app was deployed"
+      ]
+    },
+    {
+      "id": "P01",
+      "qualifiedId": "webdev-w13-p01",
+      "kind": "exact",
+      "question": "Predict the JavaScript output of 15 + \"30\". Enter just the resulting characters.",
+      "points": 1
+    },
+    {
+      "id": "P02",
+      "qualifiedId": "webdev-w13-p02",
+      "kind": "choice",
+      "question": "Which annotation describes an array of Task records?",
+      "points": 1,
+      "options": [
+        "Task",
+        "string",
+        "Task | number",
+        "Task[]"
+      ]
+    },
+    {
+      "id": "P03",
+      "qualifiedId": "webdev-w13-p03",
+      "kind": "choice",
+      "question": "Which expression safely handles an optional string note?",
+      "points": 1,
+      "options": [
+        "task.note as number",
+        "task.note! + 1",
+        "task.note === undefined ? \"No note\" : task.note.toUpperCase()",
+        "task.note.toUpperCase()"
+      ]
+    },
+    {
+      "id": "P04",
+      "qualifiedId": "webdev-w13-p04",
+      "kind": "exact",
+      "question": "What is the result of describe(\" read \") in Lesson 02?",
+      "points": 1
+    },
+    {
+      "id": "P05",
+      "qualifiedId": "webdev-w13-p05",
+      "kind": "choice",
+      "question": "What is the return type of first([\"Read\", \"Practice\"])?",
+      "points": 1,
+      "options": [
+        "string | undefined",
+        "number | undefined",
+        "Task",
+        "boolean"
+      ]
+    },
+    {
+      "id": "P06",
+      "qualifiedId": "webdev-w13-p06",
+      "kind": "choice",
+      "question": "Which command checks types without emitting JavaScript in the supplied template?",
+      "points": 1,
+      "options": [
+        "npm run build",
+        "npm test",
+        "git status",
+        "npm run typecheck"
+      ]
+    },
+    {
+      "id": "P07",
+      "qualifiedId": "webdev-w13-p07",
+      "kind": "choice",
+      "question": "Which value must be rejected by the Task validator?",
+      "points": 1,
+      "options": [
+        "minutes: 0",
+        "minutes: 1440",
+        "minutes: \"15\"",
+        "minutes: 15"
+      ]
+    },
+    {
+      "id": "P08",
+      "qualifiedId": "webdev-w13-p08",
+      "kind": "choice",
+      "question": "Two otherwise valid tasks have the same ID. What should parseTasks do?",
+      "points": 1,
+      "options": [
+        "Ignore the IDs",
+        "Reject the collection",
+        "Accept both silently",
+        "Change both IDs without telling anyone"
+      ]
+    },
+    {
+      "id": "Q01",
+      "qualifiedId": "webdev-w13-q01",
+      "kind": "choice",
+      "question": "What happens to an interface during ordinary TypeScript emission?",
+      "points": 1,
+      "options": [
+        "It is erased from the emitted JavaScript",
+        "It becomes a runtime validator",
+        "It creates a database table",
+        "It converts all values"
+      ]
+    },
+    {
+      "id": "Q02",
+      "qualifiedId": "webdev-w13-q02",
+      "kind": "choice",
+      "question": "What does strict: true enable?",
+      "points": 1,
+      "options": [
+        "Guaranteed runtime validation",
+        "Automatic npm installation",
+        "Automatic code deployment",
+        "A group of stricter TypeScript checks"
+      ]
+    },
+    {
+      "id": "Q03",
+      "qualifiedId": "webdev-w13-q03",
+      "kind": "choice",
+      "question": "Which value is permitted by Filter = \"all\" | \"open\" | \"done\"?",
+      "points": 1,
+      "options": [
+        "\"don\"",
+        "true",
+        "\"open\"",
+        "\"closed\""
+      ]
+    },
+    {
+      "id": "Q04",
+      "qualifiedId": "webdev-w13-q04",
+      "kind": "choice",
+      "question": "What is the purpose of a generic type parameter T?",
+      "points": 1,
+      "options": [
+        "Validate JSON at runtime",
+        "Preserve type relationships across different input types",
+        "Disable static checks",
+        "Force all inputs to be numbers"
+      ]
+    },
+    {
+      "id": "Q05",
+      "qualifiedId": "webdev-w13-q05",
+      "kind": "choice",
+      "question": "What does unknown require before property access?",
+      "points": 1,
+      "options": [
+        "Narrow or validate the value",
+        "Automatically use any",
+        "Always cast to Task",
+        "Assume it is a string"
+      ]
+    },
+    {
+      "id": "Q06",
+      "qualifiedId": "webdev-w13-q06",
+      "kind": "choice",
+      "question": "Does JSON.parse(text) as Task[] check each record?",
+      "points": 1,
+      "options": [
+        "Yes, all fields are checked",
+        "Yes, missing fields are filled",
+        "Yes, duplicate IDs are repaired",
+        "No, it only asserts a type to the checker"
+      ]
+    },
+    {
+      "id": "Q07",
+      "qualifiedId": "webdev-w13-q07",
+      "kind": "choice",
+      "question": "What is npm ci intended to install from?",
+      "points": 1,
+      "options": [
+        "A compiled SVG",
+        "The Git commit message",
+        "A consistent lockfile",
+        "A screenshot of the app"
+      ]
+    },
+    {
+      "id": "Q08",
+      "qualifiedId": "webdev-w13-q08",
+      "kind": "choice",
+      "question": "What is a distinction between Vite dev and a production build?",
+      "points": 1,
+      "options": [
+        "Neither uses modules",
+        "The dev server supports development; build creates production artifacts",
+        "Both are static type checkers",
+        "Both always deploy publicly"
+      ]
+    },
+    {
+      "id": "Q09",
+      "qualifiedId": "webdev-w13-q09",
+      "kind": "choice",
+      "question": "A type-check passes but the API returns malformed JSON. What is this?",
+      "points": 1,
+      "options": [
+        "A runtime parsing failure",
+        "A compile-time type error",
+        "A successful validation",
+        "A Git conflict"
+      ]
+    },
+    {
+      "id": "Q10",
+      "qualifiedId": "webdev-w13-q10",
+      "kind": "choice",
+      "question": "Why keep an explicit type-check step alongside Vite?",
+      "points": 1,
+      "options": [
+        "Vite never runs JavaScript",
+        "TypeScript always bundles assets",
+        "A lockfile is a validator",
+        "Type transformation alone does not perform full TypeScript checking"
+      ]
+    },
+    {
+      "id": "LAB01",
+      "qualifiedId": "webdev-w13-lab01",
+      "kind": "rubric",
+      "question": "Implement the typed dashboard data layer and submit four script results and boundary-test evidence.",
+      "points": 12
+    },
+    {
+      "id": "R01",
+      "qualifiedId": "webdev-w13-r01",
+      "kind": "rubric",
+      "question": "Repair the type mismatch, unsafe JSON and broken import. Explain before/after behavior.",
+      "points": 8
+    },
+    {
+      "id": "T01",
+      "qualifiedId": "webdev-w13-t01",
+      "kind": "rubric",
+      "question": "Implement the independent typed reading-club transformation and runtime validator.",
+      "points": 10
+    },
+    {
+      "id": "M01",
+      "qualifiedId": "webdev-w13-m01",
+      "kind": "rubric",
+      "question": "Prepare a typed project base for React without replacing Week 12.",
+      "points": 10
+    }
+  ]
+}

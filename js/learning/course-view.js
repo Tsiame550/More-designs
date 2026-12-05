@@ -119,7 +119,9 @@ export function connectLearningView(page, learner, preview = false, onLessonOpen
         weekPanel.className = 'course-week';
         weekPanel.dataset.weekId = week.id;
         weekPanel.open = openWeeks ? openWeeks.has(week.id) : week.lessons.includes(current);
-        const label = 'Week ' + (++weekNumber);
+        weekNumber++;
+        const numberFromId = /^webdev-w(\d+)$/.exec(week.id)?.[1];
+        const label = 'Week ' + (numberFromId ? Number(numberFromId) : weekNumber);
         const summary = element('summary');
         if (inOutline) summary.textContent = label + ' · ' + week.title;
         else {
