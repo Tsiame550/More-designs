@@ -38,6 +38,9 @@ const packages = [
   { number: '18', title: 'Express, REST APIs and Middleware', runtime: 'WebWeek18',
     dependencies: ['service.js'],
     archiveActivities: ['L01', 'R01', 'T01', 'M01'], placement: true, privateRubrics: true },
+  { number: '19', title: 'PostgreSQL and Database Integration', runtime: 'WebWeek19',
+    dependencies: ['fixtures.js'],
+    archiveActivities: ['L01', 'R01', 'T01', 'M01'], placement: true, privateRubrics: true },
 ];
 
 async function requireAsset(base, path) {
@@ -70,7 +73,7 @@ export async function loadWebDevelopment() {
       weeks: materials.filter(({ week }) => /^webdev-w1[3-6]$/.test(week.id)).map(material => material.week),
     }, {
       id: 'webdev-volume-05', contentVersion, title: 'Volume V · Backend and Database Engineering',
-      weeks: materials.filter(({ week }) => /^webdev-w1[78]$/.test(week.id)).map(material => material.week),
+      weeks: materials.filter(({ week }) => /^webdev-w1[7-9]$/.test(week.id)).map(material => material.week),
     }],
     blockRenderers: new Map([['prose', (block, context) => {
       const { nodes, options } = byBlock.get(block.id);

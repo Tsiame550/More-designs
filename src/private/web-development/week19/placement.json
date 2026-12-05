@@ -1,0 +1,30 @@
+[
+  {
+    "activity": "I01",
+    "screen": "webdev-w19-l01-s01",
+    "marker": "[INTERACTION:I01]",
+    "mode": "native-browser-controlled-model",
+    "mount": "WebWeek19.mount"
+  },
+  {
+    "activity": "I02",
+    "screen": "webdev-w19-l02-s01",
+    "marker": "[INTERACTION:I02]",
+    "mode": "recorded-sqlite-fixture",
+    "mount": "WebWeek19.mount"
+  },
+  {
+    "activity": "I03",
+    "screen": "webdev-w19-l03-s01",
+    "marker": "[INTERACTION:I03]",
+    "mode": "native-browser-controlled-model",
+    "mount": "WebWeek19.mount"
+  },
+  {
+    "activity": "I04",
+    "screen": "webdev-w19-l04-s01",
+    "marker": "[INTERACTION:I04]",
+    "mode": "native-browser-controlled-model",
+    "mount": "WebWeek19.mount"
+  }
+]

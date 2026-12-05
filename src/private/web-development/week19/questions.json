@@ -1,0 +1,387 @@
+{
+  "week": "webdev-w19",
+  "records": [
+    {
+      "id": "C01",
+      "qualifiedId": "webdev-w19-c01",
+      "kind": "choice",
+      "question": "Which key identifies each row uniquely?",
+      "points": 1,
+      "options": [
+        "Foreign key",
+        "Primary key",
+        "Index name",
+        "Title"
+      ]
+    },
+    {
+      "id": "C02",
+      "qualifiedId": "webdev-w19-c02",
+      "kind": "choice",
+      "question": "What prevents a task from referring to a missing project?",
+      "points": 1,
+      "options": [
+        "ORDER BY",
+        "Foreign key",
+        "COUNT",
+        "LIMIT"
+      ]
+    },
+    {
+      "id": "C03",
+      "qualifiedId": "webdev-w19-c03",
+      "kind": "choice",
+      "question": "Which clause filters rows?",
+      "points": 1,
+      "options": [
+        "FROM",
+        "WHERE",
+        "GROUP BY",
+        "ORDER BY"
+      ]
+    },
+    {
+      "id": "C04",
+      "qualifiedId": "webdev-w19-c04",
+      "kind": "choice",
+      "question": "Which join keeps empty projects in the output?",
+      "points": 1,
+      "options": [
+        "INNER JOIN",
+        "LEFT JOIN",
+        "INSERT",
+        "UPDATE"
+      ]
+    },
+    {
+      "id": "C05",
+      "qualifiedId": "webdev-w19-c05",
+      "kind": "choice",
+      "question": "What should be supplied separately from SQL text?",
+      "points": 1,
+      "options": [
+        "Table identifiers from user input",
+        "Parameter values",
+        "SQL keywords",
+        "Connection secrets"
+      ]
+    },
+    {
+      "id": "C06",
+      "qualifiedId": "webdev-w19-c06",
+      "kind": "choice",
+      "question": "Which component manages reusable database connections?",
+      "points": 1,
+      "options": [
+        "Browser",
+        "Pool",
+        "Primary key",
+        "Migration"
+      ]
+    },
+    {
+      "id": "C07",
+      "qualifiedId": "webdev-w19-c07",
+      "kind": "choice",
+      "question": "Which command cancels uncommitted changes?",
+      "points": 1,
+      "options": [
+        "COMMIT",
+        "SELECT",
+        "ROLLBACK",
+        "BEGIN"
+      ]
+    },
+    {
+      "id": "C08",
+      "qualifiedId": "webdev-w19-c08",
+      "kind": "choice",
+      "question": "Which client should a transaction use?",
+      "points": 1,
+      "options": [
+        "Any available connection",
+        "One checked-out client",
+        "One new client per statement",
+        "The browser"
+      ]
+    },
+    {
+      "id": "P01",
+      "qualifiedId": "webdev-w19-p01",
+      "kind": "exact",
+      "question": "Which table stores the project name once?",
+      "points": 1
+    },
+    {
+      "id": "P02",
+      "qualifiedId": "webdev-w19-p02",
+      "kind": "exact",
+      "question": "Does CHECK alone reject NULL? Answer yes or no.",
+      "points": 1
+    },
+    {
+      "id": "P03",
+      "qualifiedId": "webdev-w19-p03",
+      "kind": "exact",
+      "question": "Open task IDs ordered by minutes descending in the fixture (comma-separated).",
+      "points": 1
+    },
+    {
+      "id": "P04",
+      "qualifiedId": "webdev-w19-p04",
+      "kind": "exact",
+      "question": "Task count for the Planning project.",
+      "points": 1
+    },
+    {
+      "id": "P05",
+      "qualifiedId": "webdev-w19-p05",
+      "kind": "exact",
+      "question": "Which layer translates permitted operations into SQL?",
+      "points": 1
+    },
+    {
+      "id": "P06",
+      "qualifiedId": "webdev-w19-p06",
+      "kind": "exact",
+      "question": "Which placeholder identifies the first PostgreSQL parameter?",
+      "points": 1
+    },
+    {
+      "id": "P07",
+      "qualifiedId": "webdev-w19-p07",
+      "kind": "exact",
+      "question": "After failure and rollback, is task 1 committed as done? Answer yes or no.",
+      "points": 1
+    },
+    {
+      "id": "P08",
+      "qualifiedId": "webdev-w19-p08",
+      "kind": "exact",
+      "question": "What versioned files describe schema changes?",
+      "points": 1
+    },
+    {
+      "id": "Q01",
+      "qualifiedId": "webdev-w19-q01",
+      "kind": "choice",
+      "question": "Which property is a stable identity for a task?",
+      "points": 1,
+      "options": [
+        "title",
+        "minutes",
+        "id",
+        "done"
+      ]
+    },
+    {
+      "id": "Q02",
+      "qualifiedId": "webdev-w19-q02",
+      "kind": "choice",
+      "question": "What is the purpose of normalization in this model?",
+      "points": 1,
+      "options": [
+        "Repeat every name",
+        "Store project facts once",
+        "Remove keys",
+        "Merge all data"
+      ]
+    },
+    {
+      "id": "Q03",
+      "qualifiedId": "webdev-w19-q03",
+      "kind": "choice",
+      "question": "Which clause gives deterministic row ordering with a unique tie-breaker?",
+      "points": 1,
+      "options": [
+        "WHERE",
+        "ORDER BY",
+        "INSERT",
+        "CHECK"
+      ]
+    },
+    {
+      "id": "Q04",
+      "qualifiedId": "webdev-w19-q04",
+      "kind": "choice",
+      "question": "Which operation changes existing rows?",
+      "points": 1,
+      "options": [
+        "SELECT",
+        "UPDATE",
+        "CREATE INDEX",
+        "BEGIN"
+      ]
+    },
+    {
+      "id": "Q05",
+      "qualifiedId": "webdev-w19-q05",
+      "kind": "choice",
+      "question": "Which aggregate counts only actual task IDs in a left join?",
+      "points": 1,
+      "options": [
+        "COUNT(*)",
+        "COUNT(t.id)",
+        "MAX(p.id)",
+        "SUM(p.id)"
+      ]
+    },
+    {
+      "id": "Q06",
+      "qualifiedId": "webdev-w19-q06",
+      "kind": "choice",
+      "question": "What is a cost of indexes?",
+      "points": 1,
+      "options": [
+        "No storage",
+        "Write maintenance",
+        "Automatic ordering guarantee",
+        "No need for constraints"
+      ]
+    },
+    {
+      "id": "Q07",
+      "qualifiedId": "webdev-w19-q07",
+      "kind": "choice",
+      "question": "Which input must be validated before a repository lookup?",
+      "points": 1,
+      "options": [
+        "Project ID",
+        "Database password sent to client",
+        "Browser font",
+        "Page color"
+      ]
+    },
+    {
+      "id": "Q08",
+      "qualifiedId": "webdev-w19-q08",
+      "kind": "choice",
+      "question": "Where should a checked-out transaction client be released?",
+      "points": 1,
+      "options": [
+        "Only on success",
+        "finally",
+        "Before BEGIN",
+        "After each query"
+      ]
+    },
+    {
+      "id": "Q09",
+      "qualifiedId": "webdev-w19-q09",
+      "kind": "choice",
+      "question": "What happens if an activity insert fails before commit?",
+      "points": 1,
+      "options": [
+        "Commit the task alone",
+        "Rollback both changes",
+        "Ignore the error",
+        "Return success"
+      ]
+    },
+    {
+      "id": "Q10",
+      "qualifiedId": "webdev-w19-q10",
+      "kind": "choice",
+      "question": "What verifies application restart persistence?",
+      "points": 1,
+      "options": [
+        "Refresh CSS",
+        "Fetch a previously created record after restart",
+        "Clear the database",
+        "Restart without reading"
+      ]
+    },
+    {
+      "id": "L01",
+      "qualifiedId": "webdev-w19-l01",
+      "kind": "rubric",
+      "question": "Guided persistent API laboratory",
+      "points": 10,
+      "criteria": [
+        {
+          "description": "Migrations and seed run in disposable PostgreSQL",
+          "points": 3
+        },
+        {
+          "description": "CRUD and constraints demonstrated",
+          "points": 3
+        },
+        {
+          "description": "Rollback and restart verified",
+          "points": 4
+        }
+      ]
+    },
+    {
+      "id": "R01",
+      "qualifiedId": "webdev-w19-r01",
+      "kind": "rubric",
+      "question": "Repair all three broken examples",
+      "points": 10,
+      "criteria": [
+        {
+          "description": "Correct foreign key target with test",
+          "points": 3
+        },
+        {
+          "description": "Duration validation and boundary tests",
+          "points": 3
+        },
+        {
+          "description": "Single-client transaction and rollback test",
+          "points": 4
+        }
+      ]
+    },
+    {
+      "id": "T01",
+      "qualifiedId": "webdev-w19-t01",
+      "kind": "rubric",
+      "question": "Independent reading-club repository operation",
+      "points": 10,
+      "criteria": [
+        {
+          "description": "Parameterized validated operation",
+          "points": 3
+        },
+        {
+          "description": "Atomic task/activity changes",
+          "points": 3
+        },
+        {
+          "description": "Tests of failure, constraints and restart",
+          "points": 4
+        }
+      ]
+    },
+    {
+      "id": "M01",
+      "qualifiedId": "webdev-w19-m01",
+      "kind": "rubric",
+      "question": "Persistent backend milestone",
+      "points": 100,
+      "criteria": [
+        {
+          "description": "Relational schema, migrations and seeds",
+          "points": 20
+        },
+        {
+          "description": "CRUD, parameter binding and paging",
+          "points": 25
+        },
+        {
+          "description": "Validation and database constraints",
+          "points": 20
+        },
+        {
+          "description": "Transaction and rollback",
+          "points": 20
+        },
+        {
+          "description": "Restart, tests and documentation",
+          "points": 15
+        }
+      ]
+    }
+  ]
+}
