@@ -1,0 +1,335 @@
+{
+  "week": "webdev-w14",
+  "records": [
+    {
+      "id": "C01",
+      "qualifiedId": "webdev-w14-c01",
+      "kind": "choice",
+      "question": "Summary uses StatCard three times. How many StatCard definitions are required?",
+      "points": 1,
+      "options": [
+        "One",
+        "Zero",
+        "One per task record",
+        "Three"
+      ]
+    },
+    {
+      "id": "C02",
+      "qualifiedId": "webdev-w14-c02",
+      "kind": "choice",
+      "question": "What is the role of createRoot(container)?",
+      "points": 1,
+      "options": [
+        "Install dependencies",
+        "Convert TypeScript into JavaScript",
+        "Validate JSON",
+        "Connect React to a DOM container"
+      ]
+    },
+    {
+      "id": "C03",
+      "qualifiedId": "webdev-w14-c03",
+      "kind": "choice",
+      "question": "Which JSX attribute sets a CSS class?",
+      "points": 1,
+      "options": [
+        "classList()",
+        "className",
+        "class-name",
+        "cssClass"
+      ]
+    },
+    {
+      "id": "C04",
+      "qualifiedId": "webdev-w14-c04",
+      "kind": "choice",
+      "question": "What appears when count is 0 in {count && <p>Tasks</p>}?",
+      "points": 1,
+      "options": [
+        "The word false",
+        "An exception in every browser",
+        "0",
+        "The paragraph Tasks"
+      ]
+    },
+    {
+      "id": "C05",
+      "qualifiedId": "webdev-w14-c05",
+      "kind": "choice",
+      "question": "What should a child do with a task passed as a prop?",
+      "points": 1,
+      "options": [
+        "Change its ID directly",
+        "Delete the original task",
+        "Sort the parent array in place",
+        "Read it without mutating it"
+      ]
+    },
+    {
+      "id": "C06",
+      "qualifiedId": "webdev-w14-c06",
+      "kind": "choice",
+      "question": "Which key is appropriate for a reorderable task list?",
+      "points": 1,
+      "options": [
+        "The current array index",
+        "Math.random() on every render",
+        "The number of tasks",
+        "task.id"
+      ]
+    },
+    {
+      "id": "C07",
+      "qualifiedId": "webdev-w14-c07",
+      "kind": "choice",
+      "question": "Where should the summary calculation live?",
+      "points": 1,
+      "options": [
+        "In a global mutable counter",
+        "Inside the CSS stylesheet",
+        "In a DOM mutation inside every card",
+        "A pure data logic function"
+      ]
+    },
+    {
+      "id": "C08",
+      "qualifiedId": "webdev-w14-c08",
+      "kind": "choice",
+      "question": "What should an empty dashboard show?",
+      "points": 1,
+      "options": [
+        "The shell, zero counts and a meaningful message",
+        "A blank main area",
+        "An HTTP error for every empty list",
+        "A fake task"
+      ]
+    },
+    {
+      "id": "P01",
+      "qualifiedId": "webdev-w14-p01",
+      "kind": "exact",
+      "question": "A Summary returns four StatCard uses. Enter the number of distinct StatCard definitions needed.",
+      "points": 1
+    },
+    {
+      "id": "P02",
+      "qualifiedId": "webdev-w14-p02",
+      "kind": "exact",
+      "question": "What is the usual file extension for TypeScript with JSX? Include the dot.",
+      "points": 1
+    },
+    {
+      "id": "P03",
+      "qualifiedId": "webdev-w14-p03",
+      "kind": "exact",
+      "question": "What text renders from <p>{3 * 4}</p>?",
+      "points": 1
+    },
+    {
+      "id": "P04",
+      "qualifiedId": "webdev-w14-p04",
+      "kind": "exact",
+      "question": "What is the JSX property for a label association to a control ID?",
+      "points": 1
+    },
+    {
+      "id": "P05",
+      "qualifiedId": "webdev-w14-p05",
+      "kind": "exact",
+      "question": "Badge receives done=false and no label; its fallback is done ? \"Done\" : \"Open\". What appears?",
+      "points": 1
+    },
+    {
+      "id": "P06",
+      "qualifiedId": "webdev-w14-p06",
+      "kind": "choice",
+      "question": "Enter a draft in ID 101, reverse 101/102/103. Stable keys: where does the draft remain?",
+      "points": 1,
+      "options": [
+        "Nowhere",
+        "ID 103",
+        "All three rows",
+        "ID 101"
+      ]
+    },
+    {
+      "id": "P07",
+      "qualifiedId": "webdev-w14-p07",
+      "kind": "choice",
+      "question": "Choose the non-mutating numeric sort of an input array items.",
+      "points": 1,
+      "options": [
+        "items.reverse()",
+        "[...items].sort((a,b)=>a-b)",
+        "items.sort((a,b)=>a-b)",
+        "items.splice(0,1)"
+      ]
+    },
+    {
+      "id": "P08",
+      "qualifiedId": "webdev-w14-p08",
+      "kind": "exact",
+      "question": "Five tasks contain two completed tasks. How many remain?",
+      "points": 1
+    },
+    {
+      "id": "Q01",
+      "qualifiedId": "webdev-w14-q01",
+      "kind": "choice",
+      "question": "What does declarative rendering mean?",
+      "points": 1,
+      "options": [
+        "Manually replace every DOM node",
+        "Avoid functions",
+        "Store all data in CSS",
+        "Describe the desired interface for given inputs"
+      ]
+    },
+    {
+      "id": "Q02",
+      "qualifiedId": "webdev-w14-q02",
+      "kind": "choice",
+      "question": "Which name represents a custom component in JSX?",
+      "points": 1,
+      "options": [
+        "li",
+        "taskrow",
+        "TaskRow",
+        "task-row"
+      ]
+    },
+    {
+      "id": "Q03",
+      "qualifiedId": "webdev-w14-q03",
+      "kind": "choice",
+      "question": "What does a fragment add to the DOM?",
+      "points": 1,
+      "options": [
+        "A main landmark",
+        "An iframe",
+        "A div around all children",
+        "No wrapper element of its own"
+      ]
+    },
+    {
+      "id": "Q04",
+      "qualifiedId": "webdev-w14-q04",
+      "kind": "choice",
+      "question": "In <StatCard value={4} />, what type is value?",
+      "points": 1,
+      "options": [
+        "boolean",
+        "undefined",
+        "string",
+        "number"
+      ]
+    },
+    {
+      "id": "Q05",
+      "qualifiedId": "webdev-w14-q05",
+      "kind": "choice",
+      "question": "What is children used for?",
+      "points": 1,
+      "options": [
+        "A separate HTTP request",
+        "Nested React content supplied by the parent",
+        "A CSS selector",
+        "A mandatory array of database IDs"
+      ]
+    },
+    {
+      "id": "Q06",
+      "qualifiedId": "webdev-w14-q06",
+      "kind": "choice",
+      "question": "Why is readonly not a complete runtime guarantee?",
+      "points": 1,
+      "options": [
+        "It changes every number to text",
+        "TypeScript checks source but does not freeze objects",
+        "React ignores all readonly declarations at compile time",
+        "It automatically deletes nested data"
+      ]
+    },
+    {
+      "id": "Q07",
+      "qualifiedId": "webdev-w14-q07",
+      "kind": "choice",
+      "question": "Where should a key be placed when mapping records to TaskRow elements?",
+      "points": 1,
+      "options": [
+        "Inside the child on an unrelated paragraph",
+        "On the outer ul only",
+        "On the page title",
+        "On each TaskRow returned by map"
+      ]
+    },
+    {
+      "id": "Q08",
+      "qualifiedId": "webdev-w14-q08",
+      "kind": "choice",
+      "question": "A child needs the record ID. How should it receive it?",
+      "points": 1,
+      "options": [
+        "Read the array position from CSS",
+        "Read props.key",
+        "Use Math.random()",
+        "Pass the ID or task as an ordinary prop"
+      ]
+    },
+    {
+      "id": "Q09",
+      "qualifiedId": "webdev-w14-q09",
+      "kind": "choice",
+      "question": "Which test best checks rendering without mutation?",
+      "points": 1,
+      "options": [
+        "Delete the fixture after render",
+        "Check only the screenshot",
+        "Check only the font size",
+        "Compare fixture data before and after rendering"
+      ]
+    },
+    {
+      "id": "Q10",
+      "qualifiedId": "webdev-w14-q10",
+      "kind": "choice",
+      "question": "What is true of a successful browser preview?",
+      "points": 1,
+      "options": [
+        "It automatically validates incoming JSON",
+        "It guarantees every type check passed",
+        "It does not replace separate type checking and accessibility tests",
+        "It proves no mutation occurred"
+      ]
+    },
+    {
+      "id": "LAB01",
+      "qualifiedId": "webdev-w14-lab01",
+      "kind": "rubric",
+      "question": "Complete the static typed dashboard; submit code, rendered evidence and checks.",
+      "points": 10
+    },
+    {
+      "id": "R01",
+      "qualifiedId": "webdev-w14-r01",
+      "kind": "rubric",
+      "question": "Repair adjacent JSX, missing stable keys and in-place prop sorting.",
+      "points": 10
+    },
+    {
+      "id": "T01",
+      "qualifiedId": "webdev-w14-t01",
+      "kind": "rubric",
+      "question": "Build independent typed reading-club components.",
+      "points": 10
+    },
+    {
+      "id": "M01",
+      "qualifiedId": "webdev-w14-m01",
+      "kind": "rubric",
+      "question": "Create the component library and dashboard shell without replacing previous work.",
+      "points": 10
+    }
+  ]
+}

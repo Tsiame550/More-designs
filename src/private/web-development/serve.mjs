@@ -86,6 +86,7 @@ const frameScriptHashes = new Map(await Promise.all(['week11', 'week12'].map(asy
   return ['/'.concat(week, '/preview.html'), createHash('sha256').update(script).digest('base64')];
 })));
 const week13 = new Set(['index.html', 'questions.json', 'practical-files.json', 'placement.json', 'lab-files.zip', 'interactive/week13.js', 'interactive/records.js', 'interactive/runtime.js', 'interactive/style.css', 'diagrams/architecture.png', 'diagrams/compiler.png', 'diagrams/interface.png', 'diagrams/narrow.png', 'diagrams/packages.png', 'diagrams/pipeline.png', 'diagrams/validation.png']);
+const week14 = new Set(['index.html', 'questions.json', 'practical-files.json', 'placement.json', 'lab-files.zip', 'interactive/week14.js', 'interactive/react-runtime.js', 'interactive/style.css', 'diagrams/architecture.png', 'diagrams/dashboard.png', 'diagrams/jsx.png', 'diagrams/keys.png', 'diagrams/props.png', 'diagrams/render.png', 'diagrams/tree.png']);
 const week15 = new Set([
   'index.html', 'questions.json', 'practical-files.json', 'placement.json', 'lab-files.zip',
   'bundle/week15.js', 'bundle/style.css',
@@ -131,7 +132,7 @@ export async function handlePreviewRequest(request, response) {
   const url = new URL(request.url, origin);
   const path = url.pathname;
   if (path.startsWith('/week01/api/')) return week01Assessment(request, response, url, origin);
-  const apiWeek = /^\/(week(?:0[2-9]|1[0-35]))\/api\//.exec(path)?.[1];
+  const apiWeek = /^\/(week(?:0[2-9]|1[0-5]))\/api\//.exec(path)?.[1];
   if (apiWeek) {
     try {
       const { assessmentRoute } = await import('./' + apiWeek + '/verify.mjs');
@@ -158,6 +159,7 @@ export async function handlePreviewRequest(request, response) {
   else if (path.startsWith('/week11/') && week11.has(asset)) file = resolve(root, 'week11', asset);
   else if (path.startsWith('/week12/') && week12.has(asset)) file = resolve(root, 'week12', asset);
   else if (path.startsWith('/week13/') && week13.has(asset)) file = resolve(root, 'week13', asset);
+  else if (path.startsWith('/week14/') && week14.has(asset)) file = resolve(root, 'week14', asset);
   else if (path.startsWith('/week15/') && week15.has(asset)) file = resolve(root, 'week15', asset);
   else if (path === '/lab.css' || scripts.has(path.slice(1))) file = resolve(root, path.slice(1));
   else if (/^\/shared\/[a-z\d.-]+\.(?:css|m?js)$/i.test(path)) file = resolve(shared, path.slice('/shared/'.length));

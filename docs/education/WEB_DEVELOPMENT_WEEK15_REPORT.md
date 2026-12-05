@@ -17,7 +17,7 @@ The existing lesson reader mounts the supplied lab components on their designate
 | Routing | The embedded lab preserved the host URL and history length. Standalone direct URLs, reload, Back and Forward, invalid IDs, missing records, edit cancellation and saves passed. The reference resets unsaved in-memory changes on reload as designed. |
 | Assessment | All 30 local records responded as expected. Objective items accepted supplied alternatives and returned feedback on retries. The four practical submissions entered pending review and retained instructor feedback and revision history. The local verifier stores evidence and ZIPs for rubric review. |
 | Isolation | Unknown files, source and answer paths, and unauthorized review requests were denied. The production-mode preview middleware denied all tested Week 15 routes. No external requests originated from the standalone laboratories or the reference dashboard during the test. |
-| Compatibility | The Java 21 syllabus opened. The implementation diff contains no prior lesson files or Java changes. |
+| Compatibility | The Java 21 syllabus and all four Week 14 React labs opened. The Week 15 integration test passed again after merging Week 14. The merge preserves the Week 14 files, and the typed `src/tasks.ts` is byte-identical in both learner archives and the Week 15 reference. |
 
 [Chromium screenshots of all four labs at desktop, tablet and mobile widths](week15-screenshots/).
 
@@ -27,6 +27,6 @@ Set `WEB_WEEK15_ANSWER_KEY` to the instructor-only key from the supplied package
 
 ## Remaining verification
 
-The branch contains Web Development Weeks 01–13. The Web Development Week 14 integration was unavailable in the inspected checkouts. Week 15 preserves the typed starter files from its package and keeps its original week number. Compatibility with a separately implemented Week 14 data layer still needs verification.
+The branch contains Web Development Weeks 01–15. Week 14 landed during Week 15 verification and was merged before push.
 
 The authenticated app server requires a configured PostgreSQL database. Browser testing used the existing Courses frontend and real preview middleware in a loopback harness. Authenticated progress synchronization, deployed CSP and isolation, official grading and certificate eligibility remain release blockers. Screen reader and browser zoom checks are pending. Public access remains disabled and proposed grading weights remain inactive.
