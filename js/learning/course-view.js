@@ -178,7 +178,10 @@ export function connectLearningView(page, learner, preview = false, onLessonOpen
     panel.className = 'course-intro';
     const intro = element('div');
     intro.className = 'syllabus-intro';
-    intro.append(element('h1', course.title), element('p', course.catalogDescription || course.description));
+    const details = element('div');
+    details.className = 'syllabus-intro-details';
+    details.append(element('h1', course.title), element('p', course.catalogDescription || course.description));
+    intro.append(details);
     panel.append(intro);
     const actions = element('div');
     actions.className = 'syllabus-actions';
@@ -227,7 +230,7 @@ export function connectLearningView(page, learner, preview = false, onLessonOpen
     host.replaceChildren(link('← All courses', ''));
     if (preview) {
       const notice = element('p', 'Course testing mode · All lessons are open.');
-      notice.className = 'learning-callout';
+      notice.className = lessonId ? 'learning-callout' : 'syllabus-testing-notice';
       host.append(notice);
     }
     if (!course || extra !== undefined) {

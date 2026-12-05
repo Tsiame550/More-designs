@@ -466,19 +466,32 @@
   .courses-main .guided-reading > h2 { font-size: 1.25rem; margin-top: 28px; }
 }
 
-.syllabus-intro {
-  padding: clamp(16px, 3vw, 28px);
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 14px;
+.syllabus-testing-notice {
+  width: fit-content;
+  margin: 2px 0 8px;
+  padding: 4px 9px;
+  background: var(--highlight);
+  border-radius: 6px;
+  font-size: .8125rem;
+  color: var(--secondary);
 }
-.syllabus-intro > p { max-width: 65ch; }
-.syllabus-actions {
+.syllabus-intro {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 12px 24px;
-  margin-top: 18px;
+  padding: clamp(14px, 2vw, 20px);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.syllabus-intro-details { flex: 1 1 26rem; min-width: 0; }
+.courses-main .syllabus-intro h1 { font-size: clamp(1.5rem, 3vw, 1.9rem); }
+.syllabus-intro-details > p { max-width: 65ch; }
+.syllabus-actions {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
 }
 .syllabus-actions progress {
   display: block;
