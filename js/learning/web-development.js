@@ -24,6 +24,9 @@ const packages = [
   { number: '13', title: 'TypeScript and Modern Development Tools', runtime: 'WebWeek13',
     dependencies: ['records.js', 'runtime.js'],
     archiveActivities: ['LAB01', 'R01', 'T01', 'M01'], placement: true, privateRubrics: true },
+  { number: '14', title: 'React, JSX, Components and Props', runtime: 'WebWeek14',
+    reactRuntime: 'react-runtime.js',
+    archiveActivities: ['LAB01', 'R01', 'T01', 'M01'], placement: true, privateRubrics: true },
 ];
 
 async function requireAsset(base, path) {
@@ -53,7 +56,7 @@ export async function loadWebDevelopment() {
       weeks: materials.filter(({ week }) => /^webdev-w(?:09|1[012])$/.test(week.id)).map(material => material.week),
     }, {
       id: 'webdev-volume-04', contentVersion, title: 'Volume IV · Modern Front-End Engineering',
-      weeks: materials.filter(({ week }) => week.id === 'webdev-w13').map(material => material.week),
+      weeks: materials.filter(({ week }) => /^webdev-w1[34]$/.test(week.id)).map(material => material.week),
     }],
     blockRenderers: new Map([['prose', (block, context) => {
       const { nodes, options } = byBlock.get(block.id);
@@ -75,6 +78,7 @@ async function loadWeek(pkg, createAssessmentRenderer, contentVersion) {
   if (pkg.number === '01') await import('/week01/interactive/models.js');
   if (pkg.number === '03') await import('/week03/interactive/assets.js');
   for (const dependency of pkg.dependencies ?? []) await import(base + 'interactive/' + dependency);
+  const reactRuntime = pkg.reactRuntime && await import(base + 'interactive/' + pkg.reactRuntime);
   if (pkg.classicScripts) {
     for (const filename of pkg.classicScripts) {
       await new Promise((resolve, reject) => {
@@ -100,7 +104,7 @@ async function loadWeek(pkg, createAssessmentRenderer, contentVersion) {
     document.head.append(style);
   })));
   const media = mediaSource && new DOMParser().parseFromString(mediaSource, 'text/html').querySelector('main section');
-  const options = { base, pkg, renderAssessment, states: new Map(), media };
+  const options = { reactRuntime, base, pkg, renderAssessment, states: new Map(), media };
   const material = new DOMParser().parseFromString(source, 'text/html').querySelector('#week-content');
   const groups = [];
   const fragments = new Map();
@@ -158,7 +162,7 @@ async function loadWeek(pkg, createAssessmentRenderer, contentVersion) {
   };
 }
 
-function renderReading(nodes, { base, pkg, renderAssessment, states, media }, context) {
+function renderReading(nodes, { base, pkg, renderAssessment, states, media, reactRuntime }, context) {
   const content = document.createDocumentFragment();
   for (const node of nodes) {
     if (node.matches('h1, h4')) {
@@ -183,6 +187,7 @@ function renderReading(nodes, { base, pkg, renderAssessment, states, media }, co
         let last = JSON.stringify(initialState ?? {});
         controller = globalThis[pkg.runtime].mount(marker, id, {
           initialState,
+          ...(reactRuntime && { React: reactRuntime.React, ReactDOM: { createRoot: reactRuntime.createRoot } }),
           onState(state) {
             const next = JSON.stringify(state);
             if (next !== last) {

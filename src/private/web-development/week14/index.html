@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Week 14 · React, JSX, Components and Props</title></head>
+<body>
+<main id="week-content">
+<h1>Week 14 — React, JSX, Components and Props</h1>
+<p>MORE Education · Volume IV · Modern Front-End Engineering</p>
+<p><strong>Prerequisites:</strong> Week 13 typed functions, objects and modules. Preserve the Week 12 dashboard and Week 13 typed data layer. Work in a separate React project. This week uses fixed fictional records; interactive state, hooks, forms and routing belong to Week 15.</p>
+<p><strong>Learning destination:</strong> Build a static, responsive dashboard from reusable typed components. Explain JSX, the component tree, one-way data flow and stable keys. Demonstrate an accessible empty state and prove that rendering does not mutate input data.</p>
+<h2>Lesson 01 — Break a page into pieces</h2>
+<h3 id="webdev-w14-l01-s01">L01-S01 — Why components exist</h3>
+<h4>Start with a familiar problem</h4>
+<p>Our dashboard shows three statistics: all tasks, completed tasks and remaining tasks. Each statistic has a label and a number. If we create the same HTML structure three times, a change to the design must be repeated three times. In a larger application, this repetition becomes hard to maintain. We want to describe the shared structure once and supply different information each time.</p>
+<p><strong>React</strong> is a JavaScript library for constructing user interfaces. A library is reusable code that a program can call. A <strong>component</strong> is a reusable unit of the interface. In this course, a component is normally a JavaScript or TypeScript function that describes what to display. A component can contain other components. A component name starts with an uppercase letter so JSX can distinguish it from ordinary HTML-like tags.</p>
+<pre class="tsx"><code>function StatCard({ label, value }: {
+  label: string;
+  value: number;
+}) {
+  return (
+    &lt;section className=&quot;stat&quot;&gt;
+      &lt;h2&gt;{label}&lt;/h2&gt;
+      &lt;p&gt;{value}&lt;/p&gt;
+    &lt;/section&gt;
+  );
+}</code></pre>
+<p>The braces around <code>label</code> and <code>value</code> in the markup insert their values into the description. We will examine this syntax in Lesson 02. The type annotation tells TypeScript that the component expects a text label and a numeric value. The function returns a description of the interface, not an HTML string.</p>
+<pre class="tsx"><code>function Summary() {
+  return (
+    &lt;div className=&quot;stats&quot;&gt;
+      &lt;StatCard label=&quot;All tasks&quot; value={4} /&gt;
+      &lt;StatCard label=&quot;Completed&quot; value={2} /&gt;
+      &lt;StatCard label=&quot;Remaining&quot; value={2} /&gt;
+    &lt;/div&gt;
+  );
+}</code></pre>
+<p>We have one component definition but three separate uses of it. Each use can receive different information. It is similar to calling a reusable function with different arguments, but React manages when components are called to describe the interface. Do not call components as ordinary functions in your application; use JSX such as <code>&lt;StatCard /&gt;</code>.</p>
+<p><strong>Composition</strong> means combining smaller components to construct a larger component. A page may contain a header, a summary and a task list. The summary may contain several cards. This forms a <strong>component tree</strong>, a hierarchy describing how pieces of a React interface fit together. The component tree is not identical to the browser's DOM tree: a component may return multiple HTML elements or no visible element at all.</p>
+<figure>
+<img src="diagrams/tree.png" alt="A dashboard component tree, with Summary containing three StatCard uses." />
+<figcaption aria-hidden="true">A dashboard component tree, with Summary containing three StatCard uses.</figcaption>
+</figure>
+<div data-activity="I01"></div>
+<p>Predict the number of cards in each fixture before changing the tree. Inspect the rendered output. Count component uses separately from distinct component definitions. A card used three times is still one definition.</p>
+<div data-assessment="C01"></div>
+<h3 id="webdev-w14-l01-s02">L01-S02 — Describe the destination</h3>
+<p>In Week 11 we created elements with <code>document.createElement</code>, assigned text and inserted them into the page. This is an imperative approach: we tell the browser which operations to perform. React lets us describe what the interface should look like for a particular input. This is called a <strong>declarative</strong> approach. React works out which DOM updates are needed.</p>
+<pre class="tsx"><code>function Status({ done }: { done: boolean }) {
+  return &lt;p&gt;{done ? &quot;Completed&quot; : &quot;Open&quot;}&lt;/p&gt;;
+}</code></pre>
+<p>There is no command to locate a paragraph and replace its content. The description depends on <code>done</code>. If the parent supplies a different value and React renders again, the description may change. Rendering means React calls components to calculate their output. During the commit phase, React applies necessary changes to the DOM. The browser then paints the result. These are different stages: a render need not cause every DOM node to be recreated.</p>
+<figure>
+<img src="diagrams/render.png" alt="Input data flows into a component, then React calculates output and commits DOM changes." />
+<figcaption aria-hidden="true">Input data flows into a component, then React calculates output and commits DOM changes.</figcaption>
+</figure>
+<p>A React project normally contains an HTML file with a root element and a JavaScript entry module. Use the approved TypeScript/React template provided by MORE. Its pinned dependencies and genuine lockfile must be provided by the instructor; do not install arbitrary packages from unknown sources. The supplied starter source belongs inside that approved project.</p>
+<pre class="html"><code>&lt;div id=&quot;root&quot;&gt;&lt;/div&gt;
+&lt;script type=&quot;module&quot; src=&quot;/src/main.tsx&quot;&gt;&lt;/script&gt;</code></pre>
+<pre class="tsx"><code>import { createRoot } from &quot;react-dom/client&quot;;
+import { App } from &quot;./App&quot;;
+import &quot;./style.css&quot;;
+
+const container = document.getElementById(&quot;root&quot;);
+if (!container) throw new Error(&quot;Missing root&quot;);
+createRoot(container).render(&lt;App /&gt;);</code></pre>
+<p><code>createRoot</code> connects React to the existing DOM container. Calling <code>render</code> supplies the component description. <code>.tsx</code> is the usual extension for TypeScript source that includes JSX. The approved build tool converts this source into JavaScript the browser understands. As in Week 13, type checking is separate from running the build. Use <code>npm run typecheck</code>, <code>npm run dev</code>, and <code>npm run build</code> according to the approved template. Inspect the actual scripts before running them.</p>
+<p>Checkpoint: distinguish the library, source file, build tool, browser and DOM container. Explain why removing the root element causes the example to fail. A working preview is not evidence that every type check passed.</p>
+<div data-assessment="C02"></div>
+<h2>Lesson 02 — Write JSX</h2>
+<h3 id="webdev-w14-l02-s01">L02-S01 — Markup inside JavaScript</h3>
+<p><strong>JSX</strong> is a syntax extension that lets us describe interface elements using markup-like syntax in JavaScript. It resembles HTML but follows rules needed by JavaScript and React. JSX is transformed into JavaScript calls that produce React element descriptions. Those descriptions are not themselves DOM nodes. Modern tools commonly use an automatic JSX runtime; a classic transform uses <code>React.createElement</code>. Both approaches create descriptions that React can render.</p>
+<pre class="tsx"><code>const name = &quot;Reading club&quot;;
+const count = 4;
+const view = &lt;h1 className=&quot;title&quot;&gt;{name}: {count}&lt;/h1&gt;;</code></pre>
+<p>A classic transform of the same expression is conceptually:</p>
+<pre class="js"><code>React.createElement(&quot;h1&quot;, { className: &quot;title&quot; },
+  name, &quot;: &quot;, count);</code></pre>
+<p>The browser eventually contains a heading with the class <code>title</code> and text <code>Reading club: 4</code>. JSX lets us place a JavaScript <strong>expression</strong> (something that produces a value) inside braces. A statement such as a complete <code>if</code> block does not fit there. Calculate a value before returning JSX, or use an expression such as the conditional operator.</p>
+<p>HTML and JSX differ in several practical ways. Use <code>className</code> for CSS classes and <code>htmlFor</code> for a label association. Close every JSX tag: write <code>&lt;img src="diagram.png" alt="Example" /&gt;</code> rather than leaving the tag open. JavaScript-based properties often use camelCase, such as <code>tabIndex</code>, while <code>aria-*</code> and <code>data-*</code> attributes keep their hyphens. Quoted attribute values are strings; braces evaluate an expression. <code>value="4"</code> is text; <code>value={4}</code> is a number when passed to our custom component.</p>
+<pre class="tsx"><code>function Heading({ name }: { name: string }) {
+  return &lt;h2 className=&quot;title&quot;&gt;{name}&lt;/h2&gt;;
+}</code></pre>
+<p>The component receives a string and uses it as text. React normally renders text values as text, rather than interpreting angle brackets inside them as HTML. Do not bypass this behavior with raw HTML insertion. A task title such as <code>&lt;draft&gt;</code> should appear literally.</p>
+<figure>
+<img src="diagrams/jsx.png" alt="JSX source, React element description and committed browser HTML." />
+<figcaption aria-hidden="true">JSX source, React element description and committed browser HTML.</figcaption>
+</figure>
+<div data-activity="I03"></div>
+<p>Switch between the fixed JSX examples. Compare source, classic transform explanation and actual DOM output. Predict the text, class and number of elements first. This experiment renders fixed React element descriptions equivalent to the JSX; it is not a live compiler for your source.</p>
+<div data-assessment="C03"></div>
+<h3 id="webdev-w14-l02-s02">L02-S02 — Combine and choose elements</h3>
+<p>A component returns one JavaScript value. If several JSX elements must be returned together, wrap them in a container or a <strong>fragment</strong>. A fragment groups children without adding an extra DOM element.</p>
+<pre class="tsx"><code>function Welcome() {
+  return (
+    &lt;&gt;
+      &lt;h2&gt;Welcome&lt;/h2&gt;
+      &lt;p&gt;Choose a task to review.&lt;/p&gt;
+    &lt;/&gt;
+  );
+}</code></pre>
+<p>A fragment is useful when an extra wrapper would damage meaningful structure or layout. For example, two list items must remain children of a list. A section may still be appropriate when the content needs a meaningful group and heading. Do not use fragments to remove needed semantics.</p>
+<p><strong>Conditional rendering</strong> means choosing different interface descriptions according to information. For instance, a task list can show a helpful message when there are no records.</p>
+<pre class="tsx"><code>function CountMessage({ count }: { count: number }) {
+  if (count === 0) return &lt;p&gt;No tasks yet.&lt;/p&gt;;
+  return &lt;p&gt;{count} tasks available.&lt;/p&gt;;
+}</code></pre>
+<p>The conditional operator is useful when choosing between two short expressions. The logical AND operator <code>&amp;&amp;</code> is sometimes used to include an element only when a condition is true. Be careful: <code>count &amp;&amp; &lt;p&gt;Tasks&lt;/p&gt;</code> returns the number zero when count is zero, and React displays that zero. Use <code>count &gt; 0 &amp;&amp; &lt;p&gt;Tasks&lt;/p&gt;</code> if you want a Boolean condition.</p>
+<pre class="tsx"><code>function Notice({ count }: { count: number }) {
+  return (
+    &lt;&gt;
+      {count === 0 ? &lt;p&gt;No tasks yet.&lt;/p&gt; : null}
+      {count &gt; 0 &amp;&amp; &lt;p&gt;Review your tasks.&lt;/p&gt;}
+    &lt;/&gt;
+  );
+}</code></pre>
+<p><code>null</code> is a deliberate absence of content. Avoid presenting empty, unexplained boxes. A meaningful empty state tells the visitor why no data is displayed and, if relevant, what to do next. An empty list is not an error by itself. Later we will distinguish loading, empty and error states with actual state management.</p>
+<p>Practice: write a component that renders two headings and a paragraph without an unnecessary wrapper. Then predict what the logical AND expression does for zero and for three.</p>
+<div data-assessment="C04"></div>
+<h2>Lesson 03 — Pass information downward</h2>
+<h3 id="webdev-w14-l03-s01">L03-S01 — Typed props and composition</h3>
+<p>A <strong>prop</strong> is information passed to a component by the component that renders it. Props are like input arguments for an interface. The parent chooses the values; the child uses those values to describe its output. This is <strong>one-way data flow</strong>: information travels from parent to child. The child should not rewrite the input received from the parent.</p>
+<pre class="tsx"><code>interface BadgeProps {
+  readonly done: boolean;
+  readonly label?: string;
+}
+
+function Badge({ done, label }: BadgeProps) {
+  return &lt;span&gt;{label ?? (done ? &quot;Done&quot; : &quot;Open&quot;)}&lt;/span&gt;;
+}</code></pre>
+<p><code>readonly</code> expresses a restriction in TypeScript: assigning a new value through that property is not allowed by the checker. It does not automatically freeze runtime objects. A component should treat all props as read-only, including nested records and arrays, regardless of whether the type checker detects a mutation. The parent may supply new props in a later render.</p>
+<pre class="tsx"><code>import type { ReactNode } from &quot;react&quot;;
+
+function Panel({ children }: { children: ReactNode }) {
+  return &lt;section className=&quot;panel&quot;&gt;{children}&lt;/section&gt;;
+}</code></pre>
+<p><code>children</code> is a prop containing nested React content. <code>ReactNode</code> describes the kinds of values React can render. A panel can provide a consistent layout while its parent chooses what is inside. This is composition: a component accepts content rather than knowing everything about the page.</p>
+<figure>
+<img src="diagrams/props.png" alt="A parent passes label and value to a child; the child returns its element description." />
+<figcaption aria-hidden="true">A parent passes label and value to a child; the child returns its element description.</figcaption>
+</figure>
+<div data-activity="I02"></div>
+<p>Change the parent fixture. Notice how the same child components display different values. Inspect the actual rendered DOM and the typed props. Predict how a missing optional label differs from an explicitly supplied label. Do not change a child input in place.</p>
+<div data-assessment="C05"></div>
+<h3 id="webdev-w14-l03-s02">L03-S02 — Lists and the identity problem</h3>
+<p>Suppose our application contains several tasks. The source data is an array. We can use <code>map</code> to transform every record into a component description. A <strong>key</strong> is a value React uses to identify an item among its siblings when a list changes. Choose a stable identity stored in the record, such as its unique ID.</p>
+<pre class="tsx"><code>interface Task {
+  readonly id: number;
+  readonly title: string;
+  readonly done: boolean;
+}
+
+function TaskList({ tasks }: { tasks: readonly Task[] }) {
+  if (tasks.length === 0) return &lt;p&gt;No tasks yet.&lt;/p&gt;;
+  return (
+    &lt;ul&gt;
+      {tasks.map(task =&gt; (
+        &lt;li key={task.id}&gt;{task.title}&lt;/li&gt;
+      ))}
+    &lt;/ul&gt;
+  );
+}</code></pre>
+<p>The key belongs on the element directly returned by <code>map</code>. It should be unique among siblings and remain the same when that record moves. The same key can be used in another unrelated list. React handles <code>key</code> separately from ordinary props; if a child needs the ID, pass it as another prop or as part of the record.</p>
+<p>An array index is a position, not a permanent record identity. When a record is inserted at the beginning, every later position changes. If a list uses indexes as keys, React may associate the existing DOM or local component state with a different record. The text might look correct while an editable draft or focus belongs to the wrong item. Random keys are also unsuitable because they can change on each render, causing unnecessary replacement. Fixed lists that will never reorder are a limited exception, not the pattern we use for tasks.</p>
+<figure>
+<img src="diagrams/keys.png" alt="Stable record IDs follow records when their positions change." />
+<figcaption aria-hidden="true">Stable record IDs follow records when their positions change.</figcaption>
+</figure>
+<div data-activity="I04"></div>
+<p>Enter a fictional draft in the first row, then reverse the list. In stable-ID mode the draft follows the same record. In index mode the draft stays at the old position in this demonstration. The fields are native uncontrolled inputs: their value is stored by the browser, not by React state. We use them to make identity visible without teaching hooks yet. Switch modes to reset the list, repeat the test and explain the difference. The experiment uses actual React reconciliation when run with a provisioned React runtime.</p>
+<div data-assessment="C06"></div>
+<h2>Lesson 04 — Organize reusable interfaces</h2>
+<h3 id="webdev-w14-l04-s01">L04-S01 — Separate data from display</h3>
+<p>A well-organized interface has a clear responsibility for each component. The data module defines and validates records. A pure calculation derives statistics. A display component receives values and produces markup. A layout component arranges its children. A page component combines everything. This structure makes testing and debugging easier because you can investigate one responsibility at a time.</p>
+<pre class="tsx"><code>function summarize(tasks: readonly Task[]) {
+  const completed = tasks.filter(t =&gt; t.done).length;
+  return { total: tasks.length, completed,
+    remaining: tasks.length - completed };
+}</code></pre>
+<p>This calculation belongs in a data or logic module. It does not need React or access to the DOM. Use the already tested Week 13 data layer rather than rewriting the validator inside every component. Our static dashboard uses trusted fictional fixture records. If data later comes from an API, validate it before passing it into display components.</p>
+<figure>
+<img src="diagrams/architecture.png" alt="Data and pure logic modules feed the dashboard shell and reusable components." />
+<figcaption aria-hidden="true">Data and pure logic modules feed the dashboard shell and reusable components.</figcaption>
+</figure>
+<p>A component should be pure with respect to its inputs: it must not mutate the task array, record objects or external data during rendering. Array methods such as <code>sort()</code> mutate the original array. Copy before sorting: <code>[...tasks].sort((a, b) =&gt; a.minutes - b.minutes)</code>. This copy is shallow, so it still shares record objects. Do not mutate those objects. Calculate summaries from data instead of maintaining a separate manually updated total. A new input should produce a matching view.</p>
+<p>Semantic HTML is still essential. Use a main landmark for the page's primary content, headings to communicate hierarchy, lists for task collections and labels for controls. CSS controls presentation. React does not automatically make a page accessible. Inspect both the component tree and DOM, and verify the page at narrow and wide widths. Meaningful status text must remain understandable without color.</p>
+<div data-assessment="C07"></div>
+<h3 id="webdev-w14-l04-s02">L04-S02 — Build and inspect the dashboard</h3>
+<p>Start with the supplied <code>lab/src</code> files in your approved React TypeScript template. Retain the typed data module from Week 13. Complete the component definitions in <code>App.tsx</code> and <code>components.tsx</code>, then use the existing <code>main.tsx</code> entry point. Keep a local Git history. The interface is intentionally static: no new state, effects, APIs, persistence or routing in this week. Controls in the teaching experiments are provided by the instructor, not part of the learner project requirements.</p>
+<p>Your dashboard should display a header, a main heading, three statistic cards and a task list. Use one <code>StatCard</code> definition for all three statistics. Each task row receives a typed, read-only task. The list uses record IDs as keys. A reusable panel accepts children. An empty fixture must render the same dashboard shell with zero counts and a meaningful empty message. Test long titles, repeated titles with distinct IDs, and an input containing angle brackets as ordinary text. Keep labels meaningful, spacing consistent, and the layout usable on a phone.</p>
+<figure>
+<img src="diagrams/dashboard.png" alt="Example dashboard composition: header, summary cards and task list." />
+<figcaption aria-hidden="true">Example dashboard composition: header, summary cards and task list.</figcaption>
+</figure>
+<p>Use the approved build scripts to type-check and build. Open the local development preview and inspect the actual DOM and accessibility tree. Compare component relationships using the approved React developer tools if available. Verify the number of headings and list items, verify the statistics independently, and record the narrow and wide layouts. Check that fixture records are unchanged after render. If the view looks wrong, identify whether the data, prop, component or CSS is responsible.</p>
+<div data-assessment="C08"></div>
+<h4>Practice — apply the ideas</h4>
+<p>Explain your answer before checking feedback. Use the fixed experiments when appropriate.</p>
+<div data-assessment="P01"></div>
+<div data-assessment="P02"></div>
+<div data-assessment="P03"></div>
+<div data-assessment="P04"></div>
+<div data-assessment="P05"></div>
+<div data-assessment="P06"></div>
+<div data-assessment="P07"></div>
+<div data-assessment="P08"></div>
+<h4>Guided lab — Static typed dashboard</h4>
+<p>Use <code>lab/</code> in a vetted React TypeScript project. Complete the TODOs. Keep the provided data and CSS; improve the appearance if desired. Test the populated, empty and long-title fixtures. Show actual browser output, type-check/build results, and before/after data evidence. Explain why a component tree differs from the DOM tree. Submit your code and evidence rather than copying the reference.</p>
+<div data-assessment="LAB01"></div>
+<h4>Break and repair</h4>
+<p>Three separate starter files contain intentional errors: invalid adjacent JSX elements, list children without stable keys, and an array sorted in place through props. Inspect each file independently; do not import broken examples into the main app. Diagnose the problem, repair it, run the relevant type-check or browser test and explain why the repair works. The missing-key warning requires a development React build; demonstrate stable identity through the interactive list as well. Record the actual error, not a guessed message.</p>
+<div data-assessment="R01"></div>
+<h4>Independent mastery — Reading club</h4>
+<p>Without copying the dashboard component names, create a reusable <code>BookRow</code> and <code>BookList</code> using a typed record with ID, title and read status. Render a populated and an empty fixture. Include two books with identical titles but different IDs. Use meaningful semantics, keys and read-only inputs. Show a narrow and wide layout and explain the component relationships. If you cannot explain which information belongs in which component, revisit the lessons before progressing.</p>
+<div data-assessment="T01"></div>
+<h4>Project milestone — Dashboard component library and shell</h4>
+<p>Preserve the previous working application. Create a new React shell with typed display components and a separate logic module. Add a small component inventory showing its prop contract, semantics, and normal and empty examples. Use a local Git commit, type-check/build evidence and browser evidence. Keep the asynchronous and interactive features in the earlier project intact; they will return in later weeks. The course milestone is not a production-ready app.</p>
+<div data-assessment="M01"></div>
+<h4>Mastery quiz</h4>
+<p>Ten questions, one point each. Explain each choice during review. The proposed threshold is 8/10, pending approval. Passing a quiz does not replace verified practical work.</p>
+<div data-assessment="Q01"></div>
+<div data-assessment="Q02"></div>
+<div data-assessment="Q03"></div>
+<div data-assessment="Q04"></div>
+<div data-assessment="Q05"></div>
+<div data-assessment="Q06"></div>
+<div data-assessment="Q07"></div>
+<div data-assessment="Q08"></div>
+<div data-assessment="Q09"></div>
+<div data-assessment="Q10"></div>
+<h4>Further reading</h4>
+<p>Official React documentation (optional reading; the course examples are original): <a href="https://react.dev/learn/describing-the-ui">https://react.dev/learn/describing-the-ui</a> · <a href="https://react.dev/learn/writing-markup-with-jsx">https://react.dev/learn/writing-markup-with-jsx</a> · <a href="https://react.dev/learn/passing-props-to-a-component">https://react.dev/learn/passing-props-to-a-component</a> · <a href="https://react.dev/learn/rendering-lists">https://react.dev/learn/rendering-lists</a> · <a href="https://react.dev/reference/react-dom/client/createRoot">https://react.dev/reference/react-dom/client/createRoot</a></p>
+</main>
+</body>
+</html>

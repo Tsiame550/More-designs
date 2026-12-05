@@ -13,7 +13,7 @@ export function createAssessmentRoute({ week, publicRecords, privatePath, databa
   }))) throw new Error('Private assessment inventory does not match the public records');
 
   const storage = new DatabaseSync(database ?? ':memory:');
-  const table = ({ week01: 'week01_attempts', week02: 'web_week02_attempts', week03: 'web_week03_attempts', week04: 'web_week04_attempts', week05: 'web_week05_attempts', week06: 'web_week06_attempts', week07: 'web_week07_attempts', week08: 'web_week08_attempts', week09: 'web_week09_attempts', week10: 'web_week10_attempts', week11: 'web_week11_attempts', week12: 'web_week12_attempts', week13: 'web_week13_attempts' })[week];
+  const table = ({ week01: 'week01_attempts', week02: 'web_week02_attempts', week03: 'web_week03_attempts', week04: 'web_week04_attempts', week05: 'web_week05_attempts', week06: 'web_week06_attempts', week07: 'web_week07_attempts', week08: 'web_week08_attempts', week09: 'web_week09_attempts', week10: 'web_week10_attempts', week11: 'web_week11_attempts', week12: 'web_week12_attempts', week13: 'web_week13_attempts', week14: 'web_week14_attempts' })[week];
   storage.exec(`CREATE TABLE IF NOT EXISTS ${table} (id TEXT PRIMARY KEY, learner TEXT NOT NULL, activity TEXT NOT NULL, data TEXT NOT NULL)`);
   let storeArchive;
   let loadArchive;
