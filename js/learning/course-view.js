@@ -59,9 +59,9 @@ export function connectLearningView(page, learner, preview = false, onLessonOpen
     const anchor = link('', courseRoute(course));
     const name = element('span', course.title);
     name.setAttribute('data-course-name', '');
-    anchor.className = 'catalog-row catalog-link';
-    const arrow = element('span', course.localPreview ? 'Local preview' : '→');
-    arrow.setAttribute('aria-hidden', 'true');
+    anchor.className = 'catalog-card catalog-link';
+    const action = element('span', course.localPreview ? 'Local preview' : 'View syllabus →');
+    action.className = 'catalog-status';
     const icon = element('span', course.catalogIcon || course.title.charAt(0));
     icon.className = 'catalog-icon catalog-icon-blue';
     icon.setAttribute('aria-hidden', 'true');
@@ -71,9 +71,10 @@ export function connectLearningView(page, learner, preview = false, onLessonOpen
     description.className = 'catalog-description';
     description.id = 'catalog-description-' + course.id;
     anchor.setAttribute('aria-label', course.title);
-    anchor.setAttribute('aria-describedby', description.id);
+    action.id = 'catalog-action-' + course.id;
+    anchor.setAttribute('aria-describedby', description.id + ' ' + action.id);
     details.append(name, description);
-    anchor.append(icon, details, arrow);
+    anchor.append(icon, details, action);
     item.append(anchor);
     return item;
   });

@@ -341,12 +341,36 @@
 }
 
 .courses-main:has(.course-catalog:not([hidden])) { margin-inline-start: 0; }
-.course-catalog { max-width: 560px; }
-.catalog-list { list-style: none; margin: 16px 0 0; padding: 0; }
-.catalog-list > li {
-  margin: 0;
-  border-bottom: 1px solid var(--line);
+.course-catalog { max-width: 710px; container-type: inline-size; }
+.catalog-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
 }
+.catalog-list > li { margin: 0; min-width: 0; }
+@container (max-width: 440px) {
+  .catalog-list { grid-template-columns: minmax(0, 1fr); }
+}
+.catalog-card {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  align-items: start;
+  gap: 10px;
+  height: 100%;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  overflow-wrap: anywhere;
+}
+.catalog-card .catalog-icon { width: 32px; }
+.catalog-card [data-course-name] { font-weight: 600; line-height: 1.35; }
+.catalog-card .catalog-details { gap: 4px; }
+.catalog-card .catalog-status { justify-self: start; }
 .catalog-row {
   display: flex;
   align-items: center;
@@ -358,8 +382,9 @@
 }
 .catalog-status { flex: none; color: var(--secondary); font-size: .8125rem; }
 .catalog-list .catalog-link { color: var(--primary); font-weight: 600; text-decoration: none; }
-.catalog-link:hover { background: var(--highlight); }
-.catalog-link:focus-visible { outline-offset: -2px; }
+.catalog-link:hover { border-color: var(--primary); background: var(--highlight); }
+.catalog-link:focus-visible { outline-offset: 2px; }
+.catalog-link .catalog-status { color: var(--primary); }
 
 .courses-footer {
   margin-top: auto;
@@ -413,7 +438,6 @@
 .catalog-search-status { margin: 6px 0 0; color: var(--secondary); font-size: .875rem; }
 .catalog-search-status:empty { margin: 0; }
 
-.catalog-list .catalog-row { padding-block: 10px; }
 .catalog-icon {
   display: grid;
   place-items: center;
