@@ -1,0 +1,379 @@
+{
+  "week": "webdev-w18",
+  "records": [
+    {
+      "id": "C01",
+      "qualifiedId": "webdev-w18-c01",
+      "kind": "choice",
+      "question": "Which method creates a new task?",
+      "points": 1,
+      "options": [
+        "GET",
+        "POST",
+        "DELETE",
+        "HEAD"
+      ]
+    },
+    {
+      "id": "C02",
+      "qualifiedId": "webdev-w18-c02",
+      "kind": "choice",
+      "question": "Which pattern matches /tasks/2?",
+      "points": 1,
+      "options": [
+        "/tasks/:id",
+        "/teams",
+        "/health",
+        "/tasks"
+      ]
+    },
+    {
+      "id": "C03",
+      "qualifiedId": "webdev-w18-c03",
+      "kind": "choice",
+      "question": "What does next() normally do?",
+      "points": 1,
+      "options": [
+        "End the server",
+        "Advance the middleware chain",
+        "Create a database",
+        "Parse every response"
+      ]
+    },
+    {
+      "id": "C04",
+      "qualifiedId": "webdev-w18-c04",
+      "kind": "choice",
+      "question": "Which error handler signature is correct?",
+      "points": 1,
+      "options": [
+        "(req,res)",
+        "(req,res,next)",
+        "(err,req,res,next)",
+        "(err)"
+      ]
+    },
+    {
+      "id": "C05",
+      "qualifiedId": "webdev-w18-c05",
+      "kind": "choice",
+      "question": "Which minutes value is accepted?",
+      "points": 1,
+      "options": [
+        "\"15\"",
+        "-1",
+        "1.5",
+        "0"
+      ]
+    },
+    {
+      "id": "C06",
+      "qualifiedId": "webdev-w18-c06",
+      "kind": "choice",
+      "question": "Which body is valid for PATCH?",
+      "points": 1,
+      "options": [
+        "{}",
+        "{\"id\":2}",
+        "{\"done\":true}",
+        "{\"done\":\"true\"}"
+      ]
+    },
+    {
+      "id": "C07",
+      "qualifiedId": "webdev-w18-c07",
+      "kind": "choice",
+      "question": "Which test verifies actual HTTP transport?",
+      "points": 1,
+      "options": [
+        "Direct service function call",
+        "Local server and fetch request",
+        "Reading documentation",
+        "Checking CSS"
+      ]
+    },
+    {
+      "id": "C08",
+      "qualifiedId": "webdev-w18-c08",
+      "kind": "choice",
+      "question": "What should a 204 response contain?",
+      "points": 1,
+      "options": [
+        "A JSON object",
+        "A stack trace",
+        "No body",
+        "A task list"
+      ]
+    },
+    {
+      "id": "L01",
+      "qualifiedId": "webdev-w18-l01",
+      "kind": "rubric",
+      "question": "Implement and test task CRUD and paging.",
+      "points": 10,
+      "criteria": [
+        {
+          "description": "Correct CRUD status and stable IDs",
+          "points": 4
+        },
+        {
+          "description": "Validation and unchanged state on rejection",
+          "points": 3
+        },
+        {
+          "description": "Paging and actual HTTP test evidence",
+          "points": 3
+        }
+      ]
+    },
+    {
+      "id": "M01",
+      "qualifiedId": "webdev-w18-m01",
+      "kind": "rubric",
+      "question": "Complete documented task/team API milestone.",
+      "points": 10,
+      "criteria": [
+        {
+          "description": "Task CRUD and team reads",
+          "points": 4
+        },
+        {
+          "description": "Consistent validation, errors and pagination",
+          "points": 3
+        },
+        {
+          "description": "OpenAPI documentation and test evidence",
+          "points": 3
+        }
+      ]
+    },
+    {
+      "id": "P01",
+      "qualifiedId": "webdev-w18-p01",
+      "kind": "exact",
+      "question": "Status of successful DELETE?",
+      "points": 1
+    },
+    {
+      "id": "P02",
+      "qualifiedId": "webdev-w18-p02",
+      "kind": "exact",
+      "question": "First creation from initial fixtures: Location header?",
+      "points": 1
+    },
+    {
+      "id": "P03",
+      "qualifiedId": "webdev-w18-p03",
+      "kind": "exact",
+      "question": "What function passes an unexpected error onward?",
+      "points": 1
+    },
+    {
+      "id": "P04",
+      "qualifiedId": "webdev-w18-p04",
+      "kind": "exact",
+      "question": "Status for an unknown path?",
+      "points": 1
+    },
+    {
+      "id": "P05",
+      "qualifiedId": "webdev-w18-p05",
+      "kind": "exact",
+      "question": "For seven records and limit 3, how many items on page 3?",
+      "points": 1
+    },
+    {
+      "id": "P06",
+      "qualifiedId": "webdev-w18-p06",
+      "kind": "exact",
+      "question": "For seven records and limit 3, how many items on page 4?",
+      "points": 1
+    },
+    {
+      "id": "P07",
+      "qualifiedId": "webdev-w18-p07",
+      "kind": "exact",
+      "question": "Which status for malformed JSON in the reference?",
+      "points": 1
+    },
+    {
+      "id": "P08",
+      "qualifiedId": "webdev-w18-p08",
+      "kind": "exact",
+      "question": "Which method updates only selected fields?",
+      "points": 1
+    },
+    {
+      "id": "Q01",
+      "qualifiedId": "webdev-w18-q01",
+      "kind": "choice",
+      "question": "Which status indicates a newly created task?",
+      "points": 1,
+      "options": [
+        "200",
+        "201",
+        "204",
+        "404"
+      ]
+    },
+    {
+      "id": "Q02",
+      "qualifiedId": "webdev-w18-q02",
+      "kind": "choice",
+      "question": "Which method is idempotent by HTTP semantics?",
+      "points": 1,
+      "options": [
+        "POST",
+        "PUT",
+        "CONNECT",
+        "PATCH always"
+      ]
+    },
+    {
+      "id": "Q03",
+      "qualifiedId": "webdev-w18-q03",
+      "kind": "choice",
+      "question": "Known route, unsupported method in this API?",
+      "points": 1,
+      "options": [
+        "200",
+        "201",
+        "405",
+        "500"
+      ]
+    },
+    {
+      "id": "Q04",
+      "qualifiedId": "webdev-w18-q04",
+      "kind": "choice",
+      "question": "Where should ordinary 404 middleware appear?",
+      "points": 1,
+      "options": [
+        "Before all routes",
+        "After routes and before error middleware",
+        "Inside every service",
+        "In CSS"
+      ]
+    },
+    {
+      "id": "Q05",
+      "qualifiedId": "webdev-w18-q05",
+      "kind": "choice",
+      "question": "Why validate on the server?",
+      "points": 1,
+      "options": [
+        "The browser always validates correctly",
+        "Incoming values may violate the contract",
+        "JSON guarantees valid fields",
+        "It replaces authorization"
+      ]
+    },
+    {
+      "id": "Q06",
+      "qualifiedId": "webdev-w18-q06",
+      "kind": "choice",
+      "question": "Which query is valid?",
+      "points": 1,
+      "options": [
+        "limit=0",
+        "page=-1",
+        "limit=2&page=2",
+        "limit=21"
+      ]
+    },
+    {
+      "id": "Q07",
+      "qualifiedId": "webdev-w18-q07",
+      "kind": "choice",
+      "question": "What is a DTO?",
+      "points": 1,
+      "options": [
+        "A network socket",
+        "A data exchange shape",
+        "A database password",
+        "An HTML element"
+      ]
+    },
+    {
+      "id": "Q08",
+      "qualifiedId": "webdev-w18-q08",
+      "kind": "choice",
+      "question": "What happens after malformed JSON?",
+      "points": 1,
+      "options": [
+        "Always create a task",
+        "Continue normally",
+        "Return a controlled client error",
+        "Delete all records"
+      ]
+    },
+    {
+      "id": "Q09",
+      "qualifiedId": "webdev-w18-q09",
+      "kind": "choice",
+      "question": "What should a 500 body avoid?",
+      "points": 1,
+      "options": [
+        "A stable error code",
+        "A generic message",
+        "Raw stack traces",
+        "A JSON object"
+      ]
+    },
+    {
+      "id": "Q10",
+      "qualifiedId": "webdev-w18-q10",
+      "kind": "choice",
+      "question": "What does OpenAPI describe?",
+      "points": 1,
+      "options": [
+        "HTTP interface contracts",
+        "CPU temperatures",
+        "Browser rendering",
+        "Database disk size"
+      ]
+    },
+    {
+      "id": "R01",
+      "qualifiedId": "webdev-w18-r01",
+      "kind": "rubric",
+      "question": "Reproduce and repair the three supplied defects.",
+      "points": 10,
+      "criteria": [
+        {
+          "description": "Missing response reproduced and repaired",
+          "points": 3
+        },
+        {
+          "description": "Creation status corrected",
+          "points": 3
+        },
+        {
+          "description": "Consistent error response and explanation",
+          "points": 4
+        }
+      ]
+    },
+    {
+      "id": "T01",
+      "qualifiedId": "webdev-w18-t01",
+      "kind": "rubric",
+      "question": "Implement an unfamiliar reading-club book resource.",
+      "points": 10,
+      "criteria": [
+        {
+          "description": "Valid and invalid GET/POST tests",
+          "points": 4
+        },
+        {
+          "description": "DTO validation and stable IDs",
+          "points": 4
+        },
+        {
+          "description": "Independent explanation",
+          "points": 2
+        }
+      ]
+    }
+  ]
+}

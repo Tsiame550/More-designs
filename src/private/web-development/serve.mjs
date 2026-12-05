@@ -104,6 +104,11 @@ const week17 = new Set([
   'interactive/week17.js', 'interactive/routing.js', 'interactive/records.js', 'interactive/style.css',
   'diagrams/eventloop.png', 'diagrams/files.png', 'diagrams/http.png', 'diagrams/lifecycle.png', 'diagrams/process.png', 'diagrams/runtime.png',
 ]);
+const week18 = new Set([
+  'index.html', 'questions.json', 'practical-files.json', 'placement.json', 'lab-files.zip',
+  'interactive/week18.js', 'interactive/service.js', 'interactive/style.css',
+  'diagrams/layers.png', 'diagrams/paging.png', 'diagrams/pipeline.png', 'diagrams/resources.png', 'diagrams/response.png', 'diagrams/validation.png',
+]);
 const types = { '.html': 'text/html', '.mjs': 'text/javascript', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.zip': 'application/zip', '.png': 'image/png', '.mp4': 'video/mp4', '.wav': 'audio/wav', '.vtt': 'text/vtt; charset=utf-8' };
 
 function sendMedia(request, response, file, body) {
@@ -143,7 +148,7 @@ export async function handlePreviewRequest(request, response) {
   const url = new URL(request.url, origin);
   const path = url.pathname;
   if (path.startsWith('/week01/api/')) return week01Assessment(request, response, url, origin);
-  const apiWeek = /^\/(week(?:0[2-9]|1[0-7]))\/api\//.exec(path)?.[1];
+  const apiWeek = /^\/(week(?:0[2-9]|1[0-8]))\/api\//.exec(path)?.[1];
   if (apiWeek) {
     try {
       const { assessmentRoute } = await import('./' + apiWeek + '/verify.mjs');
@@ -174,6 +179,7 @@ export async function handlePreviewRequest(request, response) {
   else if (path.startsWith('/week15/') && week15.has(asset)) file = resolve(root, 'week15', asset);
   else if (path.startsWith('/week16/') && week16.has(asset)) file = resolve(root, 'week16', asset);
   else if (path.startsWith('/week17/') && week17.has(asset)) file = resolve(root, 'week17', asset);
+  else if (path.startsWith('/week18/') && week18.has(asset)) file = resolve(root, 'week18', asset);
   else if (path === '/lab.css' || scripts.has(path.slice(1))) file = resolve(root, path.slice(1));
   else if (/^\/shared\/[a-z\d.-]+\.(?:css|m?js)$/i.test(path)) file = resolve(shared, path.slice('/shared/'.length));
   try {

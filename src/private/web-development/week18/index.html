@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Week 18 · TypeScript and Modern Development Tools</title></head>
+<body>
+<main id="week-content">
+<h1>Week 18 — Express, REST APIs and Middleware</h1>
+<p>MORE Education | Volume V — Backend and Database Engineering</p>
+<p><strong>Prerequisite:</strong> Week 17: local HTTP server. This week takes approximately 8–12 hours of study and practice. Work only with fictional records in a separate local workspace. Do not publish the classroom server or use real accounts.</p>
+<p><strong>Learning outcomes:</strong> Design resource routes; distinguish HTTP method semantics; explain middleware order; validate data before mutation; separate controllers and services; test and document a paginated API.</p>
+<h2>Lesson 01 — Routes and resources</h2>
+<h3 id="webdev-w18-l01-s01">L01-S01 — From requests to resource operations</h3>
+<h4>Why do we need an API contract?</h4>
+<p>Last week our server returned a list of tasks. Now the dashboard needs to create a task, change its duration, mark it complete and remove it. The front end and backend must agree on how those operations are requested. Without an agreement, a front-end developer cannot know which URL to call, which fields to send or how to interpret failure.</p>
+<p>An <strong>API</strong> (application programming interface) is an agreement describing how one program interacts with another. A <strong>resource</strong> is information that the interface identifies, such as a collection of tasks or a particular task. A <strong>route</strong> is a rule that connects an HTTP method and path to a handler. REST (representational state transfer) is an architectural style; a REST-oriented HTTP API uses resource identifiers and standard HTTP semantics. JSON is a common representation, not a requirement of REST. Our small service is a resource-oriented teaching example, not a claim of full REST conformance.</p>
+<figure>
+<img src="diagrams/resources.png" alt="Resource routes: a collection and its individual records" />
+<figcaption aria-hidden="true">Resource routes: a collection and its individual records</figcaption>
+</figure>
+<p>A path alone does not tell us the operation. GET /tasks reads a collection; POST /tasks creates a record. GET /tasks/2 reads the record identified by 2. The colon in the pattern <code>/tasks/:id</code> introduces a route parameter; the colon is not part of the actual request URL.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Method and path</th>
+<th>Meaning</th>
+<th>Success</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>GET /tasks</td>
+<td>List tasks</td>
+<td>200</td>
+</tr>
+<tr class="even">
+<td>GET /tasks/2</td>
+<td>Read one task</td>
+<td>200</td>
+</tr>
+<tr class="odd">
+<td>POST /tasks</td>
+<td>Create a task</td>
+<td>201</td>
+</tr>
+<tr class="even">
+<td>PUT /tasks/2</td>
+<td>Replace editable fields</td>
+<td>200</td>
+</tr>
+<tr class="odd">
+<td>PATCH /tasks/2</td>
+<td>Update selected fields</td>
+<td>200</td>
+</tr>
+<tr class="even">
+<td>DELETE /tasks/2</td>
+<td>Remove record</td>
+<td>204</td>
+</tr>
+</tbody>
+</table>
+<p>CRUD stands for Create, Read, Update and Delete. These four operations cover much of ordinary data management. This classroom contract keeps IDs immutable, so a replacement changes editable fields but not the record identifier. POST does not let the client choose an ID. The server allocates it.</p>
+<div data-activity="I01"></div>
+<p>Predict which handler matches before using the route matcher. Compare POST /teams (known path but unsupported method) with GET /unknown (unknown path). Compare <code>/tasks/0</code> with <code>/tasks/99</code>: the first matches the route pattern but has an invalid identifier; the second has a valid identifier for a record that is absent. Matching and validation are distinct stages.</p>
+<div data-assessment="C01"></div>
+<div data-assessment="C02"></div>
+<h3 id="webdev-w18-l01-s02">L01-S02 — Methods, responses and idempotence</h3>
+<p>A <strong>status code</strong> is a number describing the result of an HTTP request. It lets the client distinguish success from failure before interpreting the response body. The response also carries headers, such as Content-Type or Location. A 204 response has no body; the application must not try to parse it as JSON.</p>
+<p>A client sends a JSON representation of a new task:</p>
+<pre class="json"><code>{&quot;title&quot;:&quot;Read chapter&quot;,&quot;minutes&quot;:15,&quot;done&quot;:false}</code></pre>
+<p>If it is accepted, the server responds with status 201, a Location header <code>/tasks/4</code>, and a representation containing the server-assigned ID. The client can then request that resource. If the JSON body is syntactically valid but the duration is a string, our contract responds with 400 and an error object. An unknown path or missing record returns 404. A method unsupported on a known classroom path returns 405 with an Allow header. Express does not create this 405 contract automatically; our handler implements it explicitly. A server failure returns 500 without leaking internal details.</p>
+<figure>
+<img src="diagrams/response.png" alt="HTTP response: status, headers, and body" />
+<figcaption aria-hidden="true">HTTP response: status, headers, and body</figcaption>
+</figure>
+<p><strong>Idempotence</strong> means that repeating the same request has the same intended effect on the resource as making it once. GET is safe and idempotent; it is intended to read, not change data. PUT and DELETE are idempotent by semantics. DELETE may return 204 the first time and 404 on repetition, although the resource remains absent. POST creation is generally not idempotent: two accepted requests may create two IDs. PATCH is not guaranteed to be idempotent, although setting <code>done</code> to true in our example is. A request that increments minutes would behave differently if repeated. Idempotence is about intended effects, not identical responses or the absence of logging.</p>
+<p>A retry after an uncertain network failure must not blindly repeat POST creation; the first attempt may have succeeded. Later lessons introduce persistence and production safeguards. For now, inspect the list and report uncertainty.</p>
+<p><strong>Practice:</strong> Draw a table for three repeated requests: GET /tasks/1, PUT /tasks/1 with the same full body, POST /tasks twice with identical fields. Predict the final record count and state. Explain the difference to a partner.</p>
+<div data-assessment="P01"></div>
+<div data-assessment="P02"></div>
+<h2>Lesson 02 — Process a request in stages</h2>
+<h3 id="webdev-w18-l02-s01">L02-S01 — Express and middleware order</h3>
+<h4>Why a framework?</h4>
+<p>Node's HTTP server lets us inspect incoming messages, but as routes grow we repeatedly write routing, body parsing and response code. Express is a Node.js web framework that provides routing and middleware facilities. We use the Express 5 API in this chapter. The downloadable project requires an approved Express installation; the embedded experiments run bounded JavaScript in the browser rather than a server process.</p>
+<p>A <strong>middleware</strong> function is a function in the request-processing chain. It receives request and response objects and often a <code>next</code> function. A middleware may respond immediately, modify request information or pass control onward. <code>next()</code> advances to the next matching handler; <code>next(error)</code> transfers control to error-handling middleware. Middleware order matters because the framework processes registered layers in order.</p>
+<pre class="javascript"><code>import express from &quot;express&quot;;
+const app = express();
+app.use(express.json({ limit: &quot;8kb&quot; }));
+app.get(&quot;/health&quot;, (req, res) =&gt; {
+  res.json({ status: &quot;ok&quot; });
+});
+app.listen(3100, &quot;127.0.0.1&quot;);</code></pre>
+<p><code>express.json()</code> parses appropriate JSON request bodies. It does not guarantee that the parsed values match our business rules. The limit constrains input size. <code>app.get</code> registers a GET route; <code>res.json</code> serializes a value and sends a response. A request handler must send a response or deliberately hand control to the next handler. If it does neither, the client may wait until timeout. Do not call next after sending a final response unless the design explicitly supports that behavior.</p>
+<figure>
+<img src="diagrams/pipeline.png" alt="Middleware pipeline with success and rejection branches" />
+<figcaption aria-hidden="true">Middleware pipeline with success and rejection branches</figcaption>
+</figure>
+<div data-activity="I02"></div>
+<p>Use the middleware pipeline to trace valid JSON, malformed JSON, invalid task fields and an unexpected service error. In each case find the first failed stage. Predict which later stages should not execute. This bounded trace implements the same validation rules as the service, but is not a live Express request. Run the standalone HTTP test suite after provisioning Express to see the real request lifecycle.</p>
+<div data-assessment="C03"></div>
+<div data-assessment="C04"></div>
+<h3 id="webdev-w18-l02-s02">L02-S02 — Controllers, services and error handlers</h3>
+<p>Imagine that a request handler has 200 lines mixing validation, sorting, record updates and response formatting. It is difficult to test the rules without starting a server. A <strong>controller</strong> translates a request into an application operation and translates its result into a response. A <strong>service</strong> contains application rules and coordinates work. Our classroom service accepts plain method, path, query and body values so it can be tested without Express.</p>
+<figure>
+<img src="diagrams/layers.png" alt="Controller and service responsibilities" />
+<figcaption aria-hidden="true">Controller and service responsibilities</figcaption>
+</figure>
+<pre class="javascript"><code>function controller(req, res) {
+  const result = service.request(
+    req.method, req.path, req.query, req.body
+  );
+  for (const [key, value] of Object.entries(result.headers)) {
+    res.set(key, value);
+  }
+  if (result.status === 204) {
+    return res.status(204).end();
+  }
+  return res.status(result.status).json(result.body);
+}</code></pre>
+<p>The service does not need access to the socket or Express objects. The controller knows about HTTP, while the service knows our resource operations. In larger applications, separate route modules, service modules and data repositories. This week keeps the rules compact so you can follow the complete flow.</p>
+<p>An <strong>error handler</strong> converts exceptional failures into an agreed response. Express error middleware has four parameters: <code>(err, req, res, next)</code>. Register it after routes. If headers were already sent, delegate the error onward rather than trying to send a second response. In Express 5, rejection of a returned promise from an async handler is forwarded automatically. An unmatched route is not automatically an exception: add a final ordinary 404 handler before error middleware.</p>
+<pre class="javascript"><code>app.use((req, res) =&gt; {
+  res.status(404).json({ error: {
+    code: &quot;NOT_FOUND&quot;, message: &quot;Unknown route&quot;
+  }});
+});
+app.use((err, req, res, next) =&gt; {
+  if (res.headersSent) return next(err);
+  res.status(500).json({ error: {
+    code: &quot;INTERNAL_ERROR&quot;, message: &quot;Request failed&quot;
+  }});
+});</code></pre>
+<p>This abbreviated example covers unexpected failures; the reference adapter additionally maps malformed JSON and oversized payloads to appropriate client errors. Never send a stack trace, raw exception or secrets to the client. Keep debugging details in protected local logs without sensitive payloads. A predictable error shape makes the front end easier to build.</p>
+<div data-assessment="P03"></div>
+<div data-assessment="P04"></div>
+<h2>Lesson 03 — Validate and structure an API</h2>
+<h3 id="webdev-w18-l03-s01">L03-S01 — Validate before changing data</h3>
+<p>A form may enforce minimum and maximum values, but the server still receives a request from outside its process. Treat incoming fields as untrusted. <strong>Validation</strong> checks whether data meets the agreed constraints. A <strong>DTO</strong> (data transfer object) describes the fields exchanged across an interface. It is distinct from an internal record, which may contain server-managed fields. Our create DTO contains title, minutes and done; an output task also contains id.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Field</th>
+<th>Rule</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>title</td>
+<td>Trimmed non-empty string, 1–80 characters</td>
+</tr>
+<tr class="even">
+<td>minutes</td>
+<td>Integer number, 0–1440</td>
+</tr>
+<tr class="odd">
+<td>done</td>
+<td>Boolean true or false</td>
+</tr>
+<tr class="even">
+<td>id</td>
+<td>Not accepted in create/update bodies</td>
+</tr>
+</tbody>
+</table>
+<p>Require all editable fields for POST and PUT. PATCH accepts a nonempty subset. Reject unknown fields. In a real application, additional authorization checks are required; this isolated in-memory exercise has no accounts or real personal information. A string <code>"false"</code> is not the Boolean false. Using Boolean("false") produces true because nonempty strings are truthy, so implicit conversion would be incorrect.</p>
+<figure>
+<img src="diagrams/validation.png" alt="Validation gate rejects incorrect fields before mutation" />
+<figcaption aria-hidden="true">Validation gate rejects incorrect fields before mutation</figcaption>
+</figure>
+<pre class="javascript"><code>if (!Number.isInteger(input.minutes) ||
+    input.minutes &lt; 0 || input.minutes &gt; 1440) {
+  return { error: &quot;Invalid minutes&quot; };
+}</code></pre>
+<div data-activity="I03"></div>
+<p>Select a valid body, zero duration, a missing field, a string duration and an unknown field. Compare full and partial validation. Explain why zero is accepted but an empty PATCH is not. The gate executes the actual service validator. It does not store or transmit your data.</p>
+<p>After all fields pass validation, construct a new object using only the permitted properties. Never blindly spread the entire input into stored records. On any validation failure, leave the existing record unchanged. Validation is not the same as authentication (checking identity) or authorization (checking permission); those topics come later.</p>
+<div data-assessment="C05"></div>
+<div data-assessment="C06"></div>
+<h3 id="webdev-w18-l03-s02">L03-S02 — Pagination and consistent errors</h3>
+<p>A collection may contain thousands of records. Sending them all at once wastes bandwidth and processing. <strong>Pagination</strong> divides a collection into manageable groups. Our contract accepts positive whole-number query parameters <code>page</code> and <code>limit</code>, with defaults 1 and 2 and maximum limit 20. The page is one-based. Sort records by ascending ID before taking a slice. That makes page boundaries predictable for a fixed collection. Offset pagination can still shift when records are inserted or deleted between requests.</p>
+<figure>
+<img src="diagrams/paging.png" alt="Sorted records divided into pages" />
+<figcaption aria-hidden="true">Sorted records divided into pages</figcaption>
+</figure>
+<p>For GET /tasks?page=2&amp;limit=2, skip two records and return at most two. With the initial three records, the response contains only ID 3. The metadata tells the client the selected page, limit and total number of records. A page beyond the end returns 200 with an empty items array; it is not a missing route. Reject zero, fractional numbers, repeated query keys and excessive limits. Do not silently accept ambiguous values.</p>
+<pre class="javascript"><code>const sorted = [...tasks].sort((a, b) =&gt; a.id - b.id);
+const start = (page - 1) * limit;
+const items = sorted.slice(start, start + limit);</code></pre>
+<p>A consistent error response contains an error object with a machine-readable code and a human-readable message. The client may use the code to select behavior and the message to explain what happened. For example, <code>INVALID_QUERY</code> means the query did not satisfy the pagination contract. A 404 may mean an unknown route or a missing record. Do not use a 200 response to hide a failure. Avoid making clients guess whether a message means success.</p>
+<p><strong>Practice:</strong> With records 1 through 7 and limit 3, write the three nonempty pages. Predict the fourth page and the total field. Explain what changes if record 2 disappears between page requests.</p>
+<div data-assessment="P05"></div>
+<div data-assessment="P06"></div>
+<h2>Lesson 04 — Test the API contract</h2>
+<h3 id="webdev-w18-l04-s01">L04-S01 — Inspect actual behavior</h3>
+<p>A <strong>contract test</strong> verifies observable agreement: method, path, status, headers, representation and effects on subsequent requests. Testing only the happy path is insufficient. Test invalid fields, unknown routes, unsupported methods, empty collections and boundary values. A service test calls a plain function. An HTTP integration test starts the local Express server and sends real requests. It checks routing, parsing, middleware and serialization in addition to application rules.</p>
+<div data-activity="I04"></div>
+<p>The response inspector uses a fresh fictional in-memory store. Send GET /tasks, then POST /tasks, GET /tasks/4, PATCH /tasks/4 and DELETE /tasks/4. Inspect the status, headers and body. Repeating GET after deletion should return 404. Reset to reproduce the original fixture. The browser executes the shared service logic; it does not open a network connection. Actual HTTP transport must be verified using the supplied Express integration tests.</p>
+<pre class="javascript"><code>const response = await fetch(url + &quot;/tasks&quot;, {
+  method: &quot;POST&quot;,
+  headers: { &quot;Content-Type&quot;: &quot;application/json&quot; },
+  body: JSON.stringify({ title: &quot;Practice&quot;, minutes: 20, done: false })
+});
+assert.equal(response.status, 201);
+assert.equal(response.headers.get(&quot;location&quot;), &quot;/tasks/4&quot;);</code></pre>
+<p>A test must start from known data, arrange the action and assert the result. Use an isolated service instance for each case to prevent accidental dependence on earlier tests. Check that rejected input does not change a stored record. For a DELETE success, check both the 204 status and the empty response. A request that never completes must fail the test within a finite timeout. Never claim a test passed because its code exists.</p>
+<div data-assessment="C07"></div>
+<div data-assessment="C08"></div>
+<h3 id="webdev-w18-l04-s02">L04-S02 — Document the contract and build the service</h3>
+<p><strong>OpenAPI</strong> is a standard format for describing HTTP APIs, including paths, operations, parameters, request bodies and responses. Documentation helps clients work independently. The supplied OpenAPI example describes the exact classroom API. It is a contract description, not a running server. Keep it consistent with tests and implementation. Record whether a field is required, what types are accepted, and which statuses may occur. For GET /tasks, document page and limit, the page envelope, and the 400 error. For POST, document the create DTO, 201 body and Location header. For DELETE, document the absent response body.</p>
+<p><strong>Guided lab:</strong> Extract <code>lab/</code> into a separate local project. Use an approved Node.js 22 or later runtime and an approved patched Express 5 dependency. The template pins 5.1.0 as a teaching compatibility baseline; review dependency advisories and obtain a genuine lockfile before installation in the approved environment. Run <code>npm install</code> locally only after approval, then <code>npm test</code>. Initial starter tests intentionally fail because the service is incomplete. Implement resource matching, validation and in-memory CRUD, then run the service tests. Run <code>npm run test:http</code> to exercise real loopback HTTP requests. Start the app with <code>npm start</code> and stop it using Ctrl+C. Bind only to 127.0.0.1. Use fictional data and no credentials.</p>
+<p>Begin by getting GET /health, GET /teams and GET /tasks working. Add one task route at a time. Give each new record a stable numeric ID that is never reused during the process lifetime. Separate parsing from validation. Make POST return 201 and Location. Implement PUT replacement and PATCH subset updates. Implement DELETE without a body. Add paging and error cases, then review the API description. Keep earlier dashboard work unchanged; the integration milestone is a documented backend, not a new deployed application.</p>
+<div data-assessment="L01"></div>
+<p><strong>Break and repair:</strong> The three files in lab/repair deliberately fail separate contracts: a handler sets the status but never sends a response; a creation handler sends 200 instead of 201; a validation error does not use the common error envelope. Demonstrate the failure first using a response double (a small test object that records calls), repair each defect and explain how a real HTTP test detects it. Do not leave a hanging server running.</p>
+<div data-assessment="R01"></div>
+<p><strong>Independent mastery:</strong> Add a fictional reading-club book resource using the same principles. Choose a title and pages DTO, assign IDs on the server, implement GET and POST with valid and invalid tests. Do not copy the task source line for line. Explain your data contract and prove that invalid data leaves the collection unchanged.</p>
+<div data-assessment="T01"></div>
+<p><strong>Project milestone:</strong> Complete a documented task/team API with task CRUD, read-only teams, stable pagination and consistent errors. Submit source, tests, API description, actual outputs and a short explanation of where middleware, controller and service responsibilities lie.</p>
+<div data-assessment="M01"></div>
+<div data-assessment="P07"></div>
+<div data-assessment="P08"></div>
+<h4>Weekly mastery quiz</h4>
+<p>Attempt without the instructor key. The proposed checkpoint is 8/10; practical evidence must also be reviewed. Revisit the relevant teaching screen when a concept is unclear.</p>
+<div data-assessment="Q01"></div>
+<div data-assessment="Q02"></div>
+<div data-assessment="Q03"></div>
+<div data-assessment="Q04"></div>
+<div data-assessment="Q05"></div>
+<div data-assessment="Q06"></div>
+<div data-assessment="Q07"></div>
+<div data-assessment="Q08"></div>
+<div data-assessment="Q09"></div>
+<div data-assessment="Q10"></div>
+<h4>Before moving forward</h4>
+<p>Explain the request lifecycle without reading your notes. Demonstrate one rejected and one accepted request. Explain why a 204 response has no body, how a new task gets an ID and why a partial update is different from replacement. Show your tests and discuss what they do not prove. Week 19 replaces the in-memory collection with PostgreSQL.</p>
+<p><strong>Further reading:</strong> Express 5 routing (<a href="https://expressjs.com/en/5x/guide/routing/">https://expressjs.com/en/5x/guide/routing/</a>), using middleware (<a href="https://expressjs.com/en/5x/guide/using-middleware/">https://expressjs.com/en/5x/guide/using-middleware/</a>), error handling (<a href="https://expressjs.com/en/5x/guide/error-handling/">https://expressjs.com/en/5x/guide/error-handling/</a>).</p>
+</main>
+</body>
+</html>
