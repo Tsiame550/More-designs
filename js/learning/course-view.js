@@ -282,7 +282,6 @@ export function connectLearningView(page, learner, preview = false, onLessonOpen
     layout.className = 'lesson-layout';
     const outline = element('details');
     outline.className = 'lesson-nav';
-    outline.open = !matchMedia('(max-width: 720px)').matches;
     outline.append(element('summary', 'Course outline'));
     const content = element('div');
     content.className = 'lesson-content';
