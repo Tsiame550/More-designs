@@ -1,3 +1,5 @@
+import { renderLessonCompanion } from './lesson-companion.js';
+import { week01Companion } from './web-week01-companion.js';
 import { publishedCourses } from './catalog.js';
 import { courseLessons, createProgress, unmetPrerequisites, validateCourse } from './model.js';
 import { element, renderBlock } from './blocks.js';
@@ -288,6 +290,11 @@ export function connectLearningView(page, learner, preview = false, onLessonOpen
     if (course.localPreview) content.classList.add('web-development-reading');
     if (lesson.presentation === 'guided-reading') content.classList.add('guided-reading');
     layout.append(outline, content);
+    const companion = week01Companion(lesson.id);
+    if (companion) {
+      layout.classList.add('lesson-layout-with-companion');
+      layout.append(renderLessonCompanion(content, companion));
+    }
     host.append(layout);
     const saveError = element('p');
     saveError.setAttribute('role', 'status');
