@@ -1,3 +1,4 @@
+import { createLessonHighlights } from './lesson-highlights.js';
 import { renderLessonCompanion } from './lesson-companion.js';
 import { week01Companion } from './web-week01-companion.js';
 import { publishedCourses } from './catalog.js';
@@ -42,6 +43,7 @@ export function connectLearningView(page, learner, preview = false, onLessonOpen
     getItem: key => localStorage.getItem(key),
     setItem: (key, value) => localStorage.setItem(key, value),
   };
+  const highlights = createLessonHighlights(storage, learner);
   const progressByCourse = new Map([...courses].map(([id, course]) =>
     [id, createProgress(course, learner, storage)]));
   const javaProgress = progressByCourse.get('java21');
@@ -229,7 +231,8 @@ export function connectLearningView(page, learner, preview = false, onLessonOpen
   const host = page.querySelector('[data-learning-engine]');
   const disposers = new Set();
   function renderCourse(hash) {
-    const [, id, lessonId, extra] = hash.split('/');
+    const [route, query] = hash.split('?');
+    const [, id, lessonId, extra] = route.split('/');
     const course = courses.get(id);
     host.replaceChildren(link('← All courses', ''));
     if (preview) {
@@ -398,6 +401,7 @@ export function connectLearningView(page, learner, preview = false, onLessonOpen
       content.append(review);
     }
     content.append(masteryStatus, navigation);
+    disposers.add(highlights.mount(content, route, course.title + ' · ' + lesson.title, new URLSearchParams(query).get('highlight')));
     refreshNavigation();
   }
   return {
@@ -412,6 +416,7 @@ export function connectLearningView(page, learner, preview = false, onLessonOpen
       return active;
     },
     renderResume({ compact = false } = {}) {
+      if (!compact) highlights.review(page.querySelector('[data-review-queue]'));
       const list = page.querySelector(compact ? '[data-catalog-resume]' : '[data-engine-resume]');
       list.replaceChildren();
       for (const [id, course] of courses) {
