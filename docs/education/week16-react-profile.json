@@ -1,0 +1,96 @@
+{
+  "runtime": "React 19.3.1 production profiling build and Chromium",
+  "procedure": "Five fresh page loads at 1440x900. Select Open, then complete task ID 2. Verify filtered output each time. Record React Profiler callback fields in milliseconds.",
+  "trials": [
+    [
+      {
+        "id": "Week 16 dashboard",
+        "phase": "update",
+        "actualDuration": 2,
+        "baseDuration": 7.5,
+        "startTime": 379.79999999981374,
+        "commitTime": 382.59999999962747
+      },
+      {
+        "id": "Week 16 dashboard",
+        "phase": "update",
+        "actualDuration": 2.7999999998137355,
+        "baseDuration": 7.7999999998137355,
+        "startTime": 492.5,
+        "commitTime": 495.5
+      }
+    ],
+    [
+      {
+        "id": "Week 16 dashboard",
+        "phase": "update",
+        "actualDuration": 0.6000000005587935,
+        "baseDuration": 1,
+        "startTime": 166.5,
+        "commitTime": 167.29999999981374
+      },
+      {
+        "id": "Week 16 dashboard",
+        "phase": "update",
+        "actualDuration": 0.7000000001862645,
+        "baseDuration": 1,
+        "startTime": 240.40000000037253,
+        "commitTime": 241.1000000005588
+      }
+    ],
+    [
+      {
+        "id": "Week 16 dashboard",
+        "phase": "update",
+        "actualDuration": 0.5,
+        "baseDuration": 0.7999999998137355,
+        "startTime": 206,
+        "commitTime": 206.90000000037253
+      },
+      {
+        "id": "Week 16 dashboard",
+        "phase": "update",
+        "actualDuration": 0.599999999627471,
+        "baseDuration": 0.7999999998137355,
+        "startTime": 241.1000000005588,
+        "commitTime": 241.79999999981374
+      }
+    ],
+    [
+      {
+        "id": "Week 16 dashboard",
+        "phase": "update",
+        "actualDuration": 0.6999999992549419,
+        "baseDuration": 0.8999999994412065,
+        "startTime": 113.1000000005588,
+        "commitTime": 113.90000000037253
+      },
+      {
+        "id": "Week 16 dashboard",
+        "phase": "update",
+        "actualDuration": 0.7000000001862645,
+        "baseDuration": 0.7999999998137355,
+        "startTime": 190.90000000037253,
+        "commitTime": 191.6000000005588
+      }
+    ],
+    [
+      {
+        "id": "Week 16 dashboard",
+        "phase": "update",
+        "actualDuration": 0.6000000005587935,
+        "baseDuration": 0.900000000372529,
+        "startTime": 131.59999999962747,
+        "commitTime": 132.20000000018626
+      },
+      {
+        "id": "Week 16 dashboard",
+        "phase": "update",
+        "actualDuration": 0.40000000037252903,
+        "baseDuration": 0.7000000001862645,
+        "startTime": 175.3999999994412,
+        "commitTime": 175.79999999981374
+      }
+    ]
+  ]
+}

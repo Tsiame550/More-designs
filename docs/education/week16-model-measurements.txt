@@ -1,0 +1,4 @@
+Uncached trials: 0.300, 0.300, 0.300, 0.300, 0.300 ms
+Cached trials: 0.200, 0.300, 0.200, 0.300, 0.200 ms
+Medians: 0.300 vs 0.200 ms
+Calls: 5 vs 3; compare equal outputs. Timings vary.
