@@ -444,10 +444,10 @@
   font-size: .75rem;
   font-weight: 700;
 }
-.catalog-icon-blue { background: #e6edff; color: #21469a; }
-.catalog-icon-gold { background: #fff1c7; color: #654700; }
-.catalog-icon-purple { background: #f0e7ff; color: #603687; }
-.catalog-icon-green { background: #def4e7; color: #146341; }
+.catalog-icon-blue { background: #4d82ff; color: #091831; }
+.catalog-icon-gold { background: #ffd43b; color: #332400; }
+.catalog-icon-purple { background: #bc83ff; color: #26103d; }
+.catalog-icon-green { background: #42df98; color: #07331f; }
 .catalog-details { display: grid; flex: 1; min-width: 0; }
 .catalog-description { color: var(--secondary); font-size: .8125rem; font-weight: 400; }
 

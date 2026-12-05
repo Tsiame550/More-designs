@@ -63,7 +63,7 @@ export function connectLearningView(page, learner, preview = false, onLessonOpen
     const action = element('span', course.localPreview ? 'Local preview' : 'View syllabus →');
     action.className = 'catalog-status';
     const icon = element('span', course.catalogIcon || course.title.charAt(0));
-    icon.className = 'catalog-icon catalog-icon-blue';
+    icon.className = 'catalog-icon ' + (course.id === 'web-development' ? 'catalog-icon-green' : 'catalog-icon-blue');
     icon.setAttribute('aria-hidden', 'true');
     const details = element('span');
     details.className = 'catalog-details';
