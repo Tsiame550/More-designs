@@ -1,5 +1,7 @@
 # Web Development Week 23 verification
 
+**Current local access.** Week 23 now appears under Courses → Web Development → Volume VI when MORE runs locally. The setup and release-guard notes below describe the initial draft verification.
+
 [Implementation and modified files](https://github.com/Tsiame550/More-designs/commit/069135e89b49b74b5690a361a90bb526ab276d8b) · [21 screenshots](week23-screenshots/)
 
 Start the local MORE server with `WEB_WEEK23_DRAFT=1`, then open Courses → Web Development → Volume VI → Week 23. Start with `WEB_WEEK22_DRAFT=1` as well if you want to review the prerequisite. Default local and production requests for Week 23 returned 404, including production with the draft flag enabled.

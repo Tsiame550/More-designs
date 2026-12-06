@@ -1,5 +1,7 @@
 # Web Development Week 22 verification
 
+**Current local access.** Week 22 now appears under Courses → Web Development → Volume VI when MORE runs locally. The setup and release-guard notes below describe the initial draft verification.
+
 [Implementation and modified files](https://github.com/Tsiame550/More-designs/commit/d33d0e06554addac7e83b119b5dddcec8b0d82ed) · [21 screenshots](week22-screenshots/)
 
 Week 22 is a draft. For a local review, start MORE with `WEB_WEEK22_DRAFT=1` and open Courses → Web Development → Volume VI → Week 22. The lesson routes are `/courses#course/web-development/webdev-w22-l01-s01` through `webdev-w22-l04-s02`. Guided lab and mastery routes use `webdev-w22-lab-s01` and `webdev-w22-assessment-s01`. Production always rejects Week 22 assets. The default local configuration also rejects them.

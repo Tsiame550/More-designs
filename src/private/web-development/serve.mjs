@@ -176,9 +176,7 @@ export async function handlePreviewRequest(request, response) {
   const origin = 'http://' + request.headers.host;
   const url = new URL(request.url, origin);
   const path = url.pathname;
-  const draftWeek = /^\/week(22|23|24)\//.exec(path)?.[1];
-  if (draftWeek && (process.env.NODE_ENV === 'production' ||
-      process.env['WEB_WEEK' + draftWeek + '_DRAFT'] !== '1')) {
+  if (process.env.NODE_ENV === 'production' && /^\/week2[2-4]\//.test(path)) {
     response.writeHead(404);
     return response.end();
   }

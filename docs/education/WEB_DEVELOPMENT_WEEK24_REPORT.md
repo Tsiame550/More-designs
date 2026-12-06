@@ -1,5 +1,7 @@
 # Web Development Week 24 verification
 
+**Current local access.** Week 24 now appears under Courses → Web Development → Volume VI when MORE runs locally. The setup and release-guard notes below describe the initial draft verification.
+
 [Implementation and modified files](https://github.com/Tsiame550/More-designs/commit/2471ded907499accabf7f1896a67bb4fb2022bf6) · [25 screenshots](week24-screenshots/)
 
 Week 24 is the final week of Web Development. Start local MORE with `WEB_WEEK24_DRAFT=1`, then open **Courses → Web Development → Volume VI → Week 24**. The eight lesson routes use `/courses#course/web-development/webdev-w24-l01-s01` through `webdev-w24-l04-s02`. The guided capstone and mastery checkpoint use `webdev-w24-lab-s01` and `webdev-w24-assessment-s01`. The Word edition and starter ZIP are downloadable from the mastery checkpoint.
