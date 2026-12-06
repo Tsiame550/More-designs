@@ -60,11 +60,11 @@ async function loadLocalWebDevelopment() {
   }
 }
 
-async function loadLocalBiology(grade) {
+async function loadLocalSchoolCourse(courseId) {
   if (!['localhost', '127.0.0.1'].includes(location.hostname)) return null;
   try {
-    const { loadBiology } = await import('./learning/biology.js');
-    return await loadBiology(grade);
+    const { loadSchoolCourse } = await import('./learning/school-course.js');
+    return await loadSchoolCourse(courseId);
   } catch {
     return null;
   }
@@ -72,14 +72,14 @@ async function loadLocalBiology(grade) {
 
 const page = document.querySelector('[data-courses]');
 if (page) {
-  const [{ key, user }, preview, webDevelopment, biology8, biology9, biology10, biology11] = await Promise.all([loadCourseAccount(), loadCoursePreview(), loadLocalWebDevelopment(), loadLocalBiology(8), loadLocalBiology(9), loadLocalBiology(10), loadLocalBiology(11)]);
+  const [{ key, user }, preview, webDevelopment, biology8, biology9, biology10, biology11, math8] = await Promise.all([loadCourseAccount(), loadCoursePreview(), loadLocalWebDevelopment(), loadLocalSchoolCourse('bio8'), loadLocalSchoolCourse('bio9'), loadLocalSchoolCourse('bio10'), loadLocalSchoolCourse('bio11'), loadLocalSchoolCourse('math8')]);
   if (webDevelopment) {
     page.querySelector('[data-web-development-card]').closest('li').remove();
     if (location.hash === '#web-development') history.replaceState(null, '', '#course/web-development');
   }
   const enrollment = user && connectCourseEnrollment(globalThis.AccountPages);
   const renderCodeEditor = connectCodeEditors(key, user);
-  const learningView = connectLearningView(page, key, preview, () => enrollment?.startLesson(), user && globalThis.AccountPages, [webDevelopment, biology8, biology9, biology10, biology11].filter(Boolean));
+  const learningView = connectLearningView(page, key, preview, () => enrollment?.startLesson(), user && globalThis.AccountPages, [webDevelopment, biology8, biology9, biology10, biology11, math8].filter(Boolean));
   function render() {
     const hash = location.hash;
     const engineActive = learningView.render(hash);

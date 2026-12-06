@@ -1,0 +1,362 @@
+{
+  "courseId": "math8",
+  "subject": "Mathematics",
+  "category": "Mathematics and Natural Sciences",
+  "grade": 8,
+  "status": "unpublished",
+  "curriculum": "Custom core; official syllabus mapping pending",
+  "quarters": [
+    {
+      "id": "math8-q1",
+      "source": "lessons/quarter-1.md",
+      "lessons": [
+        {
+          "id": "math8-l01",
+          "title": "Place value and rounding",
+          "screens": [
+            "math8-l01-s01",
+            "math8-l01-s02"
+          ]
+        },
+        {
+          "id": "math8-l02",
+          "title": "Order of operations",
+          "screens": [
+            "math8-l02-s01",
+            "math8-l02-s02"
+          ]
+        },
+        {
+          "id": "math8-l03",
+          "title": "Factors, multiples and prime numbers",
+          "screens": [
+            "math8-l03-s01",
+            "math8-l03-s02"
+          ]
+        },
+        {
+          "id": "math8-l04",
+          "title": "Integers and directed movement",
+          "screens": [
+            "math8-l04-s01",
+            "math8-l04-s02"
+          ]
+        },
+        {
+          "id": "math8-l05",
+          "title": "Fractions: equal parts",
+          "screens": [
+            "math8-l05-s01",
+            "math8-l05-s02"
+          ]
+        },
+        {
+          "id": "math8-l06",
+          "title": "Multiplying and dividing fractions",
+          "screens": [
+            "math8-l06-s01",
+            "math8-l06-s02"
+          ]
+        },
+        {
+          "id": "math8-l07",
+          "title": "Decimals and percentages",
+          "screens": [
+            "math8-l07-s01",
+            "math8-l07-s02"
+          ]
+        }
+      ],
+      "project": {
+        "id": "math8-q1-project",
+        "title": "Market number challenge",
+        "task": "Make a fictional market budget using fractions, whole numbers and percentages. Explain two calculations."
+      },
+      "title": "Numbers and operations"
+    },
+    {
+      "id": "math8-q2",
+      "source": "lessons/quarter-2.md",
+      "lessons": [
+        {
+          "id": "math8-l08",
+          "title": "Ratio and sharing",
+          "screens": [
+            "math8-l08-s01",
+            "math8-l08-s02"
+          ]
+        },
+        {
+          "id": "math8-l09",
+          "title": "Rates and direct proportion",
+          "screens": [
+            "math8-l09-s01",
+            "math8-l09-s02"
+          ]
+        },
+        {
+          "id": "math8-l10",
+          "title": "Percentage change and money",
+          "screens": [
+            "math8-l10-s01",
+            "math8-l10-s02"
+          ]
+        },
+        {
+          "id": "math8-l11",
+          "title": "Powers and square roots",
+          "screens": [
+            "math8-l11-s01",
+            "math8-l11-s02"
+          ]
+        },
+        {
+          "id": "math8-l12",
+          "title": "Expressions and like terms",
+          "screens": [
+            "math8-l12-s01",
+            "math8-l12-s02"
+          ]
+        },
+        {
+          "id": "math8-l13",
+          "title": "Solving equations",
+          "screens": [
+            "math8-l13-s01",
+            "math8-l13-s02"
+          ]
+        },
+        {
+          "id": "math8-l14",
+          "title": "Sequences, coordinates and straight-line graphs",
+          "screens": [
+            "math8-l14-s01",
+            "math8-l14-s02"
+          ]
+        }
+      ],
+      "project": {
+        "id": "math8-q2-project",
+        "title": "Plan a class event",
+        "task": "Plan a fictional class event using a ratio, a unit rate, an expression and a graph. Show how the quantities connect."
+      },
+      "title": "Ratio, percentages and algebra"
+    },
+    {
+      "id": "math8-q3",
+      "source": "lessons/quarter-3.md",
+      "lessons": [
+        {
+          "id": "math8-l15",
+          "title": "Angles and parallel lines",
+          "screens": [
+            "math8-l15-s01",
+            "math8-l15-s02"
+          ]
+        },
+        {
+          "id": "math8-l16",
+          "title": "Triangles and quadrilaterals",
+          "screens": [
+            "math8-l16-s01",
+            "math8-l16-s02"
+          ]
+        },
+        {
+          "id": "math8-l17",
+          "title": "Right triangles and Pythagoras",
+          "screens": [
+            "math8-l17-s01",
+            "math8-l17-s02"
+          ]
+        },
+        {
+          "id": "math8-l18",
+          "title": "Symmetry and transformations",
+          "screens": [
+            "math8-l18-s01",
+            "math8-l18-s02"
+          ]
+        },
+        {
+          "id": "math8-l19",
+          "title": "Perimeter and area",
+          "screens": [
+            "math8-l19-s01",
+            "math8-l19-s02"
+          ]
+        },
+        {
+          "id": "math8-l20",
+          "title": "Circles and circumference",
+          "screens": [
+            "math8-l20-s01",
+            "math8-l20-s02"
+          ]
+        },
+        {
+          "id": "math8-l21",
+          "title": "Volume and surface area",
+          "screens": [
+            "math8-l21-s01",
+            "math8-l21-s02"
+          ]
+        }
+      ],
+      "project": {
+        "id": "math8-q3-project",
+        "title": "Design a garden",
+        "task": "Draw a garden plan to scale. Label dimensions, calculate area and perimeter, and explain one measurement assumption."
+      },
+      "title": "Geometry and measurement"
+    },
+    {
+      "id": "math8-q4",
+      "source": "lessons/quarter-4.md",
+      "lessons": [
+        {
+          "id": "math8-l22",
+          "title": "Collecting and organising data",
+          "screens": [
+            "math8-l22-s01",
+            "math8-l22-s02"
+          ]
+        },
+        {
+          "id": "math8-l23",
+          "title": "Tables, charts and graphs",
+          "screens": [
+            "math8-l23-s01",
+            "math8-l23-s02"
+          ]
+        },
+        {
+          "id": "math8-l24",
+          "title": "Mean, median, mode and range",
+          "screens": [
+            "math8-l24-s01",
+            "math8-l24-s02"
+          ]
+        },
+        {
+          "id": "math8-l25",
+          "title": "Probability of one event",
+          "screens": [
+            "math8-l25-s01",
+            "math8-l25-s02"
+          ]
+        },
+        {
+          "id": "math8-l26",
+          "title": "Experimental probability",
+          "screens": [
+            "math8-l26-s01",
+            "math8-l26-s02"
+          ]
+        },
+        {
+          "id": "math8-l27",
+          "title": "Combined outcomes and tree diagrams",
+          "screens": [
+            "math8-l27-s01",
+            "math8-l27-s02"
+          ]
+        },
+        {
+          "id": "math8-l28",
+          "title": "Mathematical modelling and revision",
+          "screens": [
+            "math8-l28-s01",
+            "math8-l28-s02"
+          ]
+        }
+      ],
+      "project": {
+        "id": "math8-q4-project",
+        "title": "Investigate and explain",
+        "task": "Use a fictional class survey or simulated data. Make a table and graph, calculate a summary and explain one limitation."
+      },
+      "title": "Data and probability"
+    }
+  ],
+  "lessons": "lessons.json",
+  "labs": [
+    {
+      "id": "math8-e01",
+      "title": "Integer number line",
+      "lesson": "math8-l04",
+      "screen": "math8-l04-s01",
+      "entry": "experiments/index.html",
+      "selectIndex": 0,
+      "task": "Predict the endpoint, move the change slider and explain the direction."
+    },
+    {
+      "id": "math8-e02",
+      "title": "Fraction addition",
+      "lesson": "math8-l05",
+      "screen": "math8-l05-s01",
+      "entry": "experiments/index.html",
+      "selectIndex": 1,
+      "task": "Predict 1/2 + 1/3. Use equal-length bars and explain the common denominator."
+    },
+    {
+      "id": "math8-e03",
+      "title": "Ratio sharing",
+      "lesson": "math8-l08",
+      "screen": "math8-l08-s01",
+      "entry": "experiments/index.html",
+      "selectIndex": 2,
+      "task": "Share M60 in 2:3; double both ratio parts and explain what stays the same."
+    },
+    {
+      "id": "math8-e04",
+      "title": "Equation balance",
+      "lesson": "math8-l13",
+      "screen": "math8-l13-s01",
+      "entry": "experiments/index.html",
+      "selectIndex": 3,
+      "task": "Solve 3x \u2212 2 = 13. Change the right side and check the new solution."
+    },
+    {
+      "id": "math8-e05",
+      "title": "Straight-line angles",
+      "lesson": "math8-l15",
+      "screen": "math8-l15-s01",
+      "entry": "experiments/index.html",
+      "selectIndex": 4,
+      "task": "Predict the missing angle when the first is 65\u00b0. Change it and explain the sum."
+    },
+    {
+      "id": "math8-e06",
+      "title": "Rectangle measurement",
+      "lesson": "math8-l19",
+      "screen": "math8-l19-s01",
+      "entry": "experiments/index.html",
+      "selectIndex": 5,
+      "task": "Find two rectangles with perimeter 20 cm but different areas."
+    },
+    {
+      "id": "math8-e07",
+      "title": "Data summaries",
+      "lesson": "math8-l24",
+      "screen": "math8-l24-s01",
+      "entry": "experiments/index.html",
+      "selectIndex": 6,
+      "task": "Change the largest value. Compare the mean and median before and after."
+    },
+    {
+      "id": "math8-e08",
+      "title": "Coin trial simulator",
+      "lesson": "math8-l26",
+      "screen": "math8-l26-s01",
+      "entry": "experiments/index.html",
+      "selectIndex": 7,
+      "task": "Simulate multiple batches and compare relative frequency with 1/2."
+    }
+  ],
+  "assessments": {
+    "public": "assessments/public.json",
+    "private": "assessments/private/answers.json",
+    "rubric": "assessments/private/rubric.md"
+  }
+}

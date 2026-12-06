@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 
 import { DatabaseSync } from 'node:sqlite';
 
-export function createAssessmentRoute({ week, publicRecords, privatePath, database, reviewToken, attachments = {}, archiveActivity, archiveActivities = archiveActivity ? [archiveActivity] : [] }) {
+export function createAssessmentRoute({ week, publicRecords, privatePath, database, reviewToken, attachments = {}, archiveActivity, archiveActivities = archiveActivity ? [archiveActivity] : [], verifyPractice }) {
 
   const privateRecords = privatePath ? JSON.parse(readFileSync(privatePath)).records : [];
   const keys = new Map(privateRecords.map(record => [record.qualifiedId, record]));
@@ -13,7 +13,7 @@ export function createAssessmentRoute({ week, publicRecords, privatePath, databa
   }))) throw new Error('Private assessment inventory does not match the public records');
 
   const storage = new DatabaseSync(database ?? ':memory:');
-  const table = ({ week01: 'week01_attempts', week02: 'web_week02_attempts', week03: 'web_week03_attempts', week04: 'web_week04_attempts', week05: 'web_week05_attempts', week06: 'web_week06_attempts', week07: 'web_week07_attempts', week08: 'web_week08_attempts', week09: 'web_week09_attempts', week10: 'web_week10_attempts', week11: 'web_week11_attempts', week12: 'web_week12_attempts', week13: 'web_week13_attempts', week14: 'web_week14_attempts', week15: 'web_week15_attempts', week16: 'web_week16_attempts', week17: 'web_week17_attempts', week18: 'web_week18_attempts', week19: 'web_week19_attempts', week20: 'web_week20_attempts', week21: 'web_week21_attempts', week22: 'web_week22_attempts', week23: 'web_week23_attempts', week24: 'web_week24_attempts', bio8: 'bio8_attempts', bio9: 'bio9_attempts', bio10: 'bio10_attempts', bio11: 'bio11_attempts' })[week];
+  const table = ({ week01: 'week01_attempts', week02: 'web_week02_attempts', week03: 'web_week03_attempts', week04: 'web_week04_attempts', week05: 'web_week05_attempts', week06: 'web_week06_attempts', week07: 'web_week07_attempts', week08: 'web_week08_attempts', week09: 'web_week09_attempts', week10: 'web_week10_attempts', week11: 'web_week11_attempts', week12: 'web_week12_attempts', week13: 'web_week13_attempts', week14: 'web_week14_attempts', week15: 'web_week15_attempts', week16: 'web_week16_attempts', week17: 'web_week17_attempts', week18: 'web_week18_attempts', week19: 'web_week19_attempts', week20: 'web_week20_attempts', week21: 'web_week21_attempts', week22: 'web_week22_attempts', week23: 'web_week23_attempts', week24: 'web_week24_attempts', bio8: 'bio8_attempts', bio9: 'bio9_attempts', bio10: 'bio10_attempts', bio11: 'bio11_attempts', math8: 'math8_attempts' })[week];
   storage.exec(`CREATE TABLE IF NOT EXISTS ${table} (id TEXT PRIMARY KEY, learner TEXT NOT NULL, activity TEXT NOT NULL, data TEXT NOT NULL)`);
   let storeArchive;
   let loadArchive;
@@ -152,8 +152,9 @@ export function createAssessmentRoute({ week, publicRecords, privatePath, databa
         return send(response, 400, { error: 'Enter or choose a valid response.' });
       }
       const key = keys.get(activity.qualifiedId);
-      const pending = key.kind === 'rubric';
-      const correct = !pending && [key.answer, ...(key.acceptedAlternatives ?? [])].some(expected => equivalent(answer, expected));
+      const verifiedPractice = key.mathAnswer && verifyPractice?.(answer, key.mathAnswer);
+      const pending = key.kind === 'rubric' && !verifiedPractice;
+      const correct = Boolean(verifiedPractice) || (!pending && [key.answer, ...(key.acceptedAlternatives ?? [])].some(expected => equivalent(answer, expected)));
       const attempt = {
         id: randomUUID(), activity: activity.qualifiedId, answer, points: key.points,
         status: pending ? 'pending' : correct ? 'correct' : 'incorrect',

@@ -181,7 +181,7 @@ export async function handlePreviewRequest(request, response) {
     return response.end();
   }
   if (path.startsWith('/week01/api/')) return week01Assessment(request, response, url, origin);
-  if (/^\/bio(?:[89]|1[01])\//.test(path) && process.env.NODE_ENV === 'production') {
+  if (/^\/(?:math8|bio(?:[89]|1[01]))\//.test(path) && process.env.NODE_ENV === 'production') {
     response.writeHead(404);
     return response.end();
   }
@@ -190,10 +190,10 @@ export async function handlePreviewRequest(request, response) {
     const { specimenFeedback } = await import('../biology-specimen-feedback.mjs');
     return specimenFeedback(request, response, specimenGrade, url.searchParams.get('id'));
   }
-  const apiWeek = /^\/(bio(?:[89]|1[01])|week(?:0[2-9]|1[0-9]|2[0-4]))\/api\//.exec(path)?.[1];
+  const apiWeek = /^\/(math8|bio(?:[89]|1[01])|week(?:0[2-9]|1[0-9]|2[0-4]))\/api\//.exec(path)?.[1];
   if (apiWeek) {
     try {
-      const { assessmentRoute } = await import((apiWeek.startsWith('bio') ? '../' : './') + apiWeek + '/verify.mjs');
+      const { assessmentRoute } = await import((!apiWeek.startsWith('week') ? '../' : './') + apiWeek + '/verify.mjs');
       return assessmentRoute(request, response, url, origin);
     } catch (error) {
       console.warn('[Web Development verifier]', error.message);
@@ -211,6 +211,12 @@ export async function handlePreviewRequest(request, response) {
     file = resolve(root, '..', biology, asset);
   }
   if (biology && asset === 'specimen-atlas.docx') file = resolve(root, '../bio8/specimen-atlas.docx');
+  if (path.startsWith('/math8/')) {
+    const mathAsset = path.slice('/math8/'.length);
+    if (/^(?:manifest\.json|questions\.json|quarter-[1-4]\.html|student\.docx|models\.js|labs\.js|style\.css|assets\/l(?:0[1-9]|1[0-9]|2[0-8])\.(?:svg|png))$/.test(mathAsset)) {
+      file = resolve(root, '../math8', mathAsset);
+    }
+  }
   if (path === '/') file = resolve(root, 'index.html');
   else if (path.startsWith('/week01/') && week.has(asset)) file = resolve(root, 'week01', asset);
   else if (path.startsWith('/week02/') && week02.has(asset)) file = resolve(root, 'week02', asset);

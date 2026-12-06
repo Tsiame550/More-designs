@@ -27,9 +27,10 @@ function enhanceDiagram(figure) {
   figure.append(enlarge, dialog);
 }
 
-export async function loadBiology(grade) {
-  const base = '/bio' + grade + '/';
+export async function loadSchoolCourse(courseId) {
+  const base = '/' + courseId + '/';
   const manifest = await read(base, 'manifest.json', true);
+  const { grade, subject } = manifest;
   const [{ records }, { createAssessmentRenderer }, , { mount }, ...quarterHtml] = await Promise.all([
     read(base, 'questions.json', true), import('/week01/activities.mjs'), import(base + 'models.js'),
     import(base + 'labs.js'), ...manifest.quarters.map((_, index) => read(base, 'quarter-' + (index + 1) + '.html')),
@@ -76,8 +77,8 @@ export async function loadBiology(grade) {
     };
   });
   return {
-    id: manifest.courseId, title: 'Biology Grade ' + grade, subject: manifest.category, catalogSection: 'High School', periodLabel: 'Quarter',
-    description: grade === 11 ? 'Study inheritance, evolution, ecosystems and biological investigations.' : grade === 10 ? 'Explore cell transport, enzymes, circulation and control systems.' : grade === 9 ? 'Build on Grade 8 Biology with cells, body systems, inheritance and ecology.' : 'Mathematics and Natural Sciences · Explore life, plants, body systems and ecosystems.',
+    id: manifest.courseId, title: subject + ' Grade ' + grade, subject: manifest.category, catalogSection: 'High School', periodLabel: 'Quarter',
+    description: courseId === 'math8' ? 'Explore numbers, algebra, geometry, data and probability through worked examples and interactive labs.' : grade === 11 ? 'Study inheritance, evolution, ecosystems and biological investigations.' : grade === 10 ? 'Explore cell transport, enzymes, circulation and control systems.' : grade === 9 ? 'Build on Grade 8 Biology with cells, body systems, inheritance and ecology.' : 'Mathematics and Natural Sciences · Explore life, plants, body systems and ecosystems.',
     contentVersion, localPreview: true, openNavigation: true, volumes,
     blockRenderers: new Map([['prose', (block, context) => {
       const content = document.createDocumentFragment();

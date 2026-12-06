@@ -1,0 +1,928 @@
+{
+  "records": [
+    {
+      "id": "math8-l01-p01",
+      "qualifiedId": "math8-l01-p01",
+      "question": "What is the value of 7 in 7 306?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l01-p02",
+      "qualifiedId": "math8-l01-p02",
+      "question": "Round 346 to the nearest ten.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l01-p03",
+      "qualifiedId": "math8-l01-p03",
+      "question": "Write 5 204 in expanded form.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l01-p04",
+      "qualifiedId": "math8-l01-p04",
+      "question": "A school estimates 1 249 learners as 1 200. To which place was it rounded?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l02-p01",
+      "qualifiedId": "math8-l02-p01",
+      "question": "Calculate 18 \u2212 3 \u00d7 4.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l02-p02",
+      "qualifiedId": "math8-l02-p02",
+      "question": "Calculate (18 \u2212 3) \u00d7 4.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l02-p03",
+      "qualifiedId": "math8-l02-p03",
+      "question": "Calculate 24 \u00f7 6 \u00d7 2.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l02-p04",
+      "qualifiedId": "math8-l02-p04",
+      "question": "Add brackets to 2 + 3 \u00d7 4 to make 20.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l03-p01",
+      "qualifiedId": "math8-l03-p01",
+      "question": "Is 17 prime?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l03-p02",
+      "qualifiedId": "math8-l03-p02",
+      "question": "Find the HCF of 8 and 12.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l03-p03",
+      "qualifiedId": "math8-l03-p03",
+      "question": "Find the LCM of 3 and 5.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l03-p04",
+      "qualifiedId": "math8-l03-p04",
+      "question": "Why is 1 not prime?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l04-p01",
+      "qualifiedId": "math8-l04-p01",
+      "question": "Calculate \u22126 + 9.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l04-p02",
+      "qualifiedId": "math8-l04-p02",
+      "question": "Calculate 4 \u2212 7.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l04-p03",
+      "qualifiedId": "math8-l04-p03",
+      "question": "Calculate \u221224 \u00f7 6.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l04-p04",
+      "qualifiedId": "math8-l04-p04",
+      "question": "Explain why \u22122 is greater than \u22125.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l05-p01",
+      "qualifiedId": "math8-l05-p01",
+      "question": "Simplify 6/8.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l05-p02",
+      "qualifiedId": "math8-l05-p02",
+      "question": "Calculate 1/4 + 2/4.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l05-p03",
+      "qualifiedId": "math8-l05-p03",
+      "question": "Calculate 3/4 \u2212 1/2.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l05-p04",
+      "qualifiedId": "math8-l05-p04",
+      "question": "Why is 1/3 + 1/3 not 2/6?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l06-p01",
+      "qualifiedId": "math8-l06-p01",
+      "question": "Calculate 1/2 \u00d7 3/5.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l06-p02",
+      "qualifiedId": "math8-l06-p02",
+      "question": "Calculate 2/3 \u00f7 1/6.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l06-p03",
+      "qualifiedId": "math8-l06-p03",
+      "question": "Find 3/4 of 20.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l06-p04",
+      "qualifiedId": "math8-l06-p04",
+      "question": "Why is division by 0 not allowed?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l07-p01",
+      "qualifiedId": "math8-l07-p01",
+      "question": "Write 0.7 as a percentage.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l07-p02",
+      "qualifiedId": "math8-l07-p02",
+      "question": "Write 25% as a fraction in simplest form.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l07-p03",
+      "qualifiedId": "math8-l07-p03",
+      "question": "Calculate 0.6 + 0.25.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l07-p04",
+      "qualifiedId": "math8-l07-p04",
+      "question": "Find 12.5% of 80.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l08-p01",
+      "qualifiedId": "math8-l08-p01",
+      "question": "Simplify 12:18.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l08-p02",
+      "qualifiedId": "math8-l08-p02",
+      "question": "Share 35 in the ratio 2:5. Give both shares.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l08-p03",
+      "qualifiedId": "math8-l08-p03",
+      "question": "There are 6 red and 4 blue beads. What is red:blue?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l08-p04",
+      "qualifiedId": "math8-l08-p04",
+      "question": "In a 1:4 mixture, is the first ingredient 1/4 of the total?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l09-p01",
+      "qualifiedId": "math8-l09-p01",
+      "question": "Four pens cost M20. Find the cost of one.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l09-p02",
+      "qualifiedId": "math8-l09-p02",
+      "question": "At that price, find the cost of nine pens.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l09-p03",
+      "qualifiedId": "math8-l09-p03",
+      "question": "A cyclist travels 36 km in 3 hours. Find average speed.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l09-p04",
+      "qualifiedId": "math8-l09-p04",
+      "question": "A taxi charges M10 before any travel plus M2 per km. Is total cost directly proportional to distance?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l10-p01",
+      "qualifiedId": "math8-l10-p01",
+      "question": "Find a 10% discount on M90.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l10-p02",
+      "qualifiedId": "math8-l10-p02",
+      "question": "Find the discounted price.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l10-p03",
+      "qualifiedId": "math8-l10-p03",
+      "question": "A price falls from M50 to M40. Find percentage decrease.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l10-p04",
+      "qualifiedId": "math8-l10-p04",
+      "question": "Is a 20% rise followed by a 20% fall the original amount?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l11-p01",
+      "qualifiedId": "math8-l11-p01",
+      "question": "Calculate 4\u00b3.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l11-p02",
+      "qualifiedId": "math8-l11-p02",
+      "question": "Find \u221a81.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l11-p03",
+      "qualifiedId": "math8-l11-p03",
+      "question": "Simplify 5\u00b2 \u00d7 5\u00b3 as one power.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l11-p04",
+      "qualifiedId": "math8-l11-p04",
+      "question": "Is 3\u00b2 equal to 3 \u00d7 2?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l12-p01",
+      "qualifiedId": "math8-l12-p01",
+      "question": "Simplify 7a \u2212 2a.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l12-p02",
+      "qualifiedId": "math8-l12-p02",
+      "question": "Expand 3(y + 2).",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l12-p03",
+      "qualifiedId": "math8-l12-p03",
+      "question": "Find 2x + 5 when x = 4.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l12-p04",
+      "qualifiedId": "math8-l12-p04",
+      "question": "Why is 2a + 3b not 5ab?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l13-p01",
+      "qualifiedId": "math8-l13-p01",
+      "question": "Solve x \u2212 4 = 9.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l13-p02",
+      "qualifiedId": "math8-l13-p02",
+      "question": "Solve 5x = 35.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l13-p03",
+      "qualifiedId": "math8-l13-p03",
+      "question": "Solve 2x + 3 = 17.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l13-p04",
+      "qualifiedId": "math8-l13-p04",
+      "question": "Why can't we subtract 5 from just one side of an equation?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l14-p01",
+      "qualifiedId": "math8-l14-p01",
+      "question": "Find the next term: 5, 8, 11, 14.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l14-p02",
+      "qualifiedId": "math8-l14-p02",
+      "question": "Find y when x = 3 in y = 2x + 1.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l14-p03",
+      "qualifiedId": "math8-l14-p03",
+      "question": "Which axis is horizontal?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l14-p04",
+      "qualifiedId": "math8-l14-p04",
+      "question": "Does (2, 5) lie on y = 2x + 1?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l15-p01",
+      "qualifiedId": "math8-l15-p01",
+      "question": "Find the missing angle on a straight line with 128\u00b0.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l15-p02",
+      "qualifiedId": "math8-l15-p02",
+      "question": "What is a full turn?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l15-p03",
+      "qualifiedId": "math8-l15-p03",
+      "question": "A vertically opposite angle is 37\u00b0. Find its partner.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l15-p04",
+      "qualifiedId": "math8-l15-p04",
+      "question": "Can an obtuse angle be 90\u00b0?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l16-p01",
+      "qualifiedId": "math8-l16-p01",
+      "question": "Find the missing angle in a triangle with 40\u00b0 and 90\u00b0.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l16-p02",
+      "qualifiedId": "math8-l16-p02",
+      "question": "Find each angle of an equilateral triangle.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l16-p03",
+      "qualifiedId": "math8-l16-p03",
+      "question": "Three angles of a quadrilateral are 80\u00b0, 100\u00b0, 90\u00b0. Find the fourth.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l16-p04",
+      "qualifiedId": "math8-l16-p04",
+      "question": "Why is every square a rectangle?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l17-p01",
+      "qualifiedId": "math8-l17-p01",
+      "question": "Find the hypotenuse when legs are 6 and 8 cm.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l17-p02",
+      "qualifiedId": "math8-l17-p02",
+      "question": "Find the missing leg when c = 10 and a = 6.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l17-p03",
+      "qualifiedId": "math8-l17-p03",
+      "question": "Which side is opposite the right angle?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l17-p04",
+      "qualifiedId": "math8-l17-p04",
+      "question": "Can we use c\u00b2 = a\u00b2 + b\u00b2 for any triangle?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l18-p01",
+      "qualifiedId": "math8-l18-p01",
+      "question": "Translate (1, 4) two left and one down.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l18-p02",
+      "qualifiedId": "math8-l18-p02",
+      "question": "Reflect (\u22122, 5) in the x-axis.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l18-p03",
+      "qualifiedId": "math8-l18-p03",
+      "question": "Enlarge (2, 3) by factor 3 about origin.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l18-p04",
+      "qualifiedId": "math8-l18-p04",
+      "question": "Does translation change area?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l19-p01",
+      "qualifiedId": "math8-l19-p01",
+      "question": "Find perimeter of a 9 cm by 3 cm rectangle.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l19-p02",
+      "qualifiedId": "math8-l19-p02",
+      "question": "Find area of that rectangle.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l19-p03",
+      "qualifiedId": "math8-l19-p03",
+      "question": "Find triangle area with base 10 m and height 6 m.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l19-p04",
+      "qualifiedId": "math8-l19-p04",
+      "question": "Why is area measured in square units?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l20-p01",
+      "qualifiedId": "math8-l20-p01",
+      "question": "Find diameter when radius is 7 cm.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l20-p02",
+      "qualifiedId": "math8-l20-p02",
+      "question": "Find circumference when diameter is 10 m, in terms of \u03c0.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l20-p03",
+      "qualifiedId": "math8-l20-p03",
+      "question": "Find area for radius 5 cm, in terms of \u03c0.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l20-p04",
+      "qualifiedId": "math8-l20-p04",
+      "question": "If radius doubles, what happens to area?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l21-p01",
+      "qualifiedId": "math8-l21-p01",
+      "question": "Find volume of a cube with side 3 cm.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l21-p02",
+      "qualifiedId": "math8-l21-p02",
+      "question": "Find its surface area.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l21-p03",
+      "qualifiedId": "math8-l21-p03",
+      "question": "Convert 2 litres to millilitres.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l21-p04",
+      "qualifiedId": "math8-l21-p04",
+      "question": "Why are volume and surface area different?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l22-p01",
+      "qualifiedId": "math8-l22-p01",
+      "question": "Is favourite colour numerical or categorical?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l22-p02",
+      "qualifiedId": "math8-l22-p02",
+      "question": "In 2, 3, 2, 5, 2, what is frequency of 2?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l22-p03",
+      "qualifiedId": "math8-l22-p03",
+      "question": "What is the population when studying all Grade 8 learners at a school?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l22-p04",
+      "qualifiedId": "math8-l22-p04",
+      "question": "Why might a survey of only friends be biased?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l23-p01",
+      "qualifiedId": "math8-l23-p01",
+      "question": "Which graph best compares favourite fruit categories?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l23-p02",
+      "qualifiedId": "math8-l23-p02",
+      "question": "Which graph best shows temperature over time?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l23-p03",
+      "qualifiedId": "math8-l23-p03",
+      "question": "Find total of counts 6, 9 and 5.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l23-p04",
+      "qualifiedId": "math8-l23-p04",
+      "question": "Why should a bar chart usually start at zero?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l24-p01",
+      "qualifiedId": "math8-l24-p01",
+      "question": "Find mean of 3, 5, 10.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l24-p02",
+      "qualifiedId": "math8-l24-p02",
+      "question": "Find median of 1, 8, 4, 6.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l24-p03",
+      "qualifiedId": "math8-l24-p03",
+      "question": "Find mode of 2, 3, 3, 5.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l24-p04",
+      "qualifiedId": "math8-l24-p04",
+      "question": "What happens to mean if a very large value is added?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l25-p01",
+      "qualifiedId": "math8-l25-p01",
+      "question": "Find P(rolling 6 on a fair die).",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l25-p02",
+      "qualifiedId": "math8-l25-p02",
+      "question": "Find P(rolling less than 7).",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l25-p03",
+      "qualifiedId": "math8-l25-p03",
+      "question": "A bag has 4 green and 1 yellow bead. Find P(yellow).",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l25-p04",
+      "qualifiedId": "math8-l25-p04",
+      "question": "Is probability 3/2 possible?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l26-p01",
+      "qualifiedId": "math8-l26-p01",
+      "question": "In 40 trials an event happens 18 times. Find relative frequency.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l26-p02",
+      "qualifiedId": "math8-l26-p02",
+      "question": "If a coin lands heads 3 times out of 4, is its theoretical probability 3/4?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l26-p03",
+      "qualifiedId": "math8-l26-p03",
+      "question": "An event occurs 0 times in 10 trials. Must it be impossible?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l26-p04",
+      "qualifiedId": "math8-l26-p04",
+      "question": "Why repeat experiments?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l27-p01",
+      "qualifiedId": "math8-l27-p01",
+      "question": "List all outcomes for two coins.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l27-p02",
+      "qualifiedId": "math8-l27-p02",
+      "question": "Find P(two tails).",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l27-p03",
+      "qualifiedId": "math8-l27-p03",
+      "question": "Find P(at least one head).",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l27-p04",
+      "qualifiedId": "math8-l27-p04",
+      "question": "Why can't we always multiply probabilities of individual events?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l28-p01",
+      "qualifiedId": "math8-l28-p01",
+      "question": "A 6 m by 4 m garden has fencing at M10/m. Find cost.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l28-p02",
+      "qualifiedId": "math8-l28-p02",
+      "question": "Find area of the same garden.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l28-p03",
+      "qualifiedId": "math8-l28-p03",
+      "question": "A class has 18 girls out of 30 learners. Find percentage.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-l28-p04",
+      "qualifiedId": "math8-l28-p04",
+      "question": "Name one assumption in the fencing model.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-q1-r01",
+      "qualifiedId": "math8-q1-r01",
+      "question": "A market has 240 oranges. It sells 3/8 in the morning. How many remain?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-q1-r02",
+      "qualifiedId": "math8-q1-r02",
+      "question": "A crate has 36 oranges. Find its HCF with a crate of 48.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-q1-r03",
+      "qualifiedId": "math8-q1-r03",
+      "question": "A price of M150 is reduced by 10%. Find the new price.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-q1-r04",
+      "qualifiedId": "math8-q1-r04",
+      "question": "Explain why 1/2 + 1/4 = 3/4 using equal parts.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-q2-r01",
+      "qualifiedId": "math8-q2-r01",
+      "question": "Share M84 in ratio 3:4. Find both shares.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-q2-r02",
+      "qualifiedId": "math8-q2-r02",
+      "question": "A ticket costs M12. Write an expression for n tickets.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-q2-r03",
+      "qualifiedId": "math8-q2-r03",
+      "question": "Solve 4x + 5 = 29 and check.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-q2-r04",
+      "qualifiedId": "math8-q2-r04",
+      "question": "For y = 3x + 2, list coordinates for x = 0, 1, 2.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-q3-r01",
+      "qualifiedId": "math8-q3-r01",
+      "question": "A 12 m by 8 m rectangle needs fencing. Find perimeter and area.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-q3-r02",
+      "qualifiedId": "math8-q3-r02",
+      "question": "A right triangle has legs 9 m and 12 m. Find hypotenuse.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-q3-r03",
+      "qualifiedId": "math8-q3-r03",
+      "question": "A circular bed has radius 2 m. Give area in terms of \u03c0.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-q3-r04",
+      "qualifiedId": "math8-q3-r04",
+      "question": "A box is 5 cm by 4 cm by 3 cm. Find volume and surface area.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-q4-r01",
+      "qualifiedId": "math8-q4-r01",
+      "question": "For 4, 6, 6, 8, 11, find mean, median, mode and range.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-q4-r02",
+      "qualifiedId": "math8-q4-r02",
+      "question": "A fair die is rolled. Find probability of a result greater than 4.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-q4-r03",
+      "qualifiedId": "math8-q4-r03",
+      "question": "Two fair coins are tossed. Find probability of at least one tail.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-q4-r04",
+      "qualifiedId": "math8-q4-r04",
+      "question": "A survey of only a sports team finds 90% like sport. Explain a limitation.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math8-q1-project",
+      "qualifiedId": "math8-q1-project",
+      "question": "Make a fictional market budget using fractions, whole numbers and percentages. Explain two calculations.",
+      "kind": "rubric",
+      "points": 5
+    },
+    {
+      "id": "math8-q2-project",
+      "qualifiedId": "math8-q2-project",
+      "question": "Plan a fictional class event using a ratio, a unit rate, an expression and a graph. Show how the quantities connect.",
+      "kind": "rubric",
+      "points": 5
+    },
+    {
+      "id": "math8-q3-project",
+      "qualifiedId": "math8-q3-project",
+      "question": "Draw a garden plan to scale. Label dimensions, calculate area and perimeter, and explain one measurement assumption.",
+      "kind": "rubric",
+      "points": 5
+    },
+    {
+      "id": "math8-q4-project",
+      "qualifiedId": "math8-q4-project",
+      "question": "Use a fictional class survey or simulated data. Make a table and graph, calculate a summary and explain one limitation.",
+      "kind": "rubric",
+      "points": 5
+    }
+  ]
+}

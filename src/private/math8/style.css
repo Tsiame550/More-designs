@@ -1,0 +1,128 @@
+.math8-lab {
+  color-scheme: light dark;
+  --ink: #243d49;
+  --teal: #176f82;
+  --pale: #e3f1f4;
+  --orange: #d88737;
+  --line: #c7d9de;
+  --panel: #fff;
+  --background: #f1f5f6;
+}
+@media (prefers-color-scheme: dark) {
+  .math8-lab {
+    --ink: #e5eef0;
+    --teal: #75c5d3;
+    --pale: #24424b;
+    --panel: #182a32;
+    --background: #122028;
+    --line: #49636b;
+  }
+}
+.math8-lab {
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: clamp(12px, 3vw, 24px);
+}
+@scope (.math8-lab) {
+  select,
+  input,
+  button {
+    font: inherit;
+    max-width: 100%;
+    color: inherit;
+  }
+  select,
+  button {
+    padding: 9px;
+    border: 1px solid var(--line);
+    background: var(--panel);
+    border-radius: 6px;
+  }
+  select {
+    width: 100%;
+  }
+  button {
+    cursor: pointer;
+    font-weight: 600;
+  }
+  button:hover {
+    border-color: var(--teal);
+  }
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible {
+    outline: 3px solid #d88737;
+    outline-offset: 3px;
+  }
+  .control {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px;
+    margin: 10px 0;
+  }
+  .control input {
+    grid-column: 1/-1;
+    width: 100%;
+    accent-color: var(--teal);
+  }
+  .controls {
+    display: grid;
+    gap: 4px;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  }
+  svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    background: white;
+    border-radius: 8px;
+    margin: 12px 0;
+  }
+  #result {
+    font-size: 1.1rem;
+    overflow-wrap: anywhere;
+    border-top: 1px solid var(--line);
+    padding-top: 12px;
+  }
+  #result strong {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--teal);
+  }
+  .actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .hint {
+    font-size: 0.9rem;
+  }
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      animation: none;
+      transition: none;
+    }
+  }
+}
+.bio8-diagram dialog {
+  max-width: 94vw;
+  max-height: 90vh;
+  overflow: auto;
+}
+.bio8-diagram dialog img {
+  width: min(1100px, max(640px, 80vw));
+  max-width: none;
+  height: auto;
+}
+math {
+  font-size: 1.08em;
+}
