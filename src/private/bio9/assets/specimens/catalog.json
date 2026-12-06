@@ -1,0 +1,92 @@
+{
+  "bean-seedling": {
+    "title": "Bean seedling",
+    "caption": "A young bean plant has a root, a growing stem and leaves. The seed supplied stored food during early growth.",
+    "question": "Which part takes in water from the soil?",
+    "alt": "Bean seedling \u2014 A young bean plant has a root, a growing stem and leaves. The seed supplied stored food during early growth.",
+    "web": "assets/specimens/bean-seedling.webp",
+    "print": "assets/specimens/bean-seedling.png",
+    "origin": "AI-generated natural-history artwork; selected crop; not a photograph; not to scale; educator review required"
+  },
+  "grasshopper": {
+    "title": "Grasshopper",
+    "caption": "An insect has three main body regions, six legs and a pair of antennae. The large hind legs of a grasshopper help it jump.",
+    "question": "Which feature helps this insect jump?",
+    "alt": "Grasshopper \u2014 An insect has three main body regions, six legs and a pair of antennae. The large hind legs of a grasshopper help it jump.",
+    "web": "assets/specimens/grasshopper.webp",
+    "print": "assets/specimens/grasshopper.png",
+    "origin": "AI-generated natural-history artwork; selected crop; not a photograph; not to scale; educator review required"
+  },
+  "frog": {
+    "title": "Frog",
+    "caption": "A frog is an amphibian. Its strong hind legs help it jump and swim. Many frogs spend part of their life in water.",
+    "question": "What feature helps it move in water?",
+    "alt": "Frog \u2014 A frog is an amphibian. Its strong hind legs help it jump and swim. Many frogs spend part of their life in water.",
+    "web": "assets/specimens/frog.webp",
+    "print": "assets/specimens/frog.png",
+    "origin": "AI-generated natural-history artwork; selected crop; not a photograph; not to scale; educator review required"
+  },
+  "flowering-bean": {
+    "title": "Flowering bean plant",
+    "caption": "Roots take in water and mineral ions. Leaves capture light; flowers are involved in reproduction. Pods contain developing seeds.",
+    "question": "Which plant part is involved in making seeds?",
+    "alt": "Flowering bean plant \u2014 Roots take in water and mineral ions. Leaves capture light; flowers are involved in reproduction. Pods contain developing seeds.",
+    "web": "assets/specimens/flowering-bean.webp",
+    "print": "assets/specimens/flowering-bean.png",
+    "origin": "AI-generated natural-history artwork; selected crop; not a photograph; not to scale; educator review required"
+  },
+  "mouse": {
+    "title": "Mouse",
+    "caption": "A mouse is a mammal. It has fur, ears and a long tail. Mammals feed their young with milk.",
+    "question": "What visible feature suggests it is a mammal?",
+    "alt": "Mouse \u2014 A mouse is a mammal. It has fur, ears and a long tail. Mammals feed their young with milk.",
+    "web": "assets/specimens/mouse.webp",
+    "print": "assets/specimens/mouse.png",
+    "origin": "AI-generated natural-history artwork; selected crop; not a photograph; not to scale; educator review required"
+  },
+  "fish": {
+    "title": "Freshwater fish",
+    "caption": "Fins help fish swim and balance. Gills allow most fish to take in oxygen from water. The drawing shows scales on the skin.",
+    "question": "Which visible structures help the fish move?",
+    "alt": "Freshwater fish \u2014 Fins help fish swim and balance. Gills allow most fish to take in oxygen from water. The drawing shows scales on the skin.",
+    "web": "assets/specimens/fish.webp",
+    "print": "assets/specimens/fish.png",
+    "origin": "AI-generated natural-history artwork; selected crop; not a photograph; not to scale; educator review required"
+  },
+  "bird": {
+    "title": "Bird",
+    "caption": "Feathers cover a bird\u2019s body. Wings and a beak are other visible features. Not all birds can fly.",
+    "question": "What feature identifies a bird?",
+    "alt": "Bird \u2014 Feathers cover a bird\u2019s body. Wings and a beak are other visible features. Not all birds can fly.",
+    "web": "assets/specimens/bird.webp",
+    "print": "assets/specimens/bird.png",
+    "origin": "AI-generated natural-history artwork; selected crop; not a photograph; not to scale; educator review required"
+  },
+  "microorganisms": {
+    "title": "Microscopic life",
+    "caption": "Amoebae, paramecia and euglena are examples of protists. Bacteria are a different group of organisms. Yeast and mould are fungi. Some structures are too small to see without a microscope.",
+    "question": "Are bacteria and yeast the same group of organisms?",
+    "alt": "Microscopic life \u2014 Amoebae, paramecia and euglena are examples of protists. Bacteria are a different group of organisms. Yeast and mould are fungi. Some structures are too small to see without a microscope.",
+    "web": "assets/specimens/microorganisms.webp",
+    "print": "assets/specimens/microorganisms.png",
+    "origin": "AI-generated natural-history artwork; selected crop; not a photograph; not to scale; educator review required"
+  },
+  "flower": {
+    "title": "Inside a flower",
+    "caption": "Pollen is made in anthers. Pollen can land on a stigma; a pollen tube may grow through the style. After fertilisation, ovules can become seeds.",
+    "question": "Which structure receives pollen?",
+    "alt": "Inside a flower \u2014 Pollen is made in anthers. Pollen can land on a stigma; a pollen tube may grow through the style. After fertilisation, ovules can become seeds.",
+    "web": "assets/specimens/flower.webp",
+    "print": "assets/specimens/flower.png",
+    "origin": "AI-generated natural-history artwork; selected crop; not a photograph; not to scale; educator review required"
+  },
+  "germination": {
+    "title": "Seed germination",
+    "caption": "A seed absorbs water, the first root emerges, the shoot grows, then leaves open. Seeds also need suitable temperature and oxygen; not all seeds germinate.",
+    "question": "Which structure typically emerges first?",
+    "alt": "Seed germination \u2014 A seed absorbs water, the first root emerges, the shoot grows, then leaves open. Seeds also need suitable temperature and oxygen; not all seeds germinate.",
+    "web": "assets/specimens/germination.webp",
+    "print": "assets/specimens/germination.png",
+    "origin": "AI-generated natural-history artwork; selected crop; not a photograph; not to scale; educator review required"
+  }
+}

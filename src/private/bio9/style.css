@@ -128,3 +128,11 @@
     accent-color: var(--accent);
   }
 }
+
+.biology-specimen picture img { display: block; max-width: 100%; height: auto; margin-inline: auto; }
+.biology-specimen dialog { max-width: 94vw; max-height: 90vh; overflow: auto; }
+.biology-specimen dialog img { display: block; width: min(1100px, max(640px, 80vw)); max-width: none; height: auto; }
+@media print {
+  .biology-specimen button, .biology-specimen dialog { display: none; }
+  .biology-specimen { break-inside: avoid; }
+}

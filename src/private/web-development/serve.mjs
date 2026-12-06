@@ -138,7 +138,7 @@ const week24 = new Set([
   ...['l01-s01', 'l01-s02', 'l02-s01', 'l03-s01', 'l03-s02', 'l04-s01']
     .map(screen => 'assets/webdev-w24-' + screen + '.png'),
 ]);
-const types = { '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', '.html': 'text/html', '.mjs': 'text/javascript', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.zip': 'application/zip', '.png': 'image/png', '.mp4': 'video/mp4', '.wav': 'audio/wav', '.vtt': 'text/vtt; charset=utf-8' };
+const types = { '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', '.html': 'text/html', '.mjs': 'text/javascript', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.zip': 'application/zip', '.png': 'image/png', '.webp': 'image/webp', '.mp4': 'video/mp4', '.wav': 'audio/wav', '.vtt': 'text/vtt; charset=utf-8' };
 
 function sendMedia(request, response, file, body) {
   const headers = {
@@ -185,6 +185,11 @@ export async function handlePreviewRequest(request, response) {
     response.writeHead(404);
     return response.end();
   }
+  const specimenGrade = /^\/bio([89])\/api\/specimen-feedback$/.exec(path)?.[1];
+  if (specimenGrade) {
+    const { specimenFeedback } = await import('../biology-specimen-feedback.mjs');
+    return specimenFeedback(request, response, specimenGrade, url.searchParams.get('id'));
+  }
   const apiWeek = /^\/(bio[89]|week(?:0[2-9]|1[0-9]|2[0-4]))\/api\//.exec(path)?.[1];
   if (apiWeek) {
     try {
@@ -202,6 +207,10 @@ export async function handlePreviewRequest(request, response) {
   if (biology && (!asset.startsWith('assets/') || asset.startsWith('assets/' + biology + '-')) && /^(?:manifest\.json|questions\.json|quarter-[1-4]\.html|student\.docx|models\.js|labs\.js|style\.css|assets\/bio[89]-l(?:0[1-9]|1[0-9]|2[0-4])\.(?:svg|png))$/.test(asset)) {
     file = resolve(root, '..', biology, asset);
   }
+  if (biology && /^assets\/specimens\/(?:bean-seedling|bird|fish|flower|flowering-bean|frog|germination|grasshopper|microorganisms|mouse)\.(?:webp|png)$/.test(asset)) {
+    file = resolve(root, '..', biology, asset);
+  }
+  if (biology && asset === 'specimen-atlas.docx') file = resolve(root, '../bio8/specimen-atlas.docx');
   if (path === '/') file = resolve(root, 'index.html');
   else if (path.startsWith('/week01/') && week.has(asset)) file = resolve(root, 'week01', asset);
   else if (path.startsWith('/week02/') && week02.has(asset)) file = resolve(root, 'week02', asset);

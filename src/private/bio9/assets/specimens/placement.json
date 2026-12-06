@@ -1,0 +1,132 @@
+{
+  "bio9-l04-s01": [
+    {
+      "id": "microorganisms",
+      "path": "assets/specimens/microorganisms.webp",
+      "alt": "Microscopic life \u2014 Amoebae, paramecia and euglena are examples of protists. Bacteria are a different group of organisms. Yeast and mould are fungi. Some structures are too small to see without a microscope.",
+      "caption": "Amoebae, paramecia and euglena are examples of protists. Bacteria are a different group of organisms. Yeast and mould are fungi. Some structures are too small to see without a microscope.",
+      "question": "Are bacteria and yeast the same group of organisms?"
+    }
+  ],
+  "bio9-l14-s01": [
+    {
+      "id": "microorganisms",
+      "path": "assets/specimens/microorganisms.webp",
+      "alt": "Microscopic life \u2014 Amoebae, paramecia and euglena are examples of protists. Bacteria are a different group of organisms. Yeast and mould are fungi. Some structures are too small to see without a microscope.",
+      "caption": "Amoebae, paramecia and euglena are examples of protists. Bacteria are a different group of organisms. Yeast and mould are fungi. Some structures are too small to see without a microscope.",
+      "question": "Are bacteria and yeast the same group of organisms?"
+    }
+  ],
+  "bio9-l15-s01": [
+    {
+      "id": "flower",
+      "path": "assets/specimens/flower.webp",
+      "alt": "Inside a flower \u2014 Pollen is made in anthers. Pollen can land on a stigma; a pollen tube may grow through the style. After fertilisation, ovules can become seeds.",
+      "caption": "Pollen is made in anthers. Pollen can land on a stigma; a pollen tube may grow through the style. After fertilisation, ovules can become seeds.",
+      "question": "Which structure receives pollen?"
+    },
+    {
+      "id": "germination",
+      "path": "assets/specimens/germination.webp",
+      "alt": "Seed germination \u2014 A seed absorbs water, the first root emerges, the shoot grows, then leaves open. Seeds also need suitable temperature and oxygen; not all seeds germinate.",
+      "caption": "A seed absorbs water, the first root emerges, the shoot grows, then leaves open. Seeds also need suitable temperature and oxygen; not all seeds germinate.",
+      "question": "Which structure typically emerges first?"
+    }
+  ],
+  "bio9-l18-s01": [
+    {
+      "id": "mouse",
+      "path": "assets/specimens/mouse.webp",
+      "alt": "Mouse \u2014 A mouse is a mammal. It has fur, ears and a long tail. Mammals feed their young with milk.",
+      "caption": "A mouse is a mammal. It has fur, ears and a long tail. Mammals feed their young with milk.",
+      "question": "What visible feature suggests it is a mammal?"
+    },
+    {
+      "id": "frog",
+      "path": "assets/specimens/frog.webp",
+      "alt": "Frog \u2014 A frog is an amphibian. Its strong hind legs help it jump and swim. Many frogs spend part of their life in water.",
+      "caption": "A frog is an amphibian. Its strong hind legs help it jump and swim. Many frogs spend part of their life in water.",
+      "question": "What feature helps it move in water?"
+    }
+  ],
+  "bio9-l19-s01": [
+    {
+      "id": "grasshopper",
+      "path": "assets/specimens/grasshopper.webp",
+      "alt": "Grasshopper \u2014 An insect has three main body regions, six legs and a pair of antennae. The large hind legs of a grasshopper help it jump.",
+      "caption": "An insect has three main body regions, six legs and a pair of antennae. The large hind legs of a grasshopper help it jump.",
+      "question": "Which feature helps this insect jump?"
+    },
+    {
+      "id": "frog",
+      "path": "assets/specimens/frog.webp",
+      "alt": "Frog \u2014 A frog is an amphibian. Its strong hind legs help it jump and swim. Many frogs spend part of their life in water.",
+      "caption": "A frog is an amphibian. Its strong hind legs help it jump and swim. Many frogs spend part of their life in water.",
+      "question": "What feature helps it move in water?"
+    },
+    {
+      "id": "flowering-bean",
+      "path": "assets/specimens/flowering-bean.webp",
+      "alt": "Flowering bean plant \u2014 Roots take in water and mineral ions. Leaves capture light; flowers are involved in reproduction. Pods contain developing seeds.",
+      "caption": "Roots take in water and mineral ions. Leaves capture light; flowers are involved in reproduction. Pods contain developing seeds.",
+      "question": "Which plant part is involved in making seeds?"
+    }
+  ],
+  "bio9-l20-s01": [
+    {
+      "id": "flowering-bean",
+      "path": "assets/specimens/flowering-bean.webp",
+      "alt": "Flowering bean plant \u2014 Roots take in water and mineral ions. Leaves capture light; flowers are involved in reproduction. Pods contain developing seeds.",
+      "caption": "Roots take in water and mineral ions. Leaves capture light; flowers are involved in reproduction. Pods contain developing seeds.",
+      "question": "Which plant part is involved in making seeds?"
+    }
+  ],
+  "bio9-l21-s01": [
+    {
+      "id": "grasshopper",
+      "path": "assets/specimens/grasshopper.webp",
+      "alt": "Grasshopper \u2014 An insect has three main body regions, six legs and a pair of antennae. The large hind legs of a grasshopper help it jump.",
+      "caption": "An insect has three main body regions, six legs and a pair of antennae. The large hind legs of a grasshopper help it jump.",
+      "question": "Which feature helps this insect jump?"
+    },
+    {
+      "id": "frog",
+      "path": "assets/specimens/frog.webp",
+      "alt": "Frog \u2014 A frog is an amphibian. Its strong hind legs help it jump and swim. Many frogs spend part of their life in water.",
+      "caption": "A frog is an amphibian. Its strong hind legs help it jump and swim. Many frogs spend part of their life in water.",
+      "question": "What feature helps it move in water?"
+    },
+    {
+      "id": "bird",
+      "path": "assets/specimens/bird.webp",
+      "alt": "Bird \u2014 Feathers cover a bird\u2019s body. Wings and a beak are other visible features. Not all birds can fly.",
+      "caption": "Feathers cover a bird\u2019s body. Wings and a beak are other visible features. Not all birds can fly.",
+      "question": "What feature identifies a bird?"
+    }
+  ],
+  "bio9-l22-s01": [
+    {
+      "id": "flower",
+      "path": "assets/specimens/flower.webp",
+      "alt": "Inside a flower \u2014 Pollen is made in anthers. Pollen can land on a stigma; a pollen tube may grow through the style. After fertilisation, ovules can become seeds.",
+      "caption": "Pollen is made in anthers. Pollen can land on a stigma; a pollen tube may grow through the style. After fertilisation, ovules can become seeds.",
+      "question": "Which structure receives pollen?"
+    },
+    {
+      "id": "grasshopper",
+      "path": "assets/specimens/grasshopper.webp",
+      "alt": "Grasshopper \u2014 An insect has three main body regions, six legs and a pair of antennae. The large hind legs of a grasshopper help it jump.",
+      "caption": "An insect has three main body regions, six legs and a pair of antennae. The large hind legs of a grasshopper help it jump.",
+      "question": "Which feature helps this insect jump?"
+    }
+  ],
+  "bio9-l23-s01": [
+    {
+      "id": "flowering-bean",
+      "path": "assets/specimens/flowering-bean.webp",
+      "alt": "Flowering bean plant \u2014 Roots take in water and mineral ions. Leaves capture light; flowers are involved in reproduction. Pods contain developing seeds.",
+      "caption": "Roots take in water and mineral ions. Leaves capture light; flowers are involved in reproduction. Pods contain developing seeds.",
+      "question": "Which plant part is involved in making seeds?"
+    }
+  ]
+}

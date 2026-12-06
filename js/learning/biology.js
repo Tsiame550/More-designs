@@ -23,7 +23,7 @@ function enhanceDiagram(figure) {
   enlarge.type = 'button';
   enlarge.textContent = 'Enlarge diagram';
   enlarge.addEventListener('click', () => dialog.showModal());
-  figure.classList.add('bio8-diagram');
+  if (!figure.classList.contains('biology-specimen')) figure.classList.add('bio8-diagram');
   figure.append(enlarge, dialog);
 }
 
