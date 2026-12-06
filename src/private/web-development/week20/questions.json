@@ -1,0 +1,395 @@
+{
+  "week": "webdev-w20",
+  "records": [
+    {
+      "id": "C01",
+      "qualifiedId": "webdev-w20-c01",
+      "kind": "choice",
+      "question": "What does authentication establish?",
+      "points": 1,
+      "options": [
+        "The identity associated with a credential",
+        "Every project permission",
+        "The task title",
+        "The database index"
+      ]
+    },
+    {
+      "id": "C02",
+      "qualifiedId": "webdev-w20-c02",
+      "kind": "choice",
+      "question": "Bo is a viewer of Reading. May Bo update a Reading task?",
+      "points": 1,
+      "options": [
+        "Yes, because Bo signed in",
+        "No, viewer grants read only",
+        "Yes, because the project exists",
+        "Only if the title changes"
+      ]
+    },
+    {
+      "id": "C03",
+      "qualifiedId": "webdev-w20-c03",
+      "kind": "choice",
+      "question": "What should be stored for password verification?",
+      "points": 1,
+      "options": [
+        "Plaintext password",
+        "Password in a log",
+        "Encoded password hash from a maintained library",
+        "A public password list"
+      ]
+    },
+    {
+      "id": "C04",
+      "qualifiedId": "webdev-w20-c04",
+      "kind": "choice",
+      "question": "What is the purpose of a unique random salt?",
+      "points": 1,
+      "options": [
+        "Make matching passwords automatically have matching hashes",
+        "Grant project permissions",
+        "Replace password verification",
+        "Ensure separate hash representations even for equal passwords"
+      ]
+    },
+    {
+      "id": "C05",
+      "qualifiedId": "webdev-w20-c05",
+      "kind": "choice",
+      "question": "Which check limits ordinary JavaScript access to a cookie?",
+      "points": 1,
+      "options": [
+        "HttpOnly",
+        "ORDER BY",
+        "Foreign key",
+        "JSON.parse"
+      ]
+    },
+    {
+      "id": "C06",
+      "qualifiedId": "webdev-w20-c06",
+      "kind": "choice",
+      "question": "A signed-in editor sends invalid minutes. What should happen?",
+      "points": 1,
+      "options": [
+        "Accept because editor",
+        "Reject invalid input without changing data",
+        "Promote the editor",
+        "Skip database constraints"
+      ]
+    },
+    {
+      "id": "C07",
+      "qualifiedId": "webdev-w20-c07",
+      "kind": "choice",
+      "question": "What should a denied-operation test verify?",
+      "points": 1,
+      "options": [
+        "Only the button color",
+        "Only that a network request occurred",
+        "Expected denial and unchanged stored records",
+        "That every action succeeds"
+      ]
+    },
+    {
+      "id": "C08",
+      "qualifiedId": "webdev-w20-c08",
+      "kind": "choice",
+      "question": "What should happen when a session expires?",
+      "points": 1,
+      "options": [
+        "Extend it forever",
+        "Keep all rights until the browser closes",
+        "Use a request body as identity",
+        "Reject protected operations until reauthentication"
+      ]
+    },
+    {
+      "id": "Q01",
+      "qualifiedId": "webdev-w20-q01",
+      "kind": "choice",
+      "question": "Who can edit Workshop tasks in our matrix?",
+      "points": 1,
+      "options": [
+        "Ari",
+        "Bo",
+        "Cam",
+        "Anyone signed in"
+      ]
+    },
+    {
+      "id": "Q02",
+      "qualifiedId": "webdev-w20-q02",
+      "kind": "choice",
+      "question": "Which policy gives only needed rights?",
+      "points": 1,
+      "options": [
+        "Least privilege",
+        "Universal access",
+        "Unconditional trust",
+        "Client-side filtering"
+      ]
+    },
+    {
+      "id": "Q03",
+      "qualifiedId": "webdev-w20-q03",
+      "kind": "choice",
+      "question": "Which mechanism records signed-in identity between requests?",
+      "points": 1,
+      "options": [
+        "Foreign key alone",
+        "CSS class",
+        "Server-side session",
+        "HTTP status alone"
+      ]
+    },
+    {
+      "id": "Q04",
+      "qualifiedId": "webdev-w20-q04",
+      "kind": "choice",
+      "question": "Which cookie attribute limits sending a cookie to secure contexts?",
+      "points": 1,
+      "options": [
+        "Secure",
+        "HttpOnly",
+        "Path",
+        "SameSite alone"
+      ]
+    },
+    {
+      "id": "Q05",
+      "qualifiedId": "webdev-w20-q05",
+      "kind": "choice",
+      "question": "Which rule is required for classroom state-changing requests?",
+      "points": 1,
+      "options": [
+        "Use GET for every write",
+        "Trust the browser role",
+        "Allow missing verification",
+        "Check origin and session-bound CSRF token"
+      ]
+    },
+    {
+      "id": "Q06",
+      "qualifiedId": "webdev-w20-q06",
+      "kind": "choice",
+      "question": "What should identify the requesting account on the server?",
+      "points": 1,
+      "options": [
+        "A task body role field",
+        "The verified server-side session",
+        "A visible username label",
+        "An array index"
+      ]
+    },
+    {
+      "id": "Q07",
+      "qualifiedId": "webdev-w20-q07",
+      "kind": "choice",
+      "question": "Which query property prevents a task lookup from crossing the authorized project boundary?",
+      "points": 1,
+      "options": [
+        "A large LIMIT",
+        "Sorting by title",
+        "A project ID predicate as well as task ID",
+        "Returning more columns"
+      ]
+    },
+    {
+      "id": "Q08",
+      "qualifiedId": "webdev-w20-q08",
+      "kind": "choice",
+      "question": "Why is a signed JWT not sufficient permission evidence?",
+      "points": 1,
+      "options": [
+        "It still requires authorization for the requested action",
+        "It is always encrypted",
+        "It has no format",
+        "It replaces all validation"
+      ]
+    },
+    {
+      "id": "Q09",
+      "qualifiedId": "webdev-w20-q09",
+      "kind": "choice",
+      "question": "What does a 403 mean in the classroom model?",
+      "points": 1,
+      "options": [
+        "Database restarted",
+        "The request was permitted",
+        "The user is always signed out",
+        "Permission or request verification denied"
+      ]
+    },
+    {
+      "id": "Q10",
+      "qualifiedId": "webdev-w20-q10",
+      "kind": "choice",
+      "question": "Which deployment is appropriate for the supplied teaching API?",
+      "points": 1,
+      "options": [
+        "A shared production database",
+        "A disposable loopback-only local environment",
+        "A public credential collection site",
+        "Any internet-facing server"
+      ]
+    },
+    {
+      "id": "P01",
+      "qualifiedId": "webdev-w20-p01",
+      "kind": "exact",
+      "question": "Explain identity and authorization in the Ari/Bo example.",
+      "points": 1
+    },
+    {
+      "id": "P02",
+      "qualifiedId": "webdev-w20-p02",
+      "kind": "exact",
+      "question": "What happens to an unknown role under deny-by-default?",
+      "points": 1
+    },
+    {
+      "id": "P03",
+      "qualifiedId": "webdev-w20-p03",
+      "kind": "exact",
+      "question": "Why should session identifiers be renewed after sign-in?",
+      "points": 1
+    },
+    {
+      "id": "P04",
+      "qualifiedId": "webdev-w20-p04",
+      "kind": "exact",
+      "question": "What two server/browser actions complete logout?",
+      "points": 1
+    },
+    {
+      "id": "P05",
+      "qualifiedId": "webdev-w20-p05",
+      "kind": "exact",
+      "question": "Why is a parameterized query insufficient on its own?",
+      "points": 1
+    },
+    {
+      "id": "P06",
+      "qualifiedId": "webdev-w20-p06",
+      "kind": "exact",
+      "question": "How should a title be placed into a plain DOM element?",
+      "points": 1
+    },
+    {
+      "id": "P07",
+      "qualifiedId": "webdev-w20-p07",
+      "kind": "exact",
+      "question": "Name two things that should not be recorded in logs.",
+      "points": 1
+    },
+    {
+      "id": "P08",
+      "qualifiedId": "webdev-w20-p08",
+      "kind": "exact",
+      "question": "Why should a real HTTP test be distinguished from a model test?",
+      "points": 1
+    },
+    {
+      "id": "L01",
+      "qualifiedId": "webdev-w20-l01",
+      "kind": "rubric",
+      "question": "Guided lab: implement and test local authentication and project membership.",
+      "points": 30,
+      "criteria": [
+        {
+          "description": "Approved local setup and generated synthetic accounts",
+          "points": 5
+        },
+        {
+          "description": "Membership scoped server operations",
+          "points": 10
+        },
+        {
+          "description": "Verified allow/deny and unchanged state",
+          "points": 10
+        },
+        {
+          "description": "Session and request verification evidence",
+          "points": 5
+        }
+      ]
+    },
+    {
+      "id": "R01",
+      "qualifiedId": "webdev-w20-r01",
+      "kind": "rubric",
+      "question": "Repair the three isolated local security models.",
+      "points": 20,
+      "criteria": [
+        {
+          "description": "Reproduce three fixed expected failures",
+          "points": 6
+        },
+        {
+          "description": "Implement three correct fixes",
+          "points": 9
+        },
+        {
+          "description": "Explain the security boundary and rerun tests",
+          "points": 5
+        }
+      ]
+    },
+    {
+      "id": "T01",
+      "qualifiedId": "webdev-w20-t01",
+      "kind": "rubric",
+      "question": "Independent fictional library membership demonstration.",
+      "points": 20,
+      "criteria": [
+        {
+          "description": "Correct permission matrix and explanation",
+          "points": 5
+        },
+        {
+          "description": "Permission and invalid/expired session cases",
+          "points": 10
+        },
+        {
+          "description": "Logout, evidence and model limitations",
+          "points": 5
+        }
+      ]
+    },
+    {
+      "id": "M01",
+      "qualifiedId": "webdev-w20-m01",
+      "kind": "rubric",
+      "question": "Major Project 05: verified database-backed access control.",
+      "points": 100,
+      "criteria": [
+        {
+          "description": "Relational accounts, memberships, migration and fixture setup",
+          "points": 15
+        },
+        {
+          "description": "Maintained hashing and session lifecycle",
+          "points": 20
+        },
+        {
+          "description": "Project-scoped access checks for all operations",
+          "points": 25
+        },
+        {
+          "description": "Request verification, validation and safe output",
+          "points": 15
+        },
+        {
+          "description": "Actual integration, persistence and denial tests",
+          "points": 20
+        },
+        {
+          "description": "Documentation and production-readiness limitations",
+          "points": 5
+        }
+      ]
+    }
+  ]
+}
