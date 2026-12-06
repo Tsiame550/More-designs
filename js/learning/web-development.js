@@ -44,6 +44,8 @@ const packages = [
   { number: '20', title: 'Authentication, Authorization and Secure Applications', runtime: 'WebWeek20',
     dependencies: ['policy.js'],
     archiveActivities: ['L01', 'R01', 'T01', 'M01'], placement: true, privateRubrics: true },
+  { number: '21', title: 'Connecting Frontend and Backend', runtime: 'WebWeek21',
+    archiveActivities: ['L01', 'R01', 'T01', 'M01'], placement: true, privateRubrics: true },
 ];
 
 async function requireAsset(base, path) {
@@ -77,6 +79,9 @@ export async function loadWebDevelopment() {
     }, {
       id: 'webdev-volume-05', contentVersion, title: 'Volume V · Backend and Database Engineering',
       weeks: materials.filter(({ week }) => /^webdev-w(?:1[7-9]|20)$/.test(week.id)).map(material => material.week),
+    }, {
+      id: 'webdev-volume-06', contentVersion, title: 'Volume VI · Full-Stack Software Development',
+      weeks: materials.filter(({ week }) => week.id === 'webdev-w21').map(material => material.week),
     }],
     blockRenderers: new Map([['prose', (block, context) => {
       const { nodes, options } = byBlock.get(block.id);

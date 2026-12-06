@@ -1,0 +1,391 @@
+{
+  "week": "webdev-w21",
+  "records": [
+    {
+      "id": "C01",
+      "qualifiedId": "webdev-w21-c01",
+      "kind": "choice",
+      "question": "What does an API contract describe?",
+      "points": 1,
+      "options": [
+        "CSS colors",
+        "Agreed request and response shape",
+        "Database password",
+        "Number of browser tabs"
+      ]
+    },
+    {
+      "id": "C02",
+      "qualifiedId": "webdev-w21-c02",
+      "kind": "choice",
+      "question": "Who assigns the ID of a newly stored task?",
+      "points": 1,
+      "options": [
+        "The array index",
+        "The CSS file",
+        "The backend/database",
+        "The input label"
+      ]
+    },
+    {
+      "id": "C03",
+      "qualifiedId": "webdev-w21-c03",
+      "kind": "choice",
+      "question": "What should the first session view display?",
+      "points": 1,
+      "options": [
+        "Always the previous account",
+        "Always an error",
+        "A success message before checking",
+        "Loading while session is checked"
+      ]
+    },
+    {
+      "id": "C04",
+      "qualifiedId": "webdev-w21-c04",
+      "kind": "choice",
+      "question": "What must happen on session expiry?",
+      "points": 1,
+      "options": [
+        "Clear protected data and request sign-in",
+        "Keep previous account records",
+        "Pretend every write succeeded",
+        "Change a CSS class only"
+      ]
+    },
+    {
+      "id": "C05",
+      "qualifiedId": "webdev-w21-c05",
+      "kind": "choice",
+      "question": "Which response should update the current project view?",
+      "points": 1,
+      "options": [
+        "Always the oldest reply",
+        "The still-current request response",
+        "The largest JSON body",
+        "Any response regardless of context"
+      ]
+    },
+    {
+      "id": "C06",
+      "qualifiedId": "webdev-w21-c06",
+      "kind": "choice",
+      "question": "What should happen after an uncertain creation result?",
+      "points": 1,
+      "options": [
+        "Automatically send creation repeatedly",
+        "Assume success",
+        "Reconcile by reading before deciding whether to retry",
+        "Assume the database is empty"
+      ]
+    },
+    {
+      "id": "C07",
+      "qualifiedId": "webdev-w21-c07",
+      "kind": "choice",
+      "question": "Does the fixture reload prove database persistence?",
+      "points": 1,
+      "options": [
+        "Yes, any reload proves persistence",
+        "Yes, because it returns JSON",
+        "Yes, because the button works",
+        "No, it reads temporary in-memory records"
+      ]
+    },
+    {
+      "id": "C08",
+      "qualifiedId": "webdev-w21-c08",
+      "kind": "choice",
+      "question": "Who must enforce project permissions?",
+      "points": 1,
+      "options": [
+        "The server on every protected operation",
+        "The hidden button only",
+        "The browser title",
+        "The database display table alone"
+      ]
+    },
+    {
+      "id": "P01",
+      "qualifiedId": "webdev-w21-p01",
+      "kind": "exact",
+      "question": "Which exact property identifies the project of a task in the API response?",
+      "points": 1
+    },
+    {
+      "id": "P02",
+      "qualifiedId": "webdev-w21-p02",
+      "kind": "exact",
+      "question": "Do ports 5173 and 3100 on the same host have the same origin? Answer yes or no.",
+      "points": 1
+    },
+    {
+      "id": "P03",
+      "qualifiedId": "webdev-w21-p03",
+      "kind": "exact",
+      "question": "Which HTTP status means authentication is required?",
+      "points": 1
+    },
+    {
+      "id": "P04",
+      "qualifiedId": "webdev-w21-p04",
+      "kind": "exact",
+      "question": "Which HTTP status means permission was denied?",
+      "points": 1
+    },
+    {
+      "id": "P05",
+      "qualifiedId": "webdev-w21-p05",
+      "kind": "exact",
+      "question": "A request A finishes after newer B. With a current-request guard, which result stays visible? Answer A or B.",
+      "points": 1
+    },
+    {
+      "id": "P06",
+      "qualifiedId": "webdev-w21-p06",
+      "kind": "exact",
+      "question": "A task started with done=false. The optimistic update sets true but receives a denial. What value is restored?",
+      "points": 1
+    },
+    {
+      "id": "P07",
+      "qualifiedId": "webdev-w21-p07",
+      "kind": "exact",
+      "question": "Which HTTP method is used for the Week 20 partial task edit?",
+      "points": 1
+    },
+    {
+      "id": "P08",
+      "qualifiedId": "webdev-w21-p08",
+      "kind": "exact",
+      "question": "Which status denotes successful creation?",
+      "points": 1
+    },
+    {
+      "id": "Q01",
+      "qualifiedId": "webdev-w21-q01",
+      "kind": "choice",
+      "question": "Which response shape is valid for GET /projects/1/tasks?",
+      "points": 1,
+      "options": [
+        "An object containing items",
+        "An array of task records",
+        "A bare title string",
+        "A number only"
+      ]
+    },
+    {
+      "id": "Q02",
+      "qualifiedId": "webdev-w21-q02",
+      "kind": "choice",
+      "question": "What does a TypeScript assertion guarantee at runtime?",
+      "points": 1,
+      "options": [
+        "All records have valid fields",
+        "All writes succeed",
+        "It does not validate received JSON",
+        "The server is authenticated"
+      ]
+    },
+    {
+      "id": "Q03",
+      "qualifiedId": "webdev-w21-q03",
+      "kind": "choice",
+      "question": "Which components define an origin?",
+      "points": 1,
+      "options": [
+        "Host and file name",
+        "Path and title",
+        "Cookie name and method",
+        "Scheme, host and port"
+      ]
+    },
+    {
+      "id": "Q04",
+      "qualifiedId": "webdev-w21-q04",
+      "kind": "choice",
+      "question": "Which outcome is valid for an authenticated account with no memberships?",
+      "points": 1,
+      "options": [
+        "An empty permitted-project list",
+        "A guaranteed server crash",
+        "Automatic editor access",
+        "A database reset"
+      ]
+    },
+    {
+      "id": "Q05",
+      "qualifiedId": "webdev-w21-q05",
+      "kind": "choice",
+      "question": "What is cache invalidation?",
+      "points": 1,
+      "options": [
+        "Delete the entire database",
+        "Mark a retained copy stale and arrange a fresh read",
+        "Save the password",
+        "Disable validation"
+      ]
+    },
+    {
+      "id": "Q06",
+      "qualifiedId": "webdev-w21-q06",
+      "kind": "choice",
+      "question": "Which action is a confirmed update?",
+      "points": 1,
+      "options": [
+        "Predict success without a request",
+        "Always rollback",
+        "Wait for the accepted server record before updating saved state",
+        "Ignore the response"
+      ]
+    },
+    {
+      "id": "Q07",
+      "qualifiedId": "webdev-w21-q07",
+      "kind": "choice",
+      "question": "What is the purpose of a UI rollback?",
+      "points": 1,
+      "options": [
+        "Remove every record",
+        "Grant permission",
+        "Repeat every request",
+        "Restore previous confirmed state after rejected prediction"
+      ]
+    },
+    {
+      "id": "Q08",
+      "qualifiedId": "webdev-w21-q08",
+      "kind": "choice",
+      "question": "What should be preserved after invalid form submission?",
+      "points": 1,
+      "options": [
+        "The editable draft",
+        "A false success message",
+        "The password log",
+        "The failed database change"
+      ]
+    },
+    {
+      "id": "Q09",
+      "qualifiedId": "webdev-w21-q09",
+      "kind": "choice",
+      "question": "How should a 204 response be handled?",
+      "points": 1,
+      "options": [
+        "Always parse JSON",
+        "Do not parse a JSON body",
+        "Treat as 500",
+        "Automatically repeat logout"
+      ]
+    },
+    {
+      "id": "Q10",
+      "qualifiedId": "webdev-w21-q10",
+      "kind": "choice",
+      "question": "Which evidence establishes database-backed persistence?",
+      "points": 1,
+      "options": [
+        "Fixture screenshot",
+        "Static component markup",
+        "Verified record after real reload or restart against the database",
+        "A simulated success string"
+      ]
+    },
+    {
+      "id": "L01",
+      "qualifiedId": "webdev-w21-l01",
+      "kind": "rubric",
+      "question": "Guided lab: connect session, project list, create, edit and reload. Submit reproducible evidence.",
+      "points": 20,
+      "criteria": [
+        {
+          "description": "Correct contract and validated data",
+          "points": 5
+        },
+        {
+          "description": "Confirmed create/edit and reload",
+          "points": 5
+        },
+        {
+          "description": "Permission and invalid-input evidence",
+          "points": 5
+        },
+        {
+          "description": "Clear UI states and explanation",
+          "points": 5
+        }
+      ]
+    },
+    {
+      "id": "R01",
+      "qualifiedId": "webdev-w21-r01",
+      "kind": "rubric",
+      "question": "Repair the three supplied shape, stale-response and feedback defects. Show before/after assertions.",
+      "points": 12,
+      "criteria": [
+        {
+          "description": "Shape repair and explanation",
+          "points": 4
+        },
+        {
+          "description": "Stale-response repair and explanation",
+          "points": 4
+        },
+        {
+          "description": "Error feedback repair and explanation",
+          "points": 4
+        }
+      ]
+    },
+    {
+      "id": "T01",
+      "qualifiedId": "webdev-w21-t01",
+      "kind": "rubric",
+      "question": "Independent reading-club task rename and duration change, with persistence and permission evidence.",
+      "points": 15,
+      "criteria": [
+        {
+          "description": "Unfamiliar workflow works",
+          "points": 5
+        },
+        {
+          "description": "Validation and denial leave records unchanged",
+          "points": 5
+        },
+        {
+          "description": "Real persistence and reproducible explanation",
+          "points": 5
+        }
+      ]
+    },
+    {
+      "id": "M01",
+      "qualifiedId": "webdev-w21-m01",
+      "kind": "rubric",
+      "question": "Integrate the prior React dashboard with the protected task/team API. Submit source, tests and limitations.",
+      "points": 100,
+      "criteria": [
+        {
+          "description": "Typed API contract and runtime validation",
+          "points": 20
+        },
+        {
+          "description": "Session and permission-aware views",
+          "points": 20
+        },
+        {
+          "description": "Confirmed updates, stale response protection and recovery",
+          "points": 20
+        },
+        {
+          "description": "Create, edit, reload and real persistence",
+          "points": 25
+        },
+        {
+          "description": "Accessible forms, reproducible evidence and limitations",
+          "points": 15
+        }
+      ]
+    }
+  ]
+}

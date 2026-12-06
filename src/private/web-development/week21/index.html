@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Week 21 · Connecting Frontend and Backend</title></head>
+<body>
+<main id="week-content">
+<h1>Week 21 — Connecting Frontend and Backend</h1>
+<p>MORE Education | Volume VI — Full-Stack Software Development</p>
+<p><strong>Prerequisites:</strong> Week 16 React client and Week 20 protected API. Keep a separate working copy of each. Use only fictional accounts and a disposable local database provisioned by your instructor. The browser experiments do not access real accounts, cookies or PostgreSQL.</p>
+<p><strong>Learning outcomes:</strong> Define and validate API contracts; represent authenticated and signed-out views; handle confirmed and optimistic writes; connect a form to stored records; collect reproducible integration evidence.</p>
+<p><strong>Vocabulary:</strong> A contract is an agreement about input and output. An API client is code that sends requests and interprets responses. Session state describes the UI's current understanding of the authenticated session. A cache is a retained copy of information. An optimistic update displays a predicted result before the server confirms it. Consistency means the visible information agrees with the accepted application data. An origin is the combination of scheme, host and port.</p>
+<h2>Lesson 01 — Connect the layers</h2>
+<h3 id="webdev-w21-l01-s01">L01-S01 — Follow one task from the browser to storage</h3>
+<h4>Why separate applications need an agreement</h4>
+<p>Our React dashboard already displays tasks. Our backend already understands project membership and knows how to store a task. But these programs cannot simply share a JavaScript variable: they execute in different processes. The browser sends a request over HTTP and waits for a response. Both programs must agree on the meaning of that exchange.</p>
+<figure>
+<img src="diagrams/layers.png" alt="A task request passes from the UI through the client, API and repository to stored records." />
+<figcaption aria-hidden="true">A task request passes from the UI through the client, API and repository to stored records.</figcaption>
+</figure>
+<p>Suppose Ari is an editor of the fictional Reading project. Ari fills in a title and a duration and presses Add task. The interface converts the duration from form text to a number. The API client constructs a request. The server checks the session, project permission and body. Only then does the repository create the record. The server returns its assigned ID and accepted values. The browser displays the result. Notice that the browser does not choose which database ID will be assigned.</p>
+<h4>Read the Week 20 contract</h4>
+<table>
+<thead>
+<tr class="header">
+<th>Method and path</th>
+<th>Successful response</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>GET /session</td>
+<td>Object with authenticated and csrfToken</td>
+</tr>
+<tr class="even">
+<td>POST /login</td>
+<td>New session state and csrfToken</td>
+</tr>
+<tr class="odd">
+<td>POST /logout</td>
+<td>204, no body</td>
+</tr>
+<tr class="even">
+<td>GET /projects</td>
+<td>Array of permitted projects</td>
+</tr>
+<tr class="odd">
+<td>GET /projects/1/tasks</td>
+<td>Array of task records</td>
+</tr>
+<tr class="even">
+<td>POST /projects/1/tasks</td>
+<td>201, one created task</td>
+</tr>
+<tr class="odd">
+<td>PATCH /projects/1/tasks/2</td>
+<td>200, one updated task</td>
+</tr>
+</tbody>
+</table>
+<p>These paths follow the Week 20 protected API, not the earlier Week 18 unprotected routes. Use the correct API baseline. A response of 401 means authentication is required; a 403 means the requested operation is denied; a 400 means the supplied request is invalid. A 204 does not contain JSON to parse.</p>
+<div data-activity="I01"></div>
+<p>Predict the path taken by an editor creating a task. Next switch to viewer. Notice that the fixture permission gate denies the write before the record changes. This lab runs a bounded in-memory service, not the real authentication system.</p>
+<div data-assessment="C01"></div>
+<div data-assessment="C02"></div>
+<h3 id="webdev-w21-l01-s02">L01-S02 — Define data at the boundary</h3>
+<h4>A type describes the expected shape</h4>
+<p>TypeScript can describe a record expected from the server. Here is the exact shape used for a task in our project.</p>
+<pre class="typescript"><code>interface Task {
+  id: number;
+  project_id: number;
+  title: string;
+  minutes: number;
+  done: boolean;
+}</code></pre>
+<p>The field <code>project_id</code> is not called <code>projectId</code> in the API response. A list is an array, not an object with an <code>items</code> property. The client can deliberately map names if necessary, but the mapping must be explicit. Merely writing <code>as Task[]</code> does not validate JSON. Check that the result is an array and every row contains a valid ID, the expected project, a title, a whole duration and a Boolean. Reject duplicate IDs. An empty array is valid and should display an empty-state message rather than an error.</p>
+<figure>
+<img src="diagrams/contract.png" alt="Expected contract, parsed unknown value, validation and accepted data." />
+<figcaption aria-hidden="true">Expected contract, parsed unknown value, validation and accepted data.</figcaption>
+</figure>
+<h4>Where does the request go?</h4>
+<p>The base URL identifies the service the client requests. In a same-origin arrangement, the page and API share one scheme, host and port. A relative path such as <code>/projects</code> goes to that origin. During local development, an approved development gateway can forward API requests to the backend. It must preserve the backend's security contract, including its expected origin and cookie handling. Our Week 20 service checks the Host and Origin; never disable those checks simply to make development work.</p>
+<p>A page served from port 5173 and an API served from port 3100 have different origins, even on the same machine. Cross-origin resource sharing (CORS) is a browser mechanism that lets a server explicitly allow selected origins to read responses. Credentialed cross-origin requests need carefully coordinated settings and cookie rules; a wildcard allowed origin is not appropriate with credentials. Use same-origin local serving for this course. CORS is not authorization.</p>
+<div data-assessment="P01"></div>
+<div data-assessment="P02"></div>
+<h2>Lesson 02 — Manage authenticated UI</h2>
+<h3 id="webdev-w21-l02-s01">L02-S01 — Model session state, not just a login button</h3>
+<h4>The first render does not know the answer</h4>
+<p>On initial load, the React application does not yet know whether an existing session is accepted by the server. Display a loading view while the supplied <code>/session</code> operation completes. If it returns authenticated false, show the sign-in form. If it returns authenticated true, load the permitted projects. If it fails because the service is unavailable, show a retry option. Do not confuse a network failure with a confirmed signed-out state.</p>
+<figure>
+<img src="diagrams/session.png" alt="Loading branches to authenticated, signed out or error. An expired session returns to signed out." />
+<figcaption aria-hidden="true">Loading branches to authenticated, signed out or error. An expired session returns to signed out.</figcaption>
+</figure>
+<div data-activity="I02"></div>
+<p>Change the session result to signed in and select viewer. The model shows a read-only view. Expire the session. The view clears protected information and requests sign-in again. The simulated identity selector is not a real login system.</p>
+<p>Use the Week 20 session endpoints as supplied. The browser handles its HttpOnly session cookie; the client does not need to inspect or decode it. The returned request verification token is held in memory and sent by the API client with mutations as required by the server. Never put passwords or session tokens into logs, saved drafts or classroom progress. In a real local project only use accounts created for this disposable environment.</p>
+<div data-assessment="C03"></div>
+<div data-assessment="C04"></div>
+<h3 id="webdev-w21-l02-s02">L02-S02 — Treat permission as a server decision</h3>
+<p>The project list includes a role for each permitted project. The interface can hide editing controls when that role is viewer, making the experience understandable. But a hidden button is not a security boundary. The server must still authorize each protected request independently. If a permission has changed since the UI was rendered, the next operation can be denied. Show a useful message and refresh permitted information without displaying internal error details.</p>
+<p>A signed-in user can have zero permitted projects. This is a valid empty state, not a broken login. A signed-out or expired session must not continue displaying the previous account's records. When the application changes accounts, invalidate old requests, clear task data and clear session-specific caches. A late reply from an earlier session must not repopulate the current view.</p>
+<h4>Map failures to useful messages</h4>
+<table>
+<thead>
+<tr class="header">
+<th>Condition</th>
+<th>UI behavior</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>400 invalid fields</td>
+<td>Preserve the form draft; ask for correction</td>
+</tr>
+<tr class="even">
+<td>401 authentication required</td>
+<td>Clear protected data and return to sign-in</td>
+</tr>
+<tr class="odd">
+<td>403 denied</td>
+<td>Explain lack of permission; do not claim success</td>
+</tr>
+<tr class="even">
+<td>404 missing task</td>
+<td>Show that the record is no longer available</td>
+</tr>
+<tr class="odd">
+<td>429 or service error</td>
+<td>Explain retry later; do not automatically replay writes</td>
+</tr>
+</tbody>
+</table>
+<p>Keep messages accessible using a status region, meaningful labels and focus on the relevant control when practical. Do not reveal database diagnostics or credentials. Before writing code, predict the difference between expiry and a permission denial. The first requires an identity check; the second requires a permission decision.</p>
+<div data-assessment="P03"></div>
+<div data-assessment="P04"></div>
+<h2>Lesson 03 — Manage data changes</h2>
+<h3 id="webdev-w21-l03-s01">L03-S01 — Keep retained data fresh</h3>
+<h4>Why a copy becomes stale</h4>
+<p>When the dashboard loads tasks, it retains their records in state. This is a local copy, not the database itself. Another permitted operation may update the database after the list is loaded. A retained list can therefore become stale. Invalidation means marking that copy as no longer reliable and arranging to read a fresh result. Use the accepted response to update the list, or invalidate and fetch the resource again. When an edit succeeds, the dashboard counts and the task row must describe the same accepted record.</p>
+<figure>
+<img src="diagrams/race.png" alt="Request B finishes before earlier request A. Only the current request is accepted." />
+<figcaption aria-hidden="true">Request B finishes before earlier request A. Only the current request is accepted.</figcaption>
+</figure>
+<p>Consider two requests: A loads Reading; B loads Workshop. B finishes first. The user is now looking at Workshop. If the older A reply is applied indiscriminately, Reading records replace Workshop records. Give each load a generation number and apply a result only if it is still current. Abort requests when possible, but also check the generation before applying the result because cancellation does not guarantee the server stopped processing.</p>
+<pre class="javascript"><code>const ticket = gate.begin();
+const records = await api.tasks(projectId);
+if (gate.current(ticket)) {
+  setTasks(records);
+}</code></pre>
+<p>Retrying a read after a temporary failure is often reasonable. Do not automatically repeat a creation request when its result is uncertain. The first request might already have created a record, even if its response was lost. Reload and reconcile first. A server-supported idempotency contract can address this in future work; it is not provided by the current API.</p>
+<div data-assessment="C05"></div>
+<div data-assessment="C06"></div>
+<h3 id="webdev-w21-l03-s02">L03-S02 — Compare confirmed and optimistic updates</h3>
+<p>A confirmed update waits for the server's accepted record before changing the saved view. Show pending feedback, disable duplicate submission and preserve the draft on failure. This is the strategy used in the reference dashboard because it is easy to reason about.</p>
+<p>An optimistic update displays a predicted result immediately. For example, a task checkbox appears completed before the server responds. If the server accepts the change, reconcile the view with the returned record. If the server rejects the change, roll back to the previous confirmed value and explain the failure. Rollback here is a UI action; it is different from a database transaction rollback. An uncertain network result may require a fresh server read to discover whether the write actually succeeded.</p>
+<figure>
+<img src="diagrams/rollback.png" alt="Pending change leads either to server confirmation or restoration of previous confirmed state." />
+<figcaption aria-hidden="true">Pending change leads either to server confirmation or restoration of previous confirmed state.</figcaption>
+</figure>
+<div data-activity="I03"></div>
+<p>First run the late-response comparison with newest-request protection. Disable it and compare the displayed result. Then choose rejected save and run the optimistic update. Observe the temporary <code>true</code>, followed by restored <code>false</code>. The supplied helper supports one pending mutation at a time; overlapping optimistic writes need additional conflict handling. The lab models the arrival order, and executes the actual bounded optimistic helper.</p>
+<div data-assessment="P05"></div>
+<div data-assessment="P06"></div>
+<h2>Lesson 04 — Build end-to-end workflows</h2>
+<h3 id="webdev-w21-l04-s01">L04-S01 — Connect a real user journey</h3>
+<h4>Guided lab: task creation and editing</h4>
+<p>Start from the supplied Week 16 dashboard and Week 20 API. Keep the API and its authorization rules intact. Use the same-origin classroom build described in <code>lab/README.md</code>. Start by testing the API with its own approved integration suite. Connect the session view and load the permitted projects. Select one project and fetch its tasks. The starter supports a single selected project and one pending operation at a time.</p>
+<p>Use a controlled form with title and minutes. A valid duration is an integer from zero through 1440. Convert the string after checking it is not empty. Send a creation request with title, minutes and done. Use the returned ID, not the array index. Reload the list from the server. Select that record, edit its title and duration, and save through PATCH. Reload again and verify the accepted values. Keep the draft if validation fails. Check that a viewer cannot change the same record. Do not use real credentials or other systems for testing.</p>
+<figure>
+<img src="diagrams/workflow.png" alt="One workflow connects create, accepted record, edit and reload." />
+<figcaption aria-hidden="true">One workflow connects create, accepted record, edit and reload.</figcaption>
+</figure>
+<div data-activity="I04"></div>
+<p>Create a fictional task, edit it and reload the fixture records. Change the role to viewer and attempt a new creation. Verify the denial. The fixture reload reads the same temporary in-memory store; it is not proof of PostgreSQL persistence. Real persistence evidence requires a real database-backed API and a page reload or service restart with the expected record still present.</p>
+<div data-assessment="C07"></div>
+<div data-assessment="C08"></div>
+<div data-assessment="L01"></div>
+<h3 id="webdev-w21-l04-s02">L04-S02 — Repair failures and prove the workflow</h3>
+<h4>Break and repair</h4>
+<p>Repair three isolated defects: (1) a client reads <code>response.items</code> although the server returns an array; (2) an old load result replaces a newer result because the generation was not checked; (3) a denied request displays a generic success message. For each, reproduce the defect with the synthetic fixture, explain the cause, make the smallest safe correction and show a failing-before/passing-after assertion. Keep the official server controls unchanged. The private reference illustrates valid repairs but other correct implementations are acceptable.</p>
+<h4>Independent mastery and milestone</h4>
+<p>Build an unfamiliar reading-club workflow that renames a reading task and updates its duration. Validate the form, use the server's accepted record, refresh the selected project and verify the result after reload. Test an invalid duration and a viewer denial; verify stored records remain unchanged. Explain which layer performs each decision. Record what was executed, what environment was used and which requirements remain unverified.</p>
+<p>For the milestone, integrate the entire dashboard with the protected task/team API, preserving the existing project data and typed component design. Submit the source, reproducible setup, request contract, test evidence and limitations. No grade is earned merely by a beautiful screenshot. A working browser fixture is valuable practice, but it is not evidence of a live database-backed workflow.</p>
+<div data-assessment="P07"></div>
+<div data-assessment="P08"></div>
+<div data-assessment="R01"></div>
+<div data-assessment="T01"></div>
+<div data-assessment="M01"></div>
+<h4>Weekly knowledge check</h4>
+<p>Complete without inspecting the instructor key. Explain incorrect answers, revise the relevant lesson and retry according to the approved course policy.</p>
+<div data-assessment="Q01"></div>
+<div data-assessment="Q02"></div>
+<div data-assessment="Q03"></div>
+<div data-assessment="Q04"></div>
+<div data-assessment="Q05"></div>
+<div data-assessment="Q06"></div>
+<div data-assessment="Q07"></div>
+<div data-assessment="Q08"></div>
+<div data-assessment="Q09"></div>
+<div data-assessment="Q10"></div>
+</main>
+</body>
+</html>
