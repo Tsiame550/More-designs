@@ -24,7 +24,7 @@ async function attachPreview(appServer) {
 }
 
 async function localWeekPreview(request, response, next) {
-  if (!/^\/bio[89]\//.test(request.path) && !/^\/week(?:0[1-9]|1[0-9]|2[0-4])\//.test(request.path)) return next();
+  if (!/^\/bio(?:[89]|10)\//.test(request.path) && !/^\/week(?:0[1-9]|1[0-9]|2[0-4])\//.test(request.path)) return next();
   if (request.path.startsWith('/week01/lab/') || request.path.startsWith('/week02/interactive/fixtures/') ||
       /^\/week11\/interactive\/frame\.(?:html|js|css)$/.test(request.path)) return response.sendStatus(404);
   if (process.env.NODE_ENV === 'production' ||

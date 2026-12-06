@@ -28,7 +28,7 @@ function enhanceDiagram(figure) {
 }
 
 export async function loadBiology(grade) {
-  const base = grade === 9 ? '/bio9/' : '/bio8/';
+  const base = '/bio' + grade + '/';
   const manifest = await read(base, 'manifest.json', true);
   const [{ records }, { createAssessmentRenderer }, , { mount }, ...quarterHtml] = await Promise.all([
     read(base, 'questions.json', true), import('/week01/activities.mjs'), import(base + 'models.js'),
@@ -77,7 +77,7 @@ export async function loadBiology(grade) {
   });
   return {
     id: manifest.courseId, title: 'Biology Grade ' + grade, subject: manifest.category, catalogSection: 'High School', periodLabel: 'Quarter',
-    description: grade === 9 ? 'Build on Grade 8 Biology with cells, body systems, inheritance and ecology.' : 'Mathematics and Natural Sciences · Explore life, plants, body systems and ecosystems.',
+    description: grade === 10 ? 'Explore cell transport, enzymes, circulation and control systems.' : grade === 9 ? 'Build on Grade 8 Biology with cells, body systems, inheritance and ecology.' : 'Mathematics and Natural Sciences · Explore life, plants, body systems and ecosystems.',
     contentVersion, localPreview: true, openNavigation: true, volumes,
     blockRenderers: new Map([['prose', (block, context) => {
       const content = document.createDocumentFragment();
@@ -85,7 +85,7 @@ export async function loadBiology(grade) {
       for (const figure of content.querySelectorAll('figure')) enhanceDiagram(figure);
       for (const marker of content.querySelectorAll('[data-assessment]')) renderAssessment(marker);
       for (const marker of content.querySelectorAll('[data-lab]')) {
-        marker.className = grade === 9 ? 'bio9-lab' : 'bio8-lab';
+        marker.className = manifest.courseId + '-lab';
         const controller = mount(marker, marker.dataset.lab, {
           initialState: context.saved.webLabState,
           onState: state => context.update({ webLabState: state }),

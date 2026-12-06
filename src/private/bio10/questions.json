@@ -1,0 +1,1008 @@
+{
+  "records": [
+    {
+      "id": "bio10-l01-q1",
+      "qualifiedId": "bio10-l01-q1",
+      "question": "Which structure makes proteins?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Cell wall",
+        "Ribosome",
+        "Vacuole"
+      ]
+    },
+    {
+      "id": "bio10-l01-q2",
+      "qualifiedId": "bio10-l01-q2",
+      "question": "Which structure controls entry and exit?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Cell membrane",
+        "Cellulose wall",
+        "Nucleus"
+      ]
+    },
+    {
+      "id": "bio10-l01-q3",
+      "qualifiedId": "bio10-l01-q3",
+      "question": "Why do many leaf cells have chloroplasts?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "To store DNA only",
+        "To capture light",
+        "To pump blood"
+      ]
+    },
+    {
+      "id": "bio10-l02-q1",
+      "qualifiedId": "bio10-l02-q1",
+      "question": "What is the area of a 2 cm cube?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "12 cm\u00b2",
+        "8 cm\u00b2",
+        "24 cm\u00b2"
+      ]
+    },
+    {
+      "id": "bio10-l02-q2",
+      "qualifiedId": "bio10-l02-q2",
+      "question": "At equal concentrations, what happens?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Particles keep moving randomly",
+        "All movement stops",
+        "Particles vanish"
+      ]
+    },
+    {
+      "id": "bio10-l02-q3",
+      "qualifiedId": "bio10-l02-q3",
+      "question": "What improves diffusion across a surface?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Thicker barrier",
+        "Shorter distance",
+        "No concentration difference"
+      ]
+    },
+    {
+      "id": "bio10-l03-q1",
+      "qualifiedId": "bio10-l03-q1",
+      "question": "Which substance moves during osmosis?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Cellulose",
+        "Starch",
+        "Water"
+      ]
+    },
+    {
+      "id": "bio10-l03-q2",
+      "qualifiedId": "bio10-l03-q2",
+      "question": "What prevents a plant cell expanding without limit?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Chlorophyll",
+        "Cell wall",
+        "Ribosome"
+      ]
+    },
+    {
+      "id": "bio10-l03-q3",
+      "qualifiedId": "bio10-l03-q3",
+      "question": "A cell in a more concentrated solution usually loses what?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Cell wall",
+        "DNA",
+        "Water"
+      ]
+    },
+    {
+      "id": "bio10-l04-q1",
+      "qualifiedId": "bio10-l04-q1",
+      "question": "What does active transport require?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "A cell wall",
+        "Light in all cells",
+        "Energy"
+      ]
+    },
+    {
+      "id": "bio10-l04-q2",
+      "qualifiedId": "bio10-l04-q2",
+      "question": "Which process moves water through a partially permeable membrane?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Active transport only",
+        "Mitosis",
+        "Osmosis"
+      ]
+    },
+    {
+      "id": "bio10-l04-q3",
+      "qualifiedId": "bio10-l04-q3",
+      "question": "Why may a root cell use active transport?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "To collect ions against a gradient",
+        "To stop all diffusion",
+        "To make sunlight"
+      ]
+    },
+    {
+      "id": "bio10-l05-q1",
+      "qualifiedId": "bio10-l05-q1",
+      "question": "What happens before mitosis?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "DNA is copied",
+        "The cell stops living",
+        "All DNA disappears"
+      ]
+    },
+    {
+      "id": "bio10-l05-q2",
+      "qualifiedId": "bio10-l05-q2",
+      "question": "What is cytokinesis?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Water movement",
+        "Division of cytoplasm",
+        "Making glucose"
+      ]
+    },
+    {
+      "id": "bio10-l05-q3",
+      "qualifiedId": "bio10-l05-q3",
+      "question": "Why is mitosis important?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Growth and repair",
+        "Making oxygen from air",
+        "Reducing chromosome number by half"
+      ]
+    },
+    {
+      "id": "bio10-l06-q1",
+      "qualifiedId": "bio10-l06-q1",
+      "question": "What is starch built from?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Glucose units",
+        "Amino acids",
+        "DNA bases"
+      ]
+    },
+    {
+      "id": "bio10-l06-q2",
+      "qualifiedId": "bio10-l06-q2",
+      "question": "What builds proteins?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Starch granules",
+        "Water only",
+        "Amino acids"
+      ]
+    },
+    {
+      "id": "bio10-l06-q3",
+      "qualifiedId": "bio10-l06-q3",
+      "question": "Which molecule stores inherited instructions?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Oil",
+        "Starch",
+        "DNA"
+      ]
+    },
+    {
+      "id": "bio10-l07-q1",
+      "qualifiedId": "bio10-l07-q1",
+      "question": "What is a substrate?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Substance acted on",
+        "An energy unit",
+        "A cell wall"
+      ]
+    },
+    {
+      "id": "bio10-l07-q2",
+      "qualifiedId": "bio10-l07-q2",
+      "question": "Does an enzyme get used up overall?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Yes always",
+        "It becomes DNA",
+        "No"
+      ]
+    },
+    {
+      "id": "bio10-l07-q3",
+      "qualifiedId": "bio10-l07-q3",
+      "question": "What is the active site?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Cell nucleus",
+        "Blood vessel",
+        "Region where substrate binds"
+      ]
+    },
+    {
+      "id": "bio10-l08-q1",
+      "qualifiedId": "bio10-l08-q1",
+      "question": "What can high heat do to an enzyme?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Always double activity",
+        "Make it a carbohydrate",
+        "Change its shape"
+      ]
+    },
+    {
+      "id": "bio10-l08-q2",
+      "qualifiedId": "bio10-l08-q2",
+      "question": "Does every enzyme have the same optimum pH?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "No",
+        "Yes",
+        "Only if plant enzymes"
+      ]
+    },
+    {
+      "id": "bio10-l08-q3",
+      "qualifiedId": "bio10-l08-q3",
+      "question": "Which temperature gave highest measured activity in the example?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "10\u00b0C",
+        "60\u00b0C",
+        "37\u00b0C"
+      ]
+    },
+    {
+      "id": "bio10-l09-q1",
+      "qualifiedId": "bio10-l09-q1",
+      "question": "Where does photosynthesis happen?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Chloroplasts",
+        "Nucleus",
+        "Blood plasma"
+      ]
+    },
+    {
+      "id": "bio10-l09-q2",
+      "qualifiedId": "bio10-l09-q2",
+      "question": "What do stomata allow?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Gas exchange",
+        "Blood circulation",
+        "Chromosome copying"
+      ]
+    },
+    {
+      "id": "bio10-l09-q3",
+      "qualifiedId": "bio10-l09-q3",
+      "question": "Do plants respire at night?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Only in roots",
+        "No",
+        "Yes"
+      ]
+    },
+    {
+      "id": "bio10-l10-q1",
+      "qualifiedId": "bio10-l10-q1",
+      "question": "What is a limiting factor?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Any product formed",
+        "A condition restricting rate",
+        "A cell organelle"
+      ]
+    },
+    {
+      "id": "bio10-l10-q2",
+      "qualifiedId": "bio10-l10-q2",
+      "question": "What does a plateau mean here?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Light disappears",
+        "All cells die",
+        "Rate stays similar"
+      ]
+    },
+    {
+      "id": "bio10-l10-q3",
+      "qualifiedId": "bio10-l10-q3",
+      "question": "How many independent factors should a simple fair comparison change?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "All at once",
+        "None ever",
+        "One"
+      ]
+    },
+    {
+      "id": "bio10-l11-q1",
+      "qualifiedId": "bio10-l11-q1",
+      "question": "What is respiration?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Water entering roots",
+        "Air entering lungs only",
+        "Energy transfer in cells"
+      ]
+    },
+    {
+      "id": "bio10-l11-q2",
+      "qualifiedId": "bio10-l11-q2",
+      "question": "What can yeast fermentation release?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Sunlight",
+        "Carbon dioxide",
+        "Cellulose only"
+      ]
+    },
+    {
+      "id": "bio10-l11-q3",
+      "qualifiedId": "bio10-l11-q3",
+      "question": "Which process transfers more ATP per glucose?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Fermentation",
+        "Aerobic respiration",
+        "Neither transfers energy"
+      ]
+    },
+    {
+      "id": "bio10-l12-q1",
+      "qualifiedId": "bio10-l12-q1",
+      "question": "Which organ absorbs most digested nutrients?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Oesophagus",
+        "Mouth",
+        "Small intestine"
+      ]
+    },
+    {
+      "id": "bio10-l12-q2",
+      "qualifiedId": "bio10-l12-q2",
+      "question": "Is bile an enzyme?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "No",
+        "Yes",
+        "Only in plants"
+      ]
+    },
+    {
+      "id": "bio10-l12-q3",
+      "qualifiedId": "bio10-l12-q3",
+      "question": "What is assimilation?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Chewing",
+        "Use of absorbed substances by cells",
+        "Air exchange"
+      ]
+    },
+    {
+      "id": "bio10-l13-q1",
+      "qualifiedId": "bio10-l13-q1",
+      "question": "What does xylem carry?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Blood",
+        "Only oxygen",
+        "Water and minerals"
+      ]
+    },
+    {
+      "id": "bio10-l13-q2",
+      "qualifiedId": "bio10-l13-q2",
+      "question": "Why have root hairs?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Make seeds",
+        "Increase contact area",
+        "Catch insects"
+      ]
+    },
+    {
+      "id": "bio10-l13-q3",
+      "qualifiedId": "bio10-l13-q3",
+      "question": "Which mineral helps make chlorophyll?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Glucose",
+        "Carbon dioxide",
+        "Magnesium"
+      ]
+    },
+    {
+      "id": "bio10-l14-q1",
+      "qualifiedId": "bio10-l14-q1",
+      "question": "What leaves the leaf during transpiration?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Water vapour",
+        "Starch grains",
+        "DNA"
+      ]
+    },
+    {
+      "id": "bio10-l14-q2",
+      "qualifiedId": "bio10-l14-q2",
+      "question": "What helps hold the water column together?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Digestion",
+        "Cohesion",
+        "Mitosis"
+      ]
+    },
+    {
+      "id": "bio10-l14-q3",
+      "qualifiedId": "bio10-l14-q3",
+      "question": "Closing stomata may reduce what?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Water loss and carbon dioxide entry",
+        "All mineral content instantly",
+        "Chromosome number"
+      ]
+    },
+    {
+      "id": "bio10-l15-q1",
+      "qualifiedId": "bio10-l15-q1",
+      "question": "What is a source?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Any region below soil",
+        "A blood cell",
+        "Region supplying sugar"
+      ]
+    },
+    {
+      "id": "bio10-l15-q2",
+      "qualifiedId": "bio10-l15-q2",
+      "question": "Which tissue moves sucrose?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Epidermis only",
+        "Xylem only",
+        "Phloem"
+      ]
+    },
+    {
+      "id": "bio10-l15-q3",
+      "qualifiedId": "bio10-l15-q3",
+      "question": "Can a storage organ become a source?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Yes",
+        "Only in animals",
+        "No"
+      ]
+    },
+    {
+      "id": "bio10-l16-q1",
+      "qualifiedId": "bio10-l16-q1",
+      "question": "Which component carries most oxygen?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Platelets",
+        "Plasma alone",
+        "Red blood cells"
+      ]
+    },
+    {
+      "id": "bio10-l16-q2",
+      "qualifiedId": "bio10-l16-q2",
+      "question": "What helps start clotting?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Stomata",
+        "Chloroplasts",
+        "Platelets"
+      ]
+    },
+    {
+      "id": "bio10-l16-q3",
+      "qualifiedId": "bio10-l16-q3",
+      "question": "Which component is liquid?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Plasma",
+        "Red cells",
+        "White cells"
+      ]
+    },
+    {
+      "id": "bio10-l17-q1",
+      "qualifiedId": "bio10-l17-q1",
+      "question": "What defines an artery?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Always has valves",
+        "Carries blood away from heart",
+        "Always carries oxygen-rich blood"
+      ]
+    },
+    {
+      "id": "bio10-l17-q2",
+      "qualifiedId": "bio10-l17-q2",
+      "question": "What helps exchange across capillaries?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Very thick walls",
+        "No surface area",
+        "Very thin walls"
+      ]
+    },
+    {
+      "id": "bio10-l17-q3",
+      "qualifiedId": "bio10-l17-q3",
+      "question": "Where do many valves reduce backflow?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Veins",
+        "All arteries",
+        "Capillaries only"
+      ]
+    },
+    {
+      "id": "bio10-l18-q1",
+      "qualifiedId": "bio10-l18-q1",
+      "question": "Which chamber pumps blood to lungs?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Left atrium",
+        "Right atrium",
+        "Right ventricle"
+      ]
+    },
+    {
+      "id": "bio10-l18-q2",
+      "qualifiedId": "bio10-l18-q2",
+      "question": "Which vessels return oxygen-rich blood from lungs?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Pulmonary veins",
+        "Aorta",
+        "Pulmonary arteries"
+      ]
+    },
+    {
+      "id": "bio10-l18-q3",
+      "qualifiedId": "bio10-l18-q3",
+      "question": "Why is the left ventricular wall thick?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Stores food",
+        "Pumps to the body at higher pressure",
+        "Makes oxygen"
+      ]
+    },
+    {
+      "id": "bio10-l19-q1",
+      "qualifiedId": "bio10-l19-q1",
+      "question": "What detects a stimulus?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Receptor",
+        "Xylem",
+        "Platelet"
+      ]
+    },
+    {
+      "id": "bio10-l19-q2",
+      "qualifiedId": "bio10-l19-q2",
+      "question": "Which neuron carries a signal to a muscle?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Sensory neuron only",
+        "Motor neuron",
+        "Red blood cell"
+      ]
+    },
+    {
+      "id": "bio10-l19-q3",
+      "qualifiedId": "bio10-l19-q3",
+      "question": "Is every reflex controlled only by spinal cord?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "No",
+        "Yes",
+        "Only in plants"
+      ]
+    },
+    {
+      "id": "bio10-l20-q1",
+      "qualifiedId": "bio10-l20-q1",
+      "question": "What carries signals along a neuron?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Electrical changes",
+        "Blood flow",
+        "Water in xylem"
+      ]
+    },
+    {
+      "id": "bio10-l20-q2",
+      "qualifiedId": "bio10-l20-q2",
+      "question": "What is a synapse?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Junction between cells",
+        "Plant pore",
+        "Heart chamber"
+      ]
+    },
+    {
+      "id": "bio10-l20-q3",
+      "qualifiedId": "bio10-l20-q3",
+      "question": "What can myelin help with?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Sugar production",
+        "Digestion of fat",
+        "Faster signal travel"
+      ]
+    },
+    {
+      "id": "bio10-l21-q1",
+      "qualifiedId": "bio10-l21-q1",
+      "question": "How are many hormones transported?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "In blood",
+        "Through air",
+        "Only through xylem"
+      ]
+    },
+    {
+      "id": "bio10-l21-q2",
+      "qualifiedId": "bio10-l21-q2",
+      "question": "Why does a target cell respond?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "All cells respond identically",
+        "It has suitable receptors",
+        "It has no membrane"
+      ]
+    },
+    {
+      "id": "bio10-l21-q3",
+      "qualifiedId": "bio10-l21-q3",
+      "question": "Which organ releases insulin?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Pancreas",
+        "Skin",
+        "Lung"
+      ]
+    },
+    {
+      "id": "bio10-l22-q1",
+      "qualifiedId": "bio10-l22-q1",
+      "question": "What does negative feedback do?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Opposes a change",
+        "Always increases a change",
+        "Stops all activity"
+      ]
+    },
+    {
+      "id": "bio10-l22-q2",
+      "qualifiedId": "bio10-l22-q2",
+      "question": "Which hormone helps lower raised blood glucose?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Bile",
+        "Insulin",
+        "Chlorophyll"
+      ]
+    },
+    {
+      "id": "bio10-l22-q3",
+      "qualifiedId": "bio10-l22-q3",
+      "question": "Which hormone helps liver release glucose?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Glucagon",
+        "Haemoglobin",
+        "Amylase"
+      ]
+    },
+    {
+      "id": "bio10-l23-q1",
+      "qualifiedId": "bio10-l23-q1",
+      "question": "What is a nephron?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Plant vein",
+        "Lung air sac",
+        "Functional unit of kidney"
+      ]
+    },
+    {
+      "id": "bio10-l23-q2",
+      "qualifiedId": "bio10-l23-q2",
+      "question": "What does reabsorption mean?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Remove all blood cells",
+        "Make chlorophyll",
+        "Return useful substances to blood"
+      ]
+    },
+    {
+      "id": "bio10-l23-q3",
+      "qualifiedId": "bio10-l23-q3",
+      "question": "If 100 units are filtered and 95 reabsorbed, what remains?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "95 units",
+        "5 units",
+        "195 units"
+      ]
+    },
+    {
+      "id": "bio10-l24-q1",
+      "qualifiedId": "bio10-l24-q1",
+      "question": "What is vasodilation?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Cell division",
+        "Narrowing of blood vessels",
+        "Widening of blood vessels"
+      ]
+    },
+    {
+      "id": "bio10-l24-q2",
+      "qualifiedId": "bio10-l24-q2",
+      "question": "What helps cool skin?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Sweat that cannot evaporate equally well",
+        "Making starch",
+        "Sweat evaporation"
+      ]
+    },
+    {
+      "id": "bio10-l24-q3",
+      "qualifiedId": "bio10-l24-q3",
+      "question": "What should an investigation record?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "No repeated observations",
+        "Only preferred results",
+        "Values with units"
+      ]
+    },
+    {
+      "id": "bio10-q1-r1",
+      "qualifiedId": "bio10-q1-r1",
+      "question": "Compare diffusion, osmosis and active transport.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio10-q1-r2",
+      "qualifiedId": "bio10-q1-r2",
+      "question": "A 3 cm cube has what area, volume and ratio?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio10-q1-r3",
+      "qualifiedId": "bio10-q1-r3",
+      "question": "Explain why a wilted plant can recover when water enters its cells.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio10-q1-r4",
+      "qualifiedId": "bio10-q1-r4",
+      "question": "Explain why DNA is copied before mitosis.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio10-q2-r1",
+      "qualifiedId": "bio10-q2-r1",
+      "question": "Explain enzyme activity at low and high temperatures.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio10-q2-r2",
+      "qualifiedId": "bio10-q2-r2",
+      "question": "Explain three leaf features that help photosynthesis.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio10-q2-r3",
+      "qualifiedId": "bio10-q2-r3",
+      "question": "Why do plants need respiration even in sunlight?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio10-q2-r4",
+      "qualifiedId": "bio10-q2-r4",
+      "question": "Distinguish digestion, absorption and assimilation.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio10-q3-r1",
+      "qualifiedId": "bio10-q3-r1",
+      "question": "Trace water from soil into air through a plant.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio10-q3-r2",
+      "qualifiedId": "bio10-q3-r2",
+      "question": "Compare xylem and phloem.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio10-q3-r3",
+      "qualifiedId": "bio10-q3-r3",
+      "question": "Why are capillaries well suited to exchange?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio10-q3-r4",
+      "qualifiedId": "bio10-q3-r4",
+      "question": "Trace blood from right ventricle until it returns there.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio10-q4-r1",
+      "qualifiedId": "bio10-q4-r1",
+      "question": "Compare nervous and hormonal signals.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio10-q4-r2",
+      "qualifiedId": "bio10-q4-r2",
+      "question": "Describe the response to raised blood glucose.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio10-q4-r3",
+      "qualifiedId": "bio10-q4-r3",
+      "question": "Explain why filtration alone would waste useful materials.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio10-q4-r4",
+      "qualifiedId": "bio10-q4-r4",
+      "question": "Design a fair fictional investigation comparing cooling of two objects.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio10-q1-project",
+      "qualifiedId": "bio10-q1-project",
+      "kind": "rubric",
+      "points": 5,
+      "question": "Submit your quarter project and explain your evidence in your own words. A fictional example or labelled diagram is welcome."
+    },
+    {
+      "id": "bio10-q2-project",
+      "qualifiedId": "bio10-q2-project",
+      "kind": "rubric",
+      "points": 5,
+      "question": "Submit your quarter project and explain your evidence in your own words. A fictional example or labelled diagram is welcome."
+    },
+    {
+      "id": "bio10-q3-project",
+      "qualifiedId": "bio10-q3-project",
+      "kind": "rubric",
+      "points": 5,
+      "question": "Submit your quarter project and explain your evidence in your own words. A fictional example or labelled diagram is welcome."
+    },
+    {
+      "id": "bio10-q4-project",
+      "qualifiedId": "bio10-q4-project",
+      "kind": "rubric",
+      "points": 5,
+      "question": "Submit your quarter project and explain your evidence in your own words. A fictional example or labelled diagram is welcome."
+    }
+  ]
+}

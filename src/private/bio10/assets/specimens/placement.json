@@ -1,0 +1,56 @@
+[
+  {
+    "screen": "bio10-l09-s01",
+    "asset": "assets/specimens/bean.webp",
+    "alt": "Natural-history drawing of a bean plant with broad leaves, flowers, pods and exposed roots.",
+    "caption": "AI-generated scientific illustration; not a photograph, not to scale."
+  },
+  {
+    "screen": "bio10-l09-s01",
+    "asset": "assets/specimens/grass.webp",
+    "alt": "Natural-history drawing of grass with long leaves and fibrous roots.",
+    "caption": "AI-generated scientific illustration; not a photograph, not to scale."
+  },
+  {
+    "screen": "bio10-l13-s01",
+    "asset": "assets/specimens/bean.webp",
+    "alt": "Natural-history drawing of a bean plant with broad leaves, flowers, pods and exposed roots.",
+    "caption": "AI-generated scientific illustration; not a photograph, not to scale."
+  },
+  {
+    "screen": "bio10-l13-s01",
+    "asset": "assets/specimens/grass.webp",
+    "alt": "Natural-history drawing of grass with long leaves and fibrous roots.",
+    "caption": "AI-generated scientific illustration; not a photograph, not to scale."
+  },
+  {
+    "screen": "bio10-l15-s01",
+    "asset": "assets/specimens/bean.webp",
+    "alt": "Natural-history drawing of a bean plant with broad leaves, flowers, pods and exposed roots.",
+    "caption": "AI-generated scientific illustration; not a photograph, not to scale."
+  },
+  {
+    "screen": "bio10-l17-s01",
+    "asset": "assets/specimens/fish.webp",
+    "alt": "Natural-history drawing of a freshwater fish with scales and fins.",
+    "caption": "AI-generated scientific illustration; not a photograph, not to scale."
+  },
+  {
+    "screen": "bio10-l17-s01",
+    "asset": "assets/specimens/rabbit.webp",
+    "alt": "Natural-history drawing of a rabbit with fur, long ears and hind legs.",
+    "caption": "AI-generated scientific illustration; not a photograph, not to scale."
+  },
+  {
+    "screen": "bio10-l18-s01",
+    "asset": "assets/specimens/fish.webp",
+    "alt": "Natural-history drawing of a freshwater fish with scales and fins.",
+    "caption": "AI-generated scientific illustration; not a photograph, not to scale."
+  },
+  {
+    "screen": "bio10-l18-s01",
+    "asset": "assets/specimens/rabbit.webp",
+    "alt": "Natural-history drawing of a rabbit with fur, long ears and hind legs.",
+    "caption": "AI-generated scientific illustration; not a photograph, not to scale."
+  }
+]

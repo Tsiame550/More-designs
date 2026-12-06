@@ -1,0 +1,90 @@
+.bio10-lab {
+  color-scheme: light dark;
+  color: CanvasText;
+  background: Canvas;
+  border: 1px solid #738f85;
+  border-radius: 12px;
+  padding: clamp(12px, 3vw, 24px);
+}
+@scope (.bio10-lab) {
+  label {
+    display: block;
+    margin: 0.7rem 0 0.25rem;
+  }
+  input[type="range"] {
+    width: 100%;
+  }
+  button,
+  select {
+    font: inherit;
+    padding: 10px;
+    border: 1px solid #477e72;
+    border-radius: 6px;
+    background: #e5f1eb;
+    color: #123f37;
+    margin: 4px 5px 4px 0;
+    max-width: 100%;
+  }
+  button:focus-visible,
+  select:focus-visible,
+  input:focus-visible {
+    outline: 3px solid #c37812;
+    outline-offset: 2px;
+  }
+  svg {
+    max-width: 100%;
+    height: auto;
+    display: block;
+    background: #f4f8f5;
+    border-radius: 8px;
+  }
+  output {
+    display: block;
+    padding: 10px 0;
+    font-weight: 650;
+    overflow-wrap: anywhere;
+  }
+  .limit {
+    font-size: 0.9rem;
+  }
+  .bar {
+    height: 18px;
+    background: #dbe8e0;
+    border-radius: 5px;
+    overflow: hidden;
+  }
+  .fill {
+    height: 100%;
+    background: #338477;
+    transition: width 0.2s;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      transition: none !important;
+    }
+  }
+}
+.biology-specimen picture img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin-inline: auto;
+}
+.biology-specimen dialog,
+.bio8-diagram dialog {
+  max-width: 94vw;
+  max-height: 90vh;
+  overflow: auto;
+}
+.biology-specimen dialog img,
+.bio8-diagram dialog img {
+  width: min(1100px, max(640px, 80vw));
+  max-width: none;
+  height: auto;
+}
+@media print {
+  .biology-specimen button,
+  .biology-specimen dialog {
+    display: none;
+  }
+}
