@@ -1,0 +1,71 @@
+.wd23-lab {
+  color-scheme: light dark;
+  color: CanvasText;
+  background: Canvas;
+  --accent: light-dark(#176e75, #76ced6);
+  --line: #76838b;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: clamp(12px, 3vw, 24px);
+  margin-block: 20px;
+  min-width: 0;
+}
+@scope (.wd23-lab) {
+  button,
+  select {
+    font: inherit;
+    padding: 0.55em 0.8em;
+    margin: 4px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: Canvas;
+    color: CanvasText;
+  }
+  button:hover {
+    border-color: var(--accent);
+  }
+  :focus-visible {
+    outline: 3px solid #278fc5;
+    outline-offset: 3px;
+  }
+  label {
+    display: block;
+    padding: 4px;
+  }
+  output {
+    display: block;
+    padding: 12px;
+    border-inline-start: 4px solid var(--accent);
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+  .diagram {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .node {
+    border: 1px solid var(--line);
+    padding: 8px;
+    border-radius: 6px;
+    flex: 1;
+    min-width: 110px;
+  }
+  small {
+    color: inherit;
+  }
+  button:disabled {
+    opacity: 0.55;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    output {
+      transition: border-color 0.2s;
+    }
+  }
+
+  select,
+  button {
+    max-width: 100%;
+  }
+}

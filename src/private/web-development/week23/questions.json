@@ -1,0 +1,123 @@
+{
+  "records": [
+    {
+      "id": "P01",
+      "qualifiedId": "webdev-w23-p01",
+      "question": "What is the difference between saving a file and committing it?",
+      "points": 1,
+      "kind": "rubric"
+    },
+    {
+      "id": "P02",
+      "qualifiedId": "webdev-w23-p02",
+      "question": "Does adding a tracked secret to .gitignore remove it from Git history?",
+      "points": 1,
+      "kind": "rubric"
+    },
+    {
+      "id": "P03",
+      "qualifiedId": "webdev-w23-p03",
+      "question": "Why does Git stop during a conflicting merge?",
+      "points": 1,
+      "kind": "rubric"
+    },
+    {
+      "id": "P04",
+      "qualifiedId": "webdev-w23-p04",
+      "question": "What should happen after editing the conflicting file and before committing the merge?",
+      "points": 1,
+      "kind": "rubric"
+    },
+    {
+      "id": "P05",
+      "qualifiedId": "webdev-w23-p05",
+      "question": "What is the difference between an image and a container?",
+      "points": 1,
+      "kind": "rubric"
+    },
+    {
+      "id": "P06",
+      "qualifiedId": "webdev-w23-p06",
+      "question": "Why pin a base image digest?",
+      "points": 1,
+      "kind": "rubric"
+    },
+    {
+      "id": "P07",
+      "qualifiedId": "webdev-w23-p07",
+      "question": "Why should the runtime use a non-root account?",
+      "points": 1,
+      "kind": "rubric"
+    },
+    {
+      "id": "P08",
+      "qualifiedId": "webdev-w23-p08",
+      "question": "In 127.0.0.1:18080:8080, which port is on the host?",
+      "points": 1,
+      "kind": "rubric"
+    },
+    {
+      "id": "P09",
+      "qualifiedId": "webdev-w23-p09",
+      "question": "Why do we rehearse a restore before applying migrations?",
+      "points": 1,
+      "kind": "rubric"
+    },
+    {
+      "id": "P10",
+      "qualifiedId": "webdev-w23-p10",
+      "question": "Does a green health response prove a release is ready?",
+      "points": 1,
+      "kind": "rubric"
+    },
+    {
+      "id": "P11",
+      "qualifiedId": "webdev-w23-p11",
+      "question": "Why can application rollback fail after a migration?",
+      "points": 1,
+      "kind": "rubric"
+    },
+    {
+      "id": "P12",
+      "qualifiedId": "webdev-w23-p12",
+      "question": "Where should you rehearse a database restore?",
+      "points": 1,
+      "kind": "rubric"
+    },
+    {
+      "id": "P13",
+      "qualifiedId": "webdev-w23-p13",
+      "question": "Can a process be alive but not ready? Give an example.",
+      "points": 1,
+      "kind": "rubric"
+    },
+    {
+      "id": "P14",
+      "qualifiedId": "webdev-w23-p14",
+      "question": "If 3 of 20 requests fail, what is the error rate?",
+      "points": 1,
+      "kind": "rubric"
+    },
+    {
+      "id": "P15",
+      "qualifiedId": "webdev-w23-p15",
+      "question": "What should you inspect first when readiness fails but liveness passes?",
+      "points": 1,
+      "kind": "rubric"
+    },
+    {
+      "id": "P16",
+      "qualifiedId": "webdev-w23-p16",
+      "question": "Why should an incident report include before and after evidence?",
+      "points": 1,
+      "kind": "rubric"
+    },
+    {
+      "id": "EVIDENCE",
+      "qualifiedId": "webdev-w23-evidence",
+      "question": "Submit your Week 23 test, accessibility, performance and regression evidence for instructor review.",
+      "points": 5,
+      "kind": "rubric"
+    }
+  ]
+}

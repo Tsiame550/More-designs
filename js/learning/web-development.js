@@ -53,6 +53,18 @@ const week22Draft = {
   archiveActivities: ['EVIDENCE'], placement: true, privateRubrics: true,
 };
 
+const week23Draft = {
+  number: '23', title: 'Git, Docker, Deployment and Monitoring', runtime: 'WebWeek23',
+  archiveActivities: ['EVIDENCE'], placement: true, privateRubrics: true,
+  dependencies: ['release.js'],
+};
+
+async function draftIsAvailable(number) {
+  return fetch('/week' + number + '/manifest.json', { signal: AbortSignal.timeout(3000) })
+    .then(response => response.ok && response.headers.get('Content-Type')?.startsWith('application/json'))
+    .catch(() => false);
+}
+
 async function requireAsset(base, path) {
   const response = await fetch(base + path, { signal: AbortSignal.timeout(3000) });
   if (!response.ok) throw new Error('The local lesson files are unavailable.');
@@ -62,10 +74,9 @@ async function requireAsset(base, path) {
 export async function loadWebDevelopment() {
   const { createAssessmentRenderer } = await import('/week01/activities.mjs');
   const contentVersion = '1.0';
-  const draftAvailable = await fetch('/week22/manifest.json', { signal: AbortSignal.timeout(3000) })
-    .then(response => response.ok && response.headers.get('Content-Type')?.startsWith('application/json'))
-    .catch(() => false);
-  const visiblePackages = draftAvailable ? [...packages, week22Draft] : packages;
+  const drafts = [week22Draft, week23Draft];
+  const available = await Promise.all(drafts.map(({ number }) => draftIsAvailable(number)));
+  const visiblePackages = [...packages, ...drafts.filter((_, index) => available[index])];
   const materials = await Promise.all(visiblePackages.map(pkg => loadWeek(pkg, createAssessmentRenderer, contentVersion)));
   const byBlock = new Map(materials.flatMap(material => [...material.fragments]));
   return {
@@ -90,7 +101,7 @@ export async function loadWebDevelopment() {
       weeks: materials.filter(({ week }) => /^webdev-w(?:1[7-9]|20)$/.test(week.id)).map(material => material.week),
     }, {
       id: 'webdev-volume-06', contentVersion, title: 'Volume VI · Full-Stack Software Development',
-      weeks: materials.filter(({ week }) => /^webdev-w2[12]$/.test(week.id)).map(material => material.week),
+      weeks: materials.filter(({ week }) => /^webdev-w2[123]$/.test(week.id)).map(material => material.week),
     }],
     blockRenderers: new Map([['prose', (block, context) => {
       const { nodes, options } = byBlock.get(block.id);

@@ -1,0 +1,71 @@
+{
+  "courseId": "webdev",
+  "weekId": "webdev-w23",
+  "title": "Git, Docker, Deployment and Monitoring",
+  "status": "draft",
+  "prerequisites": [
+    "webdev-w22"
+  ],
+  "lessons": [
+    {
+      "id": "webdev-w23-l01",
+      "file": "lessons/webdev-w23-l01.md",
+      "screens": [
+        "webdev-w23-l01-s01",
+        "webdev-w23-l01-s02"
+      ],
+      "experimentId": "webdev-w23-e01"
+    },
+    {
+      "id": "webdev-w23-l02",
+      "file": "lessons/webdev-w23-l02.md",
+      "screens": [
+        "webdev-w23-l02-s01",
+        "webdev-w23-l02-s02"
+      ],
+      "experimentId": "webdev-w23-e02"
+    },
+    {
+      "id": "webdev-w23-l03",
+      "file": "lessons/webdev-w23-l03.md",
+      "screens": [
+        "webdev-w23-l03-s01",
+        "webdev-w23-l03-s02"
+      ],
+      "experimentId": "webdev-w23-e03"
+    },
+    {
+      "id": "webdev-w23-l04",
+      "file": "lessons/webdev-w23-l04.md",
+      "screens": [
+        "webdev-w23-l04-s01",
+        "webdev-w23-l04-s02"
+      ],
+      "experimentId": "webdev-w23-e04"
+    }
+  ],
+  "experiments": [
+    {
+      "id": "webdev-w23-e01",
+      "screenId": "webdev-w23-l01-s02"
+    },
+    {
+      "id": "webdev-w23-e02",
+      "screenId": "webdev-w23-l02-s02"
+    },
+    {
+      "id": "webdev-w23-e03",
+      "screenId": "webdev-w23-l03-s01"
+    },
+    {
+      "id": "webdev-w23-e04",
+      "screenId": "webdev-w23-l04-s02"
+    }
+  ],
+  "placement": "assets/placement.json",
+  "publicAssessment": "assessments/public.json",
+  "labId": "webdev-w23-lab-s01",
+  "assessmentId": "webdev-w23-assessment-s01",
+  "studentDocument": "Web_Development_Week23.docx",
+  "implementation": "IMPLEMENTATION.md"
+}
