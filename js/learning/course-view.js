@@ -58,6 +58,7 @@ export function connectLearningView(page, learner, preview = false, onLessonOpen
     return pendingSync;
   }
   const catalog = page.querySelector('[data-course-directory]');
+  const highSchool = page.querySelector('[data-high-school-directory]');
   const published = [...courses.values()].map(course => {
     const item = element('li');
     const anchor = link('', courseRoute(course));
@@ -80,12 +81,17 @@ export function connectLearningView(page, learner, preview = false, onLessonOpen
     details.append(name, description);
     anchor.append(icon, details, action);
     item.append(anchor);
+    if (course.catalogSection === 'High School' && highSchool) {
+      highSchool.append(item);
+      highSchool.closest('section').hidden = false;
+      return null;
+    }
     return item;
-  });
+  }).filter(Boolean);
   catalog.prepend(...published);
   const search = page.querySelector('[data-course-search]');
   const searchStatus = page.querySelector('[data-course-search-status]');
-  const courseRows = [...catalog.children].map(row => ({
+  const courseRows = [...catalog.children, ...(highSchool?.children ?? [])].map(row => ({
     row,
     name: row.querySelector('[data-course-name]').textContent.toLowerCase(),
   }));
@@ -125,7 +131,7 @@ export function connectLearningView(page, learner, preview = false, onLessonOpen
         weekPanel.open = openWeeks ? openWeeks.has(week.id) : week.lessons.includes(current);
         weekNumber++;
         const numberFromId = /^webdev-w(\d+)$/.exec(week.id)?.[1];
-        const label = 'Week ' + (numberFromId ? Number(numberFromId) : weekNumber);
+        const label = (course.periodLabel ?? 'Week') + ' ' + (numberFromId ? Number(numberFromId) : weekNumber);
         const summary = element('summary');
         if (inOutline) summary.textContent = label + ' · ' + week.title;
         else {

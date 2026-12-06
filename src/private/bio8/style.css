@@ -1,0 +1,115 @@
+.bio8-lab {
+  color-scheme: light dark;
+  --green: light-dark(#28785a, #6cc49f);
+  --bg: light-dark(#f5faf7, #14231e);
+  --fg: light-dark(#1d3530, #e3f0e7);
+  --panel: light-dark(#fff, #1d3028);
+  --line: light-dark(#bcd2c7, #526a5f);
+  color: var(--fg);
+}
+@scope (.bio8-lab) {
+  button,
+  select,
+  input {
+    font: inherit;
+    max-width: 100%;
+  }
+  button,
+  select {
+    padding: 9px 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--panel);
+    color: var(--fg);
+    cursor: pointer;
+  }
+  button[aria-current="true"] {
+    border: 2px solid var(--green);
+    font-weight: 700;
+  }
+  button:focus-visible,
+  select:focus-visible,
+  input:focus-visible {
+    outline: 3px solid #e6a53a;
+    outline-offset: 3px;
+  }
+  section {
+    padding: 18px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+  }
+  section[hidden] {
+    display: none;
+  }
+  label {
+    display: block;
+    margin: 10px 0;
+  }
+  input[type="range"] {
+    width: 100%;
+    max-width: 480px;
+  }
+  img,
+  svg {
+    max-width: 100%;
+    height: auto;
+    display: block;
+    margin: 12px auto;
+  }
+  fieldset {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    margin: 12px 0;
+    min-width: 0;
+  }
+  legend {
+    font-weight: 650;
+  }
+  output {
+    display: block;
+    border-left: 4px solid var(--green);
+    padding: 12px;
+    margin-top: 16px;
+    background: var(--bg);
+    min-height: 48px;
+  }
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 10px 0;
+  }
+  meter {
+    width: 100%;
+    height: 32px;
+  }
+  .note {
+    font-size: 0.9rem;
+  }
+  .stage {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .stage span {
+    border: 1px solid var(--line);
+    padding: 10px;
+    border-radius: 8px;
+  }
+  .stage .active {
+    background: #28785a;
+    color: white;
+    font-weight: 700;
+  }
+}
+.bio8-diagram dialog {
+  max-width: 94vw;
+  max-height: 90vh;
+  overflow: auto;
+}
+.bio8-diagram dialog img {
+  width: max(650px, 75vw);
+  max-width: none;
+}

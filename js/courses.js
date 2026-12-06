@@ -60,16 +60,26 @@ async function loadLocalWebDevelopment() {
   }
 }
 
+async function loadLocalBiology() {
+  if (!['localhost', '127.0.0.1'].includes(location.hostname)) return null;
+  try {
+    const { loadBiology8 } = await import('./learning/biology8.js');
+    return await loadBiology8();
+  } catch {
+    return null;
+  }
+}
+
 const page = document.querySelector('[data-courses]');
 if (page) {
-  const [{ key, user }, preview, webDevelopment] = await Promise.all([loadCourseAccount(), loadCoursePreview(), loadLocalWebDevelopment()]);
+  const [{ key, user }, preview, webDevelopment, biology] = await Promise.all([loadCourseAccount(), loadCoursePreview(), loadLocalWebDevelopment(), loadLocalBiology()]);
   if (webDevelopment) {
     page.querySelector('[data-web-development-card]').closest('li').remove();
     if (location.hash === '#web-development') history.replaceState(null, '', '#course/web-development');
   }
   const enrollment = user && connectCourseEnrollment(globalThis.AccountPages);
   const renderCodeEditor = connectCodeEditors(key, user);
-  const learningView = connectLearningView(page, key, preview, () => enrollment?.startLesson(), user && globalThis.AccountPages, webDevelopment ? [webDevelopment] : []);
+  const learningView = connectLearningView(page, key, preview, () => enrollment?.startLesson(), user && globalThis.AccountPages, [webDevelopment, biology].filter(Boolean));
   function render() {
     const hash = location.hash;
     const engineActive = learningView.render(hash);

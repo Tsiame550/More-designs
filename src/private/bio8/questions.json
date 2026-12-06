@@ -1,0 +1,1008 @@
+{
+  "records": [
+    {
+      "id": "bio8-l01-q1",
+      "qualifiedId": "bio8-l01-q1",
+      "question": "Which is an organism?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Bean plant",
+        "Toy car",
+        "Stone"
+      ]
+    },
+    {
+      "id": "bio8-l01-q2",
+      "qualifiedId": "bio8-l01-q2",
+      "question": "Why is a moving toy car not alive?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "All moving things are alive.",
+        "It uses a battery but does not carry out life processes.",
+        "It is too small."
+      ]
+    },
+    {
+      "id": "bio8-l01-q3",
+      "qualifiedId": "bio8-l01-q3",
+      "question": "Can a dry seed be alive?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Only if it is green.",
+        "No, all living things must move visibly.",
+        "Yes, it can be inactive."
+      ]
+    },
+    {
+      "id": "bio8-l02-q1",
+      "qualifiedId": "bio8-l02-q1",
+      "question": "Which was once part of a living thing?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Pebble",
+        "Glass",
+        "Dry fallen leaf"
+      ]
+    },
+    {
+      "id": "bio8-l02-q2",
+      "qualifiedId": "bio8-l02-q2",
+      "question": "Which has never been alive?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "A stone",
+        "A dead insect",
+        "Wood"
+      ]
+    },
+    {
+      "id": "bio8-l02-q3",
+      "qualifiedId": "bio8-l02-q3",
+      "question": "Why is a dry seed not automatically dead?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "It is always green.",
+        "It may still be able to germinate.",
+        "It is made of rock."
+      ]
+    },
+    {
+      "id": "bio8-l03-q1",
+      "qualifiedId": "bio8-l03-q1",
+      "question": "Which animal is a vertebrate?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Grasshopper",
+        "Chicken",
+        "Snail"
+      ]
+    },
+    {
+      "id": "bio8-l03-q2",
+      "qualifiedId": "bio8-l03-q2",
+      "question": "A mushroom belongs to which broad group?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Animals",
+        "Plants",
+        "Fungi"
+      ]
+    },
+    {
+      "id": "bio8-l03-q3",
+      "qualifiedId": "bio8-l03-q3",
+      "question": "Why use a classification key?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "To identify organisms using features",
+        "To decide which is best",
+        "To make organisms bigger"
+      ]
+    },
+    {
+      "id": "bio8-l04-q1",
+      "qualifiedId": "bio8-l04-q1",
+      "question": "What is the smallest unit of life?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Cell",
+        "Tissue",
+        "Organ"
+      ]
+    },
+    {
+      "id": "bio8-l04-q2",
+      "qualifiedId": "bio8-l04-q2",
+      "question": "What controls entry and exit?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Cell wall",
+        "Cell membrane",
+        "Nucleus"
+      ]
+    },
+    {
+      "id": "bio8-l04-q3",
+      "qualifiedId": "bio8-l04-q3",
+      "question": "Do all organisms have many cells?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Only plants",
+        "Yes",
+        "No"
+      ]
+    },
+    {
+      "id": "bio8-l05-q1",
+      "qualifiedId": "bio8-l05-q1",
+      "question": "What helps a plant cell keep its shape?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Nucleus only",
+        "Chlorophyll alone",
+        "Cell wall"
+      ]
+    },
+    {
+      "id": "bio8-l05-q2",
+      "qualifiedId": "bio8-l05-q2",
+      "question": "Where is light captured in a green leaf cell?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Chloroplast",
+        "Cell membrane",
+        "Nucleus"
+      ]
+    },
+    {
+      "id": "bio8-l05-q3",
+      "qualifiedId": "bio8-l05-q3",
+      "question": "Do most root cells have chloroplasts?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Yes, every plant cell does.",
+        "No, most roots do not need to capture light.",
+        "Only animal roots do."
+      ]
+    },
+    {
+      "id": "bio8-l06-q1",
+      "qualifiedId": "bio8-l06-q1",
+      "question": "A 10x eyepiece with a 4x objective gives what magnification?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "14x",
+        "40x",
+        "400x"
+      ]
+    },
+    {
+      "id": "bio8-l06-q2",
+      "qualifiedId": "bio8-l06-q2",
+      "question": "Which comes directly after cell in the usual organisation sequence?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Organ system",
+        "Organism",
+        "Tissue"
+      ]
+    },
+    {
+      "id": "bio8-l06-q3",
+      "qualifiedId": "bio8-l06-q3",
+      "question": "Is the heart a tissue or an organ?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Organ",
+        "Organ system",
+        "Tissue only"
+      ]
+    },
+    {
+      "id": "bio8-l07-q1",
+      "qualifiedId": "bio8-l07-q1",
+      "question": "Which part usually absorbs water from soil?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Root",
+        "Leaf",
+        "Flower"
+      ]
+    },
+    {
+      "id": "bio8-l07-q2",
+      "qualifiedId": "bio8-l07-q2",
+      "question": "Why are many leaves broad?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "To stop all gas movement",
+        "To capture more light",
+        "To hide their roots"
+      ]
+    },
+    {
+      "id": "bio8-l07-q3",
+      "qualifiedId": "bio8-l07-q3",
+      "question": "What connects roots to leaves and transports substances?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Petal",
+        "Seed coat",
+        "Stem"
+      ]
+    },
+    {
+      "id": "bio8-l08-q1",
+      "qualifiedId": "bio8-l08-q1",
+      "question": "Which two materials are used in photosynthesis?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Glucose and oxygen",
+        "Oxygen and soil",
+        "Water and carbon dioxide"
+      ]
+    },
+    {
+      "id": "bio8-l08-q2",
+      "qualifiedId": "bio8-l08-q2",
+      "question": "What provides energy for photosynthesis?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Light",
+        "Soil",
+        "Oxygen"
+      ]
+    },
+    {
+      "id": "bio8-l08-q3",
+      "qualifiedId": "bio8-l08-q3",
+      "question": "Which gas is released?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Nitrogen",
+        "Oxygen",
+        "Carbon dioxide only"
+      ]
+    },
+    {
+      "id": "bio8-l09-q1",
+      "qualifiedId": "bio8-l09-q1",
+      "question": "Which part increases contact with soil water?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Fruit",
+        "Root hair",
+        "Petal"
+      ]
+    },
+    {
+      "id": "bio8-l09-q2",
+      "qualifiedId": "bio8-l09-q2",
+      "question": "What moves by osmosis?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Stones",
+        "Whole cells",
+        "Water"
+      ]
+    },
+    {
+      "id": "bio8-l09-q3",
+      "qualifiedId": "bio8-l09-q3",
+      "question": "Which mineral is needed to make chlorophyll?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Magnesium",
+        "Sand",
+        "Oxygen gas"
+      ]
+    },
+    {
+      "id": "bio8-l10-q1",
+      "qualifiedId": "bio8-l10-q1",
+      "question": "Which tissue carries water upwards?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Xylem",
+        "Petal",
+        "Phloem"
+      ]
+    },
+    {
+      "id": "bio8-l10-q2",
+      "qualifiedId": "bio8-l10-q2",
+      "question": "Which tissue transports sugar?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Root hair",
+        "Phloem",
+        "Xylem"
+      ]
+    },
+    {
+      "id": "bio8-l10-q3",
+      "qualifiedId": "bio8-l10-q3",
+      "question": "What is transpiration?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Making sugar",
+        "Taking in food",
+        "Water vapour loss from plant surfaces"
+      ]
+    },
+    {
+      "id": "bio8-l11-q1",
+      "qualifiedId": "bio8-l11-q1",
+      "question": "Where does cellular respiration happen?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Only in lungs",
+        "Only in soil",
+        "Inside cells"
+      ]
+    },
+    {
+      "id": "bio8-l11-q2",
+      "qualifiedId": "bio8-l11-q2",
+      "question": "Do plants respire at night?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Yes",
+        "Only in winter",
+        "No"
+      ]
+    },
+    {
+      "id": "bio8-l11-q3",
+      "qualifiedId": "bio8-l11-q3",
+      "question": "What is a product of aerobic respiration?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Chlorophyll",
+        "Carbon dioxide",
+        "Light"
+      ]
+    },
+    {
+      "id": "bio8-l12-q1",
+      "qualifiedId": "bio8-l12-q1",
+      "question": "What is pollination?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "A seed drying",
+        "Pollen moving to a stigma",
+        "A root emerging"
+      ]
+    },
+    {
+      "id": "bio8-l12-q2",
+      "qualifiedId": "bio8-l12-q2",
+      "question": "What is germination?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Making fruit juice",
+        "Pollen production",
+        "Start of seed growth"
+      ]
+    },
+    {
+      "id": "bio8-l12-q3",
+      "qualifiedId": "bio8-l12-q3",
+      "question": "Which condition do many seeds need to germinate?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Suitable temperature",
+        "Bright light in every case",
+        "No oxygen"
+      ]
+    },
+    {
+      "id": "bio8-l13-q1",
+      "qualifiedId": "bio8-l13-q1",
+      "question": "Which nutrient supplies building materials for growth and repair?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Protein",
+        "Water only",
+        "Fibre only"
+      ]
+    },
+    {
+      "id": "bio8-l13-q2",
+      "qualifiedId": "bio8-l13-q2",
+      "question": "Which helps food move through the gut?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Chlorophyll",
+        "Fibre",
+        "Oxygen"
+      ]
+    },
+    {
+      "id": "bio8-l13-q3",
+      "qualifiedId": "bio8-l13-q3",
+      "question": "Why eat a variety of foods?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "All foods contain exactly the same nutrients",
+        "Only one food is needed",
+        "Different foods supply different nutrients"
+      ]
+    },
+    {
+      "id": "bio8-l14-q1",
+      "qualifiedId": "bio8-l14-q1",
+      "question": "Where does most nutrient absorption happen?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Mouth",
+        "Oesophagus",
+        "Small intestine"
+      ]
+    },
+    {
+      "id": "bio8-l14-q2",
+      "qualifiedId": "bio8-l14-q2",
+      "question": "What does an enzyme do?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Speeds up a chemical reaction",
+        "Carries oxygen",
+        "Builds a tooth"
+      ]
+    },
+    {
+      "id": "bio8-l14-q3",
+      "qualifiedId": "bio8-l14-q3",
+      "question": "What is the difference between digestion and absorption?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "They are identical.",
+        "Digestion breaks food down, while absorption moves nutrients into the body.",
+        "Absorption means chewing."
+      ]
+    },
+    {
+      "id": "bio8-l15-q1",
+      "qualifiedId": "bio8-l15-q1",
+      "question": "Where does gas exchange mainly occur?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Teeth",
+        "Alveoli",
+        "Stomach"
+      ]
+    },
+    {
+      "id": "bio8-l15-q2",
+      "qualifiedId": "bio8-l15-q2",
+      "question": "Which direction does oxygen normally move?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "From stomach to lungs",
+        "From blood to alveolar air",
+        "From alveolar air into blood"
+      ]
+    },
+    {
+      "id": "bio8-l15-q3",
+      "qualifiedId": "bio8-l15-q3",
+      "question": "What is breathing?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Moving air in and out",
+        "Making glucose",
+        "Blood clotting"
+      ]
+    },
+    {
+      "id": "bio8-l16-q1",
+      "qualifiedId": "bio8-l16-q1",
+      "question": "What defines an artery?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Carries blood away from heart",
+        "Always carries oxygen-rich blood",
+        "Carries blood to heart"
+      ]
+    },
+    {
+      "id": "bio8-l16-q2",
+      "qualifiedId": "bio8-l16-q2",
+      "question": "Which blood cells carry oxygen?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "White blood cells",
+        "Red blood cells",
+        "Platelets"
+      ]
+    },
+    {
+      "id": "bio8-l16-q3",
+      "qualifiedId": "bio8-l16-q3",
+      "question": "Where do materials exchange with tissues?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Heart valves only",
+        "Large veins only",
+        "Capillaries"
+      ]
+    },
+    {
+      "id": "bio8-l17-q1",
+      "qualifiedId": "bio8-l17-q1",
+      "question": "Which organ makes urine?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Lung",
+        "Bladder",
+        "Kidney"
+      ]
+    },
+    {
+      "id": "bio8-l17-q2",
+      "qualifiedId": "bio8-l17-q2",
+      "question": "Which is an example of excretion?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Removing carbon dioxide by breathing out",
+        "Removing undigested food",
+        "Chewing bread"
+      ]
+    },
+    {
+      "id": "bio8-l17-q3",
+      "qualifiedId": "bio8-l17-q3",
+      "question": "What does the bladder do?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Makes blood",
+        "Stores urine",
+        "Makes oxygen"
+      ]
+    },
+    {
+      "id": "bio8-l18-q1",
+      "qualifiedId": "bio8-l18-q1",
+      "question": "What detects a stimulus?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Bone",
+        "Receptor",
+        "Stomach acid"
+      ]
+    },
+    {
+      "id": "bio8-l18-q2",
+      "qualifiedId": "bio8-l18-q2",
+      "question": "Which system carries rapid signals?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Root system",
+        "Digestive system",
+        "Nervous system"
+      ]
+    },
+    {
+      "id": "bio8-l18-q3",
+      "qualifiedId": "bio8-l18-q3",
+      "question": "Why does washing hands help?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "It removes many germs",
+        "It makes all illness impossible",
+        "It replaces sleep"
+      ]
+    },
+    {
+      "id": "bio8-l19-q1",
+      "qualifiedId": "bio8-l19-q1",
+      "question": "What is a habitat?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Where an organism lives",
+        "All the organs in a body",
+        "A single cell"
+      ]
+    },
+    {
+      "id": "bio8-l19-q2",
+      "qualifiedId": "bio8-l19-q2",
+      "question": "What includes living and non-living factors?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Population",
+        "Ecosystem",
+        "Cell"
+      ]
+    },
+    {
+      "id": "bio8-l19-q3",
+      "qualifiedId": "bio8-l19-q3",
+      "question": "A group of frogs of one species in one pond is what?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Organ",
+        "Mineral",
+        "Population"
+      ]
+    },
+    {
+      "id": "bio8-l20-q1",
+      "qualifiedId": "bio8-l20-q1",
+      "question": "Which is a producer?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Grasshopper",
+        "Bird",
+        "Grass"
+      ]
+    },
+    {
+      "id": "bio8-l20-q2",
+      "qualifiedId": "bio8-l20-q2",
+      "question": "An arrow from grass to grasshopper means what?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Energy passes from grass to grasshopper",
+        "Grass eats grasshopper",
+        "Grasshopper makes sunlight"
+      ]
+    },
+    {
+      "id": "bio8-l20-q3",
+      "qualifiedId": "bio8-l20-q3",
+      "question": "What do decomposers do?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Stop all growth",
+        "Return nutrients by breaking down dead material",
+        "Make all sunlight"
+      ]
+    },
+    {
+      "id": "bio8-l21-q1",
+      "qualifiedId": "bio8-l21-q1",
+      "question": "What is condensation?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Rain soaking into soil",
+        "Water vapour changing to liquid",
+        "Water freezing only"
+      ]
+    },
+    {
+      "id": "bio8-l21-q2",
+      "qualifiedId": "bio8-l21-q2",
+      "question": "Which process moves carbon dioxide into green plants?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Excretion",
+        "Breathing out",
+        "Photosynthesis"
+      ]
+    },
+    {
+      "id": "bio8-l21-q3",
+      "qualifiedId": "bio8-l21-q3",
+      "question": "Does energy cycle exactly like water?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "No",
+        "Only in leaves",
+        "Yes"
+      ]
+    },
+    {
+      "id": "bio8-l22-q1",
+      "qualifiedId": "bio8-l22-q1",
+      "question": "Which is an example of an inherited adaptation?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "A duck's webbed feet",
+        "A person putting on a coat",
+        "A rock warming up"
+      ]
+    },
+    {
+      "id": "bio8-l22-q2",
+      "qualifiedId": "bio8-l22-q2",
+      "question": "What is camouflage?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Breathing faster",
+        "Being harder to notice against surroundings",
+        "Making food from sunlight"
+      ]
+    },
+    {
+      "id": "bio8-l22-q3",
+      "qualifiedId": "bio8-l22-q3",
+      "question": "Do organisms choose inherited adaptations when needed?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Only plants",
+        "Yes",
+        "No"
+      ]
+    },
+    {
+      "id": "bio8-l23-q1",
+      "qualifiedId": "bio8-l23-q1",
+      "question": "What does biodiversity describe?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Only number of rocks",
+        "Only one animal",
+        "Variety of living things"
+      ]
+    },
+    {
+      "id": "bio8-l23-q2",
+      "qualifiedId": "bio8-l23-q2",
+      "question": "Which action can support biodiversity?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Protecting habitats",
+        "Removing every native plant",
+        "Adding pollution"
+      ]
+    },
+    {
+      "id": "bio8-l23-q3",
+      "qualifiedId": "bio8-l23-q3",
+      "question": "Why can losing one species affect others?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Energy never moves",
+        "Food webs connect organisms",
+        "All species live alone"
+      ]
+    },
+    {
+      "id": "bio8-l24-q1",
+      "qualifiedId": "bio8-l24-q1",
+      "question": "What is the dependent variable?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "The question title",
+        "The factor measured",
+        "The factor deliberately changed"
+      ]
+    },
+    {
+      "id": "bio8-l24-q2",
+      "qualifiedId": "bio8-l24-q2",
+      "question": "Why keep other factors similar?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "To hide results",
+        "To avoid all measurements",
+        "To make the comparison fairer"
+      ]
+    },
+    {
+      "id": "bio8-l24-q3",
+      "qualifiedId": "bio8-l24-q3",
+      "question": "What is the mean of 2, 3 and 4 cm?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "3 cm",
+        "4 cm",
+        "9 cm"
+      ]
+    },
+    {
+      "id": "bio8-q1-review1",
+      "qualifiedId": "bio8-q1-review1",
+      "question": "A toy dog moves and makes sounds. Explain why it is not alive.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio8-q1-review2",
+      "qualifiedId": "bio8-q1-review2",
+      "question": "A leaf cell and a typical animal cell both have nuclei. Name two other shared parts and two plant-cell structures.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio8-q1-review3",
+      "qualifiedId": "bio8-q1-review3",
+      "question": "A microscope has a 10x eyepiece and a 40x objective. Calculate total magnification.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio8-q1-review4",
+      "qualifiedId": "bio8-q1-review4",
+      "question": "Explain how a muscle cell, muscle tissue and heart are connected.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio8-q2-review1",
+      "qualifiedId": "bio8-q2-review1",
+      "question": "Why is a plant not simply eating soil?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio8-q2-review2",
+      "qualifiedId": "bio8-q2-review2",
+      "question": "Explain why a root needs sugar even though it is underground.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio8-q2-review3",
+      "qualifiedId": "bio8-q2-review3",
+      "question": "Follow water from soil to the air above a leaf.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio8-q2-review4",
+      "qualifiedId": "bio8-q2-review4",
+      "question": "A seed has water but no available oxygen. Why might it fail to germinate?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio8-q3-review1",
+      "qualifiedId": "bio8-q3-review1",
+      "question": "Trace bread from the mouth to where sugars enter the blood.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio8-q3-review2",
+      "qualifiedId": "bio8-q3-review2",
+      "question": "Explain how oxygen reaches a muscle cell.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio8-q3-review3",
+      "qualifiedId": "bio8-q3-review3",
+      "question": "Why are kidneys not the same as the bladder?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio8-q3-review4",
+      "qualifiedId": "bio8-q3-review4",
+      "question": "A person sees a ball and moves their hand. Describe the signal path.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio8-q4-review1",
+      "qualifiedId": "bio8-q4-review1",
+      "question": "Use grass, grasshopper and bird to draw a food chain and explain arrows.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio8-q4-review2",
+      "qualifiedId": "bio8-q4-review2",
+      "question": "Explain one difference between a habitat and an ecosystem.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio8-q4-review3",
+      "qualifiedId": "bio8-q4-review3",
+      "question": "Explain why a cactus stem can help it survive dry conditions.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio8-q4-review4",
+      "qualifiedId": "bio8-q4-review4",
+      "question": "Plan a fair test of light on plant growth. Identify three types of variables.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio8-q1-project",
+      "qualifiedId": "bio8-q1-project",
+      "kind": "rubric",
+      "points": 5,
+      "question": "Submit your quarter project and explain your evidence in your own words. A fictional example or labelled diagram is welcome."
+    },
+    {
+      "id": "bio8-q2-project",
+      "qualifiedId": "bio8-q2-project",
+      "kind": "rubric",
+      "points": 5,
+      "question": "Submit your quarter project and explain your evidence in your own words. A fictional example or labelled diagram is welcome."
+    },
+    {
+      "id": "bio8-q3-project",
+      "qualifiedId": "bio8-q3-project",
+      "kind": "rubric",
+      "points": 5,
+      "question": "Submit your quarter project and explain your evidence in your own words. A fictional example or labelled diagram is welcome."
+    },
+    {
+      "id": "bio8-q4-project",
+      "qualifiedId": "bio8-q4-project",
+      "kind": "rubric",
+      "points": 5,
+      "question": "Submit your quarter project and explain your evidence in your own words. A fictional example or labelled diagram is welcome."
+    }
+  ]
+}

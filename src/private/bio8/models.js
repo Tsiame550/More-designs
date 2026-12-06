@@ -1,0 +1,14 @@
+(function(root){
+'use strict';
+const items=[['Bean plant','living','It carries out life processes.'],['Dry fallen leaf','once','It was part of a living plant.'],['Stone','never','It has never been alive.'],['Wooden desk','once','Its wood came from a tree.'],['Viable dry seed','living','It can be inactive and still alive.'],['Glass bottle','never','Glass has never been alive.']];
+const parts={plant:{'Cell membrane':'Controls which substances enter and leave.','Cytoplasm':'Where many reactions happen.','Nucleus':'Contains most genetic information.','Cell wall':'Supports and protects the cell.','Chloroplast':'Captures light energy for photosynthesis.','Large vacuole':'Contains cell sap and helps keep the cell firm.','Mitochondrion':'Releases much usable energy during aerobic respiration.'},animal:{'Cell membrane':'Controls which substances enter and leave.','Cytoplasm':'Where many reactions happen.','Nucleus':'Contains most genetic information.','Mitochondrion':'Releases much usable energy during aerobic respiration.'}};
+const digestion=[['Mouth','Chewing breaks food into pieces; saliva starts starch digestion.'],['Oesophagus','Muscles push food to the stomach.'],['Stomach','Muscles mix food with digestive substances.'],['Small intestine','Digestion continues; most nutrients are absorbed through its wall.'],['Large intestine','Much remaining water is absorbed.'],['Anus','Undigested material leaves the body.']];
+const circulation=[['Right heart','Pumps blood towards the lungs; it has less oxygen.'],['Lungs','Blood takes up oxygen and releases carbon dioxide.'],['Left heart','Pumps oxygen-rich blood towards body tissues.'],['Body tissues','Oxygen and nutrients move to cells; carbon dioxide enters blood.'],['Right heart','Blood returns and the cycle continues.']];
+const edges=[['Grass','Grasshopper'],['Grass','Mouse'],['Grasshopper','Bird'],['Mouse','Owl'],['Mouse','Bird']];
+const classify=(index,answer)=>({correct:items[index][1]===answer,feedback:items[index][2]});
+const photosynthesis=(light,water,carbon)=>{const a=[light,water,carbon].map(Number);return {index:Math.min(...a),limits:['light','water','carbon dioxide'].filter((_,i)=>a[i]===Math.min(...a))}};
+const seed=(water,oxygen,warmth)=>({ready:water&&oxygen&&warmth,missing:[['water',water],['oxygen',oxygen],['suitable temperature',warmth]].filter(a=>!a[1]).map(a=>a[0])});
+const web=(removed)=>({active:edges.filter(e=>!e.includes(removed)),affected:edges.filter(e=>e.includes(removed)).map(e=>e[0]===removed?e[1]:e[0])});
+const fair=(changed,measured,controlled)=>({ok:changed==='light'&&measured==='height'&&['water','soil','temperature'].every(v=>controlled.includes(v))});
+const m={items,parts,digestion,circulation,edges,classify,photosynthesis,seed,web,fair};if(typeof module!=='undefined')module.exports=m;else root.Bio8Models=m;
+})(typeof globalThis==='object'?globalThis:this);
