@@ -132,6 +132,12 @@ const week23 = new Set([
   ...['l01-s01', 'l01-s02', 'l02-s01', 'l03-s01', 'l03-s02', 'l04-s01']
     .map(screen => 'assets/webdev-w23-' + screen + '.png'),
 ]);
+const week24 = new Set([
+  'index.html', 'manifest.json', 'questions.json', 'placement.json', 'practical-files.json',
+  'student.docx', 'lab-files.zip', 'interactive/week24.js', 'interactive/capstone.js', 'interactive/style.css',
+  ...['l01-s01', 'l01-s02', 'l02-s01', 'l03-s01', 'l03-s02', 'l04-s01']
+    .map(screen => 'assets/webdev-w24-' + screen + '.png'),
+]);
 const types = { '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', '.html': 'text/html', '.mjs': 'text/javascript', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.zip': 'application/zip', '.png': 'image/png', '.mp4': 'video/mp4', '.wav': 'audio/wav', '.vtt': 'text/vtt; charset=utf-8' };
 
 function sendMedia(request, response, file, body) {
@@ -170,14 +176,14 @@ export async function handlePreviewRequest(request, response) {
   const origin = 'http://' + request.headers.host;
   const url = new URL(request.url, origin);
   const path = url.pathname;
-  const draftWeek = /^\/week(22|23)\//.exec(path)?.[1];
+  const draftWeek = /^\/week(22|23|24)\//.exec(path)?.[1];
   if (draftWeek && (process.env.NODE_ENV === 'production' ||
       process.env['WEB_WEEK' + draftWeek + '_DRAFT'] !== '1')) {
     response.writeHead(404);
     return response.end();
   }
   if (path.startsWith('/week01/api/')) return week01Assessment(request, response, url, origin);
-  const apiWeek = /^\/(week(?:0[2-9]|1[0-9]|2[0-3]))\/api\//.exec(path)?.[1];
+  const apiWeek = /^\/(week(?:0[2-9]|1[0-9]|2[0-4]))\/api\//.exec(path)?.[1];
   if (apiWeek) {
     try {
       const { assessmentRoute } = await import('./' + apiWeek + '/verify.mjs');
@@ -214,6 +220,7 @@ export async function handlePreviewRequest(request, response) {
   else if (path.startsWith('/week21/') && week21.has(asset)) file = resolve(root, 'week21', asset);
   else if (path.startsWith('/week22/') && week22.has(asset)) file = resolve(root, 'week22', asset);
   else if (path.startsWith('/week23/') && week23.has(asset)) file = resolve(root, 'week23', asset);
+  else if (path.startsWith('/week24/') && week24.has(asset)) file = resolve(root, 'week24', asset);
   else if (path === '/lab.css' || scripts.has(path.slice(1))) file = resolve(root, path.slice(1));
   else if (/^\/shared\/[a-z\d.-]+\.(?:css|m?js)$/i.test(path)) file = resolve(shared, path.slice('/shared/'.length));
   try {

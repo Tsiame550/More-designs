@@ -1,0 +1,135 @@
+.wd24-lab {
+  color-scheme: light dark;
+  --bg: #fff;
+  --ink: #162b40;
+  --muted: #465d72;
+  --line: #c5d2dc;
+  --accent: #126d70;
+  --panel: #f0f6f7;
+  --button: #fff;
+}
+@media (prefers-color-scheme: dark) {
+  .wd24-lab {
+    --bg: #111b26;
+    --ink: #e8eef4;
+    --muted: #b7c9da;
+    --line: #496170;
+    --accent: #7ce2d9;
+    --panel: #1d2c39;
+    --button: #233443;
+  }
+}
+.wd24-lab {
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: clamp(12px, 3vw, 24px);
+}
+@scope (.wd24-lab) {
+  a,
+  button,
+  select {
+    font: inherit;
+    color: var(--ink);
+    background: var(--button);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 9px 12px;
+  }
+  a {
+    text-decoration: none;
+  }
+  a[aria-current] {
+    border: 2px solid var(--accent);
+    font-weight: 700;
+  }
+  button {
+    cursor: pointer;
+  }
+  button:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 3px;
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  label {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    min-width: 0;
+  }
+  input {
+    width: 20px;
+    height: 20px;
+    accent-color: var(--accent);
+    flex: none;
+  }
+  fieldset {
+    border: 1px solid var(--line);
+    padding: 14px;
+    margin: 14px 0;
+    min-width: 0;
+  }
+  fieldset label {
+    padding: 8px 0;
+  }
+  legend {
+    font-weight: bold;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .output {
+    padding: 14px;
+    background: var(--panel);
+    border-left: 4px solid var(--accent);
+    margin: 16px 0;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+  .bar {
+    height: 12px;
+    background: var(--line);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .fill {
+    height: 100%;
+    background: var(--accent);
+    transition: width 0.2s ease;
+  }
+  .buttons {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 16px;
+  }
+  select {
+    max-width: 100%;
+    min-width: 0;
+  }
+  @media (max-width: 480px) {
+    .row select {
+      width: 100%;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      transition: none !important;
+    }
+  }
+}

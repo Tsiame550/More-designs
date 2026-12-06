@@ -1,0 +1,93 @@
+{
+  "courseId": "webdev",
+  "weekId": "webdev-w24",
+  "title": "Capstone Project and Career Preparation",
+  "status": "draft",
+  "prerequisites": [
+    "webdev-w01",
+    "webdev-w02",
+    "webdev-w03",
+    "webdev-w04",
+    "webdev-w05",
+    "webdev-w06",
+    "webdev-w07",
+    "webdev-w08",
+    "webdev-w09",
+    "webdev-w10",
+    "webdev-w11",
+    "webdev-w12",
+    "webdev-w13",
+    "webdev-w14",
+    "webdev-w15",
+    "webdev-w16",
+    "webdev-w17",
+    "webdev-w18",
+    "webdev-w19",
+    "webdev-w20",
+    "webdev-w21",
+    "webdev-w22",
+    "webdev-w23"
+  ],
+  "lessons": [
+    {
+      "id": "webdev-w24-l01",
+      "file": "lessons/webdev-w24-l01.md",
+      "screens": [
+        "webdev-w24-l01-s01",
+        "webdev-w24-l01-s02"
+      ],
+      "experimentId": "webdev-w24-e01"
+    },
+    {
+      "id": "webdev-w24-l02",
+      "file": "lessons/webdev-w24-l02.md",
+      "screens": [
+        "webdev-w24-l02-s01",
+        "webdev-w24-l02-s02"
+      ],
+      "experimentId": "webdev-w24-e02"
+    },
+    {
+      "id": "webdev-w24-l03",
+      "file": "lessons/webdev-w24-l03.md",
+      "screens": [
+        "webdev-w24-l03-s01",
+        "webdev-w24-l03-s02"
+      ],
+      "experimentId": "webdev-w24-e03"
+    },
+    {
+      "id": "webdev-w24-l04",
+      "file": "lessons/webdev-w24-l04.md",
+      "screens": [
+        "webdev-w24-l04-s01",
+        "webdev-w24-l04-s02"
+      ],
+      "experimentId": "webdev-w24-e04"
+    }
+  ],
+  "experiments": [
+    {
+      "id": "webdev-w24-e01",
+      "screenId": "webdev-w24-l01-s02"
+    },
+    {
+      "id": "webdev-w24-e02",
+      "screenId": "webdev-w24-l02-s01"
+    },
+    {
+      "id": "webdev-w24-e03",
+      "screenId": "webdev-w24-l03-s01"
+    },
+    {
+      "id": "webdev-w24-e04",
+      "screenId": "webdev-w24-l04-s01"
+    }
+  ],
+  "placement": "assets/placement.json",
+  "publicAssessment": "assessments/public.json",
+  "labId": "webdev-w24-lab-s01",
+  "assessmentId": "webdev-w24-assessment-s01",
+  "studentDocument": "Web_Development_Week24.docx",
+  "implementation": "IMPLEMENTATION.md"
+}

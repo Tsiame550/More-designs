@@ -59,6 +59,12 @@ const week23Draft = {
   dependencies: ['release.js'],
 };
 
+const week24Draft = {
+  number: '24', title: 'Capstone Project and Career Preparation', runtime: 'WebWeek24',
+  archiveActivities: ['EVIDENCE'], placement: true, privateRubrics: true,
+  dependencies: ['capstone.js'],
+};
+
 async function draftIsAvailable(number) {
   return fetch('/week' + number + '/manifest.json', { signal: AbortSignal.timeout(3000) })
     .then(response => response.ok && response.headers.get('Content-Type')?.startsWith('application/json'))
@@ -74,7 +80,7 @@ async function requireAsset(base, path) {
 export async function loadWebDevelopment() {
   const { createAssessmentRenderer } = await import('/week01/activities.mjs');
   const contentVersion = '1.0';
-  const drafts = [week22Draft, week23Draft];
+  const drafts = [week22Draft, week23Draft, week24Draft];
   const available = await Promise.all(drafts.map(({ number }) => draftIsAvailable(number)));
   const visiblePackages = [...packages, ...drafts.filter((_, index) => available[index])];
   const materials = await Promise.all(visiblePackages.map(pkg => loadWeek(pkg, createAssessmentRenderer, contentVersion)));
@@ -101,7 +107,7 @@ export async function loadWebDevelopment() {
       weeks: materials.filter(({ week }) => /^webdev-w(?:1[7-9]|20)$/.test(week.id)).map(material => material.week),
     }, {
       id: 'webdev-volume-06', contentVersion, title: 'Volume VI · Full-Stack Software Development',
-      weeks: materials.filter(({ week }) => /^webdev-w2[123]$/.test(week.id)).map(material => material.week),
+      weeks: materials.filter(({ week }) => /^webdev-w2[1-4]$/.test(week.id)).map(material => material.week),
     }],
     blockRenderers: new Map([['prose', (block, context) => {
       const { nodes, options } = byBlock.get(block.id);

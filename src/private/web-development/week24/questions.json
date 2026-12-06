@@ -1,0 +1,123 @@
+{
+  "records": [
+    {
+      "id": "P01",
+      "qualifiedId": "webdev-w24-p01",
+      "question": "What is an acceptance criterion?",
+      "points": 1,
+      "kind": "rubric"
+    },
+    {
+      "id": "P02",
+      "qualifiedId": "webdev-w24-p02",
+      "question": "Why is \u201cmake it good\u201d a weak requirement?",
+      "points": 1,
+      "kind": "rubric"
+    },
+    {
+      "id": "P03",
+      "qualifiedId": "webdev-w24-p03",
+      "question": "May you remove authorization to fit the effort budget?",
+      "points": 1,
+      "kind": "rubric"
+    },
+    {
+      "id": "P04",
+      "qualifiedId": "webdev-w24-p04",
+      "question": "What makes a milestone complete?",
+      "points": 1,
+      "kind": "rubric"
+    },
+    {
+      "id": "P05",
+      "qualifiedId": "webdev-w24-p05",
+      "question": "Where must loan ownership be checked?",
+      "points": 1,
+      "kind": "rubric"
+    },
+    {
+      "id": "P06",
+      "qualifiedId": "webdev-w24-p06",
+      "question": "Why should the update require an active loan?",
+      "points": 1,
+      "kind": "rubric"
+    },
+    {
+      "id": "P07",
+      "qualifiedId": "webdev-w24-p07",
+      "question": "What evidence shows a rejected return did not change data?",
+      "points": 1,
+      "kind": "rubric"
+    },
+    {
+      "id": "P08",
+      "qualifiedId": "webdev-w24-p08",
+      "question": "Why is an in-memory test not sufficient proof of persistence?",
+      "points": 1,
+      "kind": "rubric"
+    },
+    {
+      "id": "P09",
+      "qualifiedId": "webdev-w24-p09",
+      "question": "Can a screenshot alone prove authorization?",
+      "points": 1,
+      "kind": "rubric"
+    },
+    {
+      "id": "P10",
+      "qualifiedId": "webdev-w24-p10",
+      "question": "What must a reproducible report identify?",
+      "points": 1,
+      "kind": "rubric"
+    },
+    {
+      "id": "P11",
+      "qualifiedId": "webdev-w24-p11",
+      "question": "Why identify the demonstration environment?",
+      "points": 1,
+      "kind": "rubric"
+    },
+    {
+      "id": "P12",
+      "qualifiedId": "webdev-w24-p12",
+      "question": "What should you do when a live demo fails?",
+      "points": 1,
+      "kind": "rubric"
+    },
+    {
+      "id": "P13",
+      "qualifiedId": "webdev-w24-p13",
+      "question": "What is the difference between a symptom and root cause?",
+      "points": 1,
+      "kind": "rubric"
+    },
+    {
+      "id": "P14",
+      "qualifiedId": "webdev-w24-p14",
+      "question": "Why change one relevant thing at a time?",
+      "points": 1,
+      "kind": "rubric"
+    },
+    {
+      "id": "P15",
+      "qualifiedId": "webdev-w24-p15",
+      "question": "What is a retrospective for?",
+      "points": 1,
+      "kind": "rubric"
+    },
+    {
+      "id": "P16",
+      "qualifiedId": "webdev-w24-p16",
+      "question": "Does completing this course guarantee employment?",
+      "points": 1,
+      "kind": "rubric"
+    },
+    {
+      "id": "EVIDENCE",
+      "qualifiedId": "webdev-w24-evidence",
+      "question": "Submit your Week 24 test, accessibility, performance and regression evidence for instructor review.",
+      "points": 5,
+      "kind": "rubric"
+    }
+  ]
+}
