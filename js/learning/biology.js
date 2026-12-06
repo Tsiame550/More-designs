@@ -77,7 +77,7 @@ export async function loadBiology(grade) {
   });
   return {
     id: manifest.courseId, title: 'Biology Grade ' + grade, subject: manifest.category, catalogSection: 'High School', periodLabel: 'Quarter',
-    description: grade === 10 ? 'Explore cell transport, enzymes, circulation and control systems.' : grade === 9 ? 'Build on Grade 8 Biology with cells, body systems, inheritance and ecology.' : 'Mathematics and Natural Sciences · Explore life, plants, body systems and ecosystems.',
+    description: grade === 11 ? 'Study inheritance, evolution, ecosystems and biological investigations.' : grade === 10 ? 'Explore cell transport, enzymes, circulation and control systems.' : grade === 9 ? 'Build on Grade 8 Biology with cells, body systems, inheritance and ecology.' : 'Mathematics and Natural Sciences · Explore life, plants, body systems and ecosystems.',
     contentVersion, localPreview: true, openNavigation: true, volumes,
     blockRenderers: new Map([['prose', (block, context) => {
       const content = document.createDocumentFragment();

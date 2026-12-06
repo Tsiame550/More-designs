@@ -1,0 +1,1008 @@
+{
+  "records": [
+    {
+      "id": "bio11-l01-q1",
+      "qualifiedId": "bio11-l01-q1",
+      "question": "Which structure contains many genes?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "A single allele",
+        "Chromosome",
+        "Cell membrane"
+      ]
+    },
+    {
+      "id": "bio11-l01-q2",
+      "qualifiedId": "bio11-l01-q2",
+      "question": "What is an allele?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "A type of tissue",
+        "A whole organ",
+        "A version of a gene"
+      ]
+    },
+    {
+      "id": "bio11-l01-q3",
+      "qualifiedId": "bio11-l01-q3",
+      "question": "Do genes alone determine every trait?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "No, genes and surroundings can both matter",
+        "Yes, always",
+        "Only in animals"
+      ]
+    },
+    {
+      "id": "bio11-l02-q1",
+      "qualifiedId": "bio11-l02-q1",
+      "question": "What is made during transcription?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "A finished protein",
+        "A whole chromosome pair",
+        "RNA"
+      ]
+    },
+    {
+      "id": "bio11-l02-q2",
+      "qualifiedId": "bio11-l02-q2",
+      "question": "Which structure reads messenger RNA?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Ribosome",
+        "Vacuole",
+        "Cell wall"
+      ]
+    },
+    {
+      "id": "bio11-l02-q3",
+      "qualifiedId": "bio11-l02-q3",
+      "question": "What is a codon?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "One complete cell",
+        "A chromosome pair",
+        "Three RNA bases read as a unit"
+      ]
+    },
+    {
+      "id": "bio11-l03-q1",
+      "qualifiedId": "bio11-l03-q1",
+      "question": "Which process reduces chromosome number?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Meiosis",
+        "Diffusion",
+        "Mitosis"
+      ]
+    },
+    {
+      "id": "bio11-l03-q2",
+      "qualifiedId": "bio11-l03-q2",
+      "question": "What is the usual chromosome count of a human gamete?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "23",
+        "46",
+        "92"
+      ]
+    },
+    {
+      "id": "bio11-l03-q3",
+      "qualifiedId": "bio11-l03-q3",
+      "question": "Why is meiosis important for variation?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "It makes all gametes identical",
+        "It stops inheritance",
+        "It produces different allele combinations"
+      ]
+    },
+    {
+      "id": "bio11-l04-q1",
+      "qualifiedId": "bio11-l04-q1",
+      "question": "Which genotype produces white flowers in this model?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Pp",
+        "pp",
+        "PP"
+      ]
+    },
+    {
+      "id": "bio11-l04-q2",
+      "qualifiedId": "bio11-l04-q2",
+      "question": "What is the probability of pp from Pp \u00d7 Pp?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "100%",
+        "25%",
+        "50%"
+      ]
+    },
+    {
+      "id": "bio11-l04-q3",
+      "qualifiedId": "bio11-l04-q3",
+      "question": "Does dominant mean more common?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Only in plants",
+        "Yes",
+        "No"
+      ]
+    },
+    {
+      "id": "bio11-l05-q1",
+      "qualifiedId": "bio11-l05-q1",
+      "question": "Which pattern shows an intermediate heterozygote?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Incomplete dominance",
+        "Complete dominance",
+        "Mitosis"
+      ]
+    },
+    {
+      "id": "bio11-l05-q2",
+      "qualifiedId": "bio11-l05-q2",
+      "question": "Does a pink RW plant lose its R and W alleles?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "No",
+        "Yes",
+        "Only when watered"
+      ]
+    },
+    {
+      "id": "bio11-l05-q3",
+      "qualifiedId": "bio11-l05-q3",
+      "question": "What is a pedigree used for?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Measuring respiration",
+        "Counting cell walls",
+        "Following a trait across generations"
+      ]
+    },
+    {
+      "id": "bio11-l06-q1",
+      "qualifiedId": "bio11-l06-q1",
+      "question": "Which is an example of continuous variation?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "A simple purple-or-white model",
+        "A chromosome label",
+        "Plant height"
+      ]
+    },
+    {
+      "id": "bio11-l06-q2",
+      "qualifiedId": "bio11-l06-q2",
+      "question": "What is a mutation?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "A type of food",
+        "A change in DNA sequence",
+        "A deliberate choice by an animal"
+      ]
+    },
+    {
+      "id": "bio11-l06-q3",
+      "qualifiedId": "bio11-l06-q3",
+      "question": "Are all mutations harmful?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Only those in plants",
+        "Yes",
+        "No"
+      ]
+    },
+    {
+      "id": "bio11-l07-q1",
+      "qualifiedId": "bio11-l07-q1",
+      "question": "What evolves over generations?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "A population",
+        "One individual by deciding to change",
+        "A rock"
+      ]
+    },
+    {
+      "id": "bio11-l07-q2",
+      "qualifiedId": "bio11-l07-q2",
+      "question": "What must be true for selection to alter inherited traits?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Every individual is identical",
+        "The environment never changes",
+        "Some variation is inherited"
+      ]
+    },
+    {
+      "id": "bio11-l07-q3",
+      "qualifiedId": "bio11-l07-q3",
+      "question": "Is a favoured feature always useful everywhere?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Only in birds",
+        "Yes",
+        "No"
+      ]
+    },
+    {
+      "id": "bio11-l08-q1",
+      "qualifiedId": "bio11-l08-q1",
+      "question": "What does fitness mean in evolution?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "How muscular an animal looks",
+        "How fast a bird always flies",
+        "Relative reproductive success"
+      ]
+    },
+    {
+      "id": "bio11-l08-q2",
+      "qualifiedId": "bio11-l08-q2",
+      "question": "Why can camouflage depend on background?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "All backgrounds are identical",
+        "Contrast affects visibility",
+        "Colour changes at will"
+      ]
+    },
+    {
+      "id": "bio11-l08-q3",
+      "qualifiedId": "bio11-l08-q3",
+      "question": "Can beak shape alone prove an animal's diet?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Yes",
+        "Only if drawn realistically",
+        "No"
+      ]
+    },
+    {
+      "id": "bio11-l09-q1",
+      "qualifiedId": "bio11-l09-q1",
+      "question": "What is a fossil?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Preserved evidence of past life",
+        "A newly made protein",
+        "Any living organism"
+      ]
+    },
+    {
+      "id": "bio11-l09-q2",
+      "qualifiedId": "bio11-l09-q2",
+      "question": "What do homologous structures suggest?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Shared ancestry",
+        "No relationship",
+        "Identical function in every organism"
+      ]
+    },
+    {
+      "id": "bio11-l09-q3",
+      "qualifiedId": "bio11-l09-q3",
+      "question": "Does a tree rank species from inferior to superior?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Yes",
+        "Only animals",
+        "No"
+      ]
+    },
+    {
+      "id": "bio11-l10-q1",
+      "qualifiedId": "bio11-l10-q1",
+      "question": "What is gene flow?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Movement of blood",
+        "Water loss from a leaf",
+        "Movement of alleles between populations"
+      ]
+    },
+    {
+      "id": "bio11-l10-q2",
+      "qualifiedId": "bio11-l10-q2",
+      "question": "Does geographic separation guarantee speciation?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "No",
+        "Yes",
+        "Only in insects"
+      ]
+    },
+    {
+      "id": "bio11-l10-q3",
+      "qualifiedId": "bio11-l10-q3",
+      "question": "Which process changes allele frequency by chance?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Genetic drift",
+        "Osmosis",
+        "Photosynthesis"
+      ]
+    },
+    {
+      "id": "bio11-l11-q1",
+      "qualifiedId": "bio11-l11-q1",
+      "question": "Who chooses parents in artificial selection?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Humans",
+        "The weather alone",
+        "DNA itself"
+      ]
+    },
+    {
+      "id": "bio11-l11-q2",
+      "qualifiedId": "bio11-l11-q2",
+      "question": "Do antibiotics treat viral infections directly?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "No",
+        "Yes",
+        "Only all viruses"
+      ]
+    },
+    {
+      "id": "bio11-l11-q3",
+      "qualifiedId": "bio11-l11-q3",
+      "question": "What can a narrow breeding pool reduce?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Genetic diversity",
+        "The number of cells in each leaf",
+        "The need for all genes"
+      ]
+    },
+    {
+      "id": "bio11-l12-q1",
+      "qualifiedId": "bio11-l12-q1",
+      "question": "What is 15 out of 50 as a percentage?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "15%",
+        "75%",
+        "30%"
+      ]
+    },
+    {
+      "id": "bio11-l12-q2",
+      "qualifiedId": "bio11-l12-q2",
+      "question": "What is the difference between 25% and 50%?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "25 percentage points",
+        "75 percentage points",
+        "25 organisms"
+      ]
+    },
+    {
+      "id": "bio11-l12-q3",
+      "qualifiedId": "bio11-l12-q3",
+      "question": "Can a changing graph alone establish natural selection?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Only if it slopes up",
+        "Yes",
+        "No"
+      ]
+    },
+    {
+      "id": "bio11-l13-q1",
+      "qualifiedId": "bio11-l13-q1",
+      "question": "Which includes non-living surroundings?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Ecosystem",
+        "A single organism alone",
+        "A population alone"
+      ]
+    },
+    {
+      "id": "bio11-l13-q2",
+      "qualifiedId": "bio11-l13-q2",
+      "question": "Which is abiotic?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "A grasshopper",
+        "Soil moisture",
+        "A snail"
+      ]
+    },
+    {
+      "id": "bio11-l13-q3",
+      "qualifiedId": "bio11-l13-q3",
+      "question": "What is a community?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Populations of different species",
+        "All rocks in a field",
+        "Only one animal"
+      ]
+    },
+    {
+      "id": "bio11-l14-q1",
+      "qualifiedId": "bio11-l14-q1",
+      "question": "Which way does a food chain arrow point?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "From food to consumer",
+        "From predator to food",
+        "Always toward the Sun"
+      ]
+    },
+    {
+      "id": "bio11-l14-q2",
+      "qualifiedId": "bio11-l14-q2",
+      "question": "What is 15% of 8000 kJ?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "800 kJ",
+        "1200 kJ",
+        "15 kJ"
+      ]
+    },
+    {
+      "id": "bio11-l14-q3",
+      "qualifiedId": "bio11-l14-q3",
+      "question": "Is 10% transfer a universal rule?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "No",
+        "Only for mammals",
+        "Yes"
+      ]
+    },
+    {
+      "id": "bio11-l15-q1",
+      "qualifiedId": "bio11-l15-q1",
+      "question": "Which increases population size directly?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Deaths and emigration",
+        "Births and immigration",
+        "Only rainfall"
+      ]
+    },
+    {
+      "id": "bio11-l15-q2",
+      "qualifiedId": "bio11-l15-q2",
+      "question": "What is carrying capacity?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Number of species worldwide",
+        "A permanent maximum for all habitats",
+        "Supportable population under given conditions"
+      ]
+    },
+    {
+      "id": "bio11-l15-q3",
+      "qualifiedId": "bio11-l15-q3",
+      "question": "What is 50 + 12 \u2212 9 + 2 \u2212 6?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "65",
+        "49",
+        "59"
+      ]
+    },
+    {
+      "id": "bio11-l16-q1",
+      "qualifiedId": "bio11-l16-q1",
+      "question": "Which process moves atmospheric carbon into plant organic matter?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Photosynthesis",
+        "Only respiration",
+        "Combustion"
+      ]
+    },
+    {
+      "id": "bio11-l16-q2",
+      "qualifiedId": "bio11-l16-q2",
+      "question": "What do nitrogen-fixing microorganisms help do?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Convert nitrogen gas into usable compounds",
+        "Remove all soil nitrogen",
+        "Create nitrogen atoms"
+      ]
+    },
+    {
+      "id": "bio11-l16-q3",
+      "qualifiedId": "bio11-l16-q3",
+      "question": "Does energy cycle exactly like matter?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Yes",
+        "No",
+        "Only in ponds"
+      ]
+    },
+    {
+      "id": "bio11-l17-q1",
+      "qualifiedId": "bio11-l17-q1",
+      "question": "What is species richness?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Number of different species",
+        "Total body mass",
+        "Number of leaves on a plant"
+      ]
+    },
+    {
+      "id": "bio11-l17-q2",
+      "qualifiedId": "bio11-l17-q2",
+      "question": "Do equal species counts guarantee equal biodiversity?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Only in grasslands",
+        "No",
+        "Yes"
+      ]
+    },
+    {
+      "id": "bio11-l17-q3",
+      "qualifiedId": "bio11-l17-q3",
+      "question": "What is one conservation action?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Protecting and restoring habitat",
+        "Removing every native plant",
+        "Ignoring pollution"
+      ]
+    },
+    {
+      "id": "bio11-l18-q1",
+      "qualifiedId": "bio11-l18-q1",
+      "question": "What does a quadrat mark?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "A water cycle",
+        "A whole chromosome",
+        "A known sample area"
+      ]
+    },
+    {
+      "id": "bio11-l18-q2",
+      "qualifiedId": "bio11-l18-q2",
+      "question": "What is the density for 20 plants in 4 m\u00b2?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "5 plants/m\u00b2",
+        "80 plants/m\u00b2",
+        "20 plants/m\u00b2"
+      ]
+    },
+    {
+      "id": "bio11-l18-q3",
+      "qualifiedId": "bio11-l18-q3",
+      "question": "Why choose sampling positions before revealing counts?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Reduce selection bias",
+        "Guarantee an exact answer",
+        "Make organisms move"
+      ]
+    },
+    {
+      "id": "bio11-l19-q1",
+      "qualifiedId": "bio11-l19-q1",
+      "question": "What is the independent variable?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "The measured result",
+        "The factor deliberately changed",
+        "The final conclusion"
+      ]
+    },
+    {
+      "id": "bio11-l19-q2",
+      "qualifiedId": "bio11-l19-q2",
+      "question": "Why keep other important conditions similar?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "To guarantee the preferred result",
+        "To avoid writing data",
+        "To reduce alternative explanations"
+      ]
+    },
+    {
+      "id": "bio11-l19-q3",
+      "qualifiedId": "bio11-l19-q3",
+      "question": "What should a scientist do if results disagree with a hypothesis?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Change the results",
+        "Report the evidence and reconsider",
+        "Hide the results"
+      ]
+    },
+    {
+      "id": "bio11-l20-q1",
+      "qualifiedId": "bio11-l20-q1",
+      "question": "What is the mean of 4, 5, 5, 6?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "4",
+        "5",
+        "20"
+      ]
+    },
+    {
+      "id": "bio11-l20-q2",
+      "qualifiedId": "bio11-l20-q2",
+      "question": "What is the range of 2, 5, 5, 8?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "5",
+        "6",
+        "20"
+      ]
+    },
+    {
+      "id": "bio11-l20-q3",
+      "qualifiedId": "bio11-l20-q3",
+      "question": "Which graph usually compares separate categories?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "A pedigree",
+        "A chromosome drawing",
+        "Bar chart"
+      ]
+    },
+    {
+      "id": "bio11-l21-q1",
+      "qualifiedId": "bio11-l21-q1",
+      "question": "Which is a confounding factor in the example?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Temperature differed between groups",
+        "The graph has a title",
+        "Both groups were measured in cm"
+      ]
+    },
+    {
+      "id": "bio11-l21-q2",
+      "qualifiedId": "bio11-l21-q2",
+      "question": "Does reliable evidence always mean valid evidence?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Only with three repeats",
+        "No",
+        "Yes"
+      ]
+    },
+    {
+      "id": "bio11-l21-q3",
+      "qualifiedId": "bio11-l21-q3",
+      "question": "What should an improvement address?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "The colour of the report only",
+        "A desired answer",
+        "A specific limitation"
+      ]
+    },
+    {
+      "id": "bio11-l22-q1",
+      "qualifiedId": "bio11-l22-q1",
+      "question": "Which process uses glucose and oxygen to release usable energy in cells?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Meiosis",
+        "Pollination",
+        "Aerobic respiration"
+      ]
+    },
+    {
+      "id": "bio11-l22-q2",
+      "qualifiedId": "bio11-l22-q2",
+      "question": "What does negative feedback do?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Always increases a change",
+        "Stops every cell working",
+        "Reduces the original change"
+      ]
+    },
+    {
+      "id": "bio11-l22-q3",
+      "qualifiedId": "bio11-l22-q3",
+      "question": "Why do large organisms need transport systems?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Diffusion over long distances is too slow",
+        "Cells have no membranes",
+        "They never need oxygen"
+      ]
+    },
+    {
+      "id": "bio11-l23-q1",
+      "qualifiedId": "bio11-l23-q1",
+      "question": "What is phototropism?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "A type of fossil",
+        "Directional growth response to light",
+        "Movement of blood"
+      ]
+    },
+    {
+      "id": "bio11-l23-q2",
+      "qualifiedId": "bio11-l23-q2",
+      "question": "Which side often elongates more in a shoot lit from one side?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "The light-facing side always",
+        "Neither side ever",
+        "The shaded side"
+      ]
+    },
+    {
+      "id": "bio11-l23-q3",
+      "qualifiedId": "bio11-l23-q3",
+      "question": "Is a plant consciously choosing to bend?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Yes",
+        "Only when flowering",
+        "No"
+      ]
+    },
+    {
+      "id": "bio11-l24-q1",
+      "qualifiedId": "bio11-l24-q1",
+      "question": "What should a conclusion be based on?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "The preferred outcome",
+        "A memorised sentence only",
+        "The collected evidence"
+      ]
+    },
+    {
+      "id": "bio11-l24-q2",
+      "qualifiedId": "bio11-l24-q2",
+      "question": "Does a virtual model establish exact real-world predictions?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Yes",
+        "No",
+        "Only with bright colours"
+      ]
+    },
+    {
+      "id": "bio11-l24-q3",
+      "qualifiedId": "bio11-l24-q3",
+      "question": "What belongs in a good investigation report?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Only pictures",
+        "Only the final answer",
+        "Method, data, conclusion and limitations"
+      ]
+    },
+    {
+      "id": "bio11-q1-r1",
+      "qualifiedId": "bio11-q1-r1",
+      "question": "Explain how a gene relates to DNA and a chromosome.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio11-q1-r2",
+      "qualifiedId": "bio11-q1-r2",
+      "question": "Compare mitosis and meiosis using a model with six chromosomes.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio11-q1-r3",
+      "qualifiedId": "bio11-q1-r3",
+      "question": "Use a Punnett square for Pp \u00d7 Pp and explain the probability of white flowers.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio11-q1-r4",
+      "qualifiedId": "bio11-q1-r4",
+      "question": "Explain two sources of variation.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio11-q2-r1",
+      "qualifiedId": "bio11-q2-r1",
+      "question": "Explain natural selection using inherited variation and reproduction.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio11-q2-r2",
+      "qualifiedId": "bio11-q2-r2",
+      "question": "Compare the bird beaks and suggest a testable prediction.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio11-q2-r3",
+      "qualifiedId": "bio11-q2-r3",
+      "question": "Explain why geographic isolation does not guarantee speciation.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio11-q2-r4",
+      "qualifiedId": "bio11-q2-r4",
+      "question": "Compare 12/40 and 24/60; explain what is not proved.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio11-q3-r1",
+      "qualifiedId": "bio11-q3-r1",
+      "question": "Draw a food chain with correct arrows and explain energy transfer.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio11-q3-r2",
+      "qualifiedId": "bio11-q3-r2",
+      "question": "Calculate new population: 80 + 15 births \u2212 7 deaths + 2 arrivals \u2212 5 departures.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio11-q3-r3",
+      "qualifiedId": "bio11-q3-r3",
+      "question": "Explain two processes returning carbon to the atmosphere.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio11-q3-r4",
+      "qualifiedId": "bio11-q3-r4",
+      "question": "Four 1 m\u00b2 samples contain 2, 6, 4, 8 plants. Estimate abundance in 60 m\u00b2 and give a limitation.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio11-q4-r1",
+      "qualifiedId": "bio11-q4-r1",
+      "question": "Plan a fair virtual test of light direction and shoot growth.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio11-q4-r2",
+      "qualifiedId": "bio11-q4-r2",
+      "question": "Find mean and range of 3, 4, 4, 5, 9 cm. Explain treatment of the unusual value.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio11-q4-r3",
+      "qualifiedId": "bio11-q4-r3",
+      "question": "Explain how lungs, heart and cells work together.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio11-q4-r4",
+      "qualifiedId": "bio11-q4-r4",
+      "question": "Explain the difference between model evidence and real measurements.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio11-q1-project",
+      "qualifiedId": "bio11-q1-project",
+      "kind": "rubric",
+      "points": 5,
+      "question": "Submit your quarter project and explain your evidence in your own words. A fictional example or labelled diagram is welcome."
+    },
+    {
+      "id": "bio11-q2-project",
+      "qualifiedId": "bio11-q2-project",
+      "kind": "rubric",
+      "points": 5,
+      "question": "Submit your quarter project and explain your evidence in your own words. A fictional example or labelled diagram is welcome."
+    },
+    {
+      "id": "bio11-q3-project",
+      "qualifiedId": "bio11-q3-project",
+      "kind": "rubric",
+      "points": 5,
+      "question": "Submit your quarter project and explain your evidence in your own words. A fictional example or labelled diagram is welcome."
+    },
+    {
+      "id": "bio11-q4-project",
+      "qualifiedId": "bio11-q4-project",
+      "kind": "rubric",
+      "points": 5,
+      "question": "Submit your quarter project and explain your evidence in your own words. A fictional example or labelled diagram is welcome."
+    }
+  ]
+}

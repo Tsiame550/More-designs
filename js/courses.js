@@ -72,14 +72,14 @@ async function loadLocalBiology(grade) {
 
 const page = document.querySelector('[data-courses]');
 if (page) {
-  const [{ key, user }, preview, webDevelopment, biology8, biology9, biology10] = await Promise.all([loadCourseAccount(), loadCoursePreview(), loadLocalWebDevelopment(), loadLocalBiology(8), loadLocalBiology(9), loadLocalBiology(10)]);
+  const [{ key, user }, preview, webDevelopment, biology8, biology9, biology10, biology11] = await Promise.all([loadCourseAccount(), loadCoursePreview(), loadLocalWebDevelopment(), loadLocalBiology(8), loadLocalBiology(9), loadLocalBiology(10), loadLocalBiology(11)]);
   if (webDevelopment) {
     page.querySelector('[data-web-development-card]').closest('li').remove();
     if (location.hash === '#web-development') history.replaceState(null, '', '#course/web-development');
   }
   const enrollment = user && connectCourseEnrollment(globalThis.AccountPages);
   const renderCodeEditor = connectCodeEditors(key, user);
-  const learningView = connectLearningView(page, key, preview, () => enrollment?.startLesson(), user && globalThis.AccountPages, [webDevelopment, biology8, biology9, biology10].filter(Boolean));
+  const learningView = connectLearningView(page, key, preview, () => enrollment?.startLesson(), user && globalThis.AccountPages, [webDevelopment, biology8, biology9, biology10, biology11].filter(Boolean));
   function render() {
     const hash = location.hash;
     const engineActive = learningView.render(hash);

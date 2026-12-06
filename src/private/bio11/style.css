@@ -1,0 +1,134 @@
+.bio11-lab {
+  color-scheme: light dark;
+  color: CanvasText;
+  background: Canvas;
+  --accent: light-dark(#197a62, #6cc49f);
+  --line: #819a96;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: clamp(12px, 3vw, 24px);
+}
+@scope (.bio11-lab) {
+  label {
+    display: block;
+    font-weight: 600;
+    margin: 0.6rem 0 0.2rem;
+  }
+  select,
+  button,
+  input {
+    font: inherit;
+    max-width: 100%;
+  }
+  select,
+  button {
+    padding: 0.55rem;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: Canvas;
+    color: CanvasText;
+  }
+  button {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: default;
+    opacity: 0.6;
+  }
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--accent);
+  }
+  button:focus-visible,
+  select:focus-visible,
+  input:focus-visible {
+    outline: 3px solid #2879a7;
+    outline-offset: 3px;
+  }
+  .controls {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+    gap: 0.7rem;
+  }
+  .plot-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.3rem;
+  }
+  .plot-grid button {
+    min-width: 0;
+    padding: 0.55rem 0.1rem;
+  }
+  .diagram {
+    width: 100%;
+    height: auto;
+    display: block;
+  }
+  #result {
+    border-top: 1px solid var(--line);
+    padding: 0.7rem 0;
+    white-space: pre-wrap;
+    font-weight: 600;
+  }
+  .note {
+    font-size: 0.92rem;
+  }
+  .buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 1rem;
+  }
+  .viz {
+    margin: 0.75rem 0;
+  }
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    max-width: 360px;
+    text-align: center;
+  }
+  th,
+  td {
+    border: 1px solid var(--line);
+    padding: 0.5rem;
+  }
+  td.recessive {
+    background: #eee;
+    color: #143b4b;
+  }
+  td.dominant {
+    background: #d8c6ee;
+    color: #143b4b;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+}
+.biology-specimen picture img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin-inline: auto;
+}
+.biology-specimen dialog,
+.bio8-diagram dialog {
+  max-width: 94vw;
+  max-height: 90vh;
+  overflow: auto;
+}
+.biology-specimen dialog img,
+.bio8-diagram dialog img {
+  width: min(1100px, max(640px, 80vw));
+  max-width: none;
+  height: auto;
+}
+@media print {
+  .biology-specimen button,
+  .biology-specimen dialog {
+    display: none;
+  }
+}

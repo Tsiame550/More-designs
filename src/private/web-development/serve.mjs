@@ -181,7 +181,7 @@ export async function handlePreviewRequest(request, response) {
     return response.end();
   }
   if (path.startsWith('/week01/api/')) return week01Assessment(request, response, url, origin);
-  if (/^\/bio(?:[89]|10)\//.test(path) && process.env.NODE_ENV === 'production') {
+  if (/^\/bio(?:[89]|1[01])\//.test(path) && process.env.NODE_ENV === 'production') {
     response.writeHead(404);
     return response.end();
   }
@@ -190,7 +190,7 @@ export async function handlePreviewRequest(request, response) {
     const { specimenFeedback } = await import('../biology-specimen-feedback.mjs');
     return specimenFeedback(request, response, specimenGrade, url.searchParams.get('id'));
   }
-  const apiWeek = /^\/(bio(?:[89]|10)|week(?:0[2-9]|1[0-9]|2[0-4]))\/api\//.exec(path)?.[1];
+  const apiWeek = /^\/(bio(?:[89]|1[01])|week(?:0[2-9]|1[0-9]|2[0-4]))\/api\//.exec(path)?.[1];
   if (apiWeek) {
     try {
       const { assessmentRoute } = await import((apiWeek.startsWith('bio') ? '../' : './') + apiWeek + '/verify.mjs');
@@ -201,13 +201,13 @@ export async function handlePreviewRequest(request, response) {
       return response.end(JSON.stringify({ error: 'The local verifier could not load the private assessment bundle.' }));
     }
   }
-  const biology = /^\/(bio(?:[89]|10))\//.exec(path)?.[1];
+  const biology = /^\/(bio(?:[89]|1[01]))\//.exec(path)?.[1];
   const asset = path.slice(biology ? biology.length + 2 : '/week01/'.length) || 'index.html';
   let file;
-  if (biology && (!asset.startsWith('assets/') || asset.startsWith('assets/' + biology + '-')) && /^(?:manifest\.json|questions\.json|quarter-[1-4]\.html|student\.docx|models\.js|labs\.js|style\.css|assets\/bio(?:[89]|10)-l(?:0[1-9]|1[0-9]|2[0-4])\.(?:svg|png))$/.test(asset)) {
+  if (biology && (!asset.startsWith('assets/') || asset.startsWith('assets/' + biology + '-')) && /^(?:manifest\.json|questions\.json|quarter-[1-4]\.html|student\.docx|models\.js|labs\.js|style\.css|assets\/bio(?:[89]|1[01])-l(?:0[1-9]|1[0-9]|2[0-4])\.(?:svg|png))$/.test(asset)) {
     file = resolve(root, '..', biology, asset);
   }
-  if (biology && /^assets\/specimens\/(?:bean-seedling|bird|fish|flower|flowering-bean|frog|germination|grasshopper|microorganisms|mouse|bean|grass|rabbit|natural-history)\.(?:webp|png)$/.test(asset)) {
+  if (biology && /^assets\/specimens\/(?:bean-seedling|bird|fish|flower|flowering-bean|frog|germination|grasshopper|microorganisms|mouse|bean|grass|rabbit|natural-history|adaptation-plate|bird-beaks|moth-forms)\.(?:webp|png)$/.test(asset)) {
     file = resolve(root, '..', biology, asset);
   }
   if (biology && asset === 'specimen-atlas.docx') file = resolve(root, '../bio8/specimen-atlas.docx');

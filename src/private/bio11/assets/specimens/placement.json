@@ -1,0 +1,65 @@
+[
+  {
+    "screenId": "bio11-l01-s01",
+    "png": "assets/specimens/bean.png",
+    "webp": "assets/specimens/bean.webp",
+    "alt": "Bean plant: inherited information helps guide growth; the environment also matters.",
+    "caption": "Bean plant: inherited information helps guide growth; the environment also matters. AI-generated scientific illustration; not to scale."
+  },
+  {
+    "screenId": "bio11-l07-s01",
+    "png": "assets/specimens/moth-forms.png",
+    "webp": "assets/specimens/moth-forms.webp",
+    "alt": "Illustrated pale and dark moth forms. These are models of colour variation, not measured data.",
+    "caption": "Illustrated pale and dark moth forms. These are models of colour variation, not measured data. AI-generated scientific illustration; not to scale."
+  },
+  {
+    "screenId": "bio11-l08-s01",
+    "png": "assets/specimens/bird-beaks.png",
+    "webp": "assets/specimens/bird-beaks.webp",
+    "alt": "Illustrated deep and narrow beaks. Form suggests a prediction, not a verified species identity.",
+    "caption": "Illustrated deep and narrow beaks. Form suggests a prediction, not a verified species identity. AI-generated scientific illustration; not to scale."
+  },
+  {
+    "screenId": "bio11-l13-s01",
+    "png": "assets/specimens/grass.png",
+    "webp": "assets/specimens/grass.webp",
+    "alt": "Grass is a producer in many ecosystems.",
+    "caption": "Grass is a producer in many ecosystems. AI-generated scientific illustration; not to scale."
+  },
+  {
+    "screenId": "bio11-l13-s01",
+    "png": "assets/specimens/rabbit.png",
+    "webp": "assets/specimens/rabbit.webp",
+    "alt": "A rabbit is a consumer; relationships depend on habitat.",
+    "caption": "A rabbit is a consumer; relationships depend on habitat. AI-generated scientific illustration; not to scale."
+  },
+  {
+    "screenId": "bio11-l14-s01",
+    "png": "assets/specimens/rabbit.png",
+    "webp": "assets/specimens/rabbit.webp",
+    "alt": "A herbivore obtains organic matter by feeding on plants.",
+    "caption": "A herbivore obtains organic matter by feeding on plants. AI-generated scientific illustration; not to scale."
+  },
+  {
+    "screenId": "bio11-l17-s01",
+    "png": "assets/specimens/adaptation-plate.png",
+    "webp": "assets/specimens/adaptation-plate.webp",
+    "alt": "Compare visible diversity in these drawn specimens.",
+    "caption": "Compare visible diversity in these drawn specimens. AI-generated scientific illustration; not to scale."
+  },
+  {
+    "screenId": "bio11-l22-s01",
+    "png": "assets/specimens/fish.png",
+    "webp": "assets/specimens/fish.webp",
+    "alt": "Fish exchange and transport structures differ from mammalian ones.",
+    "caption": "Fish exchange and transport structures differ from mammalian ones. AI-generated scientific illustration; not to scale."
+  },
+  {
+    "screenId": "bio11-l23-s01",
+    "png": "assets/specimens/bean.png",
+    "webp": "assets/specimens/bean.webp",
+    "alt": "Shoots and leaves respond to environmental conditions.",
+    "caption": "Shoots and leaves respond to environmental conditions. AI-generated scientific illustration; not to scale."
+  }
+]
