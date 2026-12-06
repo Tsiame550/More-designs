@@ -1,0 +1,130 @@
+.bio9-lab {
+  color-scheme: light dark;
+  --bg: #f1f7f6;
+  --panel: #fff;
+  --ink: #183b48;
+  --accent: #087d68;
+  --line: #b6ccce;
+  --muted: #526e76;
+}
+@media (prefers-color-scheme: dark) {
+  .bio9-lab {
+    --bg: #152427;
+    --panel: #203437;
+    --ink: #edf5f2;
+    --line: #527074;
+    --muted: #c0d6d5;
+    --accent: #60cfb0;
+  }
+}
+.bio9-lab {
+  color: var(--ink);
+  background: var(--panel);
+  padding: clamp(12px, 3vw, 24px);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+@scope (.bio9-lab) {
+  label {
+    display: block;
+    margin: 12px 0 4px;
+    font-weight: 600;
+  }
+  select,
+  input,
+  button {
+    font: inherit;
+    max-width: 100%;
+    min-height: 44px;
+  }
+  select,
+  button {
+    background: var(--panel);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 8px 12px;
+  }
+  button {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: default;
+    opacity: 0.55;
+  }
+  button:hover:not(:disabled) {
+    border-color: var(--accent);
+  }
+  :focus-visible {
+    outline: 3px solid #b9731d;
+    outline-offset: 2px;
+  }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    padding: 16px;
+    border-radius: 12px;
+    margin: 12px 0;
+  }
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  .diagram {
+    width: 100%;
+    height: auto;
+    display: block;
+    background: #f6fafb;
+    border-radius: 10px;
+  }
+  .muted {
+    color: var(--muted);
+  }
+  .feedback {
+    border-left: 4px solid var(--accent);
+    padding: 12px;
+    margin: 12px 0;
+    background: var(--bg);
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .grid button {
+    padding: 8px 2px;
+    overflow-wrap: anywhere;
+  }
+  .grid .selected {
+    border: 2px solid var(--accent);
+    background: var(--bg);
+  }
+  .bar {
+    height: 16px;
+    background: var(--accent);
+    border-radius: 4px;
+    min-width: 0;
+  }
+  .track {
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+  }
+  .step {
+    display: inline-block;
+    padding: 7px;
+    margin: 3px;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+  }
+  .done {
+    background: var(--bg);
+    border-color: var(--accent);
+  }
+  input[type="range"] {
+    width: 100%;
+    accent-color: var(--accent);
+  }
+}

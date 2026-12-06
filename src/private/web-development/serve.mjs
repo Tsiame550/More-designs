@@ -181,14 +181,14 @@ export async function handlePreviewRequest(request, response) {
     return response.end();
   }
   if (path.startsWith('/week01/api/')) return week01Assessment(request, response, url, origin);
-  if (path.startsWith('/bio8/') && process.env.NODE_ENV === 'production') {
+  if (/^\/bio[89]\//.test(path) && process.env.NODE_ENV === 'production') {
     response.writeHead(404);
     return response.end();
   }
-  const apiWeek = /^\/(bio8|week(?:0[2-9]|1[0-9]|2[0-4]))\/api\//.exec(path)?.[1];
+  const apiWeek = /^\/(bio[89]|week(?:0[2-9]|1[0-9]|2[0-4]))\/api\//.exec(path)?.[1];
   if (apiWeek) {
     try {
-      const { assessmentRoute } = await import((apiWeek === 'bio8' ? '../' : './') + apiWeek + '/verify.mjs');
+      const { assessmentRoute } = await import((apiWeek.startsWith('bio') ? '../' : './') + apiWeek + '/verify.mjs');
       return assessmentRoute(request, response, url, origin);
     } catch (error) {
       console.warn('[Web Development verifier]', error.message);
@@ -196,11 +196,11 @@ export async function handlePreviewRequest(request, response) {
       return response.end(JSON.stringify({ error: 'The local verifier could not load the private assessment bundle.' }));
     }
   }
-  const biology = path.startsWith('/bio8/');
+  const biology = /^\/(bio[89])\//.exec(path)?.[1];
   const asset = path.slice(biology ? '/bio8/'.length : '/week01/'.length) || 'index.html';
   let file;
-  if (biology && /^(?:manifest\.json|questions\.json|quarter-[1-4]\.html|student\.docx|models\.js|labs\.js|style\.css|assets\/bio8-l(?:0[1-9]|1[0-9]|2[0-4])\.(?:svg|png))$/.test(asset)) {
-    file = resolve(root, '../bio8', asset);
+  if (biology && (!asset.startsWith('assets/') || asset.startsWith('assets/' + biology + '-')) && /^(?:manifest\.json|questions\.json|quarter-[1-4]\.html|student\.docx|models\.js|labs\.js|style\.css|assets\/bio[89]-l(?:0[1-9]|1[0-9]|2[0-4])\.(?:svg|png))$/.test(asset)) {
+    file = resolve(root, '..', biology, asset);
   }
   if (path === '/') file = resolve(root, 'index.html');
   else if (path.startsWith('/week01/') && week.has(asset)) file = resolve(root, 'week01', asset);

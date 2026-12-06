@@ -1,0 +1,15 @@
+(function(root){'use strict';
+const groups=['Bacterium','Yeast (fungus)','Protist','Virus'];
+const clues=['A single cell with DNA but no nucleus.','A single fungal cell with a nucleus; may form a bud.','A cell with a nucleus and temporary extensions that help it move.','Genetic material inside a protein coat; requires a host cell to make copies.'];
+const reflex=['Receptor','Sensory neuron','Central nervous system','Motor neuron','Effector'];
+const flower=['Pollen produced in anther','Pollen reaches stigma','Pollen tube grows towards ovule','Reproductive cells fuse','Ovule develops into seed'];
+const field=[2,1,0,4,3,2,1,5,0,1,4,6,2,3,5,7];
+const diffuse=(left,right)=>({left,right,difference:left-right,direction:left===right?'No net movement':left>right?'Left to right':'Right to left'});
+const step=(left,right)=>{if(left>right+1)return [left-1,right+1];if(right>left+1)return [left+1,right-1];return [left,right];};
+const breathing=(mode)=> mode==='in'?{volume:'Increases',pressure:'Below outside pressure',flow:'Air enters',flat:true}:{volume:'Decreases',pressure:'Above outside pressure',flow:'Air leaves',flat:false};
+const cross=(a,b)=>{if(!['AA','Aa','aa'].includes(a)||!['AA','Aa','aa'].includes(b))throw Error('Invalid allele pair');const boxes=[...a].flatMap(x=>[...b].map(y=>[x,y].sort().join('')));return {boxes,aa:boxes.filter(x=>x==='aa').length/4};};
+const resource=(food,water,space)=>({support:Math.min(food,water,space),limits:[['food',food],['water',water],['space',space]].filter(x=>x[1]===Math.min(food,water,space)).map(x=>x[0])});
+const sample=(indices)=>{const unique=[...new Set(indices)];if(unique.some(x=>!Number.isInteger(x)||x<0||x>=field.length))throw Error('Invalid plot');const counts=unique.map(x=>field[x]);const mean=counts.length?counts.reduce((a,b)=>a+b,0)/counts.length:null;return {counts,mean,estimate:mean===null?null:mean*16};};
+const next=(sequence,progress,choice)=>({correct:sequence[progress]===choice,progress:sequence[progress]===choice?progress+1:progress});
+const api={groups,clues,reflex,flower,field,diffuse,step,breathing,cross,resource,sample,next};if(typeof module!=='undefined')module.exports=api;else root.Bio9=api;
+})(typeof globalThis!=='undefined'?globalThis:this);

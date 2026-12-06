@@ -1,0 +1,1008 @@
+{
+  "records": [
+    {
+      "id": "bio9-l01-q1",
+      "qualifiedId": "bio9-l01-q1",
+      "question": "Which feature helps a root hair cell absorb water?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Large air space",
+        "Hard shell",
+        "Long extension"
+      ]
+    },
+    {
+      "id": "bio9-l01-q2",
+      "qualifiedId": "bio9-l01-q2",
+      "question": "What carries oxygen in red blood cells?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Chlorophyll",
+        "Haemoglobin",
+        "Starch"
+      ]
+    },
+    {
+      "id": "bio9-l01-q3",
+      "qualifiedId": "bio9-l01-q3",
+      "question": "Why are cells specialised?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "They are not living",
+        "Their features help them do particular jobs",
+        "All cells have identical jobs"
+      ]
+    },
+    {
+      "id": "bio9-l02-q1",
+      "qualifiedId": "bio9-l02-q1",
+      "question": "What causes net diffusion?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "A pump always",
+        "Particles stop moving",
+        "A difference in concentration"
+      ]
+    },
+    {
+      "id": "bio9-l02-q2",
+      "qualifiedId": "bio9-l02-q2",
+      "question": "At equal concentrations particles...",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "All move left",
+        "Stop",
+        "Still move randomly"
+      ]
+    },
+    {
+      "id": "bio9-l02-q3",
+      "qualifiedId": "bio9-l02-q3",
+      "question": "Which path usually helps diffusion?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "A longer distance",
+        "A shorter distance",
+        "A solid wall"
+      ]
+    },
+    {
+      "id": "bio9-l03-q1",
+      "qualifiedId": "bio9-l03-q1",
+      "question": "Which substance moves in osmosis?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Water",
+        "Starch",
+        "Salt only"
+      ]
+    },
+    {
+      "id": "bio9-l03-q2",
+      "qualifiedId": "bio9-l03-q2",
+      "question": "What helps a plant cell stay firm?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Lack of water",
+        "Air in a nucleus",
+        "Turgor pressure"
+      ]
+    },
+    {
+      "id": "bio9-l03-q3",
+      "qualifiedId": "bio9-l03-q3",
+      "question": "Does a plant cell have a cell wall?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Yes",
+        "Never",
+        "Only at night"
+      ]
+    },
+    {
+      "id": "bio9-l04-q1",
+      "qualifiedId": "bio9-l04-q1",
+      "question": "Which organism lacks a nucleus?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Bacterium",
+        "Typical protist",
+        "Yeast"
+      ]
+    },
+    {
+      "id": "bio9-l04-q2",
+      "qualifiedId": "bio9-l04-q2",
+      "question": "Which is a fungus?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Yeast",
+        "A virus",
+        "All bacteria"
+      ]
+    },
+    {
+      "id": "bio9-l04-q3",
+      "qualifiedId": "bio9-l04-q3",
+      "question": "Are all microbes harmful?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Only if visible",
+        "Yes",
+        "No"
+      ]
+    },
+    {
+      "id": "bio9-l05-q1",
+      "qualifiedId": "bio9-l05-q1",
+      "question": "A virus makes copies using...",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "A suitable host cell",
+        "A rock",
+        "Sunlight alone"
+      ]
+    },
+    {
+      "id": "bio9-l05-q2",
+      "qualifiedId": "bio9-l05-q2",
+      "question": "Antibiotics act against...",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "All living things",
+        "All viruses",
+        "Susceptible bacteria"
+      ]
+    },
+    {
+      "id": "bio9-l05-q3",
+      "qualifiedId": "bio9-l05-q3",
+      "question": "Why do prevention methods differ?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "All agents spread identically",
+        "Only size matters",
+        "Transmission routes differ"
+      ]
+    },
+    {
+      "id": "bio9-l06-q1",
+      "qualifiedId": "bio9-l06-q1",
+      "question": "Which is a physical barrier?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Antibody",
+        "Skin",
+        "Memory cell"
+      ]
+    },
+    {
+      "id": "bio9-l06-q2",
+      "qualifiedId": "bio9-l06-q2",
+      "question": "What recognises a particular target?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Antibody",
+        "Bone",
+        "Starch"
+      ]
+    },
+    {
+      "id": "bio9-l06-q3",
+      "qualifiedId": "bio9-l06-q3",
+      "question": "A vaccine helps by...",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Making illness impossible",
+        "Replacing all blood",
+        "Training immune defences"
+      ]
+    },
+    {
+      "id": "bio9-l07-q1",
+      "qualifiedId": "bio9-l07-q1",
+      "question": "What does an enzyme do?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Is always a vitamin",
+        "Makes all reactions stop",
+        "Speeds a reaction"
+      ]
+    },
+    {
+      "id": "bio9-l07-q2",
+      "qualifiedId": "bio9-l07-q2",
+      "question": "Amylase acts on...",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Protein",
+        "Starch",
+        "Oxygen"
+      ]
+    },
+    {
+      "id": "bio9-l07-q3",
+      "qualifiedId": "bio9-l07-q3",
+      "question": "Bile is...",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "An enzyme",
+        "Not an enzyme",
+        "A sugar"
+      ]
+    },
+    {
+      "id": "bio9-l08-q1",
+      "qualifiedId": "bio9-l08-q1",
+      "question": "Where does most nutrient absorption occur?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Oesophagus",
+        "Mouth",
+        "Small intestine"
+      ]
+    },
+    {
+      "id": "bio9-l08-q2",
+      "qualifiedId": "bio9-l08-q2",
+      "question": "Villi increase...",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Bone size",
+        "Surface area",
+        "Food temperature"
+      ]
+    },
+    {
+      "id": "bio9-l08-q3",
+      "qualifiedId": "bio9-l08-q3",
+      "question": "Many fat products first enter...",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "The bladder",
+        "Lymph vessels",
+        "The airways"
+      ]
+    },
+    {
+      "id": "bio9-l09-q1",
+      "qualifiedId": "bio9-l09-q1",
+      "question": "During breathing in, chest volume...",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Increases",
+        "Decreases",
+        "Never changes"
+      ]
+    },
+    {
+      "id": "bio9-l09-q2",
+      "qualifiedId": "bio9-l09-q2",
+      "question": "Air enters because lung pressure is...",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Higher than outside",
+        "Always zero",
+        "Slightly lower than outside"
+      ]
+    },
+    {
+      "id": "bio9-l09-q3",
+      "qualifiedId": "bio9-l09-q3",
+      "question": "Cellular respiration is...",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Only air movement",
+        "Only swallowing",
+        "Energy release inside cells"
+      ]
+    },
+    {
+      "id": "bio9-l10-q1",
+      "qualifiedId": "bio9-l10-q1",
+      "question": "Where does lung gas exchange occur?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Alveoli",
+        "Bladder",
+        "Stomach"
+      ]
+    },
+    {
+      "id": "bio9-l10-q2",
+      "qualifiedId": "bio9-l10-q2",
+      "question": "Oxygen normally moves from...",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Bone to stomach",
+        "Blood to outside air only",
+        "Alveolar air to blood"
+      ]
+    },
+    {
+      "id": "bio9-l10-q3",
+      "qualifiedId": "bio9-l10-q3",
+      "question": "Why are walls thin?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "To stop all movement",
+        "To shorten diffusion distance",
+        "To make air heavy"
+      ]
+    },
+    {
+      "id": "bio9-l11-q1",
+      "qualifiedId": "bio9-l11-q1",
+      "question": "An artery carries blood...",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Only with oxygen",
+        "Away from the heart",
+        "Always towards the heart"
+      ]
+    },
+    {
+      "id": "bio9-l11-q2",
+      "qualifiedId": "bio9-l11-q2",
+      "question": "The pulmonary artery goes to...",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Lungs",
+        "Stomach",
+        "Kidneys"
+      ]
+    },
+    {
+      "id": "bio9-l11-q3",
+      "qualifiedId": "bio9-l11-q3",
+      "question": "Why are valves useful?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Make oxygen",
+        "Digest food",
+        "Limit backwards flow"
+      ]
+    },
+    {
+      "id": "bio9-l12-q1",
+      "qualifiedId": "bio9-l12-q1",
+      "question": "Which detects a stimulus?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Receptor",
+        "Stomach",
+        "Artery"
+      ]
+    },
+    {
+      "id": "bio9-l12-q2",
+      "qualifiedId": "bio9-l12-q2",
+      "question": "Which carries a signal towards the central nervous system?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Red blood cell",
+        "Motor neuron",
+        "Sensory neuron"
+      ]
+    },
+    {
+      "id": "bio9-l12-q3",
+      "qualifiedId": "bio9-l12-q3",
+      "question": "A reflex is usually...",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "A planned essay",
+        "An automatic response",
+        "A form of digestion"
+      ]
+    },
+    {
+      "id": "bio9-l13-q1",
+      "qualifiedId": "bio9-l13-q1",
+      "question": "What is copied before mitosis?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Cell wall only",
+        "DNA",
+        "Water only"
+      ]
+    },
+    {
+      "id": "bio9-l13-q2",
+      "qualifiedId": "bio9-l13-q2",
+      "question": "Mitosis normally makes...",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Four different nuclei",
+        "No nuclei",
+        "Two matching nuclei"
+      ]
+    },
+    {
+      "id": "bio9-l13-q3",
+      "qualifiedId": "bio9-l13-q3",
+      "question": "Where does plant growth often involve division?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Dry paper",
+        "Root tips",
+        "Dead wood only"
+      ]
+    },
+    {
+      "id": "bio9-l14-q1",
+      "qualifiedId": "bio9-l14-q1",
+      "question": "Asexual reproduction requires...",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Fusion of two sex cells",
+        "No fusion of sex cells",
+        "A flower always"
+      ]
+    },
+    {
+      "id": "bio9-l14-q2",
+      "qualifiedId": "bio9-l14-q2",
+      "question": "A strawberry runner produces...",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "A bird",
+        "A rock",
+        "A new plant"
+      ]
+    },
+    {
+      "id": "bio9-l14-q3",
+      "qualifiedId": "bio9-l14-q3",
+      "question": "Why can clones differ in appearance?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Their environments can differ",
+        "They cannot ever differ",
+        "All genes vanish"
+      ]
+    },
+    {
+      "id": "bio9-l15-q1",
+      "qualifiedId": "bio9-l15-q1",
+      "question": "Pollination means...",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "A seed sprouts",
+        "A root absorbs water",
+        "Pollen moves to a stigma"
+      ]
+    },
+    {
+      "id": "bio9-l15-q2",
+      "qualifiedId": "bio9-l15-q2",
+      "question": "Fertilisation involves...",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Rain",
+        "A leaf falling",
+        "Fusion of reproductive cells"
+      ]
+    },
+    {
+      "id": "bio9-l15-q3",
+      "qualifiedId": "bio9-l15-q3",
+      "question": "An ovule usually develops into a...",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Seed",
+        "Root hair",
+        "Stem"
+      ]
+    },
+    {
+      "id": "bio9-l16-q1",
+      "qualifiedId": "bio9-l16-q1",
+      "question": "Where do egg cells develop?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Kidneys",
+        "Ovaries",
+        "Lungs"
+      ]
+    },
+    {
+      "id": "bio9-l16-q2",
+      "qualifiedId": "bio9-l16-q2",
+      "question": "A zygote forms by...",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Fertilisation",
+        "Breathing",
+        "Digestion"
+      ]
+    },
+    {
+      "id": "bio9-l16-q3",
+      "qualifiedId": "bio9-l16-q3",
+      "question": "The placenta helps...",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Pump air",
+        "Exchange materials",
+        "Make bones move"
+      ]
+    },
+    {
+      "id": "bio9-l17-q1",
+      "qualifiedId": "bio9-l17-q1",
+      "question": "What is a hormone?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "A food group",
+        "A chemical messenger",
+        "A bone"
+      ]
+    },
+    {
+      "id": "bio9-l17-q2",
+      "qualifiedId": "bio9-l17-q2",
+      "question": "Does puberty happen at exactly the same age?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Yes",
+        "No",
+        "Only in winter"
+      ]
+    },
+    {
+      "id": "bio9-l17-q3",
+      "qualifiedId": "bio9-l17-q3",
+      "question": "Which is respectful?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Compare classmates' bodies",
+        "Respect privacy",
+        "Demand private details"
+      ]
+    },
+    {
+      "id": "bio9-l18-q1",
+      "qualifiedId": "bio9-l18-q1",
+      "question": "An allele is...",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "A blood vessel",
+        "A version of a gene",
+        "A food"
+      ]
+    },
+    {
+      "id": "bio9-l18-q2",
+      "qualifiedId": "bio9-l18-q2",
+      "question": "For Aa \u00d7 Aa, probability of aa is...",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "25%",
+        "0%",
+        "100%"
+      ]
+    },
+    {
+      "id": "bio9-l18-q3",
+      "qualifiedId": "bio9-l18-q3",
+      "question": "Does a probability guarantee exact results?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Yes always",
+        "No",
+        "For four offspring only"
+      ]
+    },
+    {
+      "id": "bio9-l19-q1",
+      "qualifiedId": "bio9-l19-q1",
+      "question": "A population includes...",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "All species worldwide",
+        "One species in an area",
+        "All rocks"
+      ]
+    },
+    {
+      "id": "bio9-l19-q2",
+      "qualifiedId": "bio9-l19-q2",
+      "question": "A community includes...",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Living populations",
+        "Only water",
+        "Only one cell"
+      ]
+    },
+    {
+      "id": "bio9-l19-q3",
+      "qualifiedId": "bio9-l19-q3",
+      "question": "An ecosystem includes...",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Only plants",
+        "Living and non-living parts",
+        "Only animals"
+      ]
+    },
+    {
+      "id": "bio9-l20-q1",
+      "qualifiedId": "bio9-l20-q1",
+      "question": "What is competition?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Using the same limited resource",
+        "A type of cell",
+        "Making oxygen only"
+      ]
+    },
+    {
+      "id": "bio9-l20-q2",
+      "qualifiedId": "bio9-l20-q2",
+      "question": "Carrying capacity...",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Never changes",
+        "Can change",
+        "Is always zero"
+      ]
+    },
+    {
+      "id": "bio9-l20-q3",
+      "qualifiedId": "bio9-l20-q3",
+      "question": "A population grows when...",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Deaths always exceed births",
+        "Births and arrivals exceed deaths and departures",
+        "No organisms move"
+      ]
+    },
+    {
+      "id": "bio9-l21-q1",
+      "qualifiedId": "bio9-l21-q1",
+      "question": "Which way does a food-chain arrow point?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Food to feeder",
+        "Always left",
+        "Feeder to food"
+      ]
+    },
+    {
+      "id": "bio9-l21-q2",
+      "qualifiedId": "bio9-l21-q2",
+      "question": "Why is less energy available higher up?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Energy is made from nothing",
+        "Organisms use energy and heat is transferred",
+        "All food is eaten"
+      ]
+    },
+    {
+      "id": "bio9-l21-q3",
+      "qualifiedId": "bio9-l21-q3",
+      "question": "Do decomposers recycle energy back to plants?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Only in sunlight",
+        "No",
+        "Always"
+      ]
+    },
+    {
+      "id": "bio9-l22-q1",
+      "qualifiedId": "bio9-l22-q1",
+      "question": "Which describes mutualism?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Both benefit",
+        "Both always harmed",
+        "Neither interacts"
+      ]
+    },
+    {
+      "id": "bio9-l22-q2",
+      "qualifiedId": "bio9-l22-q2",
+      "question": "In parasitism the host is...",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Harmed",
+        "Always helped",
+        "Not alive"
+      ]
+    },
+    {
+      "id": "bio9-l22-q3",
+      "qualifiedId": "bio9-l22-q3",
+      "question": "How should we classify an interaction?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "By evidence of effects",
+        "By size only",
+        "By colour"
+      ]
+    },
+    {
+      "id": "bio9-l23-q1",
+      "qualifiedId": "bio9-l23-q1",
+      "question": "A quadrat marks...",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "A known area",
+        "Air pressure",
+        "Blood volume"
+      ]
+    },
+    {
+      "id": "bio9-l23-q2",
+      "qualifiedId": "bio9-l23-q2",
+      "question": "Mean of 2, 4 and 6 is...",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "12",
+        "4",
+        "2"
+      ]
+    },
+    {
+      "id": "bio9-l23-q3",
+      "qualifiedId": "bio9-l23-q3",
+      "question": "Why avoid choosing only dense patches?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "It saves all time",
+        "It can bias the estimate",
+        "It measures temperature"
+      ]
+    },
+    {
+      "id": "bio9-l24-q1",
+      "qualifiedId": "bio9-l24-q1",
+      "question": "What is the independent variable here?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Light condition",
+        "Seedling height result",
+        "Growth result"
+      ]
+    },
+    {
+      "id": "bio9-l24-q2",
+      "qualifiedId": "bio9-l24-q2",
+      "question": "Why repeat each condition?",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "To hide results",
+        "To reduce influence of unusual results",
+        "To change every factor"
+      ]
+    },
+    {
+      "id": "bio9-l24-q3",
+      "qualifiedId": "bio9-l24-q3",
+      "question": "A conclusion should...",
+      "kind": "choice",
+      "points": 1,
+      "options": [
+        "Invent data",
+        "Claim universal proof",
+        "Use evidence and limits"
+      ]
+    },
+    {
+      "id": "bio9-q1-r1",
+      "qualifiedId": "bio9-q1-r1",
+      "question": "Explain why a root hair cell has a long extension.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio9-q1-r2",
+      "qualifiedId": "bio9-q1-r2",
+      "question": "Compare diffusion and osmosis.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio9-q1-r3",
+      "qualifiedId": "bio9-q1-r3",
+      "question": "Give two differences between a virus and a bacterium.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio9-q1-r4",
+      "qualifiedId": "bio9-q1-r4",
+      "question": "Explain how a vaccine can help future defences.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio9-q2-r1",
+      "qualifiedId": "bio9-q2-r1",
+      "question": "Why do villi help absorption?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio9-q2-r2",
+      "qualifiedId": "bio9-q2-r2",
+      "question": "Explain how air enters during inhalation.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio9-q2-r3",
+      "qualifiedId": "bio9-q2-r3",
+      "question": "Trace blood from the right heart to the body.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio9-q2-r4",
+      "qualifiedId": "bio9-q2-r4",
+      "question": "Explain the difference between a reflex and a voluntary action.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio9-q3-r1",
+      "qualifiedId": "bio9-q3-r1",
+      "question": "Explain why DNA is copied before mitosis.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio9-q3-r2",
+      "qualifiedId": "bio9-q3-r2",
+      "question": "Compare pollination with fertilisation.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio9-q3-r3",
+      "qualifiedId": "bio9-q3-r3",
+      "question": "Describe the placenta using scientific terms.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio9-q3-r4",
+      "qualifiedId": "bio9-q3-r4",
+      "question": "For Aa \u00d7 aa, find the chance of aa and explain.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio9-q4-r1",
+      "qualifiedId": "bio9-q4-r1",
+      "question": "Distinguish population and community.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio9-q4-r2",
+      "qualifiedId": "bio9-q4-r2",
+      "question": "Explain why energy available usually falls along a food chain.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio9-q4-r3",
+      "qualifiedId": "bio9-q4-r3",
+      "question": "Four 1 m\u00b2 plots contain 1,2,5,4 plants. Estimate for 10 m\u00b2.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio9-q4-r4",
+      "qualifiedId": "bio9-q4-r4",
+      "question": "Design a fair virtual investigation of light and plant growth.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "bio9-q1-project",
+      "qualifiedId": "bio9-q1-project",
+      "kind": "rubric",
+      "points": 5,
+      "question": "Submit your quarter project and explain your evidence in your own words. A fictional example or labelled diagram is welcome."
+    },
+    {
+      "id": "bio9-q2-project",
+      "qualifiedId": "bio9-q2-project",
+      "kind": "rubric",
+      "points": 4,
+      "question": "Submit your quarter project and explain your evidence in your own words. A fictional example or labelled diagram is welcome."
+    },
+    {
+      "id": "bio9-q3-project",
+      "qualifiedId": "bio9-q3-project",
+      "kind": "rubric",
+      "points": 4,
+      "question": "Submit your quarter project and explain your evidence in your own words. A fictional example or labelled diagram is welcome."
+    },
+    {
+      "id": "bio9-q4-project",
+      "qualifiedId": "bio9-q4-project",
+      "kind": "rubric",
+      "points": 5,
+      "question": "Submit your quarter project and explain your evidence in your own words. A fictional example or labelled diagram is welcome."
+    }
+  ]
+}

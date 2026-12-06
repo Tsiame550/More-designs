@@ -1,7 +1,6 @@
-const base = '/bio8/';
 const contentVersion = '1.0';
 
-async function read(path, json = false) {
+async function read(base, path, json = false) {
   const response = await fetch(base + path, { signal: AbortSignal.timeout(5000) });
   if (!response.ok) throw Error('Biology preview unavailable');
   return json ? response.json() : response.text();
@@ -28,11 +27,12 @@ function enhanceDiagram(figure) {
   figure.append(enlarge, dialog);
 }
 
-export async function loadBiology8() {
-  const manifest = await read('manifest.json', true);
+export async function loadBiology(grade) {
+  const base = grade === 9 ? '/bio9/' : '/bio8/';
+  const manifest = await read(base, 'manifest.json', true);
   const [{ records }, { createAssessmentRenderer }, , { mount }, ...quarterHtml] = await Promise.all([
-    read('questions.json', true), import('/week01/activities.mjs'), import(base + 'models.js'),
-    import(base + 'labs.js'), ...manifest.quarters.map((_, index) => read('quarter-' + (index + 1) + '.html')),
+    read(base, 'questions.json', true), import('/week01/activities.mjs'), import(base + 'models.js'),
+    import(base + 'labs.js'), ...manifest.quarters.map((_, index) => read(base, 'quarter-' + (index + 1) + '.html')),
   ]);
   const css = document.createElement('link');
   css.rel = 'stylesheet';
@@ -76,8 +76,8 @@ export async function loadBiology8() {
     };
   });
   return {
-    id: 'bio8', title: 'Biology Grade 8', subject: manifest.category, catalogSection: 'High School', periodLabel: 'Quarter',
-    description: 'Mathematics and Natural Sciences · Explore life, plants, body systems and ecosystems.',
+    id: manifest.courseId, title: 'Biology Grade ' + grade, subject: manifest.category, catalogSection: 'High School', periodLabel: 'Quarter',
+    description: grade === 9 ? 'Build on Grade 8 Biology with cells, body systems, inheritance and ecology.' : 'Mathematics and Natural Sciences · Explore life, plants, body systems and ecosystems.',
     contentVersion, localPreview: true, openNavigation: true, volumes,
     blockRenderers: new Map([['prose', (block, context) => {
       const content = document.createDocumentFragment();
@@ -85,7 +85,7 @@ export async function loadBiology8() {
       for (const figure of content.querySelectorAll('figure')) enhanceDiagram(figure);
       for (const marker of content.querySelectorAll('[data-assessment]')) renderAssessment(marker);
       for (const marker of content.querySelectorAll('[data-lab]')) {
-        marker.className = 'bio8-lab';
+        marker.className = grade === 9 ? 'bio9-lab' : 'bio8-lab';
         const controller = mount(marker, marker.dataset.lab, {
           initialState: context.saved.webLabState,
           onState: state => context.update({ webLabState: state }),

@@ -60,11 +60,11 @@ async function loadLocalWebDevelopment() {
   }
 }
 
-async function loadLocalBiology() {
+async function loadLocalBiology(grade) {
   if (!['localhost', '127.0.0.1'].includes(location.hostname)) return null;
   try {
-    const { loadBiology8 } = await import('./learning/biology8.js');
-    return await loadBiology8();
+    const { loadBiology } = await import('./learning/biology.js');
+    return await loadBiology(grade);
   } catch {
     return null;
   }
@@ -72,14 +72,14 @@ async function loadLocalBiology() {
 
 const page = document.querySelector('[data-courses]');
 if (page) {
-  const [{ key, user }, preview, webDevelopment, biology] = await Promise.all([loadCourseAccount(), loadCoursePreview(), loadLocalWebDevelopment(), loadLocalBiology()]);
+  const [{ key, user }, preview, webDevelopment, biology8, biology9] = await Promise.all([loadCourseAccount(), loadCoursePreview(), loadLocalWebDevelopment(), loadLocalBiology(8), loadLocalBiology(9)]);
   if (webDevelopment) {
     page.querySelector('[data-web-development-card]').closest('li').remove();
     if (location.hash === '#web-development') history.replaceState(null, '', '#course/web-development');
   }
   const enrollment = user && connectCourseEnrollment(globalThis.AccountPages);
   const renderCodeEditor = connectCodeEditors(key, user);
-  const learningView = connectLearningView(page, key, preview, () => enrollment?.startLesson(), user && globalThis.AccountPages, [webDevelopment, biology].filter(Boolean));
+  const learningView = connectLearningView(page, key, preview, () => enrollment?.startLesson(), user && globalThis.AccountPages, [webDevelopment, biology8, biology9].filter(Boolean));
   function render() {
     const hash = location.hash;
     const engineActive = learningView.render(hash);
