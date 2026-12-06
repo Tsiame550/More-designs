@@ -48,6 +48,11 @@ const packages = [
     archiveActivities: ['L01', 'R01', 'T01', 'M01'], placement: true, privateRubrics: true },
 ];
 
+const week22Draft = {
+  number: '22', title: 'Testing, Accessibility and Production Quality', runtime: 'WebWeek22',
+  archiveActivities: ['EVIDENCE'], placement: true, privateRubrics: true,
+};
+
 async function requireAsset(base, path) {
   const response = await fetch(base + path, { signal: AbortSignal.timeout(3000) });
   if (!response.ok) throw new Error('The local lesson files are unavailable.');
@@ -57,7 +62,11 @@ async function requireAsset(base, path) {
 export async function loadWebDevelopment() {
   const { createAssessmentRenderer } = await import('/week01/activities.mjs');
   const contentVersion = '1.0';
-  const materials = await Promise.all(packages.map(pkg => loadWeek(pkg, createAssessmentRenderer, contentVersion)));
+  const draftAvailable = await fetch('/week22/manifest.json', { signal: AbortSignal.timeout(3000) })
+    .then(response => response.ok && response.headers.get('Content-Type')?.startsWith('application/json'))
+    .catch(() => false);
+  const visiblePackages = draftAvailable ? [...packages, week22Draft] : packages;
+  const materials = await Promise.all(visiblePackages.map(pkg => loadWeek(pkg, createAssessmentRenderer, contentVersion)));
   const byBlock = new Map(materials.flatMap(material => [...material.fragments]));
   return {
     id: 'web-development', contentVersion, localPreview: true, openNavigation: true,
@@ -81,7 +90,7 @@ export async function loadWebDevelopment() {
       weeks: materials.filter(({ week }) => /^webdev-w(?:1[7-9]|20)$/.test(week.id)).map(material => material.week),
     }, {
       id: 'webdev-volume-06', contentVersion, title: 'Volume VI · Full-Stack Software Development',
-      weeks: materials.filter(({ week }) => week.id === 'webdev-w21').map(material => material.week),
+      weeks: materials.filter(({ week }) => /^webdev-w2[12]$/.test(week.id)).map(material => material.week),
     }],
     blockRenderers: new Map([['prose', (block, context) => {
       const { nodes, options } = byBlock.get(block.id);

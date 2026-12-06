@@ -1,0 +1,123 @@
+{
+  "records": [
+    {
+      "id": "P01",
+      "qualifiedId": "webdev-w22-p01",
+      "question": "Which test best checks the duration rule in isolation? Explain why.",
+      "points": 1,
+      "kind": "rubric"
+    },
+    {
+      "id": "P02",
+      "qualifiedId": "webdev-w22-p02",
+      "question": "Which test checks that an actual browser can create and reload a task?",
+      "points": 1,
+      "kind": "rubric"
+    },
+    {
+      "id": "P03",
+      "qualifiedId": "webdev-w22-p03",
+      "question": "Why does a fixture need to be reset between tests?",
+      "points": 1,
+      "kind": "rubric"
+    },
+    {
+      "id": "P04",
+      "qualifiedId": "webdev-w22-p04",
+      "question": "Write an assertion for a duration of 1 if the rule is positive whole numbers.",
+      "points": 1,
+      "kind": "rubric"
+    },
+    {
+      "id": "P05",
+      "qualifiedId": "webdev-w22-p05",
+      "question": "Why is checking the task immediately after clicking Add not enough?",
+      "points": 1,
+      "kind": "rubric"
+    },
+    {
+      "id": "P06",
+      "qualifiedId": "webdev-w22-p06",
+      "question": "Name two pieces of evidence from the successful journey.",
+      "points": 1,
+      "kind": "rubric"
+    },
+    {
+      "id": "P07",
+      "qualifiedId": "webdev-w22-p07",
+      "question": "Is a valid empty array an error? What should the UI show?",
+      "points": 1,
+      "kind": "rubric"
+    },
+    {
+      "id": "P08",
+      "qualifiedId": "webdev-w22-p08",
+      "question": "Why is hiding a button not proof that a viewer cannot edit?",
+      "points": 1,
+      "kind": "rubric"
+    },
+    {
+      "id": "P09",
+      "qualifiedId": "webdev-w22-p09",
+      "question": "What does a visible focus indicator tell a keyboard user?",
+      "points": 1,
+      "kind": "rubric"
+    },
+    {
+      "id": "P10",
+      "qualifiedId": "webdev-w22-p10",
+      "question": "Why is a placeholder not enough to label an input?",
+      "points": 1,
+      "kind": "rubric"
+    },
+    {
+      "id": "P11",
+      "qualifiedId": "webdev-w22-p11",
+      "question": "Give one problem an automated accessibility tool might miss.",
+      "points": 1,
+      "kind": "rubric"
+    },
+    {
+      "id": "P12",
+      "qualifiedId": "webdev-w22-p12",
+      "question": "What should be recorded if you cannot test with a screen reader?",
+      "points": 1,
+      "kind": "rubric"
+    },
+    {
+      "id": "P13",
+      "qualifiedId": "webdev-w22-p13",
+      "question": "Calculate the total for 100, 200, 50 and 150 ms (sequential).",
+      "points": 1,
+      "kind": "rubric"
+    },
+    {
+      "id": "P14",
+      "qualifiedId": "webdev-w22-p14",
+      "question": "Why should a report include the maximum as well as the median?",
+      "points": 1,
+      "kind": "rubric"
+    },
+    {
+      "id": "P15",
+      "qualifiedId": "webdev-w22-p15",
+      "question": "Why should a log never contain a session cookie?",
+      "points": 1,
+      "kind": "rubric"
+    },
+    {
+      "id": "P16",
+      "qualifiedId": "webdev-w22-p16",
+      "question": "Does a clean dependency audit prove an application is secure? Explain.",
+      "points": 1,
+      "kind": "rubric"
+    },
+    {
+      "id": "EVIDENCE",
+      "qualifiedId": "webdev-w22-evidence",
+      "question": "Submit your Week 22 test, accessibility, performance and regression evidence for instructor review.",
+      "points": 34,
+      "kind": "rubric"
+    }
+  ]
+}

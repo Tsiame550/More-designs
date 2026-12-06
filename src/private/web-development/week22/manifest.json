@@ -1,0 +1,45 @@
+{
+  "courseId": "webdev",
+  "weekId": "webdev-w22",
+  "title": "Testing, Accessibility and Production Quality",
+  "status": "draft",
+  "prerequisites": [
+    "webdev-w21"
+  ],
+  "lessons": [
+    {
+      "id": "webdev-w22-l01",
+      "screens": [
+        "webdev-w22-l01-s01",
+        "webdev-w22-l01-s02"
+      ],
+      "experimentId": "webdev-w22-e01"
+    },
+    {
+      "id": "webdev-w22-l02",
+      "screens": [
+        "webdev-w22-l02-s01",
+        "webdev-w22-l02-s02"
+      ],
+      "experimentId": "webdev-w22-e02"
+    },
+    {
+      "id": "webdev-w22-l03",
+      "screens": [
+        "webdev-w22-l03-s01",
+        "webdev-w22-l03-s02"
+      ],
+      "experimentId": "webdev-w22-e03"
+    },
+    {
+      "id": "webdev-w22-l04",
+      "screens": [
+        "webdev-w22-l04-s01",
+        "webdev-w22-l04-s02"
+      ],
+      "experimentId": "webdev-w22-e04"
+    }
+  ],
+  "labId": "webdev-w22-lab-s01",
+  "assessmentId": "webdev-w22-assessment-s01"
+}

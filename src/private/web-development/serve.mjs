@@ -120,7 +120,13 @@ const week20 = new Set([
   'diagrams/gates.png', 'diagrams/hash.png', 'diagrams/identity.png', 'diagrams/membership.png', 'diagrams/session.png', 'diagrams/tests.png',
 ]);
 const week21 = new Set(['index.html', 'questions.json', 'practical-files.json', 'placement.json', 'lab-files.zip', 'interactive/week21.js', 'interactive/style.css', 'diagrams/contract.png', 'diagrams/layers.png', 'diagrams/race.png', 'diagrams/rollback.png', 'diagrams/session.png', 'diagrams/workflow.png']);
-const types = { '.html': 'text/html', '.mjs': 'text/javascript', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.zip': 'application/zip', '.png': 'image/png', '.mp4': 'video/mp4', '.wav': 'audio/wav', '.vtt': 'text/vtt; charset=utf-8' };
+const week22 = new Set([
+  'index.html', 'manifest.json', 'questions.json', 'placement.json', 'practical-files.json',
+  'student.docx', 'lab-files.zip', 'interactive/week22.js', 'interactive/style.css',
+  ...['l01-s01', 'l01-s02', 'l02-s01', 'l02-s02', 'l03-s01', 'l04-s01', 'l04-s02']
+    .map(screen => 'assets/webdev-w22-' + screen + '.png'),
+]);
+const types = { '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', '.html': 'text/html', '.mjs': 'text/javascript', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.zip': 'application/zip', '.png': 'image/png', '.mp4': 'video/mp4', '.wav': 'audio/wav', '.vtt': 'text/vtt; charset=utf-8' };
 
 function sendMedia(request, response, file, body) {
   const headers = {
@@ -158,8 +164,13 @@ export async function handlePreviewRequest(request, response) {
   const origin = 'http://' + request.headers.host;
   const url = new URL(request.url, origin);
   const path = url.pathname;
+  if (path.startsWith('/week22/') &&
+      (process.env.NODE_ENV === 'production' || process.env.WEB_WEEK22_DRAFT !== '1')) {
+    response.writeHead(404);
+    return response.end();
+  }
   if (path.startsWith('/week01/api/')) return week01Assessment(request, response, url, origin);
-  const apiWeek = /^\/(week(?:0[2-9]|1[0-9]|2[01]))\/api\//.exec(path)?.[1];
+  const apiWeek = /^\/(week(?:0[2-9]|1[0-9]|2[012]))\/api\//.exec(path)?.[1];
   if (apiWeek) {
     try {
       const { assessmentRoute } = await import('./' + apiWeek + '/verify.mjs');
@@ -194,6 +205,7 @@ export async function handlePreviewRequest(request, response) {
   else if (path.startsWith('/week19/') && week19.has(asset)) file = resolve(root, 'week19', asset);
   else if (path.startsWith('/week20/') && week20.has(asset)) file = resolve(root, 'week20', asset);
   else if (path.startsWith('/week21/') && week21.has(asset)) file = resolve(root, 'week21', asset);
+  else if (path.startsWith('/week22/') && week22.has(asset)) file = resolve(root, 'week22', asset);
   else if (path === '/lab.css' || scripts.has(path.slice(1))) file = resolve(root, path.slice(1));
   else if (/^\/shared\/[a-z\d.-]+\.(?:css|m?js)$/i.test(path)) file = resolve(shared, path.slice('/shared/'.length));
   try {

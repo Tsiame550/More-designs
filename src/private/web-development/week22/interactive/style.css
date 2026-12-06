@@ -1,0 +1,107 @@
+.wd22-lab {
+  color-scheme: light dark;
+  --wd22-control: light-dark(#fff, #192535);
+  --wd22-ink: light-dark(#173747, #edf5ff);
+  --wd22-feedback: light-dark(#edf5f7, #213448);
+  background: var(--wd22-control);
+  color: var(--wd22-ink);
+  border: 1px solid #718993;
+  border-radius: 12px;
+  padding: clamp(12px, 3vw, 24px);
+  margin-block: 20px;
+  min-width: 0;
+}
+@scope (.wd22-lab) {
+  label {
+    display: block;
+    margin-top: 10px;
+    font-weight: 600;
+  }
+  select,
+  input,
+  button {
+    font: inherit;
+    max-width: 100%;
+    padding: 8px;
+    border: 1px solid #718993;
+    border-radius: 6px;
+    background: var(--wd22-control);
+    color: var(--wd22-ink);
+  }
+  button {
+    background: #1c6274;
+    color: white;
+    margin-top: 10px;
+    cursor: pointer;
+  }
+  button:focus-visible,
+  select:focus-visible,
+  input:focus-visible {
+    outline: 3px solid #d18400;
+    outline-offset: 3px;
+  }
+  output,
+  .feedback {
+    display: block;
+    padding: 12px;
+    margin-top: 12px;
+    background: var(--wd22-feedback);
+    border-radius: 6px;
+    min-height: 48px;
+  }
+  fieldset {
+    border: 1px solid #b9cbd2;
+    margin-top: 10px;
+  }
+  small {
+    color: #385665;
+  }
+  .bar {
+    display: flex;
+    min-height: 36px;
+    border-radius: 5px;
+    overflow: hidden;
+    margin-top: 12px;
+  }
+  .seg {
+    min-width: 0;
+    background: #236b81;
+  }
+  .seg:nth-child(2) {
+    background: #396f50;
+  }
+  .seg:nth-child(3) {
+    background: #785686;
+  }
+  .seg:nth-child(4) {
+    background: #986119;
+  }
+  .weak {
+    color: #999;
+    background: #fff;
+    padding: 8px;
+  }
+  .weak input:focus {
+    outline: none;
+  }
+  .weak button:focus {
+    outline: none;
+  }
+  .controls {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 8px;
+  }
+  input[type="range"] {
+    width: 100%;
+  }
+  [hidden] {
+    display: none !important;
+  }
+  fieldset {
+    min-inline-size: 0;
+  }
+  .controls {
+    grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  }
+}

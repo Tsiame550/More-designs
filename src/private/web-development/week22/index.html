@@ -1,0 +1,368 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Week 22 · Testing, Accessibility and Production Quality</title></head><body><main id="week-content">
+<h1>Week 22 — Testing, Accessibility and Production Quality</h1>
+<p>Prerequisite: Week 21 — complete local full stack. Use only fictional accounts and a disposable local test database. Browser experiments are simulations, not production evidence.</p>
+<p>Learning outcomes: choose appropriate tests; verify user journeys; evaluate accessibility; measure reliability; repair regressions and document evidence.</p>
+<h2>Lesson 01 — Choose the right test</h2>
+<h3 id="webdev-w22-l01-s01">Choose the right test</h3>
+<h4>One application, many possible failures</h4>
+<p>Last week we connected a React dashboard to a protected API and database. This week we must prove that the application behaves correctly even when something goes wrong. A test is a repeatable check of an expected behavior. A bug is a defect in the program; a regression is a behavior that used to work but stops working after a change.</p>
+<p>A unit test checks one small piece of logic without real external services. A component test checks an interface component and how it reacts to input. An integration test checks whether connected parts cooperate. An end-to-end (E2E) test follows a user through the application, from the browser to the backend and, when relevant, storage.</p>
+<figure>
+<img src="assets/webdev-w22-l01-s01.png" alt="Unit: validate duration; Component: show error; Integration: API + storage; E2E: sign in → create → reload" />
+<figcaption aria-hidden="true">Unit: validate duration; Component: show error; Integration: API + storage; E2E: sign in → create → reload</figcaption>
+</figure>
+<p>Suppose Ari enters a duration of zero. A unit test can check the duration rule; a component test can check that an error appears; an integration test can verify that the API rejects the invalid value without saving a task. An E2E test checks that Ari sees the error through the actual browser. Do not make every check an E2E test: it costs more time and is harder to diagnose.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Risk</th>
+<th>Useful first test</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Wrong duration rule</td>
+<td>Unit</td>
+<td>Pinpoint the logic</td>
+</tr>
+<tr class="even">
+<td>Missing error message</td>
+<td>Component</td>
+<td>Check visible feedback</td>
+</tr>
+<tr class="odd">
+<td>Task not stored</td>
+<td>Integration</td>
+<td>Check API and database</td>
+</tr>
+<tr class="even">
+<td>Broken sign-in journey</td>
+<td>E2E</td>
+<td>Check the whole path</td>
+</tr>
+</tbody>
+</table>
+<div data-assessment="P01"></div>
+<div data-assessment="P02"></div>
+<h3 id="webdev-w22-l01-s02">Design repeatable tests</h3>
+<h4>Arrange, act, assert</h4>
+<p>A fixture is prepared test data or a prepared environment. For example, a test database may contain a fictional editor, a viewer and a project named Reading. A fixture should begin in a known state so that one test does not depend on the previous test. Reset only an explicitly designated disposable test database.</p>
+<p>An assertion is a statement that must be true for a test to pass. Arrange prepares the starting state; act performs the operation; assert compares the actual result with the expected result. A useful assertion checks a specific outcome, not merely that an operation ran.</p>
+<figure>
+<img src="assets/webdev-w22-l01-s02.png" alt="Arrange: valid input; Act: call validator; Assert: expected true" />
+<figcaption aria-hidden="true">Arrange: valid input; Act: call validator; Assert: expected true</figcaption>
+</figure>
+<pre><code>import test from &#39;node:test&#39;;
+import assert from &#39;node:assert/strict&#39;;
+const valid = n =&gt; Number.isInteger(n) &amp;&amp; n &gt; 0;
+test(&#39;zero is rejected&#39;, () =&gt; {
+  const duration = 0;          // arrange
+  const result = valid(duration); // act
+  assert.equal(result, false); // assert
+});</code></pre>
+<p>A boundary is the edge of an allowed range. If duration must be a positive whole number, test 0, 1, a negative value, a fraction and text. Choose limits from the actual Week 20 contract. A test that only uses 15 could miss several errors. Never weaken a correct test simply to make a broken program pass.</p>
+<p>Experiment E01 — Test matrix: select a risk and a test type, check the choice, then explain what a different test would miss. Use the runnable example to change the duration rule and observe a real failing assertion.</p>
+<div data-activity="webdev-w22-e01"></div>
+<div data-assessment="P03"></div>
+<div data-assessment="P04"></div>
+<h2>Lesson 02 — Verify complete journeys</h2>
+<h3 id="webdev-w22-l02-s01">Verify complete journeys</h3>
+<h4>A successful journey is more than a successful request</h4>
+<p>A user journey is a series of actions taken to reach a goal. An E2E runner controls a browser and checks what a real user can observe. A journey should start with a known fixture, use the normal interface, and verify the result after each important transition.</p>
+<figure>
+<img src="assets/webdev-w22-l02-s01.png" alt="Sign in; Open Reading; Create task; Reload; Task still visible" />
+<figcaption aria-hidden="true">Sign in; Open Reading; Create task; Reload; Task still visible</figcaption>
+</figure>
+<p>Create a fictional editor named Ari and an empty Reading project in a disposable environment. Sign in, open the project, create a task titled Read chapter with duration 15, then reload. Confirm the title and duration remain visible. Reloading matters because local UI state alone could make the task appear saved even when storage failed.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Step</th>
+<th>Expected evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Sign in</td>
+<td>Permitted project displayed</td>
+</tr>
+<tr class="even">
+<td>Create</td>
+<td>Accepted title and duration appear</td>
+</tr>
+<tr class="odd">
+<td>Reload</td>
+<td>Same accepted task remains</td>
+</tr>
+<tr class="even">
+<td>Sign out</td>
+<td>Protected view no longer accessible</td>
+</tr>
+</tbody>
+</table>
+<p>Prefer selectors based on what users can see or hear, such as a button’s accessible name or a form label. A selector is how a test identifies an element. Wait for the expected condition instead of sleeping for an arbitrary number of seconds. Save the test runner output and record which revision, browser and fixture were used.</p>
+<div data-assessment="P05"></div>
+<div data-assessment="P06"></div>
+<h3 id="webdev-w22-l02-s02">Test the unhappy paths</h3>
+<h4>An application must fail clearly and safely</h4>
+<p>A failure state is the interface shown when an operation cannot complete. An empty state is the interface shown when a valid collection contains no items. They are different: an empty project is not a failed request. A loading state tells the user an operation is still in progress.</p>
+<figure>
+<img src="assets/webdev-w22-l02-s02.png" alt="Request starts; Success / empty; Invalid / denied; Unavailable / retry" />
+<figcaption aria-hidden="true">Request starts; Success / empty; Invalid / denied; Unavailable / retry</figcaption>
+</figure>
+<table>
+<thead>
+<tr class="header">
+<th>Scenario</th>
+<th>Expected visible result</th>
+<th>Stored result</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Empty project</td>
+<td>Clear empty message</td>
+<td>No tasks</td>
+</tr>
+<tr class="even">
+<td>Invalid duration</td>
+<td>Field error; form retained</td>
+<td>No new task</td>
+</tr>
+<tr class="odd">
+<td>Viewer attempts edit</td>
+<td>No edit ability; denial if checked at API</td>
+<td>Unchanged</td>
+</tr>
+<tr class="even">
+<td>Service unavailable</td>
+<td>Error and safe retry option</td>
+<td>Do not assume success</td>
+</tr>
+<tr class="odd">
+<td>Expired session</td>
+<td>Sign-in state</td>
+<td>No new unauthorized write</td>
+</tr>
+</tbody>
+</table>
+<p>Use synthetic roles and a local test environment. A hidden Edit button improves usability, but it does not prove access control. Verify the supplied API permission tests independently using the existing test harness. Do not test third-party accounts or live production data.</p>
+<p>Experiment E02 — Failure state explorer: choose an outcome and predict the correct UI state. The simulator represents expected behavior only; it never contacts your API. In the real lab, distinguish confirmed rejection from an uncertain network outcome. Do not automatically repeat a write if it may already have succeeded.</p>
+<div data-activity="webdev-w22-e02"></div>
+<div data-assessment="P07"></div>
+<div data-assessment="P08"></div>
+<h2>Lesson 03 — Assess usability and accessibility</h2>
+<h3 id="webdev-w22-l03-s01">Assess usability and accessibility</h3>
+<h4>Make the same goal reachable in different ways</h4>
+<p>Usability describes how easily a person can complete a task. Accessibility means that people with different abilities can perceive, understand, navigate and operate an interface. A screen reader is software that reads interface information aloud or presents it through braille. Keyboard focus identifies which element receives the next keyboard action.</p>
+<figure>
+<img src="assets/webdev-w22-l03-s01.png" alt="Visible label; Keyboard focus; Meaningful message; Task completed" />
+<figcaption aria-hidden="true">Visible label; Keyboard focus; Meaningful message; Task completed</figcaption>
+</figure>
+<p>Use native HTML controls before inventing custom ones. A label connects a text description with a form input; a button provides built-in keyboard behavior. A placeholder is not a replacement for a label. A visible focus indicator helps users know where they are. Error feedback should explain the problem in text, not just with color.</p>
+<pre><code>&lt;label for=&quot;duration&quot;&gt;Duration (minutes)&lt;/label&gt;
+&lt;input id=&quot;duration&quot; type=&quot;number&quot; min=&quot;1&quot;
+       aria-describedby=&quot;duration-help&quot;&gt;
+&lt;p id=&quot;duration-help&quot;&gt;Enter a positive whole number.&lt;/p&gt;
+&lt;button type=&quot;submit&quot;&gt;Add task&lt;/button&gt;
+&lt;p role=&quot;status&quot; id=&quot;result&quot;&gt;&lt;/p&gt;</code></pre>
+<p>The status region exists before updates occur. When a task is confirmed, update its text to communicate the result. For invalid fields, also associate the specific error with the field and set aria-invalid when appropriate. ARIA provides extra accessibility information; it does not automatically implement keyboard behavior.</p>
+<div data-assessment="P09"></div>
+<div data-assessment="P10"></div>
+<h3 id="webdev-w22-l03-s02">Run an accessibility review</h3>
+<h4>Automated tools are only one part of the check</h4>
+<p>An accessibility audit is a structured review of barriers. Automated tools can identify some issues, such as certain missing labels or contrast failures. They cannot reliably decide whether every label is meaningful, whether the order makes sense, or whether the whole workflow is usable.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Manual check</th>
+<th>What to do</th>
+<th>Pass evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Keyboard</td>
+<td>Tab, Shift+Tab, Enter/Space</td>
+<td>All controls reachable and usable</td>
+</tr>
+<tr class="even">
+<td>Focus</td>
+<td>Open and close a dialog if present</td>
+<td>Focus visible; returns logically</td>
+</tr>
+<tr class="odd">
+<td>Zoom</td>
+<td>Review at 200% browser zoom</td>
+<td>Essential content and controls usable</td>
+</tr>
+<tr class="even">
+<td>Contrast</td>
+<td>Check text and background</td>
+<td>Record ratios and target</td>
+</tr>
+<tr class="odd">
+<td>Screen reader</td>
+<td>Navigate headings and form</td>
+<td>Names, errors and status understandable</td>
+</tr>
+</tbody>
+</table>
+<p>Contrast is the difference in luminance between foreground and background. For WCAG AA text, the usual minimum is 4.5:1 for normal text and 3:1 for large text, with defined exceptions. Use a contrast checker, then inspect the actual interface. A 200% zoom check alone does not establish full WCAG conformance.</p>
+<p>Experiment E03 — Accessibility review panel: switch between a weak form and an improved form. Try keyboard navigation; compare labels, focus, instructions and status feedback. Mark each manual review as pass, fail or not tested only after observing it. A simulated checklist is not a real audit.</p>
+<div data-activity="webdev-w22-e03"></div>
+<p>Document each finding with the screen, observed behavior, expected behavior, severity and repair. Example: duration label missing; screen reader announces only an unlabeled edit field; associate a visible label with the input and repeat the test.</p>
+<div data-assessment="P11"></div>
+<div data-assessment="P12"></div>
+<h2>Lesson 04 — Measure reliability and performance</h2>
+<h3 id="webdev-w22-l04-s01">Measure reliability and performance</h3>
+<h4>Measure before you optimize</h4>
+<p>Reliability means the application keeps behaving correctly under expected conditions. Performance describes how quickly and efficiently it responds. A performance trace is a timeline of work during an interaction. A performance budget is an agreed limit or target for a measurable quantity, such as response time or transferred bytes.</p>
+<figure>
+<img src="assets/webdev-w22-l04-s01.png" alt="Request: 120 ms; Server: 180 ms; Transfer: 80 ms; Render: 120 ms" />
+<figcaption aria-hidden="true">Request: 120 ms; Server: 180 ms; Transfer: 80 ms; Render: 120 ms</figcaption>
+</figure>
+<p>The example trace is synthetic and sequential: 120 + 180 + 80 + 120 = 500 ms. Real browser work may overlap, so measure the full elapsed duration rather than blindly adding every trace event. A bottleneck is the part that limits overall performance. Inspect the largest relevant contributor before changing code.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Metric</th>
+<th>Illustrative local target</th>
+<th>Record</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Create-to-visible</td>
+<td>≤ 800 ms</td>
+<td>5 runs; median and max</td>
+</tr>
+<tr class="even">
+<td>Initial transfer</td>
+<td>≤ 500 KB</td>
+<td>Cold cache; bytes</td>
+</tr>
+<tr class="odd">
+<td>API failures</td>
+<td>0 unexpected in suite</td>
+<td>Count and scenario</td>
+</tr>
+<tr class="even">
+<td>Resource use</td>
+<td>Record baseline</td>
+<td>Memory/CPU and conditions</td>
+</tr>
+</tbody>
+</table>
+<p>A median is the middle value of ordered measurements. For 420, 450, 500, 550 and 900 ms, the median is 500 ms; the maximum is 900 ms. The median alone hides slow cases. A local target is not a universal production guarantee. Record browser, hardware, build mode, network and cache state.</p>
+<p>Experiment E04 — Performance trace viewer: adjust four synthetic durations, compare total with the budget and identify the longest stage. Then measure the real application separately with browser developer tools.</p>
+<div data-activity="webdev-w22-e04"></div>
+<div data-assessment="P13"></div>
+<div data-assessment="P14"></div>
+<h3 id="webdev-w22-l04-s02">Review release risks</h3>
+<h4>Logs, dependencies and known limitations</h4>
+<p>A log is a recorded event from an application. An error log helps diagnose an unexpected failure. A dependency is a library that your application relies on. A security advisory is a notice describing a known security problem in software. A release is a version made available to users.</p>
+<p>When a test fails, match the observed action to relevant client and server logs. Record a timestamp, operation, status and a safe request identifier if available. Never copy passwords, tokens, session cookies or personal records into evidence. Use browser and server logs only for the authorized local project.</p>
+<figure>
+<img src="assets/webdev-w22-l04-s02.png" alt="Observe failure; Find evidence; Repair cause; Repeat tests" />
+<figcaption aria-hidden="true">Observe failure; Find evidence; Repair cause; Repeat tests</figcaption>
+</figure>
+<p>Review declared dependencies and their lockfile. In a Node project, npm ls shows installed dependencies; npm audit can report known advisories using registry information when available. Review severity, affected versions, actual usage and available fixes. A clean audit is not proof of security. Do not blindly force upgrades: test compatible changes in a separate branch.</p>
+<pre><code>npm ls --depth=0
+npm audit
+# Review reports before changing versions.
+# Run your project’s existing tests after an approved fix.</code></pre>
+<p>A release decision must reflect evidence. Block release for critical failures, unauthorized writes, lost data, or essential inaccessible workflows. Record unresolved lower-priority issues with owners and follow-up dates. Week 23 will cover deployment and monitoring; this week does not publish the application.</p>
+<div data-assessment="P15"></div>
+<div data-assessment="P16"></div>
+<h2 id="webdev-w22-lab-s01">Guided lab and repair challenge</h2>
+<h4>Harden the Week 21 task/team application</h4>
+<p>Goal: produce a repeatable local quality report, not a demonstration that only works once. Keep a clean copy of your Week 21 project. Use fictional accounts and the designated test database. Confirm the local environment before resetting any fixture.</p>
+<ol type="1">
+<li><p>Record the commit, environment and fixture. Run existing unit and API integration tests.</p></li>
+<li><p>Run the supplied browser journey after mapping its selectors and fixture to your actual Week 21 app. Test create, reload, validation, empty state, sign-out and viewer permissions. Record actual results; do not invent output.</p></li>
+<li><p>Review the create-task workflow with keyboard, focus, zoom, contrast and a screen reader if available. Run an available automated checker and record what it does not cover.</p></li>
+<li><p>Measure create-to-visible latency five times under documented conditions; record median, maximum, transfer size, logs and resource observations. Review dependencies and advisories.</p></li>
+<li><p>Repair one regression, repeat the original failing test, then rerun related checks. Attach before/after evidence.</p></li>
+</ol>
+<p>Break and repair: in a separate exercise copy, change the positive-duration validator from n &gt; 0 to n &gt;= 0. Run the unit test for zero. Explain the failure, restore the correct condition and rerun the tests. For the real integrated app, choose an observed regression; never damage a shared or live environment.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Evidence field</th>
+<th>Fill in actual result</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Commit / fixture / environment</td>
+<td>_______________________</td>
+</tr>
+<tr class="even">
+<td>Test command / pass-fail counts</td>
+<td>_______________________</td>
+</tr>
+<tr class="odd">
+<td>Manual review / unresolved items</td>
+<td>_______________________</td>
+</tr>
+<tr class="even">
+<td>5 timings / median / max</td>
+<td>_______________________</td>
+</tr>
+<tr class="odd">
+<td>Root cause / repair / retest</td>
+<td>_______________________</td>
+</tr>
+</tbody>
+</table>
+<p>Submission: attach commands and output, screenshots without secrets, the completed review, measured baseline and remaining limitations. If a check cannot run, mark it BLOCKED with a reason, not PASS.</p>
+<h2 id="webdev-w22-assessment-s01">Mastery checkpoint</h2>
+<h4>Prove the application is ready for the next week</h4>
+<p>Answer the sixteen practice questions without looking at the explanations. Then complete the practical assessment independently. You must be able to justify the testing layer, interpret failures, identify accessibility barriers and report measured results.</p>
+<table>
+<thead>
+<tr class="header">
+<th>Assessment item</th>
+<th>Points</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>P01–P16: correct concepts (1 each)</td>
+<td>16</td>
+</tr>
+<tr class="even">
+<td>Reproducible test suite + fixture evidence</td>
+<td>8</td>
+</tr>
+<tr class="odd">
+<td>Successful and failure journeys + access checks</td>
+<td>8</td>
+</tr>
+<tr class="even">
+<td>Manual accessibility review and repair</td>
+<td>8</td>
+</tr>
+<tr class="odd">
+<td>Measured baseline and dependency review</td>
+<td>6</td>
+</tr>
+<tr class="even">
+<td>Regression repair and retest evidence</td>
+<td>4</td>
+</tr>
+<tr class="odd">
+<td>Total</td>
+<td>50</td>
+</tr>
+</tbody>
+</table>
+<p>Mastery gate: at least 40/50, plus all critical checks. Critical checks: data persists, invalid input does not save, unauthorized writes are rejected by the supplied server tests, essential controls work by keyboard, no secrets are exposed in evidence, and measured results are real. A blocked critical check prevents mastery until resolved.</p>
+<p>Independent challenge: add a new test for an existing task-edit workflow. Include one success and one failure. Review its keyboard operation and capture a measurement. Explain why your test would detect a regression and what remains untested.</p>
+<p>Reflection: What failed? Which test found it? Why did it fail? What did you change? Which test proved the repair? What risk remains?</p>
+<p>Milestone: improve and harden the integrated application. Next: Week 23 — Git, Docker, Deployment and Monitoring. Do not publish or deploy this week.</p>
+<div data-assessment="EVIDENCE"></div>
+<p><a href="/week22/student.docx">Download the illustrated Word edition</a> · <a href="/week22/lab-files.zip">Download the Week 22 test and evidence starter</a></p>
+</main></body></html>
