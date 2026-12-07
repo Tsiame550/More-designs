@@ -470,9 +470,11 @@ const ApiBridge = (/** Initialize the api bridge module in its private scope. */
 
       if (data.moreTemplate >= 2 && Array.isArray(data.pages) && data.pages.length) {
         if (typeof moreHtmlImport !== 'undefined') {
-          await moreHtmlImport.importBundle(data);
+          const imported = await moreHtmlImport.importBundle(data);
+          if (!imported?.ok) throw new Error('Template page import did not complete');
         } else if (typeof window.moreImportBundle === 'function') {
-          await window.moreImportBundle(data);
+          const imported = await window.moreImportBundle(data);
+          if (imported?.ok === false) throw new Error('Template page import did not complete');
         } else {
           window.__pendingTemplateBundle = data;
         }
@@ -480,6 +482,10 @@ const ApiBridge = (/** Initialize the api bridge module in its private scope. */
         localStorage.setItem(_fileIdKey(), file.id);
         localStorage.setItem('more_current_file', file.id);
         _updateFileUI(file.id, file.name, revision);
+        if (!_impersonating && !window.__pendingTemplateBundle) {
+          API.cloudSave.markUnsaved();
+          API.cloudSave.schedulePush();
+        }
         _syncTitleAfterOpen();
         _showToast(`☁ Opened "${State.get?.('fileName') || file.name}"`);
         _applyPhotoLabReturn(file.id);
