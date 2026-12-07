@@ -2839,8 +2839,7 @@ function handleFetchError(e, fallback){
   function getAPI() {
     var h = window.location.hostname;
     if (h === 'localhost' || h === '127.0.0.1') return 'http://localhost:3001';
-    var m = document.querySelector('meta[name="more-api"]');
-    return m ? m.content : 'http://localhost:3001';
+    return window.location.origin;
   }
   /** Read token. */
   function getToken() { return localStorage.getItem('more_api_token') || ''; }
@@ -2853,6 +2852,15 @@ function handleFetchError(e, fallback){
       loadTemplates(btn.dataset.cat);
     });
   });
+
+  var requestVersion = 0;
+  var currentCategory = 'for-you';
+  function messageRow(text) {
+    var row = document.createElement('div');
+    row.className = 'tpl-empty';
+    row.textContent = text;
+    return row;
+  }
 
   // Build a template card element
   /** Create card. Returns card. */
@@ -2946,8 +2954,8 @@ function handleFetchError(e, fallback){
 
     var popularGrid  = document.getElementById('tpl-grid-popular');
     var communityList = document.getElementById('tpl-grid-community');
-    var emptyPop  = document.getElementById('tpl-empty-popular');
-    var emptyCom  = document.getElementById('tpl-empty-community');
+    var emptyPop = messageRow('No published templates match this filter.');
+    var emptyCom = messageRow('No additional templates.');
 
     if (popularGrid) {
       popularGrid.innerHTML = '';
@@ -2975,6 +2983,8 @@ function handleFetchError(e, fallback){
   /** Load templates. Performs a network request and writes the HTTP response. */
   async function loadTemplates(cat) {
     cat = cat || 'for-you';
+    currentCategory = cat;
+    var version = ++requestVersion;
     var popularGrid = document.getElementById('tpl-grid-popular');
     var communityGrid = document.getElementById('tpl-grid-community');
     var exploreBanner = document.getElementById('tpl-explore-banner');
@@ -2986,21 +2996,26 @@ function handleFetchError(e, fallback){
     try {
       var query = cat.indexOf('search&q=') === 0 ? 'q=' + cat.slice(9) : 'category=' + encodeURIComponent(cat);
       var res = await fetch(getAPI() + '/templates?' + query, {
-        headers: { Authorization: 'Bearer ' + getToken() }
+        headers: { Accept: 'application/json', Authorization: 'Bearer ' + getToken() },
+        cache: 'no-store'
       });
       if (!res.ok) throw new Error('Status ' + res.status);
       var data = await res.json();
+      if (version !== requestVersion) return;
+      if (!Array.isArray(data.templates)) throw new Error('Invalid template catalog response');
       renderTemplates(data);
     } catch (e) {
-      // Silently show empty states — templates are managed via admin
-      renderTemplates({ popular: [], community: [] });
+      if (version !== requestVersion) return;
+      console.warn('[Templates] Catalog load failed:', e.message);
+      if (popularGrid) popularGrid.replaceChildren(messageRow('Could not load templates. Reopen this panel to retry.'));
+      if (communityGrid) communityGrid.replaceChildren();
     }
   }
 
   // View all → full template library page
   /** Compute go to template library. May navigate the current page. */
   function goToTemplateLibrary() {
-    window.location.href = 'templates.html';
+    window.location.href = '/templates';
   }
   /** Compute go to community library. May navigate the current page. */
   function goToCommunityLibrary() {
@@ -3016,6 +3031,14 @@ function handleFetchError(e, fallback){
   // Initial load
   document.addEventListener('DOMContentLoaded', /** Handle DOMContentLoaded for document; run loadTemplates. */ function () {
     loadTemplates('for-you');
+  });
+
+  // Refresh when a user opens the Templates rail, including after publishing in admin.
+  document.addEventListener('click', function(event) {
+    const button = event.target.closest('button, [role="button"], a');
+    if (!button) return;
+    const label = (button.getAttribute('aria-label') || button.getAttribute('title') || button.textContent || '').trim();
+    if (label.toLowerCase() === 'templates') loadTemplates(currentCategory);
   });
 
   // Search
