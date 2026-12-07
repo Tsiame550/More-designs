@@ -124,6 +124,69 @@ async function start() {
   app.use(require('./src/lib/siteHosting').visitorOriginOnly);
   if(process.env.HOSTING_ORIGIN)app.use('/forms',cors({origin:process.env.HOSTING_ORIGIN,credentials:false,methods:['POST','OPTIONS']}));
 
+  // Canonical URLs for known top-level UI pages only. Do not rewrite API,
+  // uploaded files, course assets, or user-hosted websites.
+  const cleanPagePaths = new Map(Object.entries({
+    "/index.html": "/",
+    "/dashboard.html": "/dashboard",
+    "/login.html": "/login",
+    "/profile.html": "/profile",
+    "/settings.html": "/settings",
+    "/courses.html": "/courses",
+    "/pricing.html": "/pricing",
+    "/privacy.html": "/privacy",
+    "/terms.html": "/terms",
+    "/support.html": "/support",
+    "/cookies.html": "/cookies",
+    "/security.html": "/security",
+    "/status.html": "/status-page",
+    "/release-notes.html": "/release-notes",
+    "/onboarding.html": "/onboarding",
+    "/verify.html": "/verify",
+    "/forgot-password.html": "/forgot-password",
+    "/reset-password.html": "/reset-password",
+    "/billing.html": "/billing",
+    "/invite.html": "/invite",
+    "/team.html": "/team",
+    "/library.html": "/library",
+    "/community.html": "/community",
+    "/docs.html": "/community",
+    "/templates.html": "/templates",
+    "/trash.html": "/trash",
+    "/notifications.html": "/notifications-page",
+    "/app.html": "/app",
+    "/admin.html": "/admin-console",
+    "/error.html": "/error",
+    "/shared.html": "/shared",
+    "/present.html": "/present",
+    "/studio.html": "/studio",
+    "/megstudio.html": "/studio",
+    "/photolab.html": "/photolab",
+    "/writer.html": "/writer",
+    "/codebridge.html": "/codebridge",
+    "/formbuilder.html": "/formbuilder"
+  }));
+  function isPageNavigation(req) {
+    const dest = req.get('sec-fetch-dest');
+    if (dest) return dest === 'document';
+    const accept = req.get('accept') || '';
+    return accept.includes('text/html') && !accept.includes('application/json');
+  }
+  app.use((req, res, next) => {
+    if (process.env.NODE_ENV !== 'production' || !['GET', 'HEAD'].includes(req.method)) return next();
+    const target = cleanPagePaths.get(req.path);
+    if (!target) return next();
+    res.vary('Accept');
+    res.vary('Sec-Fetch-Dest');
+    if (!isPageNavigation(req)) return next();
+    const queryStart = req.originalUrl.indexOf('?');
+    const query = queryStart < 0 ? '' : req.originalUrl.slice(queryStart);
+    // Temporary redirect during beta; preserve existing query parameters.
+    // Browser navigation inherits the original fragment (e.g. #file=...).
+    res.set('Cache-Control', 'no-store');
+    return res.redirect(302, target + query);
+  });
+
   // Public beta: block browser checkout pages as well as payment API calls.
   const { isPublicBeta, isPaymentsDisabled } = require('./src/lib/billingBypass');
   app.get(['/checkout', '/checkout.html', '/checkout/success', '/checkout-success.html', '/checkout/cancel', '/checkout-cancel.html'], (_req, res, next) => {
@@ -323,6 +386,15 @@ async function start() {
   app.get(['/error', '/error.html'], serveFrontendPage('error.html'));
   app.get(['/shared', '/shared.html'], serveFrontendPage('shared.html'));
   app.get(['/present', '/present.html'], serveFrontendPage('present.html'));
+  // Explicit editor routes; retain original HTML handlers for compatibility.
+  for (const page of ['studio', 'photolab', 'writer', 'codebridge', 'formbuilder']) {
+    app.get('/' + page, (req, res, next) => {
+      res.vary('Accept');
+      res.vary('Sec-Fetch-Dest');
+      if (!isPageNavigation(req)) return next();
+      return serveFrontendPage(page + '.html')(req, res, next);
+    });
+  }
   app.get(/^\/[a-z][a-z0-9-]*\.html$/, serveFrontendPage());
   app.use((req, res, next) => {
     let asset;
@@ -339,10 +411,9 @@ async function start() {
 
   // JSON APIs that share URL prefixes with marketing pages (register before page GET routes)
   app.get('/templates', /** Handle GET /templates requests. Writes the HTTP response. */ (req, res, next) => {
-    const accept = req.headers.accept || '';
-    if (accept.includes('text/html') && !accept.includes('application/json')) {
-      return res.redirect(302, '/templates.html');
-    }
+    res.vary('Accept');
+    res.vary('Sec-Fetch-Dest');
+    if (isPageNavigation(req)) return serveMarketingPage('templates')(req, res);
     return next();
   });
   app.use('/templates', templatesPublicRouter);
@@ -350,19 +421,17 @@ async function start() {
   app.use('/support', supportRoutes);
   app.use('/reader', readlyReaderRoutes);
   app.get('/library', /** Handle GET /library requests. Writes the HTTP response. */ (req, res, next) => {
-    const accept = req.headers.accept || '';
-    if (accept.includes('text/html') && !accept.includes('application/json')) {
-      return res.redirect(302, '/library.html');
-    }
+    res.vary('Accept');
+    res.vary('Sec-Fetch-Dest');
+    if (isPageNavigation(req)) return serveMarketingPage('library')(req, res);
     return next();
   });
   app.use('/library', libraryRoutes);
   // JSON APIs under /community (HTML Accept → community page)
   app.get('/community', /** Handle GET /community requests. Writes the HTTP response. */ (req, res, next) => {
-    const accept = req.headers.accept || '';
-    if (accept.includes('text/html') && !accept.includes('application/json')) {
-      return res.redirect(302, '/community.html');
-    }
+    res.vary('Accept');
+    res.vary('Sec-Fetch-Dest');
+    if (isPageNavigation(req)) return serveMarketingPage('community')(req, res);
     return next();
   });
   app.use('/community', communityRoutes);
