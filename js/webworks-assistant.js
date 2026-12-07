@@ -2,6 +2,7 @@
 (function (global) {
   'use strict';
   let panel, form, input, thread, welcome, scopeSelect, taskSelect, replaceCheck, connection;
+  let localModel = false;
   let pending = null, controller = null, messages = [], identityKey = '', open = false, applying = false, connected = null;
   let previewOverlay, previewResize;
   let supportsVision = false;
@@ -361,7 +362,8 @@
     // The transaction includes generation, up to two reviews and three bounded
     // captures. A generation-only deadline would cut off valid later stages.
     const editableRequest=['edit','create'].includes(frozenScope.task);
-    const requestBudget=resume?.imageRecovery?WebworksAssistantTiming.total:resume?(!resume.reviewState.attempt?WebworksAssistantTiming.request:0)+(2-resume.reviewState.attempt)*(WebworksAssistantTiming.review+WebworksAssistantTiming.capture+WebworksAssistantTiming.assets)+1000:editableRequest?WebworksAssistantTiming.total:WebworksAssistantTiming.request+WebworksAssistantTiming.capture+WebworksAssistantTiming.assets+500;
+    const deadlines = localModel ? WebworksAssistantTiming.ollama : WebworksAssistantTiming;
+    const requestBudget=resume?.imageRecovery?deadlines.total:resume?(!resume.reviewState.attempt?deadlines.request:0)+(2-resume.reviewState.attempt)*(deadlines.review+WebworksAssistantTiming.capture+WebworksAssistantTiming.assets)+1000:editableRequest?deadlines.total:deadlines.request+WebworksAssistantTiming.capture+WebworksAssistantTiming.assets+500;
     const timeout = setTimeout(() => { timedOut = true; ownController.abort(); }, requestBudget);
     const progress = setInterval(() => {
       const elapsed = Math.floor((Date.now()-workingSince)/1000);
@@ -442,8 +444,8 @@
     clearDraftRetry();availableAssets=[];assetResultOrder=[];dismissProposal('Preview discarded.'); messages = []; save(); thread.replaceChildren(); welcome.hidden = false; updateSend(); input.focus();
   }
   async function checkConnection() {
-    try { const response = await fetch(base() + '/webworks/assistant/status', { credentials: 'include', headers: headers() }); const status = await response.json(); connected = response.ok && status.connected === true; supportsVision = connected && status.vision === true; }
-    catch (_) { connected = false; supportsVision = false; }
+    try { const response = await fetch(base() + '/webworks/assistant/status', { credentials: 'include', headers: headers() }); const status = await response.json(); connected = response.ok && status.connected === true; supportsVision = connected && status.vision === true; localModel = connected && status.localModel === true; }
+    catch (_) { connected = false; supportsVision = false; localModel = false; }
     connection.textContent = connected ? 'Configured' : 'Not connected'; connection.title = connected ? 'Credentials are configured. A successful request confirms provider access.' : 'The server needs AI credentials.'; connection.classList.remove('is-connected');
   }
   function setOpen(value) {
