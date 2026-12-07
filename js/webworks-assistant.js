@@ -457,7 +457,7 @@
     if (!open) hidePreview(); else { refreshScope(); checkConnection(); requestAnimationFrame(() => input.focus()); }
     window.dispatchEvent(new Event('resize'));
   }
-  function mount() {
+  function mountAssistant() {
     if (!document.getElementById('app-body') || global.WebworksAssistant) return;
     panel = node('aside', 'wa-panel'); panel.id = 'webworks-assistant'; panel.hidden = true; panel.setAttribute('aria-label', 'Webworks AI design partner');
     panel.innerHTML = `<header class="wa-header"><div class="wa-brand-mark">${icon('sparkles')}</div><div class="wa-header-title"><h2>Webworks AI</h2><span data-connection class="wa-connection">Checking connection</span></div><div class="wa-header-actions"><button type="button" class="wa-icon-button" data-new-chat aria-label="New conversation" title="New conversation">${icon('plus')}</button><button type="button" class="wa-icon-button" data-close aria-label="Close AI panel" title="Close AI panel">${icon('close')}</button></div></header>
@@ -482,5 +482,29 @@
     syncIdentity(); refreshScope();
     global.WebworksAssistant = { open: () => setOpen(true), close: () => setOpen(false) };
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
+  function mountComingSoon() {
+    if (!document.getElementById('app-body') || document.getElementById('wa-rail-trigger')) return;
+    const railTrigger = button('AI', 'rail-btn wa-coming-soon-trigger');
+    railTrigger.id = 'wa-rail-trigger';
+    railTrigger.disabled = true;
+    railTrigger.innerHTML = icon('sparkles') + '<span>AI</span>';
+    railTrigger.setAttribute('aria-label', 'Webworks AI, coming soon');
+    document.querySelector('.rail-top')?.append(railTrigger);
+
+    const notice = node('div', 'wa-coming-soon');
+    const headerTrigger = button('Webworks AI', 'wa-header-trigger wa-coming-soon-trigger');
+    headerTrigger.disabled = true;
+    headerTrigger.setAttribute('aria-describedby', 'wa-coming-soon-label');
+    headerTrigger.prepend(node('span', ''));
+    headerTrigger.firstChild.innerHTML = icon('sparkles');
+    const label = node('small', 'wa-coming-soon-label', 'Coming soon');
+    label.id = 'wa-coming-soon-label';
+    notice.append(headerTrigger, label);
+    document.querySelector('.ww-header-actions')?.prepend(notice);
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', mountComingSoon);
+  } else {
+    mountComingSoon();
+  }
 })(globalThis);
