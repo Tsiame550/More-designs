@@ -1,4 +1,5 @@
 'use strict';
+const timing = require('../../js/webworks-assistant-timing');
 const plans = require('../../js/webworks-assistant-plan');
 const visuals = require('./webworksAssistantVisual');
 const retryPolicy = require('./webworksAssistantRetry');
@@ -12,6 +13,9 @@ const geminiContent = require('./webworksGeminiContent');
 // An explicit, single-provider connection. No hidden fallbacks or template generation.
 function config() {
   const read = name => String(process.env[name] || '').trim();
+  if (read('WEBWORKS_AI_PROVIDER').toLowerCase() === 'ollama') {
+    return { ollama: true, base: 'http://127.0.0.1:11434', model: read('WEBWORKS_AI_MODEL') || 'qwen3:8b', vision: false };
+  }
   const neon = read('NEON_AI_GATEWAY_BASE_URL') && read('NEON_AI_GATEWAY_TOKEN');
   const explicit = read('WEBWORKS_AI_API_KEY');
   const gemini = !neon && !explicit && !!read('GEMINI_API_KEY');
@@ -56,7 +60,7 @@ function providerError(status, data, cfg) {
   // Classify provider responses without exposing raw messages or credentials.
   const error = (Array.isArray(data) ? data[0]?.error : data?.error) || {};
   const reason = JSON.stringify(error.details || []) + ' ' + String(error.status || '');
-  const provider = cfg.gemini ? 'Google Gemini' : 'The AI provider';
+  const provider = cfg.gemini ? 'Google Gemini' : cfg.ollama ? 'Ollama' : 'The AI provider';
   let message;
   if (status === 401 || /API_KEY_(INVALID|EXPIRED)/i.test(reason)) message = provider + ' rejected the API key. Check the server API key and restart the backend.';
   else if (status === 403) message = provider + ' denied access. Check API permissions, project access and key restrictions.';
@@ -88,11 +92,34 @@ async function requestPlan(cfg, payload, signal,onTransport) {
   for (let attempt = 0; attempt < retryPolicy.maxAttempts; attempt++) {
     signal?.throwIfAborted();
     onTransport?.({type:'attempt'});
-    const response = await fetch(cfg.base + (cfg.gemini ? contentApi?geminiContent.path(cfg.model,!!payload.stream):'/interactions' : '/chat/completions'), {
-      method: 'POST', signal,
-      headers: cfg.gemini ? { 'x-goog-api-key': cfg.token, ...(!contentApi?{'Api-Revision':'2026-05-20'}:{}), 'Content-Type': 'application/json', Accept:payload.stream?'text/event-stream':'application/json' } : { Authorization: 'Bearer ' + cfg.token, 'Content-Type': 'application/json' },
-      body: JSON.stringify(contentApi?geminiContent.encode(payload):payload),
-    });
+    const endpoint = cfg.ollama ? '/api/chat' :
+      cfg.gemini ? (contentApi ? geminiContent.path(cfg.model, !!payload.stream) : '/interactions') : '/chat/completions';
+    const headers = { 'Content-Type': 'application/json' };
+    if (cfg.gemini) {
+      headers['x-goog-api-key'] = cfg.token;
+      if (!contentApi) headers['Api-Revision'] = '2026-05-20';
+      headers.Accept = payload.stream ? 'text/event-stream' : 'application/json';
+    } else if (!cfg.ollama) {
+      headers.Authorization = 'Bearer ' + cfg.token;
+    }
+    const body = cfg.ollama ? {
+      model: cfg.model,
+      messages: payload.messages.map(message => ({
+        ...message,
+        content: Array.isArray(message.content)
+          ? message.content.filter(part => part.type === 'text').map(part => part.text).join('\n')
+          : message.content,
+      })),
+      think: false, format: 'json', stream: false,
+      options: { num_predict: payload.max_completion_tokens },
+    } : contentApi ? geminiContent.encode(payload) : payload;
+    let response;
+    try {
+      response = await fetch(cfg.base + endpoint, { method: 'POST', signal, headers, body: JSON.stringify(body) });
+    } catch (error) {
+      if (!cfg.ollama || signal?.aborted) throw error;
+      throw Object.assign(publicError('Ollama is unreachable. Start Ollama on the same PC as the More backend and try again.'), { status: 503 });
+    }
     onTransport?.({type:'headers',status:response.status});
     data = response.ok && cfg.gemini && response.headers?.get('content-type')?.toLowerCase().includes('text/event-stream')
       ? await geminiStream.read(response,signal,characters=>onTransport?.({type:'output',characters}),contentApi?'generate-content':'interactions')
@@ -122,6 +149,11 @@ async function requestPlan(cfg, payload, signal,onTransport) {
     // Thought steps are never rendered or treated as output.
     const output = (data.steps || []).filter(step => step.type === 'model_output').at(-1);
     text = (output?.content || []).filter(part => part.type === 'text').map(part => part.text || '').join('');
+  } else if (cfg.ollama) {
+    if (!data.done || data.done_reason === 'length') {
+      throw jsonReplies.failure('INCOMPLETE_REPLY', 'Ollama returned an incomplete reply. Try a smaller section or a shorter request.');
+    }
+    text = data.message?.content;
   } else {
     const choice = data.choices?.[0];
     if (!choice) throw publicError('The design reply was incomplete. Try a smaller section or a shorter request.');
@@ -132,7 +164,7 @@ async function requestPlan(cfg, payload, signal,onTransport) {
 }
 async function complete(input, signal, options = {}) {
   const cfg = config();
-  if (!cfg.token || !cfg.model) { const e = Error('AI is not connected yet. Your design is unchanged.'); e.status = 503; throw e; }
+  if ((!cfg.ollama && !cfg.token) || !cfg.model) { const e = Error('AI is not connected yet. Your design is unchanged.'); e.status = 503; throw e; }
   const suppliedVisual = visuals.normalize(input.visual);
   const visual = cfg.vision ? suppliedVisual : {status:'unavailable',reason:'provider-text-only',images:[]};
   const task = input.context?.scope?.task;
@@ -188,7 +220,7 @@ async function complete(input, signal, options = {}) {
     messages: [{ role: 'system', content: instructions }, ...input.history, { role: 'user', content: encode({ request: input.message, context }) }],
   };
   let scopeIssue = false,correcting=false;
-  const budget=workBudgets.create(signal,{onProgress:options.onProgress});
+  const budget=workBudgets.create(signal,{onProgress:options.onProgress, ...(cfg.ollama ? {modelMs:timing.ollama.generation} : {})});
   const repair={used:false};
   const read=()=>jsonReplies.request(()=>budget.run(correcting?'design-correction':repair.used?'format-repair':input.revisionFeedback?'refinement':toolResults.length?'tool-followup':'design-generation',stepSignal=>requestPlan(cfg,payload,stepSignal,budget.transport)),'conversation',repair,feedback=>{
     const data={history:input.history,request:input.message,context,tool_results:toolResults,response_format_feedback:feedback};
@@ -302,7 +334,7 @@ List 1–12 brief requirements covering all requested outcomes. Keep this review
 
 async function review(input, signal, options = {}) {
   const cfg=config();
-  if (!cfg.token || !cfg.model) throw Object.assign(Error('AI is not connected yet. Your design is unchanged.'),{status:503});
+  if ((!cfg.ollama && !cfg.token) || !cfg.model) throw Object.assign(Error('AI is not connected yet. Your design is unchanged.'),{status:503});
   const context=plans.scopeContext(input.context), after=plans.scopeContext({...input.afterContext,scope:{task:'review',ids:[],replace:false}});
   let catalog;
   try {catalog=assetTools.verify(input.proposal.assetCatalog || [],options.userId);} catch(error) {throw Object.assign(publicError(error.message),{code:'ASSET_CATALOG_EXPIRED'});}

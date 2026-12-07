@@ -285,6 +285,14 @@ const server = http.createServer(/** Complete http.createServer; run URL and res
       await adaptation.locator('[data-adapted] .block').first().waitFor();
       assert.match(await adaptation.innerText(), /1080 × 1920/);
       assert.match(await adaptation.innerText(), /Off-edge label: extends beyond the artboard/);
+      const warning = adaptation.getByRole('button', { name: /Off-edge label: extends beyond/ });
+      await warning.focus();
+      await warning.press('Enter');
+      assert.equal(await warning.getAttribute('aria-pressed'), 'true');
+      assert.equal(await adaptation.locator('[data-adapted] .studio-adapt-highlight').getAttribute('data-id'), 'off-edge');
+      assert.equal(await adaptation.locator('[data-original] .studio-adapt-highlight').count(), 0);
+      await warning.click();
+      assert.equal(await adaptation.locator('.studio-adapt-highlight').count(), 0);
       assert.equal(files.get('project').data.pages.length, 1);
       await adaptation.getByRole('button', { name: 'Create adapted copy' }).click();
       await waitSaved();

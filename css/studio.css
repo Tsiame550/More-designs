@@ -117,3 +117,6 @@
 
 .studio-adapt-checks{margin-top:14px;color:var(--text-2)}
 .studio-adapt-checks ul{padding-inline-start:20px;max-height:110px;overflow:auto}
+.studio-adapt-checks li button{text-align:left;border-color:transparent}
+.studio-adapt-checks li button[aria-pressed=true]{background:var(--accent-dim);color:var(--accent-text)}
+.studio-adapt-preview .studio-adapt-highlight{outline:var(--adapt-outline,4px) solid #b74415;outline-offset:calc(-1 * var(--adapt-outline,4px))}

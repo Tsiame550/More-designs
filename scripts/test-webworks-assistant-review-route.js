@@ -18,7 +18,7 @@ async function fakeService(_body,signal,options) {
   if(mode==='error')throw Error('private provider detail');
   return {verdict:'ready'};
 }
-require.cache[servicePath]={exports:{review:fakeService,complete:fakeService}};
+require.cache[servicePath]={exports:{config:()=>({ollama:false}),review:fakeService,complete:fakeService}};
 const router=require('../src/routes/webworks-assistant');
 saved.forEach(([path,value])=>value?require.cache[path]=value:delete require.cache[path]);
 
