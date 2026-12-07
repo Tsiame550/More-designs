@@ -17,7 +17,7 @@ const { requireAuth } = require('../middleware/auth');
 const { getBillingSummary, normalizePlan } = require('../lib/planLimits');
 const { handleStripeEvent, listInvoices } = require('../lib/stripeBilling');
 const { requireFeature } = require('../lib/planFeatures');
-const { isBillingDisabled } = require('../lib/billingBypass');
+const { isPaymentsDisabled, isPublicBeta } = require('../lib/billingBypass');
 
 /** Read the current time for billing. Returns the transformed text. */
 function now() {
@@ -158,11 +158,11 @@ authedRouter.get('/summary', /** Handle GET /summary requests. Accesses database
 });
 
 authedRouter.post('/checkout', /** Handle POST /checkout requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
-  if (isBillingDisabled()) {
+  if (isPaymentsDisabled()) {
     return res.json({
       mode: 'disabled',
       billing_disabled: true,
-      message: 'Billing is temporarily disabled (more_BILLING_DISABLED). All plan features are unlocked for testing.',
+      message: 'Payments are disabled. No subscription is needed to use available beta tools.',
     });
   }
   const plan = normalizePlan(req.body?.plan);
@@ -206,6 +206,7 @@ authedRouter.post('/checkout', /** Handle POST /checkout requests. Accesses data
 });
 
 authedRouter.get('/invoices', /** Handle GET /invoices requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
+  if (isPublicBeta()) return res.json({ invoices: [] });
   try {
     const user = await db.get(
       `SELECT stripe_customer_id FROM users WHERE id = ?`,
@@ -223,11 +224,11 @@ authedRouter.get('/invoices', /** Handle GET /invoices requests. Accesses databa
 });
 
 authedRouter.post('/portal', /** Handle POST /portal requests. Performs a network request and accesses database state and writes the HTTP response. */ async (req, res) => {
-  if (isBillingDisabled()) {
+  if (isPaymentsDisabled()) {
     return res.json({
       mode: 'disabled',
       billing_disabled: true,
-      message: 'Billing is temporarily disabled (more_BILLING_DISABLED).',
+      message: 'Payments are disabled during testing.',
     });
   }
   const stripeKey = process.env.STRIPE_SECRET_KEY;
@@ -276,6 +277,7 @@ authedRouter.post('/export/react', requireFeature('react_export'), /** Handle PO
 
 /** Handle stripe webhook. Returns the result of res.status.json. Writes the HTTP response. */
 async function handleStripeWebhook(req, res) {
+  if (isPaymentsDisabled()) return res.status(503).json({ error: 'Billing disabled' });
   const sig = req.headers['stripe-signature'];
   const secret = process.env.STRIPE_WEBHOOK_SECRET;
   let event;
