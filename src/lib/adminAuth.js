@@ -30,11 +30,18 @@ function hashValue(raw) {
 
 /** Read client ip. */
 function getClientIp(req) {
-  return (
-    req.ip ||
-    req.socket?.remoteAddress ||
-    'unknown'
-  );
+  // Opt-in only for Render public web services with no private-network ingress.
+  // Render's Cloudflare edge overwrites this header. Do not use arbitrary
+  // X-Forwarded-For entries for privileged authentication.
+  // Reassess this setting before enabling private ingress or changing hosts.
+  if (process.env.NODE_ENV === 'production' && process.env.MORE_RENDER_PUBLIC_IP === '1') {
+    const header = req.headers?.['cf-connecting-ip'];
+    if (typeof header !== 'string') return 'unknown';
+    const ip = header.trim();
+    if (!require('node:net').isIP(ip)) return 'unknown';
+    return ip;
+  }
+  return req.ip || req.socket?.remoteAddress || 'unknown';
 }
 
 /** Record login failure. */
