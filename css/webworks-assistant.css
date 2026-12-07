@@ -21,3 +21,20 @@ body.webworks-shell.wa-open #panel-right,body.webworks-shell.wa-open #sidebar-pa
 .wa-asset-thumb{width:48px;height:48px;object-fit:contain;border-radius:6px;background:#f5f3f8;flex-shrink:0}.wa-change-list a{display:block;margin-top:4px;color:inherit}
 
 .wa-review-summary{font-size:11px;color:#80668f;border-top:1px solid #eee7f4;padding-top:10px;margin:12px 0}.wa-review-summary summary{cursor:pointer;font-weight:500}.wa-review-checks{padding-left:18px;margin:9px 0;line-height:1.6}.wa-review-checks li{margin:5px 0}
+
+.wa-coming-soon {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  flex: none;
+}
+.wa-coming-soon-label {
+  color: inherit;
+  font-size: 11px;
+  line-height: 1.1;
+}
+.wa-coming-soon-trigger:disabled {
+  cursor: default;
+  filter: grayscale(1);
+  opacity: .6;
+}
