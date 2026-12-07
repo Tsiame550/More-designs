@@ -171,8 +171,8 @@ button{cursor:pointer;font-family:var(--font-ui)}
     <a class="nav-link" href="mailto:hello@more.app">Contact</a>
   </div>
   <div class="nav-right" id="nav-right">
-    <a class="nav-btn-ghost" href="/index.html?mode=signin">Sign in</a>
-    <a class="nav-btn-primary" href="/index.html?mode=signup">Get started free</a>
+    <a class="nav-btn-ghost" href="/index.html?mode=signin" data-public-account="guest">Sign in</a>
+    <a class="nav-btn-primary" href="/index.html?mode=signup" data-public-account="primary">Get started free</a>
   </div>
 </nav>
 
@@ -186,10 +186,11 @@ button{cursor:pointer;font-family:var(--font-ui)}
     <p style="margin-top:16px">We are testing the product. Report problems through the support page, and keep backups of important work.</p>
   </div>
   <div style="display:flex;justify-content:center;gap:12px;flex-wrap:wrap">
-    <a class="nav-btn-primary" href="/index.html?mode=signup">Get started free</a>
-    <a class="nav-btn-ghost" href="/dashboard.html">Dashboard</a>
+    <a class="nav-btn-primary" href="/index.html?mode=signup" data-public-account="primary">Get started free</a>
+    <a class="nav-btn-ghost" href="/dashboard.html" data-public-account="guest">Dashboard</a>
   </div>
   <p style="margin-top:32px"><a href="/support.html">Support</a> · <a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a></p>
 </main>
+<script src="/js/public-account-nav.js?v=1" defer></script>
 </body>
 </html>
