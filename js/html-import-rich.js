@@ -8,8 +8,7 @@
   function getAPI() {
     var h = window.location.hostname;
     if (h === 'localhost' || h === '127.0.0.1') return 'http://localhost:3001';
-    var m = document.querySelector('meta[name="more-api"]');
-    return m ? m.content : 'http://localhost:3001';
+    return window.location.origin;
   }
   /** Read token. */
   function getToken() { return localStorage.getItem('more_api_token') || ''; }
@@ -120,7 +119,7 @@
     opts = opts || {};
     var frameWidth = State.get('frameWidth') || 1440;
 
-    // ── Render in off-screen iframe (no sandbox — blocks Google Fonts / CDN) ──
+    // Measure HTML without running template scripts in the editor's origin.
     var iframe = document.createElement('iframe');
     iframe.style.cssText = [
       'position:fixed', 'top:-99999px', 'left:0',
@@ -128,6 +127,8 @@
       'border:0', 'pointer-events:none', 'visibility:hidden',
     ].join(';');
     iframe.setAttribute('aria-hidden', 'true');
+    iframe.setAttribute('sandbox', 'allow-same-origin');
+    iframe.setAttribute('referrerpolicy', 'no-referrer');
     document.body.appendChild(iframe);
 
     try {
@@ -1026,6 +1027,9 @@
   /** Import multi page template. */
   async function importMultiPageTemplate(bundle) {
     var pages = bundle.pages;
+    if (!Array.isArray(pages) || !pages.length || pages.some(p => !p || typeof p.html !== 'string' || !p.html.trim().startsWith('<'))) {
+      throw new Error('Template bundle contains an invalid page.');
+    }
     resetPagesForTemplate(pages.length);
     var slugToPageId = {};
     var pageIds = (State.get('pages') || []).map(/** Select p.id. */ function (p) { return p.id; });
@@ -1171,8 +1175,10 @@
       showToast('Loading template…');
       try {
         var res  = await fetch(getAPI() + '/templates/' + encodeURIComponent(tpl.id), {
-          headers: { Authorization: 'Bearer ' + getToken() },
+          headers: { Accept: 'application/json', Authorization: 'Bearer ' + getToken() },
+          cache: 'no-store'
         });
+        if (!res.ok) throw new Error('Template request failed (' + res.status + ')');
         var data   = await res.json();
         var record = (data && data.template) ? data.template : data;
         html = (record && record.code) ? record.code : '';
@@ -1191,10 +1197,11 @@
         await NativeLibrary.apply(nativeDoc);
         applyDocumentTitleFromTemplate(tpl);
         if(typeof moreAnalytics !== 'undefined')moreAnalytics.track('template_open',{template_id:tpl.id,name:tpl.name||tpl.id,native:true});
-        return;
+        return true;
       }
       if (typeof moreHtmlImport !== 'undefined') {
-        await moreHtmlImport.importHtml(html);
+        var result = await moreHtmlImport.importHtml(html);
+        if (!result || !result.ok) throw new Error('The template importer did not complete.');
       } else {
         var bundle = parseTemplateBundle(html);
         if (bundle) await importMultiPageTemplate(bundle);
@@ -1209,6 +1216,7 @@
       if (typeof moreAnalytics !== 'undefined') {
         moreAnalytics.track('template_open', { template_id: tpl.id, name: tpl.name || tpl.id, multi_page: !!bundle });
       }
+      return true;
     } catch (e) {
       console.error('[Templates] Failed to import template:', e);
       showToast('Could not place template on canvas — ' + e.message);
@@ -1272,11 +1280,21 @@
     var params = new URLSearchParams(window.location.search);
     var tid = params.get('importTemplate');
     if (!tid) return;
-    params.delete('importTemplate');
-    var qs = params.toString();
-    history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash);
+    // Do not race the authenticated cloud file restore.
+    if (typeof ApiBridge !== 'undefined' && !ApiBridge.fileId) {
+      await new Promise(resolve => {
+        const done = () => { clearTimeout(timer); window.removeEventListener('more:cloud-file-ready', done); resolve(); };
+        const timer = setTimeout(done, 20000);
+        window.addEventListener('more:cloud-file-ready', done, {once:true});
+      });
+      if (!ApiBridge.fileId) { showToast('Open your project before importing the template.'); return; }
+    }
+    if (documentHasDesignContent() && !window.confirm('Replace this project’s pages with the selected template?')) return;
     try {
-      await applyTemplate({ id: tid });
+      if (!await applyTemplate({ id: tid })) return;
+      params.delete('importTemplate');
+      var qs = params.toString();
+      history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash);
       if (typeof UI !== 'undefined') UI.showToast('Template loaded into current project');
     } catch (e) {
       if (typeof UI !== 'undefined') UI.showToast(e.message || 'Could not import template', true);
