@@ -482,29 +482,5 @@
     syncIdentity(); refreshScope();
     global.WebworksAssistant = { open: () => setOpen(true), close: () => setOpen(false) };
   }
-  function mountComingSoon() {
-    if (!document.getElementById('app-body') || document.getElementById('wa-rail-trigger')) return;
-    const railTrigger = button('AI', 'rail-btn wa-coming-soon-trigger');
-    railTrigger.id = 'wa-rail-trigger';
-    railTrigger.disabled = true;
-    railTrigger.innerHTML = icon('sparkles') + '<span>AI</span>';
-    railTrigger.setAttribute('aria-label', 'Webworks AI, coming soon');
-    document.querySelector('.rail-top')?.append(railTrigger);
-
-    const notice = node('div', 'wa-coming-soon');
-    const headerTrigger = button('Webworks AI', 'wa-header-trigger wa-coming-soon-trigger');
-    headerTrigger.disabled = true;
-    headerTrigger.setAttribute('aria-describedby', 'wa-coming-soon-label');
-    headerTrigger.prepend(node('span', ''));
-    headerTrigger.firstChild.innerHTML = icon('sparkles');
-    const label = node('small', 'wa-coming-soon-label', 'Coming soon');
-    label.id = 'wa-coming-soon-label';
-    notice.append(headerTrigger, label);
-    document.querySelector('.ww-header-actions')?.prepend(notice);
-  }
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', mountComingSoon);
-  } else {
-    mountComingSoon();
-  }
+  // The editor shows the launch notice until the assistant is enabled again.
 })(globalThis);
