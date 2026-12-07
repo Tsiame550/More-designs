@@ -72,7 +72,7 @@ async function draftIsAvailable(number) {
 }
 
 async function requireAsset(base, path) {
-  const response = await fetch(base + path, { signal: AbortSignal.timeout(3000) });
+  const response = await fetch(base + path, { signal: AbortSignal.timeout(15000) });
   if (!response.ok) throw new Error('The local lesson files are unavailable.');
   return response;
 }
@@ -108,7 +108,16 @@ export async function loadWebDevelopment({ publicReading = false } = {}) {
   const drafts = [week22Draft, week23Draft, week24Draft];
   const available = await Promise.all(drafts.map(({ number }) => draftIsAvailable(number)));
   const visiblePackages = [...packages, ...drafts.filter((_, index) => available[index])];
-  const settled = await Promise.allSettled(visiblePackages.map(pkg => loadWeek(pkg, createAssessmentRenderer, contentVersion, publicReading)));
+  const settled = [];
+  // Limit concurrent public reads on small production instances.
+  if (publicReading) {
+    for (let index = 0; index < visiblePackages.length; index += 4) {
+      settled.push(...await Promise.allSettled(visiblePackages.slice(index, index + 4)
+        .map(pkg => loadWeek(pkg, createAssessmentRenderer, contentVersion, true))));
+    }
+  } else {
+    settled.push(...await Promise.allSettled(visiblePackages.map(pkg => loadWeek(pkg, createAssessmentRenderer, contentVersion))));
+  }
   if (!publicReading && settled.some(item => item.status === 'rejected')) throw settled.find(item => item.status === 'rejected').reason;
   const materials = settled.flatMap((item, index) => {
     if (item.status === 'fulfilled') return [item.value];
@@ -140,7 +149,7 @@ export async function loadWebDevelopment({ publicReading = false } = {}) {
     }, {
       id: 'webdev-volume-06', contentVersion, title: 'Volume VI · Full-Stack Software Development',
       weeks: materials.filter(({ week }) => /^webdev-w2[1-4]$/.test(week.id)).map(material => material.week),
-    }],
+    }].filter(volume => volume.weeks.length),
     blockRenderers: new Map([['prose', (block, context) => {
       const { nodes, options } = byBlock.get(block.id);
       return renderReading(nodes, options, context);
