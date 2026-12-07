@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict'),fs=require('fs'),path=require('path'),{chromium}=require('playwright');
 (async()=>{
- const browser=await chromium.launch({headless:true,executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH||'/usr/bin/chromium',args:['--no-sandbox']});
+ const browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : (process.platform === 'linux' && require('node:fs').existsSync('/usr/bin/chromium') ? { executablePath: '/usr/bin/chromium' } : {})),args:['--no-sandbox']});
  const origin='https://example.ngrok-free.dev',root=path.resolve(__dirname,'..');
  try{for(const redirect of ['/automations.html','http://localhost:3001/automations.html','https://attacker.test/steal']){
   const context=await browser.newContext();let loginOrigin;const escaped=[];
