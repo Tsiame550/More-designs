@@ -518,7 +518,7 @@
       const visible = () => StudioData.getEffectiveBlocks(adapted, document)
         .filter(layer => !layer.layerHidden && layer.opacity !== 0 && !['group', 'adjustment'].includes(layer.type));
       const name = layer => StudioLayers.layerDisplayName(layer, StudioData.blockLabel);
-      const issues = new Set();
+      const issues = [];
       const localLayers = new Map(adapted.blocks.map(layer => [layer.id, layer]));
       for (const layer of visible()) {
         if (!F.textTypes.has(layer.type)) continue;
@@ -530,7 +530,7 @@
           layer.height = metrics.height;
         }
         if (metrics.horizontal || metrics.height > layer.height + 1) {
-          issues.add(name(layer) + ': text may clip.');
+          issues.push({ message: name(layer) + ': text may clip.', ids: [layer.id] });
         }
       }
       StudioLayers.syncGroupBounds(adapted);
@@ -539,18 +539,18 @@
       const foreground = boxes.filter(box => {
         const { x, y, width, height, layer } = box;
         if (x < -1 || y < -1 || x + width > adapted.width + 1 || y + height > adapted.height + 1) {
-          issues.add(name(layer) + ': extends beyond the artboard.');
+          issues.push({ message: name(layer) + ': extends beyond the artboard.', ids: [layer.id] });
         }
         return !(['shape', 'image', 'divider'].includes(layer.type) && !layer.text &&
           x <= 1 && y <= 1 && x + width >= adapted.width - 1 && y + height >= adapted.height - 1);
       });
-      for (let i = 0; i < foreground.length && issues.size < 12; i += 1) {
+      for (let i = 0; i < foreground.length && issues.length < 12; i += 1) {
         const a = foreground[i];
-        for (let j = i + 1; j < foreground.length && issues.size < 12; j += 1) {
+        for (let j = i + 1; j < foreground.length && issues.length < 12; j += 1) {
           const b = foreground[j];
           if (Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x) > 1 &&
               Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y) > 1) {
-            issues.add(name(a.layer) + ' and ' + name(b.layer) + ' may overlap.');
+            issues.push({ message: name(a.layer) + ' and ' + name(b.layer) + ' may overlap.', ids: [a.layer.id, b.layer.id] });
           }
         }
       }
@@ -558,19 +558,37 @@
       dialog('Preview adapted artboard', `
         <div class="studio-arrange-comparison">
           <figure><figcaption>Original · ${source.width} × ${source.height}</figcaption><div class="studio-arrange-preview" data-original></div></figure>
-          <figure><figcaption>Adapted · ${adapted.width} × ${adapted.height}</figcaption><div class="studio-arrange-preview" data-adapted></div></figure>
+          <figure><figcaption>Adapted · ${adapted.width} × ${adapted.height}</figcaption><div class="studio-arrange-preview studio-adapt-preview" data-adapted></div></figure>
         </div>
-        ${issues.size ? '<details class="studio-adapt-checks" open><summary>Review clipping and overlaps</summary><ul>' +
-          [...issues].slice(0, 12).map(issue => '<li>' + esc(issue) + '</li>').join('') + '</ul></details>' :
+        ${issues.length ? '<details class="studio-adapt-checks" open><summary>Review clipping and overlaps</summary><ul>' +
+          issues.slice(0, 12).map((issue, index) => '<li><button type="button" data-issue="' + index + '" aria-pressed="false">' + esc(issue.message) + '</button></li>').join('') + '</ul></details>' :
           '<p class="studio-adapt-checks">No clipping or overlaps detected.</p>'}
         <div class="feature-dialog-actions"><button type="button" data-create-adapted>Create adapted copy</button></div>`, element => {
         element.classList.add('studio-arrange-dialog');
+        const buttons = [...element.querySelectorAll('[data-issue]')];
+        let active = null;
+        function highlight() {
+          const ids = issues[active]?.ids || [];
+          for (const layer of element.querySelectorAll('[data-adapted] .block[data-id]')) {
+            layer.classList.toggle('studio-adapt-highlight', ids.includes(layer.dataset.id));
+          }
+          buttons.forEach((button, index) => button.setAttribute('aria-pressed', String(index === active)));
+        }
+        buttons.forEach((button, index) => {
+          button.onclick = () => {
+            active = active === index ? null : index;
+            highlight();
+          };
+        });
         const observer = new ResizeObserver(() => {
           for (const [selector, page] of [['[data-original]', source], ['[data-adapted]', adapted]]) {
             const host = element.querySelector(selector);
             host.inert = true;
+            const scale = Math.min(host.clientWidth / page.width, host.clientHeight / page.height);
+            if (scale > 0) host.style.setProperty('--adapt-outline', 2 / scale + 'px');
             host.innerHTML = app.previewMarkup(page, document, host.clientWidth, host.clientHeight);
           }
+          highlight();
         });
         observer.observe(element.querySelector('[data-adapted]'));
         element.addEventListener('close', () => observer.disconnect(), { once: true });
