@@ -77,25 +77,57 @@ async function requireAsset(base, path) {
   return response;
 }
 
-export async function loadWebDevelopment() {
-  const { createAssessmentRenderer } = await import('/week01/activities.mjs');
+function readingQuestion(records, marker) {
+  const record = records.find(item => item.id === marker.dataset.assessment);
+  const block = document.createElement('section');
+  block.className = 'week-assessment';
+  const heading = document.createElement('strong');
+  heading.textContent = 'Practice question · Reading preview';
+  block.append(heading);
+  if (record) {
+    const question = document.createElement('p');
+    question.textContent = record.question;
+    block.append(question);
+    if (record.options?.length) {
+      const list = document.createElement('ul');
+      for (const option of record.options) {
+        const item = document.createElement('li'); item.textContent = option; list.append(item);
+      }
+      block.append(list);
+    }
+  }
+  const note = document.createElement('p');
+  note.textContent = 'Try this in your notes. Online grading is not yet available for this course.';
+  block.append(note);
+  marker.replaceWith(block);
+}
+
+export async function loadWebDevelopment({ publicReading = false } = {}) {
+  const createAssessmentRenderer = publicReading ? records => marker => readingQuestion(records, marker) : (await import('/week01/activities.mjs')).createAssessmentRenderer;
   const contentVersion = '1.0';
   const drafts = [week22Draft, week23Draft, week24Draft];
   const available = await Promise.all(drafts.map(({ number }) => draftIsAvailable(number)));
   const visiblePackages = [...packages, ...drafts.filter((_, index) => available[index])];
-  const materials = await Promise.all(visiblePackages.map(pkg => loadWeek(pkg, createAssessmentRenderer, contentVersion)));
+  const settled = await Promise.allSettled(visiblePackages.map(pkg => loadWeek(pkg, createAssessmentRenderer, contentVersion, publicReading)));
+  if (!publicReading && settled.some(item => item.status === 'rejected')) throw settled.find(item => item.status === 'rejected').reason;
+  const materials = settled.flatMap((item, index) => {
+    if (item.status === 'fulfilled') return [item.value];
+    console.warn('Week unavailable:', visiblePackages[index].number, item.reason?.message);
+    return [];
+  });
+  if (!materials.length) throw new Error('No Web Development weeks could be loaded.');
   const byBlock = new Map(materials.flatMap(material => [...material.fragments]));
   return {
-    id: 'web-development', contentVersion, localPreview: true, openNavigation: true,
+    id: 'web-development', contentVersion, localPreview: true, publicReading, openNavigation: true,
     title: 'Web Development: From First Principles to Full Stack',
     subject: 'Web Development', catalogIcon: 'WD',
     description: 'Learn how the web works and build complete applications.',
     volumes: [{
       id: 'webdev-volume-01', contentVersion, title: 'Volume I · Understanding the Web and HTML',
-      weeks: materials.slice(0, 4).map(material => material.week),
+      weeks: materials.filter(({ week }) => /^webdev-w0[1-4]$/.test(week.id)).map(material => material.week),
     }, {
       id: 'webdev-volume-02', contentVersion, title: 'Volume II · CSS and Professional Web Design',
-      weeks: materials.slice(4, 8).map(material => material.week),
+      weeks: materials.filter(({ week }) => /^webdev-w0[5-8]$/.test(week.id)).map(material => material.week),
     }, {
       id: 'webdev-volume-03', contentVersion, title: 'Volume III · JavaScript and Browser Programming',
       weeks: materials.filter(({ week }) => /^webdev-w(?:09|1[012])$/.test(week.id)).map(material => material.week),
@@ -116,20 +148,22 @@ export async function loadWebDevelopment() {
   };
 }
 
-async function loadWeek(pkg, createAssessmentRenderer, contentVersion) {
+async function loadWeek(pkg, createAssessmentRenderer, contentVersion, publicReading = false) {
   const base = '/week' + pkg.number + '/';
   const [source, questions, attachments, mediaSource, rubrics, placements] = await Promise.all([
     requireAsset(base, '').then(response => response.text()),
     requireAsset(base, 'questions.json').then(response => response.json()),
-    pkg.number !== '01' ? requireAsset(base, 'practical-files.json').then(response => response.json()) : {},
-    pkg.media ? requireAsset(base, pkg.media).then(response => response.text()) : null,
-    (pkg.project || (pkg.archiveActivities && !pkg.privateRubrics)) ? requireAsset(base, 'rubrics.json').then(response => response.json()) : {},
-    pkg.placement ? requireAsset(base, 'placement.json').then(response => response.json()) : null,
+    !publicReading && pkg.number !== '01' ? requireAsset(base, 'practical-files.json').then(response => response.json()) : {},
+    !publicReading && pkg.media ? requireAsset(base, pkg.media).then(response => response.text()) : null,
+    (!publicReading && (pkg.project || (pkg.archiveActivities && !pkg.privateRubrics))) ? requireAsset(base, 'rubrics.json').then(response => response.json()) : {},
+    !publicReading && pkg.placement ? requireAsset(base, 'placement.json').then(response => response.json()) : null,
   ]);
+  let reactRuntime;
+  if (!publicReading) {
   if (pkg.number === '01') await import('/week01/interactive/models.js');
   if (pkg.number === '03') await import('/week03/interactive/assets.js');
   for (const dependency of pkg.dependencies ?? []) await import(base + 'interactive/' + dependency);
-  const reactRuntime = pkg.reactRuntime && await import(base + 'interactive/' + pkg.reactRuntime);
+  reactRuntime = pkg.reactRuntime && await import(base + 'interactive/' + pkg.reactRuntime);
   if (pkg.classicScripts) {
     for (const filename of pkg.classicScripts) {
       await new Promise((resolve, reject) => {
@@ -143,10 +177,11 @@ async function loadWeek(pkg, createAssessmentRenderer, contentVersion) {
   } else {
     await import(base + (pkg.entry ?? 'interactive/week' + pkg.number + '.js'));
   }
+  }
   const renderAssessment = createAssessmentRenderer(questions.records, { base, attachments, rubrics, archiveActivity: pkg.project, archiveActivities: pkg.archiveActivities });
 
   const stylesheets = [pkg.stylesheet ?? 'interactive/style.css', ...(pkg.number === '01' ? ['week.css'] : [])];
-  await Promise.all(stylesheets.map(path => new Promise((resolve, reject) => {
+  if (!publicReading) await Promise.all(stylesheets.map(path => new Promise((resolve, reject) => {
     const style = document.createElement('link');
     style.rel = 'stylesheet';
     style.href = base + path;
@@ -155,7 +190,7 @@ async function loadWeek(pkg, createAssessmentRenderer, contentVersion) {
     document.head.append(style);
   })));
   const media = mediaSource && new DOMParser().parseFromString(mediaSource, 'text/html').querySelector('main section');
-  const options = { reactRuntime, base, pkg, renderAssessment, states: new Map(), media };
+  const options = { reactRuntime, base, pkg, renderAssessment, states: new Map(), media, publicReading };
   const material = new DOMParser().parseFromString(source, 'text/html').querySelector('#week-content');
   const groups = [];
   const fragments = new Map();
@@ -213,7 +248,7 @@ async function loadWeek(pkg, createAssessmentRenderer, contentVersion) {
   };
 }
 
-function renderReading(nodes, { base, pkg, renderAssessment, states, media, reactRuntime }, context) {
+function renderReading(nodes, { base, pkg, renderAssessment, states, media, reactRuntime, publicReading }, context) {
   const content = document.createDocumentFragment();
   for (const node of nodes) {
     if (node.matches('h1, h4')) {
@@ -226,6 +261,10 @@ function renderReading(nodes, { base, pkg, renderAssessment, states, media, reac
   }
   for (const image of content.querySelectorAll('img')) image.src = base + image.getAttribute('src');
   for (const marker of content.querySelectorAll('[data-activity]')) {
+    if (publicReading) {
+      marker.textContent = 'Interactive laboratory coming soon to the public beta. Read the experiment instructions above.';
+      continue;
+    }
     const id = marker.dataset.activity;
     if (pkg.number !== '01') marker.setAttribute('data-week' + pkg.number + '-lab', '');
     if (pkg.placement) {
@@ -278,7 +317,7 @@ function renderReading(nodes, { base, pkg, renderAssessment, states, media, reac
     }
   }
   const guided = [...content.querySelectorAll('h2, h3')].find(heading => /^Guided lab(?:oratory)?\b/.test(heading.textContent));
-  if (guided || (pkg.placement && nodes.some(node => ['L01', 'LAB01'].includes(node.dataset.assessment)))) {
+  if (!publicReading && (guided || (pkg.placement && nodes.some(node => ['L01', 'LAB01'].includes(node.dataset.assessment))))) {
     const download = document.createElement('a');
     download.href = base + 'lab-files.zip';
     download.download = '';
