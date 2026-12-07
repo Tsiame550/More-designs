@@ -59,7 +59,6 @@ const adminContentRoutes = require('./src/routes/adminContent');
 const adminDeployRoutes = require('./src/routes/adminDeploy');
 const adminSecurityRoutes = require('./src/routes/adminSecurity');
 const researchRoutes = require('./src/routes/research');
-const webworksAssistantRoutes = require('./src/routes/webworks-assistant');
   const formsRoutes = require('./src/routes/forms');
 const supportRoutes = require('./src/routes/support');
 const readlyReaderRoutes = require('./src/routes/readly-reader');
@@ -522,7 +521,9 @@ async function start() {
   app.use('/flow/ready/email-task',require('./src/routes/flowEmailTasks'));
   app.use('/flow', flowRoutes);
   app.use('/research', researchRoutes);
-  app.use('/webworks/assistant', webworksAssistantRoutes);
+  app.use('/webworks/assistant', (_req, res) => {
+    res.status(503).json({ connected: false, error: 'Webworks AI is coming soon.' });
+  });
   app.use('/forms', formsRoutes.publicRouter);
   app.use('/files/:id/form-responses', formsRoutes.fileRouter);
   app.use('/analytics', trackRouter);

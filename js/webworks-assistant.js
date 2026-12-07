@@ -457,7 +457,7 @@
     if (!open) hidePreview(); else { refreshScope(); checkConnection(); requestAnimationFrame(() => input.focus()); }
     window.dispatchEvent(new Event('resize'));
   }
-  function mount() {
+  function mountAssistant() {
     if (!document.getElementById('app-body') || global.WebworksAssistant) return;
     panel = node('aside', 'wa-panel'); panel.id = 'webworks-assistant'; panel.hidden = true; panel.setAttribute('aria-label', 'Webworks AI design partner');
     panel.innerHTML = `<header class="wa-header"><div class="wa-brand-mark">${icon('sparkles')}</div><div class="wa-header-title"><h2>Webworks AI</h2><span data-connection class="wa-connection">Checking connection</span></div><div class="wa-header-actions"><button type="button" class="wa-icon-button" data-new-chat aria-label="New conversation" title="New conversation">${icon('plus')}</button><button type="button" class="wa-icon-button" data-close aria-label="Close AI panel" title="Close AI panel">${icon('close')}</button></div></header>
@@ -482,5 +482,5 @@
     syncIdentity(); refreshScope();
     global.WebworksAssistant = { open: () => setOpen(true), close: () => setOpen(false) };
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount); else mount();
+  // The editor shows the launch notice until the assistant is enabled again.
 })(globalThis);
