@@ -654,7 +654,9 @@ body{font-family:var(--font);background:var(--bg);color:var(--text-primary);font
             <p class="page-sub" style="margin-bottom:0">Manage all website templates available in the template library.</p>
           </div>
           <button class="btn btn-accent" id="publish-native-collection" onclick="publishNativeCollection(this)">Replace old templates &amp; publish new collection</button>
-          <button class="btn btn-accent" onclick="openTplModal()">
+          <button class="btn btn-subtle" id="tpl-collection-button" onclick="document.getElementById('tpl-collection-input').click()">Import collection</button>
+      <input type="file" id="tpl-collection-input" accept=".json,application/json" hidden onchange="importTemplateCollection(this)">
+      <button class="btn btn-accent" onclick="openTplModal()">
             <svg style="width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:-2px;margin-right:5px" viewBox="0 0 18 18"><path d="M9 3v12M3 9h12"/></svg>
             Upload Template
           </button>
@@ -2675,6 +2677,59 @@ window.addEventListener('message', event => {
     return;
   }
 });
+
+
+let tplCollectionImportRunning = false;
+async function importTemplateCollection(input) {
+  const file = input.files?.[0];
+  input.value = '';
+  if (!file || tplCollectionImportRunning) return;
+  if (file.size > 10 * 1024 * 1024) { toast('Collection must be under 10 MB.','error'); return; }
+  const button = document.getElementById('tpl-collection-button');
+  const originalLabel = button.textContent;
+  const normalizeName = name => String(name || '').trim().toLowerCase();
+  const categories = new Set(['Business','Portfolio','Agency','Ecommerce','Restaurant','Blog','Landing Page','SaaS','Education']);
+  let added = 0, skipped = 0;
+  tplCollectionImportRunning = true;
+  button.disabled = true;
+  try {
+    const collection = JSON.parse(await file.text());
+    if (collection.moreCollection !== 1 || !Array.isArray(collection.templates) || collection.templates.length < 1 || collection.templates.length > 50) throw new Error('Invalid collection: expected 1–50 templates.');
+    const names = new Set();
+    const items = collection.templates.map(t => {
+      if (!t || typeof t.name !== 'string' || !t.name.trim() || t.name.length > 120 || !categories.has(t.category) || typeof t.code !== 'string' || t.code.length > 2 * 1024 * 1024) throw new Error('Invalid template name, category or code.');
+      const key = normalizeName(t.name);
+      if (names.has(key)) throw new Error('Duplicate name in collection: ' + t.name);
+      names.add(key);
+      const pages = templatePreviewPages(t.code);
+      if (!pages.length || pages.length > 50) throw new Error('Invalid page count: ' + t.name);
+      const preview = t.preview_url || '';
+      if (typeof preview !== 'string' || preview.length > 200000 || (preview && !/^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(preview))) throw new Error('Invalid embedded thumbnail: ' + t.name);
+      return {name:t.name.trim(),category:t.category,description:String(t.description || '').slice(0,1000),code:t.code,preview_url:preview,featured:false,published:true};
+    });
+    if (!window.confirm('Import and publish ' + items.length + ' templates? Existing templates with the same name will be skipped. No templates or projects will be deleted.')) return;
+    const existing = await api('GET','/admin/templates');
+    if (!Array.isArray(existing.templates)) throw new Error('Could not verify the existing catalog.');
+    const existingNames = new Set(existing.templates.map(t => normalizeName(t.name)));
+    for (let i=0;i<items.length;i++) {
+      button.textContent = 'Importing ' + (i+1) + '/' + items.length + '…';
+      const item = items[i], key = normalizeName(item.name);
+      if (existingNames.has(key)) { skipped++; continue; }
+      const result = await api('POST','/admin/templates',item);
+      if (!result.template?.id) throw new Error('Could not verify creation of ' + item.name);
+      existingNames.add(key);
+      added++;
+    }
+    toast('Collection complete: '+added+' published, '+skipped+' existing names skipped.','success');
+  } catch(error) {
+    toast('Import stopped: '+added+' published, '+skipped+' skipped. '+error.message+' Reload and retry the same file to add remaining templates.','error');
+  } finally {
+    tplCollectionImportRunning = false;
+    button.disabled = false;
+    button.textContent = originalLabel;
+    if (added || skipped) await loadTemplates();
+  }
+}
 
 async function publishNativeCollection(button){
   if(!confirm('Delete all existing Webworks catalog templates and publish Moss Studio, Form / Practice and Orbit Workspace? User projects and Studio templates are not changed.'))return;
