@@ -27,18 +27,43 @@ function enhanceDiagram(figure) {
   figure.append(enlarge, dialog);
 }
 
-export async function loadSchoolCourse(courseId) {
+function readingQuestion(records, marker) {
+  const record = records.find(item => item.id === marker.dataset.assessment);
+  const block = document.createElement('section');
+  block.className = 'week-assessment';
+  const heading = document.createElement('strong');
+  heading.textContent = 'Practice question · Reading preview';
+  block.append(heading);
+  if (record) {
+    const question = document.createElement('p');
+    question.textContent = record.question;
+    block.append(question);
+    if (record.options?.length) {
+      const list = document.createElement('ul');
+      for (const option of record.options) {
+        const item = document.createElement('li'); item.textContent = option; list.append(item);
+      }
+      block.append(list);
+    }
+  }
+  const note = document.createElement('p');
+  note.textContent = 'Try this in your notes. Online grading is not yet available for this course.';
+  block.append(note);
+  marker.replaceWith(block);
+}
+
+export async function loadSchoolCourse(courseId, { publicReading = false } = {}) {
   const base = '/' + courseId + '/';
   const manifest = await read(base, 'manifest.json', true);
   const { grade, subject } = manifest;
   const [{ records }, { createAssessmentRenderer }, , { mount }, ...quarterHtml] = await Promise.all([
-    read(base, 'questions.json', true), import('/week01/activities.mjs'), import(base + 'models.js'),
-    import(base + 'labs.js'), ...manifest.quarters.map((_, index) => read(base, 'quarter-' + (index + 1) + '.html')),
+    read(base, 'questions.json', true), publicReading ? { createAssessmentRenderer: records => marker => readingQuestion(records, marker) } : import('/week01/activities.mjs'), publicReading ? null : import(base + 'models.js'),
+    publicReading ? {} : import(base + 'labs.js'), ...manifest.quarters.map((_, index) => read(base, 'quarter-' + (index + 1) + '.html')),
   ]);
   const css = document.createElement('link');
   css.rel = 'stylesheet';
   css.href = base + 'style.css';
-  document.head.append(css);
+  if (!publicReading) document.head.append(css);
   const renderAssessment = createAssessmentRenderer(records, {
     base, attachments: {}, archiveActivities: records.filter(record => record.id.endsWith('-project')).map(record => record.id),
   });
@@ -79,13 +104,17 @@ export async function loadSchoolCourse(courseId) {
   return {
     id: manifest.courseId, title: subject + ' Grade ' + grade, subject: manifest.category, catalogSection: 'High School', periodLabel: 'Quarter',
     description: courseId === 'math8' ? 'Explore numbers, algebra, geometry, data and probability through worked examples and interactive labs.' : grade === 11 ? 'Study inheritance, evolution, ecosystems and biological investigations.' : grade === 10 ? 'Explore cell transport, enzymes, circulation and control systems.' : grade === 9 ? 'Build on Grade 8 Biology with cells, body systems, inheritance and ecology.' : 'Mathematics and Natural Sciences · Explore life, plants, body systems and ecosystems.',
-    contentVersion, localPreview: true, openNavigation: true, volumes,
+    contentVersion, localPreview: true, publicReading, openNavigation: true, volumes,
     blockRenderers: new Map([['prose', (block, context) => {
       const content = document.createDocumentFragment();
       for (const node of fragments.get(block.id)) content.append(document.importNode(node, true));
       for (const figure of content.querySelectorAll('figure')) enhanceDiagram(figure);
       for (const marker of content.querySelectorAll('[data-assessment]')) renderAssessment(marker);
       for (const marker of content.querySelectorAll('[data-lab]')) {
+        if (publicReading) {
+          marker.textContent = 'Interactive laboratory coming soon to the public beta.';
+          continue;
+        }
         marker.className = manifest.courseId + '-lab';
         const controller = mount(marker, marker.dataset.lab, {
           initialState: context.saved.webLabState,
