@@ -1558,12 +1558,11 @@ function handleFetchError(e, fallback){
 
 // ── CONFIG ──
 const API_BASE = (/** Initialize the admin.html module in its private scope. */ function(){
-  const stored = localStorage.getItem('more_api_base');
-  if(stored) return stored;
+  // Admin credentials must only be sent to the platform serving this page.
+  // Local Vite development uses the dedicated local backend.
   const host = window.location.hostname;
-  if(host==='localhost'||host==='127.0.0.1') return 'http://localhost:3001';
-  const meta = document.querySelector('meta[name="more-api"]');
-  return (meta&&meta.content)?meta.content:'http://localhost:3001';
+  if(host==='localhost'||host==='127.0.0.1') return 'http://' + host + ':3001';
+  return window.location.origin;
 })();
 
 let _token = sessionStorage.getItem('more_admin_session') || '';
