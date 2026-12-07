@@ -68,7 +68,7 @@ function testUndoPreference() {
 
 /** Exercise browser controls with server rejection and successful responses. */
 async function testBrowserSettings() {
-  const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', headless: true, args: ['--no-sandbox'] });
+  const browser = await chromium.launch({ ...(process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH } : (process.platform === 'linux' && require('node:fs').existsSync('/usr/bin/chromium') ? { executablePath: '/usr/bin/chromium' } : {})), headless: true, args: ['--no-sandbox'] });
   try {
     const page = await browser.newPage();
     const requests = [];
