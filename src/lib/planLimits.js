@@ -6,9 +6,9 @@
 
 const db = require('./db');
 const { getUserQuota, formatBytes } = require('./userStorage');
-const { PLAN_FEATURES, normalizePlan } = require('./planFeatures');
+const { PLAN_FEATURES, BETA_FEATURES, normalizePlan } = require('./planFeatures');
 const { fileLimitError } = require('./planCopy');
-const { isBillingDisabled, bypassPlan } = require('./billingBypass');
+const { isBillingDisabled, bypassPlan, isPublicBeta, isPaymentsDisabled } = require('./billingBypass');
 
 const PLAN_META = {
   free: {
@@ -123,9 +123,9 @@ async function getBillingSummary(userId, plan) {
 
   return {
     plan: tier,
-    plan_label: isBillingDisabled() ? (meta.label + ' (billing off)') : meta.label,
-    features: meta.features,
-    feature_flags: PLAN_FEATURES[tier] || PLAN_FEATURES.free,
+    plan_label: isPublicBeta() ? 'Public Beta — Free' : isBillingDisabled() ? (meta.label + ' (billing off)') : meta.label,
+    features: isPublicBeta() ? ['Canvas & layers', 'HTML/CSS export', 'Cloud autosave', 'React export', 'Version history', 'Shared libraries'] : meta.features,
+    feature_flags: isPublicBeta() ? BETA_FEATURES : (PLAN_FEATURES[tier] || PLAN_FEATURES.free),
     usage: {
       files: fileCount,
       files_all: allFileCount,
@@ -139,9 +139,10 @@ async function getBillingSummary(userId, plan) {
         ? Math.min(100, Math.round((storage.used_bytes / quotaBytes) * 100))
         : 0,
     },
-    stripe_enabled: !!process.env.STRIPE_SECRET_KEY && !isBillingDisabled(),
-    payments_live: !!process.env.STRIPE_SECRET_KEY && !isBillingDisabled(),
-    billing_disabled: isBillingDisabled(),
+    stripe_enabled: !!process.env.STRIPE_SECRET_KEY && !isPaymentsDisabled(),
+    payments_live: !!process.env.STRIPE_SECRET_KEY && !isPaymentsDisabled(),
+    billing_disabled: isPaymentsDisabled(),
+    public_beta: isPublicBeta(),
   };
 }
 
