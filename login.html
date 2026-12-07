@@ -270,7 +270,7 @@
         <li>Version history on every file, forever</li>
         <li>Built-in component library and design tokens</li>
         <li>One-click export to any format</li>
-        <li>Sign in with Google or email &amp; password</li>
+        <li>Sign in with email &amp; password</li>
       </ul>
     </div>
 
@@ -293,7 +293,7 @@
 
       <!-- ── SIGN IN PANEL ── -->
       <div id="panel-signin">
-        <button class="btn-google" id="btn-google-signin" onclick="signInWithGoogle()">
+        <button class="btn-google" id="btn-google-signin" style="display:none" onclick="signInWithGoogle()">
           <svg class="google-icon" viewBox="0 0 18 18" aria-hidden="true">
             <path fill="#4285F4" d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.716v2.259h2.908c1.702-1.567 2.684-3.875 2.684-6.615z"/>
             <path fill="#34A853" d="M9 18c2.43 0 4.467-.806 5.956-2.184l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332C2.438 15.983 5.482 18 9 18z"/>
@@ -302,7 +302,7 @@
           </svg>
           Continue with Google
         </button>
-        <div class="divider" id="divider-signin">or</div>
+        <div class="divider" id="divider-signin" style="display:none">or</div>
         <label class="field-label" for="signin-email">Email address</label>
         <input class="field-input" type="email" id="signin-email" placeholder="you@example.com" autocomplete="email" autocapitalize="none" spellcheck="false" inputmode="email">
         <label class="field-label" for="signin-pw">Password</label>
@@ -319,7 +319,7 @@
 
       <!-- ── SIGN UP PANEL ── -->
       <div id="panel-signup" style="display:none">
-        <button class="btn-google" id="btn-google-signup" onclick="signInWithGoogle()">
+        <button class="btn-google" id="btn-google-signup" style="display:none" onclick="signInWithGoogle()">
           <svg class="google-icon" viewBox="0 0 18 18" aria-hidden="true">
             <path fill="#4285F4" d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.716v2.259h2.908c1.702-1.567 2.684-3.875 2.684-6.615z"/>
             <path fill="#34A853" d="M9 18c2.43 0 4.467-.806 5.956-2.184l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332C2.438 15.983 5.482 18 9 18z"/>
@@ -328,7 +328,7 @@
           </svg>
           Continue with Google
         </button>
-        <div class="divider" id="divider-signup">or</div>
+        <div class="divider" id="divider-signup" style="display:none">or</div>
         <label class="field-label" for="signup-email">Email address</label>
         <input class="field-input" type="email" id="signup-email" placeholder="you@example.com" autocomplete="email" autocapitalize="none" spellcheck="false" inputmode="email">
         <label class="field-label" for="signup-pw">Password</label>
@@ -465,38 +465,17 @@ function postLoginDestination(){
   }
 })();
 
-// ── HIDE GOOGLE IF NOT CONFIGURED / LAN IP (Google rejects private IP redirects) ──
-(/** Initialize the login.html module in its private scope. Performs a network request. */ async function(){
-  /** Hide google. */
-  function hideGoogle(note){
-    ['btn-google-signin','btn-google-signup'].forEach(/** Update el.style.display from the current entry. */ id=>{
-      const el=document.getElementById(id); if(el) el.style.display='none';
-    });
-    ['divider-signin','divider-signup'].forEach(/** Update el.style.display from the current entry. */ id=>{
-      const el=document.getElementById(id); if(el) el.style.display='none';
-    });
-    if(!note) return;
-    const sub=document.getElementById('form-sub');
-    if(sub && !document.getElementById('lan-google-note')){
-      const p=document.createElement('p');
-      p.id='lan-google-note';
-      p.style.cssText='margin:0 0 14px;font-size:13px;line-height:1.45;color:var(--text-secondary)';
-      p.textContent=note;
-      sub.insertAdjacentElement('afterend', p);
+// Fail closed: show Google only after the backend explicitly confirms availability.
+(async function(){
+  try {
+    const r = await fetch(`${API_BASE}/auth/google/status`, { cache: 'no-store', signal: AbortSignal.timeout(3000) });
+    if (!r.ok || (await r.json()).enabled !== true) return;
+    if (/^10\.|^192\.168\.|^172\.(1[6-9]|2\d|3[0-1])\./.test(location.hostname)) return;
+    for (const id of ['btn-google-signup','btn-google-signin','divider-signup','divider-signin']) {
+      const element = document.getElementById(id);
+      if (element) element.style.display = '';
     }
-  }
-  const host=location.hostname;
-  const isLan=/^10\.|^192\.168\.|^172\.(1[6-9]|2\d|3[0-1])\./.test(host);
-  if(isLan){
-    hideGoogle('Google sign-in needs a public domain (Google blocks LAN IPs). Use email and password here, or sign in with Google on the PC.');
-    return;
-  }
-  try{
-    const r = await fetch(`${API_BASE}/auth/google`, {
-      method:'HEAD', redirect:'manual', signal: AbortSignal.timeout(3000),
-    });
-    if(r.status === 501) hideGoogle();
-  } catch {}
+  } catch { /* Email login remains available. */ }
 })();
 
 // ── MODE TOGGLE ──
