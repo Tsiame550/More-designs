@@ -124,6 +124,13 @@ async function start() {
   app.use(require('./src/lib/siteHosting').visitorOriginOnly);
   if(process.env.HOSTING_ORIGIN)app.use('/forms',cors({origin:process.env.HOSTING_ORIGIN,credentials:false,methods:['POST','OPTIONS']}));
 
+  // Public beta: block browser checkout pages as well as payment API calls.
+  const { isPublicBeta, isPaymentsDisabled } = require('./src/lib/billingBypass');
+  app.get(['/checkout', '/checkout.html', '/checkout/success', '/checkout-success.html', '/checkout/cancel', '/checkout-cancel.html'], (_req, res, next) => {
+    if (!isPublicBeta()) return next();
+    res.redirect(302, '/dashboard');
+  });
+
   // Stripe webhook needs raw body (before express.json)
   app.post('/billing/webhook', express.raw({ type: 'application/json' }), handleStripeWebhook);
 
@@ -461,7 +468,8 @@ async function start() {
         ok: true,
         status: 'operational',
         database: 'connected',
-        payments: !!process.env.STRIPE_SECRET_KEY,
+        payments: !!process.env.STRIPE_SECRET_KEY && !isPaymentsDisabled(),
+        public_beta: isPublicBeta(),
         ai: !!(process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN),
         ts: new Date().toISOString(),
       });
