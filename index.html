@@ -37,11 +37,11 @@
     <a class="nav-link" href="#features">Product</a>
     <a class="nav-link" href="templates.html">Templates</a>
     <a class="nav-link" href="pricing.html">Pricing</a>
-    <a class="nav-link mobile-account-link" id="mobile-account-link" href="login.html?mode=signin">Sign in</a>
+    <a class="nav-link mobile-account-link" id="mobile-account-link" href="login.html?mode=signin" data-public-account="mobile">Sign in</a>
   </div>
   <div class="nav-actions" id="nav-actions">
-    <a href="login.html?mode=signin" class="btn-ghost">Sign in</a>
-    <a href="login.html?mode=signup" class="btn-primary">Get started <svg class="arrow-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M4 12 12 4M4 4h8v8"/></svg></a>
+    <a href="login.html?mode=signin" class="btn-ghost" data-public-account="guest">Sign in</a>
+    <a href="login.html?mode=signup" class="btn-primary" data-public-account="primary">Get started <svg class="arrow-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M4 12 12 4M4 4h8v8"/></svg></a>
   </div>
   <button id="nav-toggle" aria-label="Open navigation" aria-expanded="false" aria-controls="nav-links"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 </nav>
@@ -730,34 +730,6 @@ async function loadPublicTemplates() {
   }
 }
 
-// ── AUTH SESSION CHECK ──
-/** Check session. Performs a network request and updates browser storage. */
-async function checkSession(){
-  const token = localStorage.getItem('more_api_token');
-  if(!token) return;
-  try{
-    const r = await fetch(`${API_BASE}/auth/me`,{headers:{Authorization:`Bearer ${token}`},signal:AbortSignal.timeout(4000)});
-    if(r.ok){
-      const data = await r.json().catch(/** Handle a rejected check session operation. */ ()=>({}));
-      const user = data.user || data;
-      const actions = document.getElementById('nav-actions');
-      if(actions && user){
-        const name = user.name || user.email || 'Account';
-        const safeName = document.createElement('span'); safeName.textContent = name;
-        document.getElementById('mobile-account-link').href = 'dashboard.html';
-        document.getElementById('mobile-account-link').textContent = 'Your workspace';
-        actions.innerHTML = `
-          <a href="dashboard.html" style="font-size:13px;color:var(--text-secondary);text-decoration:none;padding:6px 10px">${safeName.innerHTML}</a>
-          <a href="dashboard.html" style="background:var(--accent);color:#fff;font-size:13px;font-weight:500;padding:6px 18px;border-radius:var(--r-sm);display:inline-block;text-decoration:none">Open More</a>
-        `;
-      }
-    } else if(r.status === 401 || r.status === 403) {
-      // Only clear on auth failure — keep token on 5xx / outages
-      localStorage.removeItem('more_api_token');
-    }
-  } catch {}
-}
-
 // ── MAGIC LINK CALLBACK ──
 // If the landing page receives an auth_token (e.g. email client strips
 // the path and drops the user here), hand it off to verify.html which
@@ -771,11 +743,12 @@ async function checkSession(){
 })();
 
 // ── INIT ──
-checkSession();
+
 loadAnnouncements();
 loadAdvertisements();
 loadPublicTemplates();
 </script>
 <script src="/js/cookie-consent.js"></script>
+<script src="/js/public-account-nav.js?v=1" defer></script>
 </body>
 </html>
