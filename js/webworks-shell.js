@@ -67,6 +67,15 @@
     const devices = make('div', 'ww-device-slot'); devices.id = 'ww-device-slot';
     const actions = make('div', 'ww-header-actions');
     header.prepend(identity, devices, actions);
+    const aiNotice = make('div', 'wa-coming-soon');
+    const aiButton = make('button', 'wa-header-trigger wa-coming-soon-trigger', 'Webworks AI');
+    aiButton.type = 'button';
+    aiButton.disabled = true;
+    aiButton.setAttribute('aria-describedby', 'wa-coming-soon-label');
+    const aiLabel = make('small', 'wa-coming-soon-label', 'Coming soon');
+    aiLabel.id = 'wa-coming-soon-label';
+    aiNotice.append(aiButton, aiLabel);
+    actions.append(aiNotice);
     move('preview-btn-group', actions);
     // Keep export options attached to their original group.
     const exportGroup = document.querySelector('.btn-export-group');
