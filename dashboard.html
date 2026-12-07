@@ -84,7 +84,7 @@
       <div class="sidebar-avatar" id="sidebar-avatar">?</div>
       <div style="flex:1;min-width:0">
         <div class="sidebar-user-name" id="sidebar-name">Loading…</div>
-        <div style="margin-top:3px"><span class="sidebar-plan-badge">Free</span></div>
+        <div style="margin-top:3px"><span class="sidebar-plan-badge">Free beta</span></div>
       </div>
     </div>
 
@@ -1422,7 +1422,7 @@ async function parseApiError(res){
 /** Compute file limit toast. */
 function fileLimitToast(err, toolLabel){
   if(err.code==='FILE_LIMIT'||err.status===403){
-    toast(err.message||('Free plan limit reached — delete a '+toolLabel+' or upgrade'));
+    toast(err.message||('Beta project limit reached — delete an unused '+toolLabel'));
     return true;
   }
   return false;
