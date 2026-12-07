@@ -5,7 +5,7 @@
 'use strict';
 
 const db = require('./db');
-const { isBillingDisabled, bypassPlan } = require('./billingBypass');
+const { isBillingDisabled, bypassPlan, isPublicBeta } = require('./billingBypass');
 
 /** Features available per plan tier */
 const PLAN_FEATURES = {
@@ -52,7 +52,11 @@ function normalizePlan(plan) {
 }
 
 /** Compute plan has feature. */
+// Only known, local release candidates are enabled without payment; no unknown features or external deploy.
+const BETA_FEATURES = Object.freeze({ ...PLAN_FEATURES.free, version_history: true, react_export: true, shared_library: true });
+
 function planHasFeature(plan, feature) {
+  if (isPublicBeta()) return Object.hasOwn(BETA_FEATURES, feature) && BETA_FEATURES[feature] === true;
   if (isBillingDisabled()) {
     const flags = PLAN_FEATURES[bypassPlan()] || PLAN_FEATURES.team;
     return !!flags[feature];
@@ -81,9 +85,9 @@ async function assertPlanFeature(userId, feature) {
       ok: false,
       plan,
       feature,
-      error: `${label} requires a Pro or Team plan.`,
-      code: 'PLAN_REQUIRED',
-      upgrade_url: '/billing.html',
+      error: isPublicBeta() ? `${label} is not available during the public beta.` : `${label} requires a Pro or Team plan.`,
+      code: isPublicBeta() ? 'BETA_UNAVAILABLE' : 'PLAN_REQUIRED',
+      upgrade_url: isPublicBeta() ? null : '/billing.html',
     };
   }
   return { ok: true, plan, feature };
@@ -109,6 +113,7 @@ function requireFeature(feature) {
 
 module.exports = {
   PLAN_FEATURES,
+  BETA_FEATURES,
   FEATURE_LABELS,
   normalizePlan,
   planHasFeature,
