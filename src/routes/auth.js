@@ -717,10 +717,17 @@ function resolveOAuthReturnTo(req) {
   return null;
 }
 
+// Google authentication is opt-in on production until branding verification is complete.
+const googleAvailable = () => Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET && (process.env.NODE_ENV === 'production' ? process.env.MORE_GOOGLE_SIGNIN_ENABLED === '1' : process.env.MORE_GOOGLE_SIGNIN_ENABLED !== '0'));
+router.get('/google/status', (_req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json({ enabled: googleAvailable() });
+});
+
 // GET /auth/google
 router.get('/google', /** Handle GET /google requests. Accesses database state and writes the HTTP response. */ async (req, res) => {
   const clientId = process.env.GOOGLE_CLIENT_ID;
-  if (!clientId) return res.status(501).json({ error: 'Google OAuth not configured' });
+  if (!googleAvailable()) return res.status(501).json({ error: 'Google OAuth unavailable' });
 
   const redirectUri = resolveGoogleRedirectUri(req);
   const redirect = encodeURIComponent(redirectUri);
@@ -748,6 +755,7 @@ router.get('/google', /** Handle GET /google requests. Accesses database state a
 
 // GET /auth/google/callback
 router.get('/google/callback', /** Handle GET /google/callback requests. Performs a network request and accesses database state and writes the HTTP response. */ async (req, res) => {
+  if (!googleAvailable()) return res.status(501).json({ error: 'Google OAuth unavailable' });
   const { code, state, error } = req.query;
 
   if (error) return res.status(400).json({ error });
