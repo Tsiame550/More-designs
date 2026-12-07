@@ -50,10 +50,10 @@ async function loadCoursePreview() {
 }
 
 async function loadLocalWebDevelopment() {
-  if (!['localhost', '127.0.0.1'].includes(location.hostname)) return null;
+  const publicReading = !['localhost', '127.0.0.1'].includes(location.hostname);
   try {
     const { loadWebDevelopment } = await import('./learning/web-development.js');
-    return await loadWebDevelopment();
+    return await loadWebDevelopment({ publicReading });
   } catch (error) {
     console.warn('Web Development preview unavailable:', error.message);
     return null;
@@ -61,11 +61,12 @@ async function loadLocalWebDevelopment() {
 }
 
 async function loadLocalSchoolCourse(courseId) {
-  if (!['localhost', '127.0.0.1'].includes(location.hostname)) return null;
+  const publicReading = !['localhost', '127.0.0.1'].includes(location.hostname);
   try {
     const { loadSchoolCourse } = await import('./learning/school-course.js');
-    return await loadSchoolCourse(courseId);
-  } catch {
+    return await loadSchoolCourse(courseId, { publicReading });
+  } catch (error) {
+    console.warn('School course unavailable:', courseId, error.message);
     return null;
   }
 }
