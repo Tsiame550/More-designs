@@ -1422,7 +1422,7 @@ async function parseApiError(res){
 /** Compute file limit toast. */
 function fileLimitToast(err, toolLabel){
   if(err.code==='FILE_LIMIT'||err.status===403){
-    toast(err.message||('Beta project limit reached — delete an unused '+toolLabel'));
+    toast(err.message||('Beta project limit reached — delete an unused '+toolLabel));
     return true;
   }
   return false;
