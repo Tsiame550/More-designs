@@ -1541,7 +1541,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text-primary);font
   </div>
 </div>
 
-<script src="/js/dialogs.js"></script><script src="/js/more-library.js"></script>
+<script src="/js/dialogs.js"></script><script src="/js/more-library.js"></script><script src="/js/template-live-preview.js"></script>
 <script src="/js/studio-composite.js"></script><script src="/js/studio-compositing.js"></script><script src="/js/studio-features.js"></script><script src="/js/studio-campaign.js"></script><script src="/js/studio-catalog.js"></script><script src="/js/studio-data.js"></script><script src="/js/studio-layers.js"></script><script src="/js/studio-shapes.js"></script><script src="/js/studio-images.js"></script><script src="/js/studio-text-materials.js"></script><script src="/js/studio-generated-text.js"></script><script src="/js/studio-typography.js"></script><script src="/js/studio-dataviz.js"></script><script src="/js/studio-editor.js"></script>
 <script>
 
@@ -2580,7 +2580,7 @@ let _tplCatFilter = 'all';
 let _tplPreviewTimer = null;
 
 /** Load templates. */
-function templatePreviewCode(code){
+function nativeTemplatePreviewCode(code){
   try{
     const doc=JSON.parse(code);
     if(doc.moreNativeTemplate===1 && window.NativeLibrary){
@@ -2589,8 +2589,92 @@ function templatePreviewCode(code){
       return '<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;background:#eee} .native-library-scene{transform-origin:top left} </style></head><body>'+view.scene.outerHTML+'<script>function fit(){const el=document.querySelector(".native-library-scene");const scale=Math.min(1,innerWidth/'+doc.frameWidth+');el.style.transform="scale("+scale+")";document.body.style.height=('+doc.frameHeight+'*scale)+"px";}onresize=fit;fit();<\/script></body></html>';
     }
   }catch(_){}
-  return code;
+  return '';
 }
+
+const tplPreviewState = new Map();
+
+function templatePreviewPages(code){
+  const raw = String(code || '').trim();
+  if (!raw) return [];
+  if (raw.startsWith('<')) return [{slug:'home', name:'Home', html:raw}];
+  const doc = JSON.parse(raw);
+  if (doc.moreNativeTemplate === 1) {
+    const html = nativeTemplatePreviewCode(raw);
+    if (!html) throw new Error('Native preview is unavailable.');
+    return [{slug:'home', name:'Preview', html}];
+  }
+  if (!(doc.moreTemplate >= 2 || doc.saviorTemplate >= 2) || !Array.isArray(doc.pages) || !doc.pages.length) {
+    throw new Error('Expected full HTML or a multi-page template bundle.');
+  }
+  const seen = new Set();
+  return doc.pages.map((page, index) => {
+    if (!page || typeof page.html !== 'string' || !page.html.trim().startsWith('<')) throw new Error('Each page requires HTML.');
+    const slug = String(page.slug || page.id || ('page-' + (index + 1)));
+    if (seen.has(slug)) throw new Error('Duplicate page slug.');
+    seen.add(slug);
+    return {slug, name:String(page.name || slug), html:page.html};
+  });
+}
+
+function templatePreviewError(message){
+  const doc = document.implementation.createHTMLDocument('Preview unavailable');
+  doc.body.style.cssText = 'margin:0;padding:24px;font:14px system-ui;color:#555;background:#fff';
+  doc.body.textContent = message;
+  return '<!doctype html>' + doc.documentElement.outerHTML;
+}
+
+function templatePreviewCode(code){
+  try {
+    const pages = templatePreviewPages(code);
+    return pages.length ? TemplateLivePreview.prepare(pages[0].html) : '';
+  } catch (_) {
+    return templatePreviewError('Preview unavailable. Paste valid HTML or a complete multi-page JSON bundle.');
+  }
+}
+
+function showTplPreviewPage(frameId, index){
+  const state = tplPreviewState.get(frameId);
+  if (!state || !Number.isInteger(index) || !state.pages[index]) return;
+  const frame = document.getElementById(frameId);
+  const select = document.getElementById(frameId + '-page');
+  if (!frame || !select) return;
+  select.value = String(index);
+  frame.srcdoc = TemplateLivePreview.prepare(state.pages[index].html);
+}
+
+function setTplPreview(frameId, code){
+  const frame = document.getElementById(frameId);
+  const select = document.getElementById(frameId + '-page');
+  tplPreviewState.delete(frameId);
+  select.replaceChildren();
+  select.hidden = true;
+  frame.srcdoc = '';
+  if (!String(code || '').trim()) return;
+  try {
+    const pages = templatePreviewPages(code);
+    tplPreviewState.set(frameId, {pages});
+    select.replaceChildren(...pages.map((page, i) => new Option(page.name, String(i))));
+    select.hidden = pages.length < 2;
+    showTplPreviewPage(frameId, 0);
+  } catch (_) {
+    frame.srcdoc = templatePreviewError('Preview unavailable. Paste valid HTML or a complete multi-page JSON bundle.');
+  }
+}
+
+window.addEventListener('message', event => {
+  if (event.data?.type !== 'template-preview-page' || typeof event.data.slug !== 'string') return;
+  for (const frameId of ['tpl-preview-frame', 'tpl-fullpreview-frame']) {
+    const frame = document.getElementById(frameId);
+    const state = tplPreviewState.get(frameId);
+    if (!frame || event.source !== frame.contentWindow || !state) continue;
+    const modal = document.getElementById(frameId === 'tpl-preview-frame' ? 'tpl-modal-backdrop' : 'tpl-fullpreview-backdrop');
+    if (!modal?.classList.contains('open')) return;
+    const index = state.pages.findIndex(page => page.slug === event.data.slug);
+    if (index >= 0) showTplPreviewPage(frameId, index);
+    return;
+  }
+});
 
 async function publishNativeCollection(button){
   if(!confirm('Delete all existing Webworks catalog templates and publish Moss Studio, Form / Practice and Orbit Workspace? User projects and Studio templates are not changed.'))return;
@@ -2691,16 +2775,16 @@ function openTplModal(){
   document.getElementById('tpl-preview-url').value = '';
   document.getElementById('tpl-code').value = '';
   document.getElementById('tpl-featured').checked = false;
-  document.getElementById('tpl-publish-now').checked = true;
+  document.getElementById('tpl-publish-now').checked = false;
   document.getElementById('tpl-category').value = 'Business';
-  document.getElementById('tpl-preview-frame').srcdoc = '';
+  setTplPreview('tpl-preview-frame', '');
   document.getElementById('tpl-preview-empty').style.display = 'flex';
   document.getElementById('tpl-preview-btn').style.display = 'none';
   document.getElementById('tpl-modal-backdrop').classList.add('open');
   setTimeout(/** Defer document.getElementById.focus and document.getElementById until this scheduled callback. */ ()=>document.getElementById('tpl-name').focus(),100);
 }
 /** Close tpl modal. */
-function closeTplModal(){ document.getElementById('tpl-modal-backdrop').classList.remove('open'); }
+function closeTplModal(){ document.getElementById('tpl-modal-backdrop').classList.remove('open'); clearTimeout(_tplPreviewTimer); setTplPreview('tpl-preview-frame', ''); }
 
 /** Compute edit tpl. */
 function editTpl(id){
@@ -2716,11 +2800,7 @@ function editTpl(id){
   document.getElementById('tpl-featured').checked = !!t.featured;
   document.getElementById('tpl-publish-now').checked = !!t.published;
   document.getElementById('tpl-category').value = t.category||'Business';
-  if(t.code){
-    document.getElementById('tpl-preview-frame').srcdoc = templatePreviewCode(t.code);
-    document.getElementById('tpl-preview-empty').style.display = 'none';
-    document.getElementById('tpl-preview-btn').style.display = '';
-  }
+  updateTplPreview();
   document.getElementById('tpl-modal-backdrop').classList.add('open');
 }
 
@@ -2736,8 +2816,9 @@ function updateTplPreview(){
   const frame = document.getElementById('tpl-preview-frame');
   const empty = document.getElementById('tpl-preview-empty');
   const previewBtn = document.getElementById('tpl-preview-btn');
-  if(code){ frame.srcdoc = templatePreviewCode(code); empty.style.display = 'none'; previewBtn.style.display = ''; }
-  else { frame.srcdoc = ''; empty.style.display = 'flex'; previewBtn.style.display = 'none'; }
+  setTplPreview('tpl-preview-frame', code);
+  empty.style.display = code ? 'none' : 'flex';
+  previewBtn.style.display = code ? '' : 'none';
 }
 
 /** Open tpl full preview. */
@@ -2746,18 +2827,18 @@ function openTplFullPreview(){
   const name = document.getElementById('tpl-name').value.trim() || 'Template Preview';
   if(!code){ toast('No code to preview.','error'); return; }
   document.getElementById('tpl-fullpreview-title').textContent = name;
-  document.getElementById('tpl-fullpreview-frame').srcdoc = templatePreviewCode(code);
+  setTplPreview('tpl-fullpreview-frame', code);
   document.getElementById('tpl-fullpreview-backdrop').classList.add('open');
 }
 /** Close tpl full preview. */
-function closeTplFullPreview(){ document.getElementById('tpl-fullpreview-backdrop').classList.remove('open'); }
+function closeTplFullPreview(){ document.getElementById('tpl-fullpreview-backdrop').classList.remove('open'); setTplPreview('tpl-fullpreview-frame', ''); }
 
 /** Compute preview tpl. */
 function previewTpl(id){
   const t = _allTpl.find(/** Match x.id to id. */ x=>x.id===id);
   if(!t || !t.code){ toast('No code available for this template.','error'); return; }
   document.getElementById('tpl-fullpreview-title').textContent = t.name;
-  document.getElementById('tpl-fullpreview-frame').srcdoc = templatePreviewCode(t.code);
+  setTplPreview('tpl-fullpreview-frame', t.code);
   document.getElementById('tpl-fullpreview-backdrop').classList.add('open');
 }
 
@@ -2767,6 +2848,7 @@ async function saveTpl(){
   const code = document.getElementById('tpl-code').value.trim();
   if(!name){ toast('Template name is required.','error'); return; }
   if(!code){ toast('Template code is required.','error'); return; }
+  try { templatePreviewPages(code); } catch (_) { toast('Invalid template. Paste complete HTML or valid multi-page JSON.','error'); return; }
   const payload = {
     name, category: document.getElementById('tpl-category').value,
     description: document.getElementById('tpl-description').value.trim(),
@@ -5143,7 +5225,7 @@ function esc(s){const d=document.createElement('div');d.textContent=s||'';return
       <div class="form-row" style="margin-bottom:8px">
         <div class="form-label">
           Template code <span style="color:var(--red)">*</span>
-          <span style="font-weight:400;color:var(--text-tertiary)"> — paste full HTML; live preview updates as you type</span>
+          <span style="font-weight:400;color:var(--text-tertiary)"> — paste full HTML or a multi-page JSON bundle</span>
         </div>
         <textarea class="form-textarea" id="tpl-code" rows="14"
           placeholder="<!DOCTYPE html>&#10;<html lang=&quot;en&quot;>&#10;<head><meta charset=&quot;UTF-8&quot;><title>My Template</title></head>&#10;<body>&#10;  <!-- your template here -->&#10;<script src="js/native-library.js"></script>
@@ -5153,7 +5235,7 @@ function esc(s){const d=document.createElement('div');d.textContent=s||'';return
       </div>
       <div style="margin-bottom:16px">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
-          <div class="form-label" style="margin-bottom:0">Live preview</div>
+          <div class="form-label" style="margin-bottom:0">Live preview</div><select class="form-input" id="tpl-preview-frame-page" aria-label="Preview page" hidden style="width:auto;max-width:40%" onchange="showTplPreviewPage('tpl-preview-frame',Number(this.value))"></select>
           <button class="btn btn-subtle" id="tpl-preview-btn" onclick="openTplFullPreview()" style="display:none;font-size:11.5px;padding:4px 10px">
             <svg style="width:11px;height:11px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;vertical-align:-1px;margin-right:3px" viewBox="0 0 18 18"><path d="M2 9s3-6 7-6 7 6 7 6-3 6-7 6-7-6-7-6z"/><circle cx="9" cy="9" r="2.5"/></svg>
             Open full preview
@@ -5173,7 +5255,7 @@ function esc(s){const d=document.createElement('div');d.textContent=s||'';return
           ⭐ Feature this template
         </label>
         <label style="display:flex;align-items:center;gap:7px;font-size:13px;cursor:pointer">
-          <input type="checkbox" id="tpl-publish-now" checked style="width:14px;height:14px;accent-color:var(--accent)">
+          <input type="checkbox" id="tpl-publish-now" style="width:14px;height:14px;accent-color:var(--accent)">
           Publish immediately to library
         </label>
       </div>
@@ -5189,7 +5271,7 @@ function esc(s){const d=document.createElement('div');d.textContent=s||'';return
 <div class="modal-backdrop" id="tpl-fullpreview-backdrop" onclick="handleBackdropClick(event,'tpl-fullpreview-backdrop')" style="z-index:600;padding:0">
   <div style="width:100%;height:100%;background:var(--surface);display:flex;flex-direction:column">
     <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 20px;border-bottom:1px solid var(--border);flex-shrink:0;background:var(--surface)">
-      <span style="font-size:14px;font-weight:600" id="tpl-fullpreview-title">Template Preview</span>
+      <span style="font-size:14px;font-weight:600" id="tpl-fullpreview-title">Template Preview</span><select class="form-input" id="tpl-fullpreview-frame-page" aria-label="Full preview page" hidden style="width:auto;max-width:40%" onchange="showTplPreviewPage('tpl-fullpreview-frame',Number(this.value))"></select>
       <button class="btn btn-subtle" onclick="closeTplFullPreview()">✕  Close preview</button>
     </div>
     <iframe id="tpl-fullpreview-frame" style="flex:1;border:none;width:100%" sandbox="allow-scripts" referrerpolicy="no-referrer"></iframe>
