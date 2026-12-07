@@ -25,22 +25,22 @@
   <aside class="sidebar" id="account-sidebar"></aside>
   <main class="main">
     <div class="main-inner">
-      <h1 class="page-title">Billing &amp; plan</h1>
-      <p class="page-sub">Manage your subscription, usage, and payment details.</p>
+      <h1 class="page-title">Public beta &amp; usage</h1>
+      <p class="page-sub">Public beta is free. Review your project and storage usage.</p>
 
       <div class="card" id="current-plan-card">
         <div class="card-head">
-          <div class="card-title">Current plan</div>
+          <div class="card-title">Beta access</div>
           <div class="card-desc" id="plan-email">Loading…</div>
         </div>
         <div class="card-body">
           <div style="display:flex;align-items:center;gap:14px;margin-bottom:20px;flex-wrap:wrap">
             <span class="badge badge-free" id="plan-badge">Free</span>
             <div style="flex:1;min-width:160px">
-              <div style="font-size:15px;font-weight:600" id="plan-label">Free plan</div>
+              <div style="font-size:15px;font-weight:600" id="plan-label">Public Beta — Free</div>
               <div style="font-size:12px;color:var(--text-tertiary);margin-top:2px" id="plan-cycle"></div>
             </div>
-            <button class="btn btn-primary" id="btn-manage-portal" style="display:none" onclick="openPortal()">Manage subscription</button>
+            
           </div>
 
           <div class="usage-row">
@@ -60,61 +60,7 @@
         </div>
       </div>
 
-      <div class="card" id="upgrade-card">
-        <div class="card-head">
-          <div class="card-title">Upgrade</div>
-          <div class="card-desc">Unlock unlimited projects and team features</div>
-        </div>
-        <div class="card-body">
-          <div id="payments-notice" class="notice notice-warn" style="display:none">
-            Paid plans are in preview — checkout simulates the flow until Stripe is configured on the server.
-          </div>
-          <div class="grid-3" id="plan-options">
-            <div class="plan-card" data-plan="free">
-              <span class="badge badge-free">Free</span>
-              <div class="plan-price">$0</div>
-              <ul class="plan-features">
-                <li>3 projects</li>
-                <li>100 MB storage</li>
-                <li>HTML/CSS export</li>
-              </ul>
-              <button class="btn btn-sm" disabled>Current</button>
-            </div>
-            <div class="plan-card featured" data-plan="pro">
-              <span class="badge badge-pro">Pro</span>
-              <div class="plan-price">$12<span style="font-size:14px;font-family:var(--font);font-weight:400;color:var(--text-tertiary)">/mo</span></div>
-              <ul class="plan-features">
-                <li>Unlimited projects</li>
-                <li>Version history</li>
-              </ul>
-              <button class="btn btn-primary btn-sm" onclick="startCheckout('pro')">Upgrade to Pro</button>
-            </div>
-            <div class="plan-card" data-plan="team">
-              <span class="badge badge-team">Team</span>
-              <div class="plan-price">$29<span style="font-size:14px;font-family:var(--font);font-weight:400;color:var(--text-tertiary)">/mo</span></div>
-              <ul class="plan-features">
-                <li>Everything in Pro</li>
-                <li>Shared libraries</li>
-                <li>Team seats</li>
-              </ul>
-              <button class="btn btn-sm" onclick="startCheckout('team')">Contact / upgrade</button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="card-head">
-          <div class="card-title">Invoices</div>
-          <div class="card-desc">Download past receipts when billing is live</div>
-        </div>
-        <div class="card-body">
-          <div class="empty-state" id="invoices-empty">
-            <h3>No invoices yet</h3>
-            <p>Invoices appear here after your first payment.</p>
-          </div>
-        </div>
-      </div>
+      <div class="card"><div class="card-head"><div class="card-title">Free public beta</div><div class="card-desc">No subscription or payment is required.</div></div><div class="card-body"><p>Available tools are free during testing. Project and storage limits still apply. Unreleased tools are not enabled.</p><p style="margin-top:12px"><a href="/support.html">Report a problem</a></p></div></div>
     </div>
   </main>
 </div>
@@ -139,13 +85,11 @@ async function loadBilling() {
     const plan = SUMMARY.plan || 'free';
 
     document.getElementById('plan-email').textContent = SUMMARY.email || '';
-    document.getElementById('plan-label').textContent = SUMMARY.plan_label + ' plan';
-    document.getElementById('plan-badge').textContent = SUMMARY.plan_label;
-    document.getElementById('plan-badge').className = 'badge badge-' + plan;
+    document.getElementById('plan-label').textContent = 'Public Beta — Free';
+    document.getElementById('plan-badge').textContent = 'Free beta';
+    document.getElementById('plan-badge').className = 'badge badge-free';
 
-    if (SUMMARY.billing_cycle) {
-      document.getElementById('plan-cycle').textContent = 'Billed ' + SUMMARY.billing_cycle;
-    }
+
 
     const filesLabel = u.files_unlimited
       ? u.files + ' projects (unlimited)'
@@ -161,73 +105,12 @@ async function loadBilling() {
     storBar.style.width = (u.storage_percent || 0) + '%';
     storBar.className = 'usage-fill' + (u.storage_percent >= 100 ? ' full' : u.storage_percent >= 70 ? ' warn' : '');
 
-    if (!SUMMARY.payments_live) {
-      document.getElementById('payments-notice').style.display = 'block';
-    }
-    if (SUMMARY.has_stripe_customer && SUMMARY.payments_live) {
-      document.getElementById('btn-manage-portal').style.display = 'inline-flex';
-    }
-
-    document.querySelectorAll('.plan-card').forEach(/** Update btn.textContent, btn.disabled from document.querySelectorAll. */ card => {
-      const p = card.dataset.plan;
-      const btn = card.querySelector('button');
-      if (p === plan) {
-        btn.textContent = 'Current plan';
-        btn.disabled = true;
-        btn.classList.remove('btn-primary');
-      }
-    });
-
-    if (plan !== 'free') {
-      document.getElementById('upgrade-card').querySelector('.card-title').textContent = 'Change plan';
-    }
-    loadInvoices();
   } catch (e) {
     AP.toast(e.message || 'Failed to load billing');
   }
 }
 
-/** Start checkout. May navigate the current page. */
-async function startCheckout(plan) {
-  if (plan === 'team') {
-    window.location.href = 'checkout.html?plan=team';
-    return;
-  }
-  try {
-    const r = await AP.api('/billing/checkout', 'POST', { plan, billing: 'annual' });
-    window.location.href = r.url;
-  } catch (e) {
-    AP.toast(e.message || 'Checkout failed');
-  }
-}
-
-/** Open portal. May navigate the current page. */
-async function openPortal() {
-  try {
-    const r = await AP.api('/billing/portal', 'POST', {});
-    window.location.href = r.url;
-  } catch (e) {
-    AP.toast(e.message || 'Portal unavailable');
-  }
-}
-
 loadBilling();
-
-/** Load invoices. */
-async function loadInvoices() {
-  try {
-    const r = await AP.api('/billing/invoices');
-    const list = r.invoices || [];
-    const empty = document.getElementById('invoices-empty');
-    if (!list.length) return;
-    empty.outerHTML = '<div id="invoice-list">' + list.map(/** Complete list.map; run toFixed and toLocaleDateString. */ inv => {
-      const amt = (inv.amount_due / 100).toFixed(2);
-      const date = new Date(inv.created * 1000).toLocaleDateString();
-      const link = inv.hosted_invoice_url ? '<a href="' + inv.hosted_invoice_url + '" target="_blank" class="btn btn-sm">View</a>' : '';
-      return '<div class="checkout-line"><span>' + date + ' · ' + inv.status + '</span><span>$' + amt + ' ' + link + '</span></div>';
-    }).join('') + '</div>';
-  } catch (_) {}
-}
 </script>
 </body>
 </html>
