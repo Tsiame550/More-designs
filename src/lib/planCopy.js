@@ -29,7 +29,7 @@ function fileLimitError(plan, kind = 'design') {
   const scope = isToolKind(kind) && kind !== 'design'
     ? (kind === 'studio' ? 'Studio design' : kind === 'writer' ? 'Writer document' : kind)
     : 'design project';
-  return `Free plan includes ${limit} ${scope}${limit === 1 ? '' : 's'}. Upgrade for unlimited.`;
+  return `Free plan includes ${limit} ${scope}${limit === 1 ? '' : 's'}. Delete an unused project before creating another.`;
 }
 
 /** Compute project limit label. */
