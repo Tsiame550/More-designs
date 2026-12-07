@@ -65,7 +65,7 @@ export function connectLearningView(page, learner, preview = false, onLessonOpen
     const name = element('span', course.title);
     name.setAttribute('data-course-name', '');
     anchor.className = 'catalog-card catalog-link';
-    const action = element('span', course.localPreview ? 'Local preview' : 'View syllabus →');
+    const action = element('span', course.publicReading ? 'Reading beta →' : course.localPreview ? 'Local preview' : 'View syllabus →');
     action.className = 'catalog-status';
     const icon = element('span', course.catalogIcon || course.title.charAt(0));
     icon.className = 'catalog-icon ' + (course.id === 'web-development' ? 'catalog-icon-green' : 'catalog-icon-blue');
@@ -250,6 +250,11 @@ export function connectLearningView(page, learner, preview = false, onLessonOpen
       host.append(element('h1', 'Course unavailable'), element('p', 'This course is unavailable. Return to the catalog.'));
       if (authorshipErrors.has(id)) console.error(authorshipErrors.get(id));
       return;
+    }
+    if (course.publicReading) {
+      const notice = element('p', 'Public reading beta · Lessons, diagrams and practice questions are available. Interactive labs, online grading and certificates are not yet enabled.');
+      notice.className = 'learning-callout';
+      host.append(notice);
     }
     const progress = progressByCourse.get(id);
     const lessons = courseLessons(course);
