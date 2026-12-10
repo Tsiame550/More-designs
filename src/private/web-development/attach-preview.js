@@ -24,6 +24,8 @@ async function attachPreview(appServer) {
 }
 
 async function localWeekPreview(request, response, next) {
+  // Grade 9 uses the same explicit asset allowlist in development and production.
+  if (request.path.startsWith('/math9/')) return require('./public-reading').serveReading(request, response);
   if (!/^\/(?:math8|bio(?:[89]|1[01]))\//.test(request.path) && !/^\/week(?:0[1-9]|1[0-9]|2[0-4])\//.test(request.path)) return next();
   if (process.env.NODE_ENV === 'production') return require('./public-reading').serveReading(request, response);
   if (request.path.startsWith('/week01/lab/') || request.path.startsWith('/week02/interactive/fixtures/') ||
