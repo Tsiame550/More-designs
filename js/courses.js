@@ -73,14 +73,14 @@ async function loadLocalSchoolCourse(courseId) {
 
 const page = document.querySelector('[data-courses]');
 if (page) {
-  const [{ key, user }, preview, webDevelopment, biology8, biology9, biology10, biology11, math8] = await Promise.all([loadCourseAccount(), loadCoursePreview(), loadLocalWebDevelopment(), loadLocalSchoolCourse('bio8'), loadLocalSchoolCourse('bio9'), loadLocalSchoolCourse('bio10'), loadLocalSchoolCourse('bio11'), loadLocalSchoolCourse('math8')]);
+  const [{ key, user }, preview, webDevelopment, biology8, biology9, biology10, biology11, math8, math9] = await Promise.all([loadCourseAccount(), loadCoursePreview(), loadLocalWebDevelopment(), loadLocalSchoolCourse('bio8'), loadLocalSchoolCourse('bio9'), loadLocalSchoolCourse('bio10'), loadLocalSchoolCourse('bio11'), loadLocalSchoolCourse('math8'), loadLocalSchoolCourse('math9')]);
   if (webDevelopment) {
     page.querySelector('[data-web-development-card]').closest('li').remove();
     if (location.hash === '#web-development') history.replaceState(null, '', '#course/web-development');
   }
   const enrollment = user && connectCourseEnrollment(globalThis.AccountPages);
   const renderCodeEditor = connectCodeEditors(key, user);
-  const learningView = connectLearningView(page, key, preview, () => enrollment?.startLesson(), user && globalThis.AccountPages, [webDevelopment, biology8, biology9, biology10, biology11, math8].filter(Boolean));
+  const learningView = connectLearningView(page, key, preview, () => enrollment?.startLesson(), user && globalThis.AccountPages, [webDevelopment, biology8, biology9, biology10, biology11, math8, math9].filter(Boolean));
   function render() {
     const hash = location.hash;
     const engineActive = learningView.render(hash);
