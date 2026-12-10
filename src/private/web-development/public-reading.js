@@ -4,7 +4,7 @@
 const path = require('node:path');
 const fs = require('node:fs/promises');
 const week = /^(week(?:0[1-9]|1[0-9]|2[0-4]))$/;
-const school = /^(?:bio(?:[89]|1[01])|math8)$/;
+const school = /^(?:bio(?:[89]|1[01])|math[89])$/;
 const diagram = /^(?:diagrams|assets)\/[a-zA-Z0-9_-]+\.(?:svg|png|webp)$/;
 const specimens = /^assets\/specimens\/[a-zA-Z0-9_-]+\.(?:png|webp)$/;
 const types = { '.html': 'text/plain; charset=utf-8', '.json': 'application/json; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp' };
