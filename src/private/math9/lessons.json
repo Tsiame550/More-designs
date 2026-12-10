@@ -1,0 +1,614 @@
+[
+  {
+    "n": 1,
+    "id": "math9-l01",
+    "title": "Sets and Venn diagrams",
+    "idea": "A set is a collection of things. Let U be all 6 learners: {A,B,C,D,E,F}. Let S be learners who play soccer, M those who enjoy music and R those who read. A Venn diagram uses overlapping circles to show who belongs to each set. The universal set U contains everyone being considered. The symbol ∈ means belongs to; ∩ means in both sets; ∪ means in at least one; A′ means outside A but inside U.",
+    "why": "Place each learner once, in the correct region. Begin with the middle (all three groups), then pairs, then single groups, then outside the circles. Count each learner once when finding a union.",
+    "examples": [
+      "If S={A,B,C}, M={B,C,D} and R={C,E}, the shared part of all three is {C}. S∩M={B,C}. S∪M∪R={A,B,C,D,E}. F is outside all three.",
+      "In a class of 20, 12 play soccer, 9 play netball and 4 play both. Add 12+9=21, then subtract 4 counted twice: 17 play at least one. 20−17=3 play neither."
+    ],
+    "kind": "venn",
+    "caption": "One letter per learner: C belongs to all three sets.",
+    "practiceIds": [
+      "math9-l01-p01",
+      "math9-l01-p02",
+      "math9-l01-p03"
+    ]
+  },
+  {
+    "n": 2,
+    "id": "math9-l02",
+    "title": "Families of numbers",
+    "idea": "Natural numbers are counting numbers 1,2,3,… (some books include zero). Whole numbers include 0. Integers include negative and positive whole numbers and zero. Rational numbers can be written as a fraction of integers with a nonzero bottom number. Irrational numbers cannot be written that way. Real numbers include rational and irrational numbers.",
+    "why": "The same number may belong to several families. For example 5 is natural, whole, integer and rational because 5=5/1. Use the most specific family when asked.",
+    "examples": [
+      "−7 is an integer but not a whole number. It is also rational because −7=−7/1.",
+      "0.25=25/100=1/4, so it is rational. √2 is irrational; its decimal does not end or repeat."
+    ],
+    "kind": "nest",
+    "caption": "A smaller family sits inside a larger family.",
+    "practiceIds": [
+      "math9-l02-p01",
+      "math9-l02-p02",
+      "math9-l02-p03"
+    ]
+  },
+  {
+    "n": 3,
+    "id": "math9-l03",
+    "title": "Prime factors",
+    "idea": "A factor divides a whole number exactly. A prime number is greater than 1 and has exactly two positive factors, 1 and itself. A prime factor is a factor that is prime. A factor tree breaks a number into smaller factors until every end is prime.",
+    "why": "Multiplying the ends of a factor tree gives the original number. You may start with different factor pairs, but the final prime factors are the same apart from order.",
+    "examples": [
+      "24=4×6=(2×2)×(2×3)=2³×3. The small raised 3 means three factors of 2.",
+      "60=6×10=(2×3)×(2×5)=2²×3×5. Check: 4×3×5=60."
+    ],
+    "kind": "tree",
+    "caption": "24 = 2 × 2 × 2 × 3",
+    "practiceIds": [
+      "math9-l03-p01",
+      "math9-l03-p02",
+      "math9-l03-p03"
+    ]
+  },
+  {
+    "n": 4,
+    "id": "math9-l04",
+    "title": "Directed numbers",
+    "idea": "A directed number shows size and direction. On a number line, zero separates positive numbers on the right from negative numbers on the left. Adding a positive number moves right; adding a negative number moves left. Subtracting a number means adding its opposite.",
+    "why": "A gain and an equal loss cancel. Multiplication and division with equal signs give positive answers; with different signs they give negative answers. For example, 3 groups of a debt of M2 make a debt of M6.",
+    "examples": [
+      "The temperature is −3°C. It rises by 7°C: −3+7=4°C. It then falls by 6°C: 4−6=−2°C.",
+      "−4×−3=12. To see why, follow the pattern −4×2=−8, −4×1=−4, −4×0=0, −4×−1=4. Each step adds 4."
+    ],
+    "kind": "line",
+    "caption": "Start at −3 and move seven places right to 4.",
+    "practiceIds": [
+      "math9-l04-p01",
+      "math9-l04-p02",
+      "math9-l04-p03"
+    ]
+  },
+  {
+    "n": 5,
+    "id": "math9-l05",
+    "title": "Decimals in everyday calculations",
+    "idea": "A decimal uses a point to separate whole units from parts of a unit. The first place after the point is tenths; the second is hundredths. Align decimal points for addition or subtraction. For multiplication, count the total decimal places in the factors.",
+    "why": "A decimal point marks place value, not just a position in a written number. To divide by a decimal, multiply both numbers by the same power of ten to make the divisor whole; the ratio stays the same.",
+    "examples": [
+      "A loaf costs M12.75 and milk costs M9.50. 12.75+9.50=22.25. From M30, change is M7.75.",
+      "2.4×0.3=0.72 because 24×3=72 and there are two decimal places altogether. 4.8÷0.6=48÷6=8."
+    ],
+    "kind": "decimal",
+    "caption": "12.75 is 1 ten, 2 ones, 7 tenths and 5 hundredths.",
+    "practiceIds": [
+      "math9-l05-p01",
+      "math9-l05-p02",
+      "math9-l05-p03"
+    ]
+  },
+  {
+    "n": 6,
+    "id": "math9-l06",
+    "title": "Powers and index laws",
+    "idea": "An index (also called an exponent) shows how many times a base is used as a factor. In 2⁴, 2 is the base and 4 is the index. It means 2×2×2×2, not 2×4. For nonzero a, a⁰=1 and a⁻ⁿ=1/aⁿ.",
+    "why": "When multiplying powers of the same base, join the factors and add indices. When dividing, cancel matching factors and subtract indices. Raising a power to another power repeats the whole group of factors, so multiply the indices.",
+    "examples": [
+      "3²×3³=3⁵=243. 3⁵÷3²=3³=27. Both laws need the same base.",
+      "(2³)²=2⁶=64. 2⁻³=1/2³=1/8. 5⁰=1 because 5²÷5²=1."
+    ],
+    "kind": "powers",
+    "caption": "Two factors followed by three factors make five factors.",
+    "practiceIds": [
+      "math9-l06-p01",
+      "math9-l06-p02",
+      "math9-l06-p03"
+    ]
+  },
+  {
+    "n": 7,
+    "id": "math9-l07",
+    "title": "Standard form",
+    "idea": "Standard form (scientific notation) writes a nonzero number as a×10ⁿ, with 1≤a<10 for a positive number and n an integer. This makes very large or very small numbers easier to read. Powers of ten shift place value.",
+    "why": "Multiplying by 10 moves the digits one place left in the place-value chart; dividing by 10 moves them right. Count how many shifts turn the original number into a number between 1 and 10.",
+    "examples": [
+      "45 000=4.5×10⁴ because 4.5×10 000=45 000.",
+      "0.00036=3.6×10⁻⁴. To multiply 2×10³ and 3×10², multiply 2×3=6 and add indices: 6×10⁵."
+    ],
+    "kind": "standard",
+    "caption": "The number and its standard form have equal value.",
+    "practiceIds": [
+      "math9-l07-p01",
+      "math9-l07-p02",
+      "math9-l07-p03"
+    ]
+  },
+  {
+    "n": 8,
+    "id": "math9-l08",
+    "title": "Rounding and bounds",
+    "idea": "A rounded number is an estimate. A lower bound is the smallest possible value before rounding; an upper bound is the boundary above the possible values. For a positive measurement rounded to the nearest unit, the bounds are half a unit below and above the reported value. Under ordinary half-up rounding, the lower bound is included and the upper bound is not.",
+    "why": "All values from 7.5 up to but not including 8.5 round to 8 to the nearest whole unit. The interval tells us how much uncertainty is hidden by rounding.",
+    "examples": [
+      "A bag has mass 6 kg to the nearest kg. Its actual mass m satisfies 5.5≤m<6.5 kg.",
+      "A road length is 240 m to the nearest 10 m. Half of 10 is 5, so 235≤length<245 m."
+    ],
+    "kind": "bounds",
+    "caption": "Solid dot includes 7.5; hollow dot excludes 8.5.",
+    "practiceIds": [
+      "math9-l08-p01",
+      "math9-l08-p02",
+      "math9-l08-p03"
+    ]
+  },
+  {
+    "n": 9,
+    "id": "math9-l09",
+    "title": "Arithmetic and geometric sequences",
+    "idea": "A sequence is an ordered list of numbers. Each number is called a term. In an arithmetic sequence, the difference between neighbours is constant. In a geometric sequence, each term is multiplied by the same number, called the common ratio. The nth term gives the value at position n.",
+    "why": "For an arithmetic sequence with first term a and difference d, reaching term n takes n−1 jumps, so Tₙ=a+(n−1)d. For a geometric sequence with first term a and ratio r, Tₙ=a×rⁿ⁻¹.",
+    "examples": [
+      "5,8,11,14,… adds 3 each time. Tₙ=5+3(n−1)=3n+2. Term 10 is 32.",
+      "2,6,18,54,… multiplies by 3. Tₙ=2×3ⁿ⁻¹. Term 5 is 2×81=162."
+    ],
+    "kind": "sequence",
+    "caption": "Four terms, but only three jumps from the first to the fourth.",
+    "practiceIds": [
+      "math9-l09-p01",
+      "math9-l09-p02",
+      "math9-l09-p03"
+    ]
+  },
+  {
+    "n": 10,
+    "id": "math9-l10",
+    "title": "Fractions, decimals and percentages",
+    "idea": "A fraction names equal parts of a whole. A percentage is a fraction out of 100. A decimal is another way to write a fraction using tenths, hundredths and so on. Divide the numerator (top) by the denominator (bottom) to convert a fraction into a decimal.",
+    "why": "The whole stays the same when its parts are renamed. Multiplying a decimal by 100 expresses the same share as a percentage. Divide a percentage by 100 to get its decimal value.",
+    "examples": [
+      "3/4=3÷4=0.75=75%. A 100-square would have 75 shaded cells.",
+      "A shirt costs M80. A 25% discount is 0.25×80=M20. The new price is 80−20=M60."
+    ],
+    "kind": "percent",
+    "caption": "75 of 100 equal cells are shaded: 0.75 = 75%.",
+    "practiceIds": [
+      "math9-l10-p01",
+      "math9-l10-p02",
+      "math9-l10-p03"
+    ]
+  },
+  {
+    "n": 11,
+    "id": "math9-l11",
+    "title": "Ratios and proportional sharing",
+    "idea": "A ratio compares quantities measured in the same unit. The ratio 2:3 means two parts of the first amount for every three of the second. Equivalent ratios are made by multiplying or dividing all parts by the same positive number. Proportion means that ratios are equal.",
+    "why": "To share an amount, add the ratio parts to find the total number of equal parts. Divide the amount by this total, then multiply by each person's number of parts.",
+    "examples": [
+      "Share M100 in the ratio 2:3. Total 5 parts; one part=M20. Shares are M40 and M60.",
+      "A drink uses 1 cup of juice to 4 cups of water. With 3 cups juice, use 12 cups water. Both quantities are multiplied by 3."
+    ],
+    "kind": "ratio",
+    "caption": "M100 split into five equal parts gives M40 and M60.",
+    "practiceIds": [
+      "math9-l11-p01",
+      "math9-l11-p02",
+      "math9-l11-p03"
+    ]
+  },
+  {
+    "n": 12,
+    "id": "math9-l12",
+    "title": "Rates and percentage change",
+    "idea": "A rate compares quantities with different units, such as kilometres per hour or maloti per kilogram. A unit rate tells how much for one unit. Percentage change is the change divided by the original amount, multiplied by 100%.",
+    "why": "Rates let us compare fairly even when quantities differ. For percentage change, the original amount is the reference: an increase from 50 to 60 is not 10/60.",
+    "examples": [
+      "A bus travels 120 km in 2 hours. Average speed=120÷2=60 km/h. It travels 180 km in 3 hours at that speed.",
+      "A notebook costs M20 and rises to M25. Increase M5. Percentage increase=5÷20×100%=25%."
+    ],
+    "kind": "rate",
+    "caption": "Divide distance by time to find the rate for one hour.",
+    "practiceIds": [
+      "math9-l12-p01",
+      "math9-l12-p02",
+      "math9-l12-p03"
+    ]
+  },
+  {
+    "n": 13,
+    "id": "math9-l13",
+    "title": "Expanding expressions",
+    "idea": "An algebraic expression uses numbers, letters and operation signs to describe a calculation. A variable is a letter that stands for a number. A term is a part joined by addition or subtraction. Expanding means removing brackets by multiplying each term inside by the factor outside.",
+    "why": "Imagine a bag containing x pencils and 2 pens. Three identical bags contain 3x pencils and 6 pens. The outside 3 multiplies everything inside the brackets, not just the first part.",
+    "examples": [
+      "3(x+4)=3x+12. Check with x=2: both sides equal 18.",
+      "(x+2)(x+3)=x²+3x+2x+6=x²+5x+6. Multiply each term in one bracket by each term in the other."
+    ],
+    "kind": "area",
+    "caption": "Area model: (x+2)(x+3) = x² + 5x + 6.",
+    "practiceIds": [
+      "math9-l13-p01",
+      "math9-l13-p02",
+      "math9-l13-p03"
+    ]
+  },
+  {
+    "n": 14,
+    "id": "math9-l14",
+    "title": "Factorising expressions",
+    "idea": "Factorising reverses expansion. It writes an expression as a product of factors. A common factor appears in every term. Take out the largest common factor when possible. A quadratic expression has a term in x² and no higher power of x.",
+    "why": "For x²+bx+c, look for two numbers whose sum is b and product is c. This works because (x+p)(x+q)=x²+(p+q)x+pq. Check any factorisation by expanding.",
+    "examples": [
+      "6x+12=6(x+2). Both terms contain a factor of 6.",
+      "x²+7x+12=(x+3)(x+4). 3+4=7 and 3×4=12. Also x²−9=(x−3)(x+3)."
+    ],
+    "kind": "factor",
+    "caption": "Area model: (x+2)(x+3) = x² + 5x + 6.",
+    "practiceIds": [
+      "math9-l14-p01",
+      "math9-l14-p02",
+      "math9-l14-p03"
+    ]
+  },
+  {
+    "n": 15,
+    "id": "math9-l15",
+    "title": "Linear equations and fractions",
+    "idea": "An equation says that two expressions have the same value. Solving means finding values that make it true. A linear equation has no powers of the unknown higher than one after simplification. A fraction may have an expression in its denominator (bottom). Never allow that denominator to equal zero.",
+    "why": "Treat an equation like a balanced scale. Do the same operation to both sides. When multiplying by a denominator, record any forbidden values first and check the final answer in the original equation.",
+    "examples": [
+      "x/3+2=7. Subtract 2: x/3=5. Multiply by 3: x=15. Check 15/3+2=7.",
+      "6/(x−1)=2. x cannot be 1. Multiply by x−1: 6=2(x−1). Divide by 2: 3=x−1. Add 1: x=4. Check 6/3=2."
+    ],
+    "kind": "balance",
+    "caption": "Keep equality by doing the same thing on both sides.",
+    "practiceIds": [
+      "math9-l15-p01",
+      "math9-l15-p02",
+      "math9-l15-p03"
+    ]
+  },
+  {
+    "n": 16,
+    "id": "math9-l16",
+    "title": "Changing the subject of a formula",
+    "idea": "A formula is an equation that connects quantities. The subject is the quantity written alone on one side. Changing the subject means rearranging the equation so a different quantity is alone. An inverse operation undoes another operation.",
+    "why": "Imagine a recipe: multiply first, then add. To recover the starting number, undo addition before multiplication. Preserve equality by using the same operation on both sides.",
+    "examples": [
+      "C=5n+10. Make n the subject: C−10=5n, so n=(C−10)/5.",
+      "Area A=bh/2. Make h the subject: 2A=bh, then h=2A/b, with b≠0."
+    ],
+    "kind": "formula",
+    "caption": "Undo addition first, then undo multiplication.",
+    "practiceIds": [
+      "math9-l16-p01",
+      "math9-l16-p02",
+      "math9-l16-p03"
+    ]
+  },
+  {
+    "n": 17,
+    "id": "math9-l17",
+    "title": "Coordinates and straight-line graphs",
+    "idea": "A coordinate pair (x,y) locates a point. Move x units horizontally and y units vertically from the origin (0,0). A graph shows pairs of numbers. In y=mx+c, m is the gradient (change in y divided by change in x) and c is where the line crosses the vertical axis.",
+    "why": "If x rises by 1, y rises by m. This constant rate creates a straight line. The value of y when x=0 is c. Plot at least two accurate points and use a third to check.",
+    "examples": [
+      "For y=2x+1, x=0 gives y=1, x=1 gives 3, x=2 gives 5. Plot (0,1),(1,3),(2,5). Gradient=2.",
+      "A taxi has a fixed charge M10 and charges M4 per km. C=4d+10. At 3 km, C=M22. Gradient 4 is the charge per km."
+    ],
+    "kind": "graph",
+    "caption": "y = 2x + 1: right 1, up 2.",
+    "practiceIds": [
+      "math9-l17-p01",
+      "math9-l17-p02",
+      "math9-l17-p03"
+    ]
+  },
+  {
+    "n": 18,
+    "id": "math9-l18",
+    "title": "Relations and functions",
+    "idea": "A relation is a collection of pairs that connects inputs to outputs. A function is a relation in which every allowed input has exactly one output. The domain is the allowed inputs; the range is the outputs actually produced.",
+    "why": "Think of a vending machine button: each valid button selects one item type. Two different inputs may produce the same output, but one input cannot produce two different outputs in a function.",
+    "examples": [
+      "f(x)=2x+3. For domain {0,1,2}, outputs are {3,5,7}. So f(2)=7.",
+      "The pairs (1,4),(2,4),(3,9) form a function. The pairs (1,4),(1,9) do not: input 1 has two outputs."
+    ],
+    "kind": "function",
+    "caption": "Every input has exactly one output.",
+    "practiceIds": [
+      "math9-l18-p01",
+      "math9-l18-p02",
+      "math9-l18-p03"
+    ]
+  },
+  {
+    "n": 19,
+    "id": "math9-l19",
+    "title": "Simultaneous equations",
+    "idea": "Simultaneous equations are two or more equations that must be true at the same time. A solution is a pair of values that satisfies both equations. Substitution means replacing one expression by another equal expression.",
+    "why": "On a graph, each line contains every solution of its own equation. The crossing point is the pair that belongs to both. Parallel distinct lines never meet, while identical lines share infinitely many points.",
+    "examples": [
+      "Solve y=x+1 and y=2x−2. Both equal y, so x+1=2x−2. Add 2, subtract x: x=3. Then y=4. Graphs cross at (3,4).",
+      "x+y=10 and y=2x+1. Substitute: x+2x+1=10, so 3x=9, x=3 and y=7. Check both equations."
+    ],
+    "kind": "cross",
+    "caption": "The lines y=x+1 and y=2x−2 meet at (3,4).",
+    "practiceIds": [
+      "math9-l19-p01",
+      "math9-l19-p02",
+      "math9-l19-p03"
+    ]
+  },
+  {
+    "n": 20,
+    "id": "math9-l20",
+    "title": "Angles and parallel lines",
+    "idea": "An angle measures how far one ray turns from another. A full turn is 360°, a straight angle is 180° and a right angle is 90°. Vertically opposite angles formed by crossing lines are equal. Parallel lines never meet. A transversal crosses them; matching corresponding and alternate angles are equal, and interior angles on the same side add to 180°.",
+    "why": "A straight line can be split into two angles. Their turns fit together to form a half-turn. Moving an angle along parallel lines without turning the lines preserves its size.",
+    "examples": [
+      "Two angles on a straight line: 65° and x. x=180°−65°=115°. The angle opposite 65° at a crossing is 65°.",
+      "A transversal cuts parallel lines. If an alternate angle is 72°, its matching alternate angle is 72°. Its same-side interior partner is 108°."
+    ],
+    "kind": "angle",
+    "caption": "Adjacent angles on a straight line total 180°.",
+    "practiceIds": [
+      "math9-l20-p01",
+      "math9-l20-p02",
+      "math9-l20-p03"
+    ]
+  },
+  {
+    "n": 21,
+    "id": "math9-l21",
+    "title": "Polygons and their areas",
+    "idea": "A polygon is a closed flat shape made of straight sides. A regular polygon has equal sides and equal angles. Drawing diagonals from one corner splits an n-sided polygon into n−2 triangles; the interior angle sum is (n−2)×180°. An apothem is the perpendicular distance from the centre to a side.",
+    "why": "A regular polygon can also be divided into n equal triangles from its centre. Each has base equal to a side and height equal to the apothem. Adding their areas gives half × perimeter × apothem.",
+    "examples": [
+      "A pentagon has 5 sides. Interior angle sum=(5−2)×180°=540°. Each angle of a regular pentagon is 540÷5=108°.",
+      "A regular hexagon has 6 sides, each 4 cm, and apothem about 3.46 cm. Perimeter=24 cm. Area≈½×24×3.46=41.52 cm²."
+    ],
+    "kind": "polygon",
+    "caption": "A regular hexagon is six equal triangles.",
+    "practiceIds": [
+      "math9-l21-p01",
+      "math9-l21-p02",
+      "math9-l21-p03"
+    ]
+  },
+  {
+    "n": 22,
+    "id": "math9-l22",
+    "title": "Reading measuring instruments",
+    "idea": "A scale is a set of equally spaced marks used to measure a quantity. A scale interval is the value between neighbouring small marks. Units tell what is measured. Read at eye level to avoid parallax (an apparent shift caused by looking from an angle).",
+    "why": "Count the spaces, not the marks, between known numbers. Divide the difference between labels by the number of equal spaces. On a ruler, subtract the starting reading from the ending reading.",
+    "examples": [
+      "A measuring cylinder has 5 equal spaces between 20 mL and 30 mL. Each space is 2 mL. Three spaces above 20 gives 26 mL. Read the bottom of the curved water surface at eye level.",
+      "A pencil begins at the 1.2 cm ruler mark and ends at 8.7 cm. Length=8.7−1.2=7.5 cm."
+    ],
+    "kind": "ruler",
+    "caption": "Read both ends and subtract; small marks are 0.1 cm.",
+    "practiceIds": [
+      "math9-l22-p01",
+      "math9-l22-p02",
+      "math9-l22-p03"
+    ]
+  },
+  {
+    "n": 23,
+    "id": "math9-l23",
+    "title": "Prism volume and surface area",
+    "idea": "A prism is a solid with two matching parallel end faces and the same cross-section all along its length. Volume is the space inside, measured in cubic units. Surface area is the total area of all outside faces, measured in square units. A net is a flat pattern of the faces.",
+    "why": "A prism is like a stack of identical thin slices. Volume=area of cross-section×length. For a right prism, surface area=2×end area+perimeter of end×length; the side faces are rectangles.",
+    "examples": [
+      "A rectangular box is 5 cm long, 3 cm wide and 2 cm high. Volume=5×3×2=30 cm³. Surface area=2(15+10+6)=62 cm².",
+      "A right triangular prism has a 3-4-5 cm right triangle at each end, length 10 cm. End area=½×3×4=6 cm². Volume=60 cm³; surface area=2×6+(3+4+5)×10=132 cm²."
+    ],
+    "kind": "prism",
+    "caption": "The box has volume 5 × 3 × 2 cubic centimetres.",
+    "practiceIds": [
+      "math9-l23-p01",
+      "math9-l23-p02",
+      "math9-l23-p03"
+    ]
+  },
+  {
+    "n": 24,
+    "id": "math9-l24",
+    "title": "Symmetry of solids",
+    "idea": "A solid has three dimensions: length, width and height. A plane of symmetry is an imaginary flat cut that makes two mirror-image halves. Rotational symmetry occurs when turning a solid around an axis (a line of rotation) leaves it looking the same before a full turn.",
+    "why": "Picture folding the solid across a mirror plane, or turning it about an axis. The matching parts must line up exactly, not just look roughly similar.",
+    "examples": [
+      "A rectangular box with three different side lengths has three mirror planes through its centre, parallel to pairs of opposite faces.",
+      "A cube has 9 mirror planes: 3 parallel to opposite faces and 6 diagonal planes. Turning a cube 90° around an axis through centres of opposite faces gives the same appearance."
+    ],
+    "kind": "symmetry",
+    "caption": "A mirror plane through the middle divides the box into matching halves.",
+    "practiceIds": [
+      "math9-l24-p01",
+      "math9-l24-p02",
+      "math9-l24-p03"
+    ]
+  },
+  {
+    "n": 25,
+    "id": "math9-l25",
+    "title": "Reflection on a coordinate grid",
+    "idea": "Reflection makes a mirror image across a line called the mirror line. Each point and its image are equally far from the line on opposite sides, measured at right angles. The image has the same size and shape.",
+    "why": "A reflection changes position and orientation, but not distance. Across the y-axis, x changes sign and y stays fixed. Across the x-axis, y changes sign and x stays fixed.",
+    "examples": [
+      "Reflect (3,2) in the y-axis. It becomes (−3,2). The two points are three units from the axis.",
+      "A triangle has vertices (1,1),(3,1),(1,4). Reflect in the x-axis: (1,−1),(3,−1),(1,−4)."
+    ],
+    "kind": "reflect",
+    "caption": "Reflection across y-axis: same y, opposite x.",
+    "practiceIds": [
+      "math9-l25-p01",
+      "math9-l25-p02",
+      "math9-l25-p03"
+    ]
+  },
+  {
+    "n": 26,
+    "id": "math9-l26",
+    "title": "Rotation on a coordinate grid",
+    "idea": "Rotation turns a shape around a fixed point called the centre of rotation. We describe the centre, angle and direction (clockwise or anticlockwise). The shape stays the same size and each point stays the same distance from the centre.",
+    "why": "Use a tracing of the shape or imagine turning a sheet around a pin. Around the origin, a 90° anticlockwise turn maps (x,y) to (−y,x). A half-turn maps (x,y) to (−x,−y).",
+    "examples": [
+      "Turn (2,1) by 90° anticlockwise about (0,0): (−1,2).",
+      "Rotate (3,−2) by 180° about the origin: (−3,2). For 90° clockwise the rule is (y,−x), giving (−2,−3)."
+    ],
+    "kind": "rotate",
+    "caption": "Rotate the blue triangle 90° anticlockwise about the origin.",
+    "practiceIds": [
+      "math9-l26-p01",
+      "math9-l26-p02",
+      "math9-l26-p03"
+    ]
+  },
+  {
+    "n": 27,
+    "id": "math9-l27",
+    "title": "Enlargement",
+    "idea": "Enlargement changes a shape's size by a scale factor, using a fixed centre. A positive scale factor greater than 1 grows it; a positive factor between 0 and 1 shrinks it. The image points lie along rays from the centre through the original points.",
+    "why": "From the origin, multiply both coordinates by the scale factor k. From any other centre, multiply the movement from the centre, then add the centre back. Angles stay the same. Lengths multiply by k and areas by k².",
+    "examples": [
+      "Enlarge triangle points (1,1),(2,1),(1,3) by factor 2 about origin: (2,2),(4,2),(2,6).",
+      "A 3×4 rectangle enlarged by factor 3 becomes 9×12. Area goes from 12 to 108, which is 9 times larger."
+    ],
+    "kind": "enlarge",
+    "caption": "From the origin, every coordinate doubles.",
+    "practiceIds": [
+      "math9-l27-p01",
+      "math9-l27-p02",
+      "math9-l27-p03"
+    ]
+  },
+  {
+    "n": 28,
+    "id": "math9-l28",
+    "title": "Trigonometry in right triangles",
+    "idea": "Trigonometry connects angles and side lengths of triangles. In a right triangle, the hypotenuse is opposite the 90° angle and is the longest side. For a chosen acute angle θ, the opposite side faces it and the adjacent side touches it (but is not the hypotenuse). Sine=opposite/hypotenuse, cosine=adjacent/hypotenuse, tangent=opposite/adjacent.",
+    "why": "Triangles with the same acute angle and a right angle have the same shape, even when scaled. Their matching side ratios stay the same. Use a calculator in degree mode for angles in degrees.",
+    "examples": [
+      "A ramp is 10 m long and makes 30° with the ground. Height=10×sin30°=5 m.",
+      "A right triangle has adjacent side 8 cm and angle 45°. Opposite=8×tan45°=8 cm. To find a missing hypotenuse with adjacent 6 cm and 60°, use 6/cos60°=12 cm."
+    ],
+    "kind": "triangle",
+    "caption": "The opposite and adjacent sides depend on the chosen angle θ.",
+    "practiceIds": [
+      "math9-l28-p01",
+      "math9-l28-p02",
+      "math9-l28-p03"
+    ]
+  },
+  {
+    "n": 29,
+    "id": "math9-l29",
+    "title": "Vectors and movement",
+    "idea": "A vector is a quantity with size and direction. A column vector (a,b) here means move a units horizontally and b vertically; write the two components one above the other in formal notation. A negative component means left or down. The magnitude is the length of the movement.",
+    "why": "Following two movements is the same as adding horizontal movements and vertical movements separately. Multiplying a vector by a number scales its movement; a negative multiplier reverses direction.",
+    "examples": [
+      "Move (3,2) then (−1,4). Total vector=(3−1,2+4)=(2,6).",
+      "Vector (3,4) has magnitude √(3²+4²)=5 using Pythagoras. Twice it is (6,8)."
+    ],
+    "kind": "vector",
+    "caption": "Add (3,2) and (−1,4) to get (2,6).",
+    "practiceIds": [
+      "math9-l29-p01",
+      "math9-l29-p02",
+      "math9-l29-p03"
+    ]
+  },
+  {
+    "n": 30,
+    "id": "math9-l30",
+    "title": "Matrices",
+    "idea": "A matrix is a rectangular arrangement of numbers in rows and columns. Its order is rows × columns. Add or subtract matrices of the same order by working with matching entries. Multiplying by a single number means multiplying each entry.",
+    "why": "Matrix multiplication combines a row of the first matrix with a column of the second: multiply matching entries, then add. The first matrix must have as many columns as the second has rows.",
+    "examples": [
+      "A=[[2,1],[3,4]], B=[[1,5],[2,0]]. A+B=[[3,6],[5,4]]. 2A=[[4,2],[6,8]].",
+      "For A=[[1,2],[3,4]] and B=[[2],[1]], AB=[[1×2+2×1],[3×2+4×1]]=[[4],[10]]. Its order is 2×1."
+    ],
+    "kind": "matrix",
+    "caption": "A scalar multiplication changes every entry.",
+    "practiceIds": [
+      "math9-l30-p01",
+      "math9-l30-p02",
+      "math9-l30-p03"
+    ]
+  },
+  {
+    "n": 31,
+    "id": "math9-l31",
+    "title": "Bearings and two journeys",
+    "idea": "A bearing gives a direction measured clockwise from north. It is written with three digits: north 000°, east 090°, south 180°, west 270°. A back bearing points in the opposite direction. Draw a north arrow at every starting point.",
+    "why": "Adding 180° reverses a direction; subtract 360° if the answer is 360° or more. For two journeys, draw each movement from the end of the previous one, keeping north arrows parallel.",
+    "examples": [
+      "A learner walks from A to B on bearing 070°. The bearing from B back to A is 250°. Add 180°.",
+      "A learner walks 3 km east from A to B, then 4 km north from B to C. Draw a right triangle. AC=5 km; bearing from A to C≈037° because tan θ=3/4, measured from north."
+    ],
+    "kind": "bearing",
+    "caption": "Two journeys form a right triangle; bearings start from north.",
+    "practiceIds": [
+      "math9-l31-p01",
+      "math9-l31-p02",
+      "math9-l31-p03"
+    ]
+  },
+  {
+    "n": 32,
+    "id": "math9-l32",
+    "title": "Linear inequalities",
+    "idea": "An inequality compares values using < (less than), > (greater than), ≤ (less than or equal) or ≥ (greater than or equal). Its solution may be a whole range of numbers. A linear inequality in two variables describes a region of a graph rather than just one line.",
+    "why": "Adding or subtracting the same number keeps the order. Multiplying or dividing by a negative reverses the order: 2<5 but −2>−5. On a graph, use a dashed boundary for strict inequalities and a solid boundary when equality is allowed.",
+    "examples": [
+      "Solve 3x+2≤11: subtract 2, then divide by 3. x≤3. The point 3 is included.",
+      "Solve −2x>6: divide by −2 and reverse the sign, x<−3. For y≥x+1, draw the solid line y=x+1 and shade above it. Check (0,2): 2≥1 is true."
+    ],
+    "kind": "inequality",
+    "caption": "x ≤ 3 includes 3 and all values to its left.",
+    "practiceIds": [
+      "math9-l32-p01",
+      "math9-l32-p02",
+      "math9-l32-p03"
+    ]
+  },
+  {
+    "n": 33,
+    "id": "math9-l33",
+    "title": "Ungrouped and grouped data",
+    "idea": "Data are collected values, such as test marks. Frequency is how often a value occurs. The mean is total divided by count; the median is the middle value after sorting; the mode is the most frequent value. Grouped data are sorted into intervals, which can hide individual values.",
+    "why": "For a frequency table of exact values, multiply each value by its frequency and divide their sum by total frequency. For intervals, use midpoints to estimate the mean; the median and mode may only be identified by their groups unless more data are known.",
+    "examples": [
+      "Marks 2,3,3,6,6,6,9 have total 35 and count 7. Mean=5, median=6, mode=6.",
+      "Intervals 0–<10,10–<20,20–<30 have frequencies 2,5,3. Midpoints 5,15,25. Estimated mean=(10+75+75)/10=16. Median and modal groups are 10–<20."
+    ],
+    "kind": "data",
+    "caption": "The middle group has the greatest frequency: 5.",
+    "practiceIds": [
+      "math9-l33-p01",
+      "math9-l33-p02",
+      "math9-l33-p03"
+    ]
+  },
+  {
+    "n": 34,
+    "id": "math9-l34",
+    "title": "Combined probability",
+    "idea": "Probability measures how likely an event is, from 0 (impossible) to 1 (certain). An outcome is one possible result. Independent events do not affect each other's probabilities. A tree diagram shows possible stages and their probabilities. Replacement means returning an item before drawing again.",
+    "why": "Multiply probabilities along a branch to find the chance of that path. Add probabilities of different, mutually exclusive paths that meet the same goal. Without replacement, update counts after the first draw.",
+    "examples": [
+      "Toss a fair coin twice. Four equal outcomes HH, HT, TH, TT. P(two heads)=1/2×1/2=1/4. P(exactly one head)=1/4+1/4=1/2.",
+      "A bag has 3 red and 2 blue counters. Draw twice without replacement. P(two red)=3/5×2/4=3/10. The second denominator is 4 because one counter was removed."
+    ],
+    "kind": "probability",
+    "caption": "Each two-toss path has probability ½ × ½ = ¼.",
+    "practiceIds": [
+      "math9-l34-p01",
+      "math9-l34-p02",
+      "math9-l34-p03"
+    ]
+  }
+]

@@ -1,0 +1,718 @@
+{
+  "records": [
+    {
+      "id": "math9-l01-p01",
+      "qualifiedId": "math9-l01-p01",
+      "question": "For U={1,2,3,4,5}, A={1,2,3}, B={3,4}, find A∩B.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l01-p02",
+      "qualifiedId": "math9-l01-p02",
+      "question": "Find A∪B using the same sets.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l01-p03",
+      "qualifiedId": "math9-l01-p03",
+      "question": "Find A′ using the same U.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l02-p01",
+      "qualifiedId": "math9-l02-p01",
+      "question": "Which of −3, 0, 5 are natural under our convention?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l02-p02",
+      "qualifiedId": "math9-l02-p02",
+      "question": "Is 0.6 rational? Explain.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l02-p03",
+      "qualifiedId": "math9-l02-p03",
+      "question": "Which is irrational: 1/3 or √3?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l03-p01",
+      "qualifiedId": "math9-l03-p01",
+      "question": "Write 18 as prime factors.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l03-p02",
+      "qualifiedId": "math9-l03-p02",
+      "question": "Write 72 as prime factors.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l03-p03",
+      "qualifiedId": "math9-l03-p03",
+      "question": "Why must 1 not be an end of a prime factor tree?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l04-p01",
+      "qualifiedId": "math9-l04-p01",
+      "question": "Calculate −8+5.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l04-p02",
+      "qualifiedId": "math9-l04-p02",
+      "question": "Calculate 7−(−4).",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l04-p03",
+      "qualifiedId": "math9-l04-p03",
+      "question": "Calculate −24÷(−6).",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l05-p01",
+      "qualifiedId": "math9-l05-p01",
+      "question": "Calculate 5.7+0.86.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l05-p02",
+      "qualifiedId": "math9-l05-p02",
+      "question": "Calculate 3.2×0.5.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l05-p03",
+      "qualifiedId": "math9-l05-p03",
+      "question": "Calculate 6.3÷0.9.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l06-p01",
+      "qualifiedId": "math9-l06-p01",
+      "question": "Simplify x³×x⁴.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l06-p02",
+      "qualifiedId": "math9-l06-p02",
+      "question": "Simplify a⁶÷a² for a≠0.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l06-p03",
+      "qualifiedId": "math9-l06-p03",
+      "question": "Find 10⁻².",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l07-p01",
+      "qualifiedId": "math9-l07-p01",
+      "question": "Write 7 200 in standard form.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l07-p02",
+      "qualifiedId": "math9-l07-p02",
+      "question": "Write 0.005 in standard form.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l07-p03",
+      "qualifiedId": "math9-l07-p03",
+      "question": "Write 4.2×10⁵ as an ordinary number.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l08-p01",
+      "qualifiedId": "math9-l08-p01",
+      "question": "A length is 12 cm to the nearest cm. Give bounds.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l08-p02",
+      "qualifiedId": "math9-l08-p02",
+      "question": "A mass is 3.4 kg to the nearest 0.1 kg. Give bounds.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l08-p03",
+      "qualifiedId": "math9-l08-p03",
+      "question": "Does 12.5 round to 12 or 13 to the nearest integer using half-up rounding?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l09-p01",
+      "qualifiedId": "math9-l09-p01",
+      "question": "Find the next two terms: 7,11,15,…",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l09-p02",
+      "qualifiedId": "math9-l09-p02",
+      "question": "Find the nth term of 4,9,14,…",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l09-p03",
+      "qualifiedId": "math9-l09-p03",
+      "question": "Find term 4 of 3,6,12,…",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l10-p01",
+      "qualifiedId": "math9-l10-p01",
+      "question": "Write 0.35 as a percentage and fraction.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l10-p02",
+      "qualifiedId": "math9-l10-p02",
+      "question": "Write 2/5 as a decimal and percentage.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l10-p03",
+      "qualifiedId": "math9-l10-p03",
+      "question": "Find 15% of M200.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l11-p01",
+      "qualifiedId": "math9-l11-p01",
+      "question": "Simplify 12:18.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l11-p02",
+      "qualifiedId": "math9-l11-p02",
+      "question": "Share M90 in 1:2.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l11-p03",
+      "qualifiedId": "math9-l11-p03",
+      "question": "A map shows 1 cm represents 2 km. What does 4.5 cm represent?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l12-p01",
+      "qualifiedId": "math9-l12-p01",
+      "question": "Find the unit price of 3 kg of apples for M45.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l12-p02",
+      "qualifiedId": "math9-l12-p02",
+      "question": "A tap fills 18 L in 3 min. Find the rate.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l12-p03",
+      "qualifiedId": "math9-l12-p03",
+      "question": "A bag falls from M80 to M60. Find percentage decrease.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l13-p01",
+      "qualifiedId": "math9-l13-p01",
+      "question": "Expand 4(y−2).",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l13-p02",
+      "qualifiedId": "math9-l13-p02",
+      "question": "Expand −2(x+5).",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l13-p03",
+      "qualifiedId": "math9-l13-p03",
+      "question": "Expand (x+1)(x+4).",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l14-p01",
+      "qualifiedId": "math9-l14-p01",
+      "question": "Factorise 8y+20.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l14-p02",
+      "qualifiedId": "math9-l14-p02",
+      "question": "Factorise x²+5x+6.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l14-p03",
+      "qualifiedId": "math9-l14-p03",
+      "question": "Factorise x²−16.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l15-p01",
+      "qualifiedId": "math9-l15-p01",
+      "question": "Solve (x+2)/4=3.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l15-p02",
+      "qualifiedId": "math9-l15-p02",
+      "question": "Solve 8/(x+1)=2.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l15-p03",
+      "qualifiedId": "math9-l15-p03",
+      "question": "Why is x=2 forbidden in 5/(x−2)?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l16-p01",
+      "qualifiedId": "math9-l16-p01",
+      "question": "Make x the subject of y=3x−4.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l16-p02",
+      "qualifiedId": "math9-l16-p02",
+      "question": "Make w the subject of P=2l+2w.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l16-p03",
+      "qualifiedId": "math9-l16-p03",
+      "question": "Make t the subject of d=st.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l17-p01",
+      "qualifiedId": "math9-l17-p01",
+      "question": "Find y when x=3 in y=2x−1.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l17-p02",
+      "qualifiedId": "math9-l17-p02",
+      "question": "State gradient and vertical intercept of y=−3x+2.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l17-p03",
+      "qualifiedId": "math9-l17-p03",
+      "question": "Find gradient between (1,2) and (3,8).",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l18-p01",
+      "qualifiedId": "math9-l18-p01",
+      "question": "Find f(4) if f(x)=x²−1.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l18-p02",
+      "qualifiedId": "math9-l18-p02",
+      "question": "For f(x)=x+2 with domain {1,3,5}, find range.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l18-p03",
+      "qualifiedId": "math9-l18-p03",
+      "question": "Is {(2,5),(2,6)} a function?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l19-p01",
+      "qualifiedId": "math9-l19-p01",
+      "question": "Solve y=x+2 and y=2x.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l19-p02",
+      "qualifiedId": "math9-l19-p02",
+      "question": "Solve x+y=9 and y=x+1.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l19-p03",
+      "qualifiedId": "math9-l19-p03",
+      "question": "What happens if y=2x+1 and y=2x+4?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l20-p01",
+      "qualifiedId": "math9-l20-p01",
+      "question": "Find the missing straight-line angle next to 48°.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l20-p02",
+      "qualifiedId": "math9-l20-p02",
+      "question": "An angle is 105°. Find its vertically opposite angle.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l20-p03",
+      "qualifiedId": "math9-l20-p03",
+      "question": "A same-side interior angle is 76°. Find its partner.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l21-p01",
+      "qualifiedId": "math9-l21-p01",
+      "question": "Find the interior angle sum of an octagon.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l21-p02",
+      "qualifiedId": "math9-l21-p02",
+      "question": "Find each interior angle of a regular hexagon.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l21-p03",
+      "qualifiedId": "math9-l21-p03",
+      "question": "A regular polygon has perimeter 40 cm and apothem 5 cm. Find area.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l22-p01",
+      "qualifiedId": "math9-l22-p01",
+      "question": "There are 4 spaces between 0 and 20 g. Find one interval.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l22-p02",
+      "qualifiedId": "math9-l22-p02",
+      "question": "A ruler reading starts at 2 cm and ends at 9.4 cm. Find length.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l22-p03",
+      "qualifiedId": "math9-l22-p03",
+      "question": "Why read a scale at eye level?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l23-p01",
+      "qualifiedId": "math9-l23-p01",
+      "question": "A right prism has end area 8 cm² and length 7 cm. Volume?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l23-p02",
+      "qualifiedId": "math9-l23-p02",
+      "question": "Find surface area of a cube of side 4 cm.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l23-p03",
+      "qualifiedId": "math9-l23-p03",
+      "question": "A rectangular prism is 2×3×6 cm. Find volume.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l24-p01",
+      "qualifiedId": "math9-l24-p01",
+      "question": "How many mirror planes does a rectangular box with unequal side lengths have?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l24-p02",
+      "qualifiedId": "math9-l24-p02",
+      "question": "Does a sphere have only one mirror plane?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l24-p03",
+      "qualifiedId": "math9-l24-p03",
+      "question": "What rotation about a cube's face-centre axis gives the first matching position?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l25-p01",
+      "qualifiedId": "math9-l25-p01",
+      "question": "Reflect (−4,2) in the y-axis.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l25-p02",
+      "qualifiedId": "math9-l25-p02",
+      "question": "Reflect (2,−5) in the x-axis.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l25-p03",
+      "qualifiedId": "math9-l25-p03",
+      "question": "Reflect (0,3) in the y-axis.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l26-p01",
+      "qualifiedId": "math9-l26-p01",
+      "question": "Rotate (4,1) 90° anticlockwise about origin.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l26-p02",
+      "qualifiedId": "math9-l26-p02",
+      "question": "Rotate (−2,3) 180° about origin.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l26-p03",
+      "qualifiedId": "math9-l26-p03",
+      "question": "Does a rotation change a triangle's area?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l27-p01",
+      "qualifiedId": "math9-l27-p01",
+      "question": "Enlarge (2,−3) by factor 2 about origin.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l27-p02",
+      "qualifiedId": "math9-l27-p02",
+      "question": "A side is 10 cm. Enlarge by factor 0.5. New side?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l27-p03",
+      "qualifiedId": "math9-l27-p03",
+      "question": "A shape has area 7 cm². Scale factor 3. New area?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l28-p01",
+      "qualifiedId": "math9-l28-p01",
+      "question": "Find opposite if hypotenuse=12 cm and θ=30°.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l28-p02",
+      "qualifiedId": "math9-l28-p02",
+      "question": "Find adjacent if hypotenuse=10 cm and θ=60°.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l28-p03",
+      "qualifiedId": "math9-l28-p03",
+      "question": "Find opposite if adjacent=7 cm and θ=45°.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l29-p01",
+      "qualifiedId": "math9-l29-p01",
+      "question": "Add (2,−1) and (3,4).",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l29-p02",
+      "qualifiedId": "math9-l29-p02",
+      "question": "Find −2×(3,−2).",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l29-p03",
+      "qualifiedId": "math9-l29-p03",
+      "question": "Find the magnitude of (6,8).",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l30-p01",
+      "qualifiedId": "math9-l30-p01",
+      "question": "Find order of [[1,2,3],[4,5,6]].",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l30-p02",
+      "qualifiedId": "math9-l30-p02",
+      "question": "Find 3×[[2,−1],[0,4]].",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l30-p03",
+      "qualifiedId": "math9-l30-p03",
+      "question": "Find [[2,3]]×[[4],[1]].",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l31-p01",
+      "qualifiedId": "math9-l31-p01",
+      "question": "Write the bearing of due west.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l31-p02",
+      "qualifiedId": "math9-l31-p02",
+      "question": "Find the back bearing of 310°.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l31-p03",
+      "qualifiedId": "math9-l31-p03",
+      "question": "A journey goes east, then south. Is its final direction from start northeast or southeast?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l32-p01",
+      "qualifiedId": "math9-l32-p01",
+      "question": "Solve x−5>2.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l32-p02",
+      "qualifiedId": "math9-l32-p02",
+      "question": "Solve −3x≤9.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l32-p03",
+      "qualifiedId": "math9-l32-p03",
+      "question": "Is (2,5) in y<2x?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l33-p01",
+      "qualifiedId": "math9-l33-p01",
+      "question": "Find mean, median and mode of 2,4,4,6.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l33-p02",
+      "qualifiedId": "math9-l33-p02",
+      "question": "Values 1,2,3 occur 2,4,2 times. Find mean.",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l33-p03",
+      "qualifiedId": "math9-l33-p03",
+      "question": "Which is the modal class if frequencies for 0–<5,5–<10,10–<15 are 3,8,4?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l34-p01",
+      "qualifiedId": "math9-l34-p01",
+      "question": "Two fair coin tosses: P(two tails)?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l34-p02",
+      "qualifiedId": "math9-l34-p02",
+      "question": "A bag has 2 red and 3 blue. With replacement, P(two blue)?",
+      "kind": "rubric",
+      "points": 1
+    },
+    {
+      "id": "math9-l34-p03",
+      "qualifiedId": "math9-l34-p03",
+      "question": "Same bag without replacement: P(two blue)?",
+      "kind": "rubric",
+      "points": 1
+    }
+  ]
+}

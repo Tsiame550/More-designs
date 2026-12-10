@@ -1,0 +1,397 @@
+{
+  "courseId": "math9",
+  "subject": "Mathematics",
+  "category": "Mathematics and Natural Sciences",
+  "grade": 9,
+  "status": "unpublished",
+  "curriculum": "MORE custom sequence mapped to the Lesotho Ministry of Education and Training Grade 9 Mathematics Syllabus 2020 overview; educator review pending",
+  "quarters": [
+    {
+      "id": "math9-q1",
+      "source": "quarter-1.html",
+      "title": "Number sense and patterns",
+      "lessons": [
+        {
+          "id": "math9-l01",
+          "title": "Sets and Venn diagrams",
+          "screens": [
+            "math9-l01-s01",
+            "math9-l01-s02"
+          ]
+        },
+        {
+          "id": "math9-l02",
+          "title": "Families of numbers",
+          "screens": [
+            "math9-l02-s01",
+            "math9-l02-s02"
+          ]
+        },
+        {
+          "id": "math9-l03",
+          "title": "Prime factors",
+          "screens": [
+            "math9-l03-s01",
+            "math9-l03-s02"
+          ]
+        },
+        {
+          "id": "math9-l04",
+          "title": "Directed numbers",
+          "screens": [
+            "math9-l04-s01",
+            "math9-l04-s02"
+          ]
+        },
+        {
+          "id": "math9-l05",
+          "title": "Decimals in everyday calculations",
+          "screens": [
+            "math9-l05-s01",
+            "math9-l05-s02"
+          ]
+        },
+        {
+          "id": "math9-l06",
+          "title": "Powers and index laws",
+          "screens": [
+            "math9-l06-s01",
+            "math9-l06-s02"
+          ]
+        },
+        {
+          "id": "math9-l07",
+          "title": "Standard form",
+          "screens": [
+            "math9-l07-s01",
+            "math9-l07-s02"
+          ]
+        },
+        {
+          "id": "math9-l08",
+          "title": "Rounding and bounds",
+          "screens": [
+            "math9-l08-s01",
+            "math9-l08-s02"
+          ]
+        },
+        {
+          "id": "math9-l09",
+          "title": "Arithmetic and geometric sequences",
+          "screens": [
+            "math9-l09-s01",
+            "math9-l09-s02"
+          ]
+        }
+      ],
+      "project": {
+        "id": "math9-q1-project",
+        "title": "Market and measurement",
+        "task": "Plan a fictional school-supply order: show a decimal cost calculation, a prime factor tree, a rounded measurement with bounds and a number pattern. Explain why each method works."
+      }
+    },
+    {
+      "id": "math9-q2",
+      "source": "quarter-2.html",
+      "title": "Algebra and relationships",
+      "lessons": [
+        {
+          "id": "math9-l10",
+          "title": "Fractions, decimals and percentages",
+          "screens": [
+            "math9-l10-s01",
+            "math9-l10-s02"
+          ]
+        },
+        {
+          "id": "math9-l11",
+          "title": "Ratios and proportional sharing",
+          "screens": [
+            "math9-l11-s01",
+            "math9-l11-s02"
+          ]
+        },
+        {
+          "id": "math9-l12",
+          "title": "Rates and percentage change",
+          "screens": [
+            "math9-l12-s01",
+            "math9-l12-s02"
+          ]
+        },
+        {
+          "id": "math9-l13",
+          "title": "Expanding expressions",
+          "screens": [
+            "math9-l13-s01",
+            "math9-l13-s02"
+          ]
+        },
+        {
+          "id": "math9-l14",
+          "title": "Factorising expressions",
+          "screens": [
+            "math9-l14-s01",
+            "math9-l14-s02"
+          ]
+        },
+        {
+          "id": "math9-l15",
+          "title": "Linear equations and fractions",
+          "screens": [
+            "math9-l15-s01",
+            "math9-l15-s02"
+          ]
+        },
+        {
+          "id": "math9-l16",
+          "title": "Changing the subject of a formula",
+          "screens": [
+            "math9-l16-s01",
+            "math9-l16-s02"
+          ]
+        },
+        {
+          "id": "math9-l17",
+          "title": "Coordinates and straight-line graphs",
+          "screens": [
+            "math9-l17-s01",
+            "math9-l17-s02"
+          ]
+        },
+        {
+          "id": "math9-l18",
+          "title": "Relations and functions",
+          "screens": [
+            "math9-l18-s01",
+            "math9-l18-s02"
+          ]
+        },
+        {
+          "id": "math9-l19",
+          "title": "Simultaneous equations",
+          "screens": [
+            "math9-l19-s01",
+            "math9-l19-s02"
+          ]
+        }
+      ],
+      "project": {
+        "id": "math9-q2-project",
+        "title": "Plan a class outing",
+        "task": "Compare two fictional transport prices using rates, percentages and linear equations. Draw both cost lines, find where costs match and explain the cheaper option on each side."
+      }
+    },
+    {
+      "id": "math9-q3",
+      "source": "quarter-3.html",
+      "title": "Shapes and measurement",
+      "lessons": [
+        {
+          "id": "math9-l20",
+          "title": "Angles and parallel lines",
+          "screens": [
+            "math9-l20-s01",
+            "math9-l20-s02"
+          ]
+        },
+        {
+          "id": "math9-l21",
+          "title": "Polygons and their areas",
+          "screens": [
+            "math9-l21-s01",
+            "math9-l21-s02"
+          ]
+        },
+        {
+          "id": "math9-l22",
+          "title": "Reading measuring instruments",
+          "screens": [
+            "math9-l22-s01",
+            "math9-l22-s02"
+          ]
+        },
+        {
+          "id": "math9-l23",
+          "title": "Prism volume and surface area",
+          "screens": [
+            "math9-l23-s01",
+            "math9-l23-s02"
+          ]
+        },
+        {
+          "id": "math9-l24",
+          "title": "Symmetry of solids",
+          "screens": [
+            "math9-l24-s01",
+            "math9-l24-s02"
+          ]
+        },
+        {
+          "id": "math9-l25",
+          "title": "Reflection on a coordinate grid",
+          "screens": [
+            "math9-l25-s01",
+            "math9-l25-s02"
+          ]
+        },
+        {
+          "id": "math9-l26",
+          "title": "Rotation on a coordinate grid",
+          "screens": [
+            "math9-l26-s01",
+            "math9-l26-s02"
+          ]
+        },
+        {
+          "id": "math9-l27",
+          "title": "Enlargement",
+          "screens": [
+            "math9-l27-s01",
+            "math9-l27-s02"
+          ]
+        },
+        {
+          "id": "math9-l28",
+          "title": "Trigonometry in right triangles",
+          "screens": [
+            "math9-l28-s01",
+            "math9-l28-s02"
+          ]
+        }
+      ],
+      "project": {
+        "id": "math9-q3-project",
+        "title": "Design a school display box",
+        "task": "Sketch a regular polygon design, a prism with dimensions and a net; calculate area, surface area and volume. Show a reflection, rotation or enlargement and explain one right-triangle calculation."
+      }
+    },
+    {
+      "id": "math9-q4",
+      "source": "quarter-4.html",
+      "title": "Movement, information and chance",
+      "lessons": [
+        {
+          "id": "math9-l29",
+          "title": "Vectors and movement",
+          "screens": [
+            "math9-l29-s01",
+            "math9-l29-s02"
+          ]
+        },
+        {
+          "id": "math9-l30",
+          "title": "Matrices",
+          "screens": [
+            "math9-l30-s01",
+            "math9-l30-s02"
+          ]
+        },
+        {
+          "id": "math9-l31",
+          "title": "Bearings and two journeys",
+          "screens": [
+            "math9-l31-s01",
+            "math9-l31-s02"
+          ]
+        },
+        {
+          "id": "math9-l32",
+          "title": "Linear inequalities",
+          "screens": [
+            "math9-l32-s01",
+            "math9-l32-s02"
+          ]
+        },
+        {
+          "id": "math9-l33",
+          "title": "Ungrouped and grouped data",
+          "screens": [
+            "math9-l33-s01",
+            "math9-l33-s02"
+          ]
+        },
+        {
+          "id": "math9-l34",
+          "title": "Combined probability",
+          "screens": [
+            "math9-l34-s01",
+            "math9-l34-s02"
+          ]
+        }
+      ],
+      "project": {
+        "id": "math9-q4-project",
+        "title": "School activity survey",
+        "task": "Use invented survey data, a frequency table, a matrix and a two-stage chance experiment. Draw a two-journey route with bearings and vectors. Explain your results without using real learner information."
+      }
+    }
+  ],
+  "lessons": "lessons.json",
+  "labs": [
+    {
+      "id": "math9-e01",
+      "title": "Set membership explorer",
+      "lesson": "math9-l01",
+      "screen": "math9-l01-s01",
+      "entry": "experiments/index.html",
+      "selectIndex": 0
+    },
+    {
+      "id": "math9-e04",
+      "title": "Directed movement",
+      "lesson": "math9-l04",
+      "screen": "math9-l04-s01",
+      "entry": "experiments/index.html",
+      "selectIndex": 1
+    },
+    {
+      "id": "math9-e09",
+      "title": "Sequence explorer",
+      "lesson": "math9-l09",
+      "screen": "math9-l09-s01",
+      "entry": "experiments/index.html",
+      "selectIndex": 2
+    },
+    {
+      "id": "math9-e15",
+      "title": "Equation balance",
+      "lesson": "math9-l15",
+      "screen": "math9-l15-s01",
+      "entry": "experiments/index.html",
+      "selectIndex": 3
+    },
+    {
+      "id": "math9-e17",
+      "title": "Straight-line graph",
+      "lesson": "math9-l17",
+      "screen": "math9-l17-s01",
+      "entry": "experiments/index.html",
+      "selectIndex": 4
+    },
+    {
+      "id": "math9-e25",
+      "title": "Reflection explorer",
+      "lesson": "math9-l25",
+      "screen": "math9-l25-s01",
+      "entry": "experiments/index.html",
+      "selectIndex": 5
+    },
+    {
+      "id": "math9-e28",
+      "title": "Triangle ratios",
+      "lesson": "math9-l28",
+      "screen": "math9-l28-s01",
+      "entry": "experiments/index.html",
+      "selectIndex": 6
+    },
+    {
+      "id": "math9-e34",
+      "title": "Combined probability",
+      "lesson": "math9-l34",
+      "screen": "math9-l34-s01",
+      "entry": "experiments/index.html",
+      "selectIndex": 7
+    }
+  ]
+}
