@@ -2,7 +2,7 @@ const contentVersion = '1.0';
 
 async function read(base, path, json = false) {
   const response = await fetch(base + path, { signal: AbortSignal.timeout(5000) });
-  if (!response.ok) throw Error('Biology preview unavailable');
+  if (!response.ok) throw Error('School course unavailable');
   return json ? response.json() : response.text();
 }
 
@@ -56,14 +56,17 @@ export async function loadSchoolCourse(courseId, { publicReading = false } = {})
   const base = '/' + courseId + '/';
   const manifest = await read(base, 'manifest.json', true);
   const { grade, subject } = manifest;
+  const math9 = courseId === 'math9';
+  const math9Activities = math9 ? await import('./math9-activities.js') : null;
+  const reading = publicReading || math9;
   const [{ records }, { createAssessmentRenderer }, , { mount }, ...quarterHtml] = await Promise.all([
-    read(base, 'questions.json', true), publicReading ? { createAssessmentRenderer: records => marker => readingQuestion(records, marker) } : import('/week01/activities.mjs'), publicReading ? null : import(base + 'models.js'),
-    publicReading ? {} : import(base + 'labs.js'), ...manifest.quarters.map((_, index) => read(base, 'quarter-' + (index + 1) + '.html')),
+    read(base, 'questions.json', true), reading ? { createAssessmentRenderer: records => marker => readingQuestion(records, marker) } : import('/week01/activities.mjs'), reading ? null : import(base + 'models.js'),
+    reading ? {} : import(base + 'labs.js'), ...manifest.quarters.map((_, index) => read(base, 'quarter-' + (index + 1) + '.html')),
   ]);
   const css = document.createElement('link');
   css.rel = 'stylesheet';
   css.href = base + 'style.css';
-  if (!publicReading) document.head.append(css);
+  if (!reading) document.head.append(css);
   const renderAssessment = createAssessmentRenderer(records, {
     base, attachments: {}, archiveActivities: records.filter(record => record.id.endsWith('-project')).map(record => record.id),
   });
@@ -103,14 +106,23 @@ export async function loadSchoolCourse(courseId, { publicReading = false } = {})
   });
   return {
     id: manifest.courseId, title: subject + ' Grade ' + grade, subject: manifest.category, catalogSection: 'High School', periodLabel: 'Quarter',
-    description: courseId === 'math8' ? 'Explore numbers, algebra, geometry, data and probability through worked examples and interactive labs.' : grade === 11 ? 'Study inheritance, evolution, ecosystems and biological investigations.' : grade === 10 ? 'Explore cell transport, enzymes, circulation and control systems.' : grade === 9 ? 'Build on Grade 8 Biology with cells, body systems, inheritance and ecology.' : 'Mathematics and Natural Sciences · Explore life, plants, body systems and ecosystems.',
-    contentVersion, localPreview: true, publicReading, openNavigation: true, volumes,
+    description: math9 ? 'Build confidence in algebra, geometry, trigonometry, vectors, matrices, data and probability with clear examples and interactive practice.' : courseId === 'math8' ? 'Explore numbers, algebra, geometry, data and probability through worked examples and interactive labs.' : grade === 11 ? 'Study inheritance, evolution, ecosystems and biological investigations.' : grade === 10 ? 'Explore cell transport, enzymes, circulation and control systems.' : grade === 9 ? 'Build on Grade 8 Biology with cells, body systems, inheritance and ecology.' : 'Mathematics and Natural Sciences · Explore life, plants, body systems and ecosystems.',
+    contentVersion, localPreview: true, publicReading: reading, interactivePractice: math9, openNavigation: true, volumes,
     blockRenderers: new Map([['prose', (block, context) => {
       const content = document.createDocumentFragment();
       for (const node of fragments.get(block.id)) content.append(document.importNode(node, true));
       for (const figure of content.querySelectorAll('figure')) enhanceDiagram(figure);
-      for (const marker of content.querySelectorAll('[data-assessment]')) renderAssessment(marker);
+      for (const marker of content.querySelectorAll('[data-assessment]')) {
+        if (math9) math9Activities.mountPractice(marker, records, context);
+        else renderAssessment(marker);
+      }
       for (const marker of content.querySelectorAll('[data-lab]')) {
+        if (math9) {
+          const lab = manifest.labs.find(item => item.id === marker.dataset.lab);
+          if (lab) math9Activities.mountLab(marker, lab, context);
+          else marker.textContent = 'Experiment unavailable.';
+          continue;
+        }
         if (publicReading) {
           marker.textContent = 'Interactive laboratory coming soon to the public beta.';
           continue;
