@@ -65,7 +65,7 @@ export function connectLearningView(page, learner, preview = false, onLessonOpen
     const name = element('span', course.title);
     name.setAttribute('data-course-name', '');
     anchor.className = 'catalog-card catalog-link';
-    const action = element('span', course.publicReading ? 'Reading beta →' : course.localPreview ? 'Local preview' : 'View syllabus →');
+    const action = element('span', course.interactivePractice ? 'Interactive beta →' : course.publicReading ? 'Reading beta →' : course.localPreview ? 'Local preview' : 'View syllabus →');
     action.className = 'catalog-status';
     const icon = element('span', course.catalogIcon || course.title.charAt(0));
     icon.className = 'catalog-icon ' + (course.id === 'web-development' ? 'catalog-icon-green' : 'catalog-icon-blue');
@@ -252,7 +252,7 @@ export function connectLearningView(page, learner, preview = false, onLessonOpen
       return;
     }
     if (course.publicReading) {
-      const notice = element('p', 'Public reading beta · Lessons, diagrams and practice questions are available. Interactive labs, online grading and certificates are not yet enabled.');
+      const notice = element('p', course.interactivePractice ? 'Interactive beta · Read, explore and practise. Model-answer self-review requires instructor setup; this course does not award grades or certificates.' : 'Public reading beta · Lessons, diagrams and practice questions are available. Interactive labs, online grading and certificates are not yet enabled.');
       notice.className = 'learning-callout';
       host.append(notice);
     }
