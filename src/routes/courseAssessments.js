@@ -43,6 +43,7 @@ router.use((_req, res, next) => {
 });
 
 require('./courseTimedExam').registerTimedExam(router);
+require('./math9Practice').register(router);
 
 router.get(quiz, requireAuth, async (req, res, next) => {
   if (!quizWeek(req.params.activityId)) return res.sendStatus(404);
